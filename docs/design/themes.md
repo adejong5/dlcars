@@ -1,7 +1,7 @@
 # Themes
 
 A theme recolors every page; the layout, the site file and the meaning of
-each color stay the same. Choose one with `THEME` (or the add-on's **Theme**
+each color stay the same. Choose one with `THEME` (or the app's **Theme**
 option):
 
 ![Every theme on the same page](../img/themes.png)

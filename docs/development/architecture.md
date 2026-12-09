@@ -9,7 +9,7 @@ How Duotronic LCARS is built. The reasons behind each choice are in the
 |---|---|
 | `cmd/dlcars` | The commands: `serve` (configuration, the data source, the site file watcher, the HTTP server) and the site tools `check`, `entities` and `schema`. |
 | `internal/config` | Settings from the environment (and `.env`). |
-| `internal/ha` | Home Assistant state: the store, the live WebSocket client, the mock source, `Fetch` (a one-off read for the commands) and `SelfInfo` (the add-on's Supervisor info). |
+| `internal/ha` | Home Assistant state: the store, the live WebSocket client, the mock source, `Fetch` (a one-off read for the commands) and `SelfInfo` (the app's Supervisor info). |
 | `internal/site` | The [site file](../site-file/README.md): its model, the YAML loader and checks, entity checks, built-in presets, the file watcher, and the reference (schema and docs tables). |
 | `internal/view` | Pure functions turning raw state strings into display values (formatting, thresholds, gauge geometry). |
 | `internal/chart` | A chart section's spec, and its LCARdS chart card config ([Charts](../site-file/charts.md)). |
@@ -22,7 +22,7 @@ How Duotronic LCARS is built. The reasons behind each choice are in the
 | `tools/` | `cssgen` (the stylesheet linter), `oldcheck` (layouts in an old Chrome against a current one), `sitedocs` (generates the site file reference), `lcardscharts` (builds `internal/echarts/charts.js` with Node, from the ECharts and LCARdS releases it pins), `lcardsslider` (builds `internal/slider/slider.js` from the LCARdS release it pins), `halcars` (generates the HA-LCARS themes' color files), `showcase` (builds the README's animated tour, `docs/img/showcase.gif`, from its own site file). |
 | `plugins/dlcars` | The agent skill and Claude Code plugin; `.claude-plugin/marketplace.json` lists it. Its `references/` is generated. |
 | `docs/` | This documentation, and its website ([VitePress](releasing.md#the-documentation-website), `docs/.vitepress/`). |
-| `addon/`, `Dockerfile`, `compose.yaml` | The Home Assistant add-on manifest, the image (standalone and add-on targets), and Compose for the standalone image ([Releasing](releasing.md)). |
+| `addon/`, `Dockerfile`, `compose.yaml` | The Home Assistant app manifest, the image (standalone and app targets), and Compose for the standalone image ([Releasing](releasing.md)). |
 
 ## Request flow
 
@@ -55,7 +55,7 @@ How Duotronic LCARS is built. The reasons behind each choice are in the
    problems or its warnings change. Dashboard pages reload only when the
    site itself changes. The Core (`internal/server/core.go`) is the
    admin's: `/` and `/_/consoles` show the site file and the pairing page to
-   the add-on's sidebar, or standalone to whoever signed in with
+   the app's sidebar, or standalone to whoever signed in with
    `ADMIN_KEY` (`internal/server/admin.go`; everyone, without pairing); a
    console gets its status at `/` instead, and no Consoles tab.
 
@@ -70,9 +70,9 @@ page's name ([ADR 0015](../../decisions/0015-server-routes-under-underscore.md))
 events. Two implementations:
 
 - **Live:** one WebSocket connection to Home Assistant (or the Supervisor in
-  the add-on), seeded with `get_states` and kept current by `state_changed`
+  the app), seeded with `get_states` and kept current by `state_changed`
   events. It reconnects with backoff.
-- **Mock** (`MOCK=true`, the default outside the add-on): fabricates any
+- **Mock** (`MOCK=true`, the default outside the app): fabricates any
   entity a page reads, with plausible states per domain, and drifts values.
   Told the range a bar or meter shows (`ha.RangeHinter`), it keeps values in
   that range. All layout work and the tests run offline.

@@ -7,7 +7,7 @@ configuration:
     description: Each console shows a code the first time it opens a page; approve it on the Consoles tab of Duotronic Core in the sidebar. Off, anyone who reaches the console port sees the pages and presses their buttons.
   ssl:
     name: HTTPS
-    description: Serve the console port over HTTPS, with the certificate and key below from the /ssl folder (where the Let's Encrypt add-on writes them).
+    description: Serve the console port over HTTPS, with the certificate and key below from the /ssl folder (where the Let's Encrypt app writes them).
   certfile:
     name: Certificate file
     description: The certificate chain in /ssl; default fullchain.pem.
@@ -16,6 +16,6 @@ configuration:
     description: The private key in /ssl; default privkey.pem.
   ha_token:
     name: Home Assistant token
-    description: Optional. A long-lived access token of a non-admin Home Assistant user, to read states and press buttons as that user instead of with the add-on's own, nearly admin, access.
+    description: Optional. A long-lived access token of a non-admin Home Assistant user, to read states and press buttons as that user instead of with the app's own, nearly admin, access.
 network:
   8080/tcp: Console port for wall consoles. With pairing on, each console is approved before it sees a page.

@@ -2,7 +2,7 @@
 // written to read on GitHub too, so this config adapts GitHub's conventions:
 // a folder's README.md is its index page, headings get GitHub's anchors, and
 // links to files outside docs/ (the decision records, the example site file,
-// the add-on) go to the file on GitHub.
+// the app) go to the file on GitHub.
 import { defineConfig } from 'vitepress'
 import { slug } from 'github-slugger'
 import path from 'node:path'
@@ -75,7 +75,7 @@ export default defineConfig({
         text: 'Getting started',
         items: [
           { text: 'Running Duotronic LCARS', link: '/getting-started/running' },
-          { text: 'The Home Assistant add-on', link: '/getting-started/addon' },
+          { text: 'The Home Assistant app', link: '/getting-started/app' },
           { text: 'Connecting consoles', link: '/getting-started/consoles' },
           { text: 'The Duotronic Core', link: '/getting-started/core' },
           { text: 'Your first site', link: '/getting-started/first-site' },

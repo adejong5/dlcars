@@ -10,12 +10,12 @@
 
 ## Context
 
-Consoles reach Duotronic LCARS on the add-on's console port (or a standalone
+Consoles reach Duotronic LCARS on the app's console port (or a standalone
 server's port), which [0009](0009-addon-core-and-console-port.md) left
 without a login: old kiosk browsers can run neither Home Assistant's login
 nor a script-heavy one of Duotronic LCARS's, and a token in the address is visible
 on the console. So anyone who reaches the port reads every page and presses
-every button, with the add-on's nearly admin access to Home Assistant
+every button, with the app's nearly admin access to Home Assistant
 behind them.
 
 What old browsers do keep reliably is a cookie. A console is set up once,
@@ -34,22 +34,22 @@ by someone standing at it, and then runs for years.
   actions. Only stylesheets, fonts and a bare health check are served
   without the cookie. Revoking a console deletes its hash and ends its open
   stream; its next request shows a new code.
-- **The admin page is behind someone else's login.** In the add-on it is in
+- **The admin page is behind someone else's login.** In the app it is in
   the sidebar: the ingress port is a listener of its own that answers only
   the Supervisor's ingress proxy (`172.30.32.2`), so Home Assistant's login
   guards it. Standalone, it is on the server's port behind HTTP Basic with
   `ADMIN_KEY`, which every browser has built in.
-- **Pairing is on by default in the add-on** and off standalone, where it
+- **Pairing is on by default in the app** and off standalone, where it
   needs `ADMIN_KEY`.
-- **The console port serves HTTPS** when given a certificate: in the add-on,
+- **The console port serves HTTPS** when given a certificate: in the app,
   the `ssl` option reads it from Home Assistant's `/ssl` folder, where the
-  Let's Encrypt add-on writes it; standalone, `TLS_CERT` and `TLS_KEY`. The
+  Let's Encrypt app writes it; standalone, `TLS_CERT` and `TLS_KEY`. The
   files are read again when they change, so renewals need no restart.
 - **Other sites can't use a console's cookie.** Besides `SameSite=Strict`,
   the cross-origin check refuses other sites' POSTs, actions also need the
   htmx header ([0006](0006-live-updates.md)), and the SSE stream refuses a
   request whose `Origin` or `Sec-Fetch-Site` names another site.
-- **A narrower Home Assistant credential is possible**: the add-on's
+- **A narrower Home Assistant credential is possible**: the app's
   `ha_token` option takes a non-admin user's long-lived token, used
   directly instead of the Supervisor's.
 

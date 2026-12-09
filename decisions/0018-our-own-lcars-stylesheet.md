@@ -11,7 +11,7 @@
 Other external LCARS frameworks already style websites in the LCARS look,
 but their stylesheets are written for modern browsers, and their licenses
 may forbid redistributing them. Duotronic LCARS is distributed: as a public
-repository, as container images, and as a Home Assistant add-on. The LCARS
+repository, as container images, and as a Home Assistant app. The LCARS
 design itself (elbows, bars, color blocks, condensed type) belongs to no
 framework; a framework's stylesheet does.
 

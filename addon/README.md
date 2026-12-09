@@ -1,11 +1,11 @@
 # Duotronic Core
 
-The Home Assistant add-on of Duotronic LCARS (d-LCARS): Star Trek LCARS
+The Home Assistant app of Duotronic LCARS (d-LCARS): Star Trek LCARS
 dashboards for Home Assistant, built for old consoles: wall tablets, smart
 displays and Raspberry Pis whose browsers can't run the Home Assistant
 frontend.
 
-- Dashboards are one YAML file in the add-on's config folder; saving it
+- Dashboards are one YAML file in the app's config folder; saving it
   updates every console.
 - The Core in the sidebar shows your pages and any problems in the file.
 - Consoles connect on an opt-in port, over HTTPS if you have a certificate,

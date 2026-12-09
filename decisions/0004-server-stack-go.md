@@ -12,7 +12,7 @@ html/template), Node (Express/Fastify + a template engine).
 
 Two goals weigh most:
 
-- **Ship as a Home Assistant add-on as well as a plain container.** An add-on
+- **Ship as a Home Assistant app as well as a plain container.** An app
   is a Docker image the Supervisor runs, and it must ship for
   aarch64/armv7/amd64. Footprint and multi-arch builds are therefore
   first-class: the same artifact should run lean on any host, regardless of
@@ -22,7 +22,7 @@ Two goals weigh most:
   ([0003](0003-htmx-for-partial-updates.md)).
 
 Python's usual advantage for HA work is its client libraries. But inside an
-add-on, HA is reached over plain WebSocket via the Supervisor proxy, and the
+app, HA is reached over plain WebSocket via the Supervisor proxy, and the
 surface needed (subscribe to state changes, call services) is small — a thin
 client in any language suffices.
 
@@ -32,11 +32,11 @@ client in any language suffices.
 for rendering.** The server holds the HA WebSocket connection, caches entity
 state, renders LCARS fragments from `html/template`, and ships as one portable
 static binary — wrapped unchanged as either a standalone container or an HA
-add-on ([0005](0005-server-side-ha-and-deployment.md)).
+app ([0005](0005-server-side-ha-and-deployment.md)).
 
 ## Consequences
 
-- One small static binary, trivially cross-compiled for every add-on arch
+- One small static binary, trivially cross-compiled for every app arch
   (`FROM scratch`, ~10–20 MB image, ~10 MB RAM); minimal attack surface and
   fast Supervisor installs and updates.
 - `html/template` reproduces the LCARS class contract; each component is a

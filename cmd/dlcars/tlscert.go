@@ -11,7 +11,7 @@ import (
 )
 
 // certFiles serves a certificate from PEM files and reads them again when
-// they change, at most once a minute: a renewal (the Let's Encrypt add-on's,
+// they change, at most once a minute: a renewal (the Let's Encrypt app's,
 // say) applies without a restart.
 type certFiles struct {
 	cert, key string

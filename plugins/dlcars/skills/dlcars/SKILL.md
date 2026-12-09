@@ -18,7 +18,7 @@ an error, and there is no templating, scripting or `!include`.
 
 - **The site file:** the path in `SITE` (in `.env` or the environment), by
   default `site/site.yaml` in the repository clone. `site/` is ignored by git.
-  The Home Assistant add-on reads `/addon_configs/<repository>_dlcars/site.yaml`
+  The Home Assistant app reads `/addon_configs/<repository>_dlcars/site.yaml`
   on the Home Assistant host; with that folder open over the Samba share,
   `SITE` in the clone's `.env` can point at it.
 - **The tools:** from the root of a clone, `go run ./cmd/dlcars <command>`;
@@ -78,7 +78,7 @@ everything needed; then use sensible defaults and say what you chose.
    `MOCK=false` with Home Assistant configured shows real values) and open
    `http://localhost:8080/<slug>`. Pages refresh on each save. With a browser
    tool, take a screenshot of each page at its `screen` size and look for crowding,
-   scrolling and `----`. The Core at `/` (in the add-on: Duotronic Core in Home Assistant's sidebar)
+   scrolling and `----`. The Core at `/` (in the app: Duotronic Core in Home Assistant's sidebar)
    lists the problems and warnings with their lines, and its Pages tab
    (`/_/pages`) the pages' addresses; `/healthz` has them as
    JSON (`site.errors`, `site.warnings`).

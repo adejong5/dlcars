@@ -2,7 +2,7 @@
   {{template "lcars-bar" "Site file"}}
   {{if .Missing}}
     <p>There is no site file yet. Create <span class="core-code">{{.EditPath}}</span>;
-       {{if .Addon}}restarting the add-on writes a starter there{{else}}start from
+       {{if .Addon}}restarting the app writes a starter there{{else}}start from
        <span class="core-code">examples/site.yaml</span>{{end}}. This page updates
        as soon as it loads.</p>
   {{else if .Errors}}
@@ -31,7 +31,7 @@
   {{template "lcars-bar" "Editing"}}
   {{if .Addon}}
     <p>Edit <span class="core-code">{{.EditPath}}</span> with the Studio Code Server or
-       Samba share add-on (the <span class="core-code">addon_configs</span> folder), or
+       Samba share app (the <span class="core-code">addon_configs</span> folder), or
        over SSH. To build it with an AI agent, keep the file open over the Samba
        share and point the agent at it.</p>
   {{else}}

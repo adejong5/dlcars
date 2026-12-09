@@ -6,7 +6,7 @@
 
 - [Running Duotronic LCARS](getting-started/running.md): from source, as a container,
   connecting to Home Assistant, settings
-- [The Home Assistant add-on](getting-started/addon.md)
+- [The Home Assistant app](getting-started/app.md)
 - [Connecting consoles](getting-started/consoles.md): HTTP or HTTPS, pairing,
   browsers and Kiosk Satellite, and what to do when a console doesn't connect
 - [The Core](getting-started/core.md): the server's own pages, for the
@@ -44,7 +44,7 @@ Your dashboards, written as one YAML file.
 - [Architecture](development/architecture.md): packages, request flow, Home
   Assistant data, conventions
 - [Stylesheets](development/css.md): the old-browser CSS rules
-- [Releasing](development/releasing.md): the images, CI, the add-on folder
+- [Releasing](development/releasing.md): the images, CI, the app folder
   and this documentation's website
 - [Decision records](../decisions/README.md): why Duotronic LCARS is built the way it
   is

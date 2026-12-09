@@ -95,7 +95,7 @@ func serve(cfg config.Config) {
 		live.OnSeed = checkEntities
 	}
 
-	// In the add-on, write a starter site on first start and let the Core ask
+	// In the app, write a starter site on first start and let the Core ask
 	// the Supervisor where the config folder is and which port consoles use.
 	if cfg.Addon {
 		if ok, err := site.Seed(cfg.SitePath); err != nil {
@@ -170,7 +170,7 @@ func serve(cfg config.Config) {
 			ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelDebug), // TLS handshake noise
 		}
 	}
-	// The consoles' port, and in the add-on the sidebar's (ingress) port.
+	// The consoles' port, and in the app the sidebar's (ingress) port.
 	// Standalone, the one port is both.
 	console := newServer(cfg.Addr, srv.ConsoleHandler())
 	if certs != nil {
@@ -236,7 +236,7 @@ func checkConsoleSecurity(cfg config.Config) error {
 	return nil
 }
 
-// cachedAddonInfo asks the Supervisor about the add-on at most every 30
+// cachedAddonInfo asks the Supervisor about the app at most every 30
 // seconds (the console port only changes with a restart, but the Core may
 // be reloaded often).
 func cachedAddonInfo(token string, port int) func(context.Context) (ha.AddonInfo, error) {

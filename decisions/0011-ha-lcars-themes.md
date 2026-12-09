@@ -37,7 +37,7 @@ lives.
   component sheets. HA-LCARS's themes are named `ha-lcars-<name>`, its
   accent themes for LCARdS `lcards-<name>`: the prefix says where a theme
   comes from, and Duotronic LCARS's own themes have none. The server
-  refuses an unknown `THEME`, and the add-on's option lists exactly the
+  refuses an unknown `THEME`, and the app's option lists exactly the
   themes there are.
 - The components gained **roles** where they had hard-coded or borrowed
   colors (text on lit and dim controls, the current page, the bezel pieces,

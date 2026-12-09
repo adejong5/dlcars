@@ -13,7 +13,7 @@ docs/
 site/
 examples/
 
-# add-on packaging, agent plugin, CI (not needed in the image build context)
+# app packaging, agent plugin, CI (not needed in the image build context)
 addon/
 plugins/
 .claude-plugin/

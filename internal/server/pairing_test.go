@@ -248,7 +248,7 @@ func TestAdminSignIn(t *testing.T) {
 	}
 }
 
-// The add-on's sidebar port answers only Home Assistant's ingress proxy.
+// The app's sidebar port answers only Home Assistant's ingress proxy.
 func TestIngressHandler(t *testing.T) {
 	srv := exampleServer(t)
 	h := srv.IngressHandler()

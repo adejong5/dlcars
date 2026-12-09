@@ -17,7 +17,7 @@ import (
 // Pairing (decisions/0014): with it on, the consoles' port serves a page only
 // to a console that holds a device token, in a cookie. A console without one
 // is shown a code to approve on the admin page, which is in Home Assistant's
-// sidebar (the add-on's ingress), or on the consoles' port for whoever signs
+// sidebar (the app's ingress), or on the consoles' port for whoever signs
 // in with ADMIN_KEY (admin.go).
 
 const (
@@ -29,7 +29,7 @@ const (
 	// pairRefresh is how often a waiting console asks whether it's approved.
 	pairRefresh = 3
 	// ingressProxy is the address of the Supervisor's ingress proxy, the
-	// only client of the add-on's ingress port.
+	// only client of the app's ingress port.
 	ingressProxy = "172.30.32.2"
 )
 
@@ -41,7 +41,7 @@ type role int
 
 const (
 	roleAdmin  role = iota // the sidebar, ADMIN_KEY, or one port without pairing: may manage consoles
-	roleDevice             // a console: paired, or on the add-on's consoles' port without pairing
+	roleDevice             // a console: paired, or on the app's consoles' port without pairing
 )
 
 func withRole(ctx context.Context, r role) context.Context {
@@ -69,7 +69,7 @@ func isAdmin(r *http.Request) bool {
 func (s *Server) SetDevices(st *devices.Store) { s.devices = st }
 
 // ConsoleHandler serves the consoles' port: with pairing on, only paired
-// consoles see pages. Without it, the add-on's consoles see the pages but
+// consoles see pages. Without it, the app's consoles see the pages but
 // not the admin side, which is in the sidebar; standalone, the one port is
 // everything, as Handler is. It never takes an ingress prefix: only the
 // sidebar's port is behind the proxy.
@@ -92,7 +92,7 @@ func (s *Server) ConsoleHandler() http.Handler {
 	})
 }
 
-// IngressHandler serves the add-on's sidebar port: everything, as Handler
+// IngressHandler serves the app's sidebar port: everything, as Handler
 // does, to Home Assistant's ingress proxy, whose login stands in front; to
 // anything else, nothing.
 func (s *Server) IngressHandler() http.Handler {

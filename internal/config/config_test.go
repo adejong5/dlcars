@@ -88,11 +88,11 @@ func TestAddonOptions(t *testing.T) {
 	t.Setenv("ADDON", "false")
 	os.WriteFile(p, []byte(`{"theme":"nemesis-blue"}`), 0o600)
 	if got := load(p).Theme; got != "" {
-		t.Fatalf("options apply only in the add-on, got %q", got)
+		t.Fatalf("options apply only in the app, got %q", got)
 	}
 }
 
-// The add-on pairs consoles by default, takes HTTPS from the ssl folder, and
+// The app pairs consoles by default, takes HTTPS from the ssl folder, and
 // reaches Home Assistant directly with a user's token.
 func TestAddonSecurityOptions(t *testing.T) {
 	for _, k := range []string{"HA_TOKEN", "HA_HOST", "PAIRING", "TLS_CERT", "TLS_KEY", "DEVICES", "INGRESS_PORT", "ADMIN_KEY"} {

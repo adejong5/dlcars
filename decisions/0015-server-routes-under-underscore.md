@@ -31,7 +31,7 @@ Core or a console's page depended on browser behavior.
   for consoles; **Components**, the demo. With HTTPS on, the addresses use
   the certificate's name.
 - **A console's `/` is its status** (Home Assistant's connection, the site,
-  its name), with no Consoles tab. On the add-on's consoles' port, this
+  its name), with no Consoles tab. On the app's consoles' port, this
   holds without pairing too: the admin side is the sidebar.
 - **Every route but `/` and `/healthz` is under `/_/`.** A slug can't start
   with `_`, so the server's routes never take a page's name; `healthz` is

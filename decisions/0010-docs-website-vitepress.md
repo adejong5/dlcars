@@ -23,7 +23,11 @@ built and published to GitHub Pages by `.github/workflows/docs.yml`.
   (`github-slugger`), and links to files outside `docs/` or that aren't
   Markdown go to the file on GitHub.
 - **The default theme**, recolored with the classic LCARS palette and the
-  dashboards' Antonio font, with its local search. No custom components.
+  dashboards' Antonio font, with its local search. The sidebar is an LCARS
+  column, one block per group of pages, under a top elbow: one small
+  component (`docs/.vitepress/theme/LcarsElbow.vue`) in the layout's
+  `layout-bottom` slot, and CSS over the default layout. On narrow screens
+  the elbow drops away and the slide-out menu keeps the blocks.
 - **CI builds the site** on every change, so a link to a missing page fails
   the build.
 

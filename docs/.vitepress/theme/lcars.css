@@ -58,14 +58,234 @@
   color: var(--vp-c-brand-1);
 }
 
+/* A section heading is a text bar, as on the dashboards: a rounded cap, the
+   words, then the bar to the right edge with a rounded end. (A heading's
+   words are one flex item; inline code or a link in a heading would split
+   them.) */
 .vp-doc h2 {
+  display: flex;
+  align-items: center;
   border-top: none;
-  border-left: 1.25rem solid var(--vp-c-brand-2);
-  border-radius: 0.6rem 0 0 0.6rem;
-  padding: 0.1rem 0 0.1rem 0.75rem;
+  padding: 0;
   color: var(--vp-c-brand-2);
 }
 
-.VPSidebarItem.level-0 > .item .text {
-  color: #aaf; /* sky */
+.vp-doc h2::before,
+.vp-doc h2::after {
+  content: '';
+  flex: none;
+  height: 26px;
+  background-color: var(--vp-c-brand-2);
 }
+
+.vp-doc h2::before {
+  width: 26px;
+  margin-right: 0.6rem;
+  border-radius: 13px 0 0 13px;
+}
+
+.vp-doc h2::after {
+  flex: 1 0 2rem;
+  margin-left: 0.6rem;
+  border-radius: 0 13px 13px 0;
+}
+
+.vp-doc h2 .header-anchor {
+  top: 0;
+}
+
+/* ── The sidebar: an LCARS column under a top elbow ─────────────────────
+   Each group of pages is a block of the column, its pages listed in black
+   on the block's color; the current page is a black pill. On wide screens
+   (960px and up) the elbow (LcarsElbow.vue) sits under the nav bar: a head
+   block over the column, a bar along the page, and the inside curve. */
+
+.dark {
+  --vp-sidebar-bg-color: #000;
+}
+
+:root {
+  --lc-elbow: #ff9900;   /* golden-orange */
+  --lc-band: 52px;       /* the elbow's height, under the nav bar */
+  --lc-bar: 16px;        /* the bar's thickness */
+  --lc-gap: 6px;         /* the black line between blocks */
+  --lc-arm: calc(var(--vp-sidebar-width) - 48px);  /* the column's width */
+  --lc-left: 16px;       /* the column's left edge */
+}
+
+@media (min-width: 1440px) {
+  :root {
+    --lc-left: calc((100vw - (var(--vp-layout-max-width) - 64px)) / 2);
+  }
+}
+
+.Layout .VPSidebar .nav .group {
+  --lc-block: #8899ff;   /* bluey */
+  width: auto;
+  margin-bottom: var(--lc-gap);
+  padding: 8px 0 10px;
+  background-color: var(--lc-block);
+}
+.Layout .VPSidebar .nav .group:nth-of-type(4n + 2) { --lc-block: #ff9966; } /* butterscotch */
+.Layout .VPSidebar .nav .group:nth-of-type(4n + 3) { --lc-block: #cc99ff; } /* african-violet */
+.Layout .VPSidebar .nav .group:nth-of-type(4n + 4) { --lc-block: #99ccff; } /* ice */
+
+.Layout .VPSidebar .nav .group + .group {
+  border-top: none;
+  padding-top: 8px;
+}
+
+.Layout .VPSidebar .VPSidebarItem.level-0 {
+  padding-bottom: 0;
+}
+
+.Layout .VPSidebar .VPSidebarItem .item {
+  padding: 0 10px;
+}
+
+.Layout .VPSidebar .VPSidebarItem .text {
+  font-family: 'Antonio', 'Arial Narrow', sans-serif;
+  text-align: right;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.Layout .VPSidebar .VPSidebarItem.level-0 > .item .text {
+  padding: 0 4px 4px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #000;
+}
+
+.Layout .VPSidebar .VPSidebarItem.level-1 > .item {
+  margin: 1px 0;
+}
+
+.Layout .VPSidebar .VPSidebarItem.level-1 > .item .text {
+  padding: 1px 14px;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 22px;
+  color: #000;
+  border-radius: 11px;
+}
+
+.Layout .VPSidebar .VPSidebarItem.level-1.is-link > .item > .link:hover .text {
+  color: #000;
+  background-color: rgba(0, 0, 0, 0.16);
+}
+
+.Layout .VPSidebar .VPSidebarItem.level-1.is-active > .item > .link > .text,
+.Layout .VPSidebar .VPSidebarItem.level-1.is-active > .item > .link:hover .text {
+  color: var(--lc-block);
+  background-color: #000;
+}
+
+.Layout .VPSidebar .VPSidebarItem .indicator {
+  display: none;
+}
+
+/* The external-link arrow takes the text's color. */
+.Layout .VPSidebar .VPSidebarItem .link .vpi-arrow-right-up {
+  color: #000;
+}
+
+.lcars-elbow {
+  display: none;
+}
+
+@media (min-width: 960px) {
+  /* The column lines up under the elbow's head. */
+  .Layout aside.VPSidebar {
+    padding: calc(var(--vp-nav-height) + var(--lc-band) + var(--lc-gap)) 32px 96px var(--lc-left);
+  }
+
+  /* Links scrolled up pass under the site title and the elbow. */
+  .Layout .VPSidebar .curtain {
+    display: none;
+  }
+
+  .VPNav .VPNavBar.has-sidebar .title {
+    background-color: var(--vp-c-bg);
+  }
+
+  .VPNavBar .VPNavBarTitle.has-sidebar .title {
+    border-bottom-color: transparent;
+  }
+
+  /* The page and its outline start below the elbow. */
+  #VPContent.has-sidebar {
+    padding-top: calc(var(--vp-nav-height) + var(--lc-band));
+    --vp-doc-top-height: var(--lc-band);
+  }
+
+  .VPNav .VPNavBar.has-sidebar .divider {
+    display: none;
+  }
+
+  .lcars-elbow {
+    display: block;
+    position: fixed;
+    top: calc(var(--vp-nav-height) + var(--vp-layout-top-height, 0px));
+    left: 0;
+    right: 0;
+    z-index: 26; /* over the sidebar (25), under the nav bar (30) */
+    height: var(--lc-band);
+    background-color: var(--vp-c-bg);
+    pointer-events: none;
+  }
+
+  .lcars-elbow-head {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--lc-left);
+    width: var(--lc-arm);
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    padding: 0 14px 4px;
+    border-top-left-radius: var(--lc-band);
+    background-color: var(--lc-elbow);
+    font-family: 'Antonio', 'Arial Narrow', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #000;
+  }
+
+  .lcars-elbow-bar {
+    position: absolute;
+    top: 0;
+    left: calc(var(--lc-left) + var(--lc-arm));
+    right: var(--lc-left);
+    display: flex;
+    height: var(--lc-bar);
+  }
+
+  .lcars-elbow-bar .seg {
+    margin-left: var(--lc-gap);
+  }
+  .lcars-elbow-bar .seg-main { flex: 1; margin-left: 0; background-color: var(--lc-elbow); }
+  .lcars-elbow-bar .seg-a { width: 48px; background-color: #ffcc99; } /* sunflower */
+  .lcars-elbow-bar .seg-b { width: 120px; background-color: #cc99ff; } /* african-violet */
+  .lcars-elbow-bar .seg-c { width: 32px; background-color: #ff9966; } /* butterscotch */
+
+  .lcars-elbow-inner {
+    --r: calc(var(--lc-band) - var(--lc-bar));
+    position: absolute;
+    top: var(--lc-bar);
+    left: calc(var(--lc-left) + var(--lc-arm));
+    width: var(--r);
+    height: var(--r);
+    background: radial-gradient(circle at 100% 100%, transparent calc(var(--r) - 0.5px), var(--lc-elbow) var(--r));
+  }
+}
+
+@media (min-width: 1440px) {
+  .Layout aside.VPSidebar {
+    padding-right: 16px;
+  }
+}
+

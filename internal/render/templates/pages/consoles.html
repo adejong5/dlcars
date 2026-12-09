@@ -9,14 +9,14 @@
   </table>
   {{if not .ConsoleBase}}
     <p>Consoles can't open pages through Home Assistant's sidebar: old browsers
-       can't run its login. Turn on the console port: <b>Settings → Add-ons →
-       Duotronic LCARS → Configuration → Network</b>, enter a port (for example
-       <span class="core-code">8080</span>), save and restart the add-on.</p>
+       can't run its login. Turn on the console port: <b>Settings → Apps →
+       Duotronic Core → Configuration → Network</b>, enter a port (for example
+       <span class="core-code">8080</span>), save and restart the app.</p>
   {{end}}
   {{if and .Pairing (not .HTTPS)}}
     <p class="font-gold">The consoles' port serves plain HTTP: anyone on the
        network can read a console's cookie and use it. Turn on HTTPS
-       ({{if .Addon}}the add-on's <b>HTTPS</b> option{{else}}<span class="core-code">TLS_CERT</span>
+       ({{if .Addon}}the app's <b>HTTPS</b> option{{else}}<span class="core-code">TLS_CERT</span>
        and <span class="core-code">TLS_KEY</span>{{end}}).</p>
   {{end}}
   <p>Setting up a browser or Kiosk Satellite, and what to do when a console

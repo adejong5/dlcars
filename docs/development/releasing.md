@@ -6,7 +6,7 @@ both built from the one `Dockerfile`:
 | Image | Target | Platforms | Used by |
 |---|---|---|---|
 | `ghcr.io/adejong5/dlcars` | default (unprivileged) | amd64, arm64, arm/v7, arm/v6, as one multi-arch tag | `compose.yaml`, `docker run` |
-| `ghcr.io/adejong5/{arch}-dlcars` | `addon` (root) | aarch64, amd64, armv7, one image each | the Home Assistant add-on |
+| `ghcr.io/adejong5/{arch}-dlcars` | `addon` (root) | aarch64, amd64, armv7, one image each | the Home Assistant app |
 
 The Dockerfile's build stage runs on the build machine and cross-compiles
 with Go (`GOARCH`, and `GOARM` from the platform's variant), so no emulation
@@ -14,11 +14,11 @@ is needed.
 
 1. Bump `version` in `addon/config.yaml`.
 2. Tag the repository `vX.Y.Z` and push the tag. The release workflow
-   (`.github/workflows/release.yml`) checks that the tag matches the add-on's
+   (`.github/workflows/release.yml`) checks that the tag matches the app's
    `version`, then pushes the standalone image as `X.Y.Z`, `X.Y` and `latest`,
-   and each add-on image as `X.Y.Z` and `latest`.
+   and each app image as `X.Y.Z` and `latest`.
 
-The Supervisor installs the add-on image tagged with `addon/config.yaml`'s
+The Supervisor installs the app image tagged with `addon/config.yaml`'s
 `version`, so the two must match; the workflow stops before publishing if
 they don't.
 
@@ -62,15 +62,15 @@ npm run build     # to docs/.vitepress/dist; fails on a dead link
 Pages needs turning on once, with **GitHub Actions** as the source
 (the repository's Settings → Pages).
 
-## The add-on folder
+## The app folder
 
 | File | Shown |
 |---|---|
 | `config.yaml` | The manifest: ingress, the console port, the config folder map, options. |
 | `translations/en.yaml` | Labels for the options and the console port. |
-| `README.md` | The add-on store listing. |
-| `DOCS.md` | The add-on's Documentation tab. |
+| `README.md` | The app store listing. |
+| `DOCS.md` | The app's Documentation tab. |
 
-How the add-on fits together is in
+How the app fits together is in
 [ADR 0005](../../decisions/0005-server-side-ha-and-deployment.md) and
 [ADR 0009](../../decisions/0009-addon-core-and-console-port.md).

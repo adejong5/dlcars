@@ -4,7 +4,7 @@
 
 Duotronic LCARS is one small server. Run it from source while you build a site, or
 as a container on the machine that serves your consoles. To run it inside
-Home Assistant instead, see [the add-on](https://github.com/adejong5/dlcars/blob/main/docs/getting-started/addon.md).
+Home Assistant instead, see [the app](https://github.com/adejong5/dlcars/blob/main/docs/getting-started/app.md).
 
 ## From source
 
@@ -82,22 +82,22 @@ To build the image from a clone instead: `docker compose up -d --build`, or
 
 | Variable | Meaning |
 |---|---|
-| `SITE` | The [site file](../site-file/README.md) (default `site/site.yaml`; in the add-on, `site.yaml` in its own folder, `/addon_configs/<repository>_dlcars` on the host) |
+| `SITE` | The [site file](../site-file/README.md) (default `site/site.yaml`; in the app, `site.yaml` in its own folder, `/addon_configs/<repository>_dlcars` on the host) |
 | `HA_HOST`, `HA_TOKEN` | Home Assistant host:port and long-lived access token |
 | `HA_SSL` | Connect to Home Assistant over `wss://` (default false) |
-| `MOCK` | Serve fabricated data instead of connecting (default true, except in the add-on) |
+| `MOCK` | Serve fabricated data instead of connecting (default true, except in the app) |
 | `MOCK_FROZEN` | With `MOCK`, keep the fabricated values still: every run shows the same dashboard, for screenshots and visual tests |
 | `PORT` | HTTP port (default 8080) |
 | `TLS_CERT`, `TLS_KEY` | Serve HTTPS with this certificate chain and key (PEM files), read again when they change |
-| `PAIRING` | Consoles [pair](#pairing-consoles) before they see a page (default false; the add-on's **Pair consoles** option, default on) |
-| `ADMIN_KEY` | The admin key: sign in with it to approve consoles and see the Core (at least 16 characters; `openssl rand -hex 16` makes one). Required with `PAIRING`, except in the add-on, where the sidebar is the admin's |
-| `DEVICES` | Where paired consoles are kept (default `data/devices.json`; add-on `/data/devices.json`) |
+| `PAIRING` | Consoles [pair](#pairing-consoles) before they see a page (default false; the app's **Pair consoles** option, default on) |
+| `ADMIN_KEY` | The admin key: sign in with it to approve consoles and see the Core (at least 16 characters; `openssl rand -hex 16` makes one). Required with `PAIRING`, except in the app, where the sidebar is the admin's |
+| `DEVICES` | Where paired consoles are kept (default `data/devices.json`; app `/data/devices.json`) |
 | `THEME` | `classic` (the default), `lower-decks`, `lower-decks-padd`, `nemesis-blue`, or an HA-LCARS theme such as `ha-lcars-nemesis-blue` or `lcards-picard-red-accent`: see [Themes](https://github.com/adejong5/dlcars/blob/main/docs/design/themes.md) |
 | `DEV` | Verbose logging |
 | `DEBUG_API` | Expose the JSON debug API (`/_/api/*`); defaults to `DEV`. Leave it off on any instance others can reach. |
-| `ADDON` | Reach Home Assistant through the Supervisor; detected automatically in the add-on |
+| `ADDON` | Reach Home Assistant through the Supervisor; detected automatically in the app |
 
-In the add-on, its Configuration tab's options (the theme) apply wherever
+In the app, its Configuration tab's options (the theme) apply wherever
 these aren't set.
 
 ## Pairing consoles

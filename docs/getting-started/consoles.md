@@ -12,9 +12,9 @@ page's `slug` from the site file. The Core's **Pages** tab lists every
 page's address, and its **Consoles** tab shows the address, HTTPS and
 pairing at a glance.
 
-- **The add-on** serves consoles on its **console port**, which is off
-  until you set one under **Settings → Add-ons → Duotronic LCARS → Configuration →
-  Network** (for example `8080`) and restart the add-on. The page in Home
+- **The app** serves consoles on its **console port**, which is off
+  until you set one under **Settings → Apps → Duotronic Core → Configuration →
+  Network** (for example `8080`) and restart the app. The page in Home
   Assistant's sidebar is the Core, which needs Home Assistant's login, so
   don't point a console at that one.
 - On the consoles' port, `/` is a console's own status: Home Assistant's
@@ -45,17 +45,17 @@ one who listens
 
 1. **Choose a name** in a domain you own, such as `kiosk.example.com`.
 2. **Get a certificate** for it. In Home Assistant, the **Let's Encrypt**
-   add-on writes one to the `/ssl` folder. For a name that only resolves
+   app writes one to the `/ssl` folder. For a name that only resolves
    inside your network, use its DNS challenge, which never needs your
    network reachable from the internet.
 3. **Point the name at the server** on your network: a record in your
    router's or your network's DNS, pointing at Home Assistant's (or the
    server's) IP address.
 4. **Turn HTTPS on.**
-   - Add-on: turn on the **HTTPS** option. If the certificate's files in
+   - App: turn on the **HTTPS** option. If the certificate's files in
      `/ssl` aren't `fullchain.pem` and `privkey.pem`, set **Certificate
-     file** and **Key file** to match the Let's Encrypt add-on's. Restart the
-     add-on; its log shows `https=true`.
+     file** and **Key file** to match the Let's Encrypt app's. Restart the
+     app; its log shows `https=true`.
    - Running it yourself: set `TLS_CERT` and `TLS_KEY` to the certificate
      chain and key (PEM files).
 5. **Open the consoles at the name**, `https://kiosk.example.com:8080/<page>`.
@@ -73,12 +73,12 @@ another authority.
 
 ## Pairing
 
-With pairing on (the add-on's **Pair consoles** option, on by default; or
+With pairing on (the app's **Pair consoles** option, on by default; or
 `PAIRING=true` with an `ADMIN_KEY`), a browser that isn't paired sees a
 four-character code instead of the page. Approve the code, with a name for
 the console:
 
-- **Add-on:** open **Duotronic Core** in Home Assistant's sidebar, then the
+- **App:** open **Duotronic Core** in Home Assistant's sidebar, then the
   **Consoles** tab.
 - **Running it yourself:** open `/_/consoles` on the console port and sign
   in with `ADMIN_KEY`.
@@ -136,4 +136,4 @@ Assistant.
 | A new code every time the console starts | The browser doesn't keep cookies | Turn off clearing cookies on exit and private browsing |
 | Kiosk Satellite: "Enter a path under /local/ or an http or https URL." | Its Home Assistant URL is the Duotronic LCARS address, or the field still starts with `/local/` | Set its URL to Home Assistant's; enter the whole address alone |
 | Kiosk Satellite: "Could not reach the server." | The address has no port (so 443), the name doesn't resolve on the tablet, or the tablet doesn't trust the certificate | Add the port; open the address in Chrome on the tablet to see which |
-| The add-on stops at start, logging `HTTPS … no such file or directory` | The certificate's files have other names | Set **Certificate file** and **Key file** |
+| The app stops at start, logging `HTTPS … no such file or directory` | The certificate's files have other names | Set **Certificate file** and **Key file** |

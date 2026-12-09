@@ -6,14 +6,17 @@
 
 ![Duotronic LCARS pages in the classic, Lower Decks and Nemesis Blue themes, the HA-LCARS Kronos, Breen, Picard II, Romulus and Red Alert themes, the LCARdS Picard Blue Accent theme and the Lower Decks PADD theme: status cells, a lighting control cluster, segmented meters, bars, readout stacks, history charts, a live data cascade, and on some pages panels left of the sidebar, a live polar chart of a sensor array and a second sidebar of buttons](docs/img/showcase.gif)
 
-Duotronic LCARS draws everything on a small Go server (self-hosted or the included Home Assistant add-on) and uses htmx 1.x to send pre-2017 HTML and CSS to the browser.
+Duotronic LCARS draws everything on a small Go server (self-hosted or the included Home Assistant app) and uses htmx 1.x to send pre-2017 HTML and CSS to the browser.
 
 - **Live** readouts, charts, and buttons that control your home.
 - **One YAML file** for all your pages; save it and every console updates.
-- **Themes** of its own, and ones matching HA-LCARS and LCARdS.
-- **Any browser or kiosk app**, such as
-  [Kiosk Satellite](docs/getting-started/consoles.md#with-kiosk-satellite).
-- **Secure**: supports HTTPS and pairs consoles using a one-time use code.
+- **Themes** of its own, and ones matching
+  [HA-LCARS](https://github.com/th3jesta/ha-lcars) and
+  [LCARdS](https://github.com/snootched/LCARdS).
+- **Any browser or kiosk app**: designed for browsers from 2017 on, and
+  tested on Chrome 103, [Fully Kiosk Browser](https://www.fully-kiosk.com/)
+  and [Kiosk Satellite](https://github.com/jxlarrea/kiosk-satellite).
+- **Secure**: supports HTTPS and pairs consoles using a single-use code.
 - **AI help if you want it**: an optional agent skill can draft pages from
   your entities, using Home Assistant's MCP server if you have it set up
   ([with an agent](docs/getting-started/with-an-agent.md)).
@@ -21,9 +24,9 @@ Duotronic LCARS draws everything on a small Go server (self-hosted or the includ
 ## Get started
 
 1. **Run the server**, in whichever of these ways suits you:
-   - as a **Home Assistant add-on**: add `https://github.com/adejong5/dlcars`
-     as an add-on repository and install Duotronic LCARS
-     ([how](docs/getting-started/addon.md));
+   - as a **Home Assistant app**: add `https://github.com/adejong5/dlcars`
+     as an app repository and install Duotronic Core
+     ([how](docs/getting-started/app.md));
    - in a **container**: `docker compose up -d` with
      [`compose.yaml`](compose.yaml) ([how](docs/getting-started/running.md));
    - or, just to try it with mock data,
@@ -35,6 +38,9 @@ Duotronic LCARS draws everything on a small Go server (self-hosted or the includ
    [connecting consoles](docs/getting-started/consoles.md).
 
 All the documentation is at <https://adejong5.github.io/dlcars/>.
+
+To report a bug, suggest a feature or send a change, see
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Attributions and Disclaimers
 

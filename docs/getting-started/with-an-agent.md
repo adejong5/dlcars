@@ -24,12 +24,12 @@ The agent uses:
 An agent with a Home Assistant MCP server connected can read your entities
 and areas through it instead.
 
-## With the add-on
+## With the app
 
-The add-on's site file is in its config folder on the Home Assistant host.
+The app's site file is in its config folder on the Home Assistant host.
 To let an agent work on it:
 
-1. Open the **Samba share** add-on's `addon_configs` share on the computer
+1. Open the **Samba share** app's `addon_configs` share on the computer
    that runs the agent (for example, mounted at `/mnt/ha/addon_configs`).
 2. Clone the repository there and set, in its `.env`:
 
@@ -39,8 +39,8 @@ To let an agent work on it:
    HA_TOKEN=…
    ```
 
-3. Start the agent in the clone. It edits the add-on's file over the share;
-   the add-on picks each change up within a few seconds and the Core in the
+3. Start the agent in the clone. It edits the app's file over the share;
+   the app picks each change up within a few seconds and the Core in the
    sidebar shows the result.
 
 `dlcars check` and `entities` run in the clone against the same Home

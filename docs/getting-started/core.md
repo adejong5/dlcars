@@ -8,7 +8,7 @@ result within a few seconds, without being reloaded.
 
 ## Opening it
 
-- **The Home Assistant add-on:** open **LCARS** in Home Assistant's
+- **The Home Assistant app:** open **LCARS** in Home Assistant's
   sidebar. It sits behind Home Assistant's login, and it isn't on the
   console port: there, `/` is a console's own [status](#what-a-console-sees).
 - **Running it yourself:** open `/` on the server, for example
@@ -45,7 +45,7 @@ the consoles' port answers it with only `ok`.
 
 - **Setup:** the address consoles open, HTTPS with its certificate's name,
   issuer and expiry (gold when it expires soon, red once it has), and
-  whether pairing is on. In the add-on, until you set a console port, this
+  whether pairing is on. In the app, until you set a console port, this
   says how.
 - **Pair a console:** a console that isn't paired shows a four-character
   code. Enter it with a name for the console and approve it, and the console
@@ -78,7 +78,7 @@ server's theme. Use it to see what a part looks like before you use it;
 
 ![A paired console's status: Home Assistant, the site, the console's name, the connection and the time](../img/core-status.png)
 
-On the console port of the add-on, or on a server with `PAIRING`, a console
+On the console port of the app, or on a server with `PAIRING`, a console
 that opens `/` sees its own status instead of the Core: Home Assistant's
 connection, the site, the console's name and when it was paired, HTTP or
 HTTPS, and the time. Open it on a console that misbehaves. A console has the

@@ -16,12 +16,12 @@ import (
 type Config struct {
 	Addr    string // TCP listen address, e.g. ":8080": the consoles' port
 	HAHost  string // Home Assistant host[:port], e.g. "192.168.1.100:8123"
-	HAToken string // long-lived access token (or Supervisor token in an add-on)
+	HAToken string // long-lived access token (or Supervisor token in an app)
 
-	// SupervisorToken is the add-on's token for the Supervisor's API (and
+	// SupervisorToken is the app's token for the Supervisor's API (and
 	// for Home Assistant through the Supervisor, unless HAToken is a user's).
 	SupervisorToken string
-	// IngressAddr is the add-on's sidebar listener, which only Home
+	// IngressAddr is the app's sidebar listener, which only Home
 	// Assistant's ingress proxy may use; "" standalone.
 	IngressAddr string
 
@@ -36,7 +36,7 @@ type Config struct {
 	TLSCert, TLSKey string
 
 	HASSL    bool   // connect with wss:// instead of ws://
-	Addon    bool   // running as a HA add-on: reach HA via the Supervisor proxy
+	Addon    bool   // running as a HA app: reach HA via the Supervisor proxy
 	Mock     bool   // serve fabricated data instead of connecting to HA
 	Frozen   bool   // with Mock: fabricated values never drift
 	Dev      bool   // development mode (verbose logging)
@@ -45,7 +45,7 @@ type Config struct {
 	SitePath string // the site file (pages and controls); reloaded when it changes
 }
 
-// OptionsPath is where the Supervisor writes an add-on's options.
+// OptionsPath is where the Supervisor writes an app's options.
 const OptionsPath = "/data/options.json"
 
 // Load reads .env (best effort) then the environment and returns the Config.
@@ -54,7 +54,7 @@ func Load() Config {
 	return load(OptionsPath)
 }
 
-// addonOptions are the settings on the add-on's Configuration tab.
+// addonOptions are the settings on the app's Configuration tab.
 type addonOptions struct {
 	Theme    string `json:"theme"`
 	Pairing  *bool  `json:"pairing"`
@@ -64,20 +64,20 @@ type addonOptions struct {
 	HAToken  string `json:"ha_token"`
 }
 
-// SSLDir is where an add-on that maps the ssl folder finds certificates.
+// SSLDir is where an app that maps the ssl folder finds certificates.
 const SSLDir = "/ssl"
 
-// AddonHAHost is Home Assistant Core as add-ons reach it directly, for a
+// AddonHAHost is Home Assistant Core as apps reach it directly, for a
 // user's token (the Supervisor's proxy takes only its own).
 const AddonHAHost = "homeassistant:8123"
 
 func load(optionsPath string) Config {
-	// Add-on mode is explicit (ADDON) or inferred from the Supervisor token the
-	// HA Supervisor injects into add-on containers. In that mode the token comes
+	// App mode is explicit (ADDON) or inferred from the Supervisor token the
+	// HA Supervisor injects into app containers. In that mode the token comes
 	// from SUPERVISOR_TOKEN and HA is reached at ws://supervisor/core/websocket.
 	addon := getbool("ADDON", os.Getenv("SUPERVISOR_TOKEN") != "")
 
-	// In the add-on, the Configuration tab's options apply wherever the
+	// In the app, the Configuration tab's options apply wherever the
 	// environment doesn't set the same thing.
 	var opts addonOptions
 	if addon {
@@ -86,8 +86,8 @@ func load(optionsPath string) Config {
 		}
 	}
 
-	// A user's token (HA_TOKEN, or the add-on's ha_token) reaches Home
-	// Assistant directly; without one the add-on goes through the
+	// A user's token (HA_TOKEN, or the app's ha_token) reaches Home
+	// Assistant directly; without one the app goes through the
 	// Supervisor with its own token.
 	token := getenv("HA_TOKEN", strings.TrimSpace(opts.HAToken))
 	host := os.Getenv("HA_HOST")
@@ -103,7 +103,7 @@ func load(optionsPath string) Config {
 		cert = filepath.Join(SSLDir, getstr(opts.Certfile, "fullchain.pem"))
 		key = filepath.Join(SSLDir, getstr(opts.Keyfile, "privkey.pem"))
 	}
-	pairing := addon // the add-on pairs consoles unless told not to
+	pairing := addon // the app pairs consoles unless told not to
 	if opts.Pairing != nil {
 		pairing = *opts.Pairing
 	}
@@ -128,7 +128,7 @@ func load(optionsPath string) Config {
 
 		HASSL: getbool("HA_SSL", false),
 		Addon: addon,
-		// Standalone defaults to mock (offline-friendly dev); an add-on has live
+		// Standalone defaults to mock (offline-friendly dev); an app has live
 		// HA via the Supervisor, so it defaults to real data.
 		Mock:   getbool("MOCK", !addon),
 		Frozen: getbool("MOCK_FROZEN", false),
@@ -152,7 +152,7 @@ func (c Config) Port() int {
 }
 
 // defaultSite is where the site file lives unless SITE says otherwise: the
-// add-on's own config folder, or site/site.yaml under the working directory.
+// app's own config folder, or site/site.yaml under the working directory.
 func defaultSite(addon bool) string {
 	if addon {
 		return "/config/site.yaml"
@@ -161,7 +161,7 @@ func defaultSite(addon bool) string {
 }
 
 // defaultDevices is where paired consoles are kept unless DEVICES says
-// otherwise: the add-on's private data folder, or data/ under the working
+// otherwise: the app's private data folder, or data/ under the working
 // directory.
 func defaultDevices(addon bool) string {
 	if addon {

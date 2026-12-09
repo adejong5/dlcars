@@ -55,7 +55,7 @@ const (
 )
 
 // NewLive returns a live client for the given WebSocket URL. Build the URL with
-// BuildWSURL (standalone) or use SupervisorWSURL (add-on).
+// BuildWSURL (standalone) or use SupervisorWSURL (app).
 func NewLive(url, token string, log *slog.Logger) *LiveClient {
 	c := &LiveClient{
 		url:     url,
@@ -280,7 +280,7 @@ func (c *LiveClient) handle(m wsMsg) {
 	}
 }
 
-// SupervisorWSURL is the HA WebSocket endpoint when running as an add-on: the
+// SupervisorWSURL is the HA WebSocket endpoint when running as an app: the
 // Supervisor proxies to Home Assistant Core, authenticated with SUPERVISOR_TOKEN.
 const SupervisorWSURL = "ws://supervisor/core/websocket"
 

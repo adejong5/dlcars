@@ -23,7 +23,7 @@ The server reads the file named by `SITE`:
 | Running as | Default |
 |---|---|
 | `go run` or the container | `site/site.yaml` under the working directory (ignored by git) |
-| Home Assistant add-on | `/addon_configs/<repository>_dlcars/site.yaml` on the Home Assistant host: the add-on's own folder, not Home Assistant's configuration ([Your site](../getting-started/addon.md#your-site)) |
+| Home Assistant app | `/addon_configs/<repository>_dlcars/site.yaml` on the Home Assistant host: the app's own folder, not Home Assistant's configuration ([Your site](../getting-started/app.md#your-site)) |
 
 The page at `/`, the Core's **LCARS** tab, shows which file is loaded and
 any problems in it; its **Pages** tab has each page's address for consoles.

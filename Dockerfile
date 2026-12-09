@@ -14,8 +14,8 @@ ARG TARGETOS TARGETARCH TARGETVARIANT
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOARM=${TARGETVARIANT#v} \
     go build -trimpath -ldflags="-s -w" -o /out/dlcars ./cmd/dlcars
 
-# The add-on image: scratch + CA certs + the static binary (~10-15 MB, no
-# shell). It runs as root, like most add-ons, to read the Supervisor's
+# The app image: scratch + CA certs + the static binary (~10-15 MB, no
+# shell). It runs as root, like most apps, to read the Supervisor's
 # /data/options.json and write the starter site into /config.
 FROM scratch AS addon
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt

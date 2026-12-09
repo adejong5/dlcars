@@ -4,7 +4,7 @@ name: Release
 # - ghcr.io/adejong5/dlcars: the standalone image (the Dockerfile's default
 #   target), one multi-arch tag for amd64, arm64, arm/v7 and arm/v6, run by
 #   compose.yaml and `docker run`;
-# - ghcr.io/adejong5/{arch}-dlcars: the add-on images (the "addon" target),
+# - ghcr.io/adejong5/{arch}-dlcars: the app images (the "addon" target),
 #   one per arch, as the Supervisor expects.
 # The Dockerfile cross-compiles with Go in a stage on the runner's own
 # platform, so no emulation is needed.
@@ -24,10 +24,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # The add-on installs the image tagged with addon/config.yaml's version,
-      # so a tag that doesn't match it would publish an add-on that can't
+      # The app installs the image tagged with addon/config.yaml's version,
+      # so a tag that doesn't match it would publish an app that can't
       # install.
-      - name: Tag matches the add-on version
+      - name: Tag matches the app version
         id: ver
         run: |
           v="${GITHUB_REF_NAME#v}"

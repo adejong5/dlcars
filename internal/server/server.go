@@ -52,7 +52,7 @@ type Server struct {
 	status  siteStatus             // reported by /healthz
 	reloads map[chan struct{}]bool // open SSE streams → also told of status changes (the Core)
 
-	addonInfo func(context.Context) (ha.AddonInfo, error) // nil outside the add-on
+	addonInfo func(context.Context) (ha.AddonInfo, error) // nil outside the app
 	cert      func() *x509.Certificate                    // the consoles' certificate; nil without HTTPS
 }
 
@@ -111,7 +111,7 @@ func (s *Server) signal(statusOnly bool) {
 	}
 }
 
-// SetAddonInfo gives the Core a way to ask the Supervisor about the add-on
+// SetAddonInfo gives the Core a way to ask the Supervisor about the app
 // (its config folder and console port).
 func (s *Server) SetAddonInfo(f func(context.Context) (ha.AddonInfo, error)) {
 	s.addonInfo = f

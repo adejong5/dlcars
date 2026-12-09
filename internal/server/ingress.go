@@ -7,10 +7,10 @@ import (
 )
 
 // ingress support for running behind Home Assistant's authenticated reverse
-// proxy. HA serves the add-on under a per-request path prefix and passes it in
+// proxy. HA serves the app under a per-request path prefix and passes it in
 // the X-Ingress-Path header. Templates render a <base href="{BasePath}/"> and
 // use relative URLs throughout, so the same markup works whether the app is
-// mounted under that prefix (add-on) or at / (standalone container).
+// mounted under that prefix (app) or at / (standalone container).
 
 type ctxKey int
 

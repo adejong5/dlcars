@@ -25,7 +25,7 @@ import (
 //   - Pages: the site's pages with their addresses for consoles.
 //   - Components: the component demo.
 //
-// The admin is the add-on's sidebar, or standalone, whoever has the admin
+// The admin is the app's sidebar, or standalone, whoever has the admin
 // password (or everyone, without pairing). The LCARS and Pages tabs refresh
 // themselves when the file or its problems change, so they can sit beside an
 // editor.
@@ -73,7 +73,7 @@ type coreData struct {
 	Mock     bool
 	HA       string // Home Assistant's connection: "connected", "not connected" or "" (mock)
 	Path     string // the site file as the server reads it
-	EditPath string // where the user finds it (add-on: under /addon_configs)
+	EditPath string // where the user finds it (app: under /addon_configs)
 	Missing  bool   // no site file
 	Pages    int
 	Errors   []string // the last change's problems; the previous good site serves
@@ -172,7 +172,7 @@ type pagesData struct {
 	Admin    bool
 	Addon    bool
 	Pages    []corePage
-	NoPort   bool // the add-on has no console port yet
+	NoPort   bool // the app has no console port yet
 	Problems bool // the site file's last change didn't load
 }
 
@@ -218,7 +218,7 @@ func (s *Server) haState() string {
 	return "connected"
 }
 
-// addon asks the Supervisor about the add-on, briefly: the Core shows
+// addon asks the Supervisor about the app, briefly: the Core shows
 // without the answer.
 func (s *Server) addon(r *http.Request) ha.AddonInfo {
 	if !s.cfg.Addon || s.addonInfo == nil || !isAdmin(r) {
@@ -245,7 +245,7 @@ func (s *Server) leaf() *x509.Certificate {
 }
 
 // consoleBase is where consoles open the pages, "https://kiosk.example.com:8080":
-// "" when the add-on has no console port. The host is the one this page
+// "" when the app has no console port. The host is the one this page
 // was opened with, unless the consoles' port serves HTTPS with a
 // certificate that doesn't name it: then the certificate's name. On the
 // consoles' port itself, it's where this page came from.

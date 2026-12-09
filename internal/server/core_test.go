@@ -136,7 +136,7 @@ func TestCoreAddon(t *testing.T) {
 	mustContain(t, get(t, srv.Handler(), "/_/consoles", ingress), `<span class="font-gold">expires`)
 }
 
-// The add-on's consoles' port, without pairing, shows a console the status
+// The app's consoles' port, without pairing, shows a console the status
 // and the pages, never the admin side.
 func TestCoreAddonConsolePort(t *testing.T) {
 	srv := exampleServer(t)

@@ -15,7 +15,7 @@ import (
 
 // Standalone with pairing, the Core is the admin's: whoever signs in at
 // /_/login with ADMIN_KEY gets a cookie that makes the consoles' port treat
-// them as the admin until it expires or they sign out. In the add-on, the
+// them as the admin until it expires or they sign out. In the app, the
 // admin is the sidebar, behind Home Assistant's login, and there is no
 // sign-in.
 

@@ -36,7 +36,7 @@ func TestThemesHaveTheirSheets(t *testing.T) {
 	}
 }
 
-// The add-on's theme option lists exactly the themes the server accepts.
+// The app's theme option lists exactly the themes the server accepts.
 func TestAddonOffersEveryTheme(t *testing.T) {
 	raw, err := os.ReadFile("../../addon/config.yaml")
 	if err != nil {

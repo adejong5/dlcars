@@ -76,7 +76,7 @@ engine can't need cgo or a second process to install.
 - **Keep drawing in Go, matching LCARdS by hand.** No engine, but a
   permanent chase after each LCARdS release. Rejected.
 - **Node beside the server.** The fastest engine (a few milliseconds a
-  chart), but a second runtime of about 150 MB in every image and the add-on,
+  chart), but a second runtime of about 150 MB in every image and the app,
   and a process to supervise. Rejected.
 - **goja** (a JavaScript engine in Go). No cgo, but about 40% slower than
   QuickJS on the same charts. Rejected.

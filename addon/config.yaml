@@ -1,4 +1,4 @@
-# Home Assistant add-on manifest. The Supervisor pulls a prebuilt multi-arch
+# Home Assistant app manifest. The Supervisor pulls a prebuilt multi-arch
 # image (published by .github/workflows/release.yml on a version tag, from the
 # Dockerfile's "addon" target), so this folder needs no Dockerfile or source.
 # Keep `version` in sync with the image tag the release workflow pushes.
@@ -36,12 +36,12 @@ ports_description:
 # The site file: /addon_configs/<repository>_dlcars/site.yaml on the host,
 # /config/site.yaml in the container. A starter is written on first start.
 map:
-  - type: addon_config
+  - type: app_config
     read_only: false
-  - type: ssl # certificates, such as the Let's Encrypt add-on's
+  - type: ssl # certificates, such as the Let's Encrypt app's
 
 # SUPERVISOR_TOKEN for Home Assistant Core (ws://supervisor/core/websocket),
-# and the Supervisor's own API for the add-on's config folder and port.
+# and the Supervisor's own API for the app's config folder and port.
 homeassistant_api: true
 hassio_api: true
 
