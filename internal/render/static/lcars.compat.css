@@ -1,0 +1,961 @@
+/* Duotronic LCARS look — old-browser-compatible. MAINTAINED SOURCE.
+
+   The base look, which is also the "classic" theme: the fonts, the page,
+   the frame (templates/frame.html), text, the generic components, the
+   palette and its utility classes, and the animations. Theme overlays
+   (theme-<name>.css) load after it and change colour slots only;
+   components.compat.css (Duotronic LCARS's own components) loads between the two.
+
+   Hand-written for ~2017 browsers (docs/development/css.md): no clamp(),
+   min(), max(), no flex gap, no logical properties. A value that scales
+   between two limits is written as the scaling value plus @media blocks
+   that pin the limits. Media queries are single (min|max)-(width|height)
+   conditions in px at the top level, so a dashboard's copy can be resolved
+   for its screen (internal/render/sized.go). `go run ./tools/cssgen` lints
+   this file. */
+
+/* ── Fonts ─────────────────────────────────────────────────── */
+/* Antonio, SIL Open Font License (see LICENSE.md). */
+@font-face {
+  font-family: "Antonio";
+  font-weight: normal;
+  font-style: normal;
+  src: url('Antonio-Regular.woff2') format('woff2'), url('Antonio-Regular.woff') format('woff');
+}
+@font-face {
+  font-family: "Antonio";
+  font-weight: bold;
+  font-style: normal;
+  src: url('Antonio-Bold.woff2') format('woff2'), url('Antonio-Bold.woff') format('woff');
+}
+
+/* ── Palette and colour slots ──────────────────────────────── */
+:root {
+  /* The palette: public names (the font-, background-, button- and bullet-
+     utilities below). A theme never changes them; it may add its own. */
+  --african-violet: #cc99ff;
+  --almond: #ffaa90;
+  --almond-creme: #ffbbaa;
+  --blue: #5566ff;
+  --bluey: #8899ff;
+  --butterscotch: #ff9966;
+  --gold: #ffaa00;
+  --golden-orange: #ff9900;
+  --gray: #666688;
+  --green: #999933;
+  --ice: #99ccff;
+  --lilac: #cc55ff;
+  --lima-bean: #cccc66;
+  --magenta: #cc5599;
+  --mars: #ff2200;
+  --moonlit-violet: #9966ff;
+  --orange: #ff8800;
+  --peach: #ff8866;
+  --red: #cc4444;
+  --sky: #aaaaff;
+  --space-white: #f5f6fa;
+  --sunflower: #ffcc99;
+  --tomato: #ff5555;
+  --violet-creme: #ddbbff;
+
+  /* Colour slots: what each part of the look is painted with. A theme
+     overlay restates the ones it changes. */
+  /* the frame */
+  --elbow-upper: var(--bluey);        /* upper elbow: the sidebar's top, the site block */
+  --elbow-lower: var(--red);          /* lower elbow: the sidebar, blocks 03 and 09 */
+  --home-fill: var(--african-violet);/* the home block, "LCARS" */
+  --block-4-fill: var(--red);          /* sidebar blocks by position */
+  --block-5-fill: var(--orange);
+  --block-6-fill: var(--butterscotch);
+  --block-7-fill: var(--bluey);
+  --block-8-fill: var(--butterscotch);
+  --block-10-fill: var(--orange);      /* the closing panel */
+  --upper-seg-1: var(--bluey);        /* upper bar row, segments 1-5 */
+  --upper-seg-2: var(--orange);
+  --upper-seg-3: var(--african-violet);
+  --upper-seg-4: var(--african-violet);
+  --upper-seg-5: var(--red);
+  --lower-seg-1: var(--red);          /* lower bar row, segments 1-5 */
+  --lower-seg-2: var(--butterscotch);
+  --lower-seg-3: var(--red);
+  --lower-seg-4: var(--african-violet);
+  --lower-seg-5: var(--butterscotch);
+  /* text on black */
+  --body-ink: var(--african-violet);
+  --banner-ink: var(--orange);
+  --heading-ink: var(--african-violet);
+  --link-ink: #c16fff;
+  --code-ink: var(--orange);
+  /* components */
+  --cascade-ink: var(--orange);     /* data cascade digits */
+  --cascade-flash: #ffffff;           /* and their flash */
+  --textbar-fill: var(--african-violet);   /* text bar: the long bar */
+  --textbar-cap: var(--moonlit-violet); /* its end caps */
+  --textbar-ink: var(--golden-orange);/* its title */
+  --btn-fill: var(--african-violet);
+  --btn-row-1: var(--bluey);        /* a button row's buttons, in turn */
+  --btn-row-2: var(--butterscotch);
+  --btn-row-3: var(--orange);
+  --btn-row-4: var(--red);
+  --bullet-fill: var(--gold);
+  --picture-border: var(--almond-creme);    /* image frame: round the image */
+  --picture-upper: var(--orange);           /* its upper bar */
+  --picture-lower: var(--moonlit-violet);   /* its lower bar and blocks */
+  --picture-accent: var(--almond-creme);    /* its accent block */
+  --picture-ink: var(--almond-creme);     /* its title */
+  /* Status pills by position: component roles, restated by the themes. */
+  --pill-1-color: var(--red);
+  --pill-2-color: var(--butterscotch);
+  --pill-3-color: var(--bluey);
+  --pill-4-color: var(--almond-creme);
+  --pill-5-color: var(--orange);
+  --pill-6-color: var(--moonlit-violet);
+
+  /* Spacing: the narrow gap parts the pieces of one thing (sidebar blocks,
+     bar segments); the wide one parts rows and pieces of a component. */
+  --gap-narrow: 0.25rem;
+  --gap-wide: 0.5rem;
+  --gap-line: var(--gap-narrow) solid #000;   /* a black gap drawn as a border */
+
+  /* The frame's dimensions (inherited by .frame; components.compat.css
+     retunes them on .dash-frame for short screens). */
+  --bar-width: 240px;      /* the sidebar's width */
+  --bar-height: 28px;        /* the bars' thickness */
+  --outer-curve: 160px;     /* an elbow's outside corner */
+  --inner-curve: 60px;      /* an elbow's inside corner, the bar meeting the sidebar */
+  --divider: 0.5rem;    /* the black line between the two elbows */
+  --site-h: 160px;      /* the site block: as tall as the upper curve */
+  --sidebar-top: 100px;    /* where the sidebar's panels start, below the lower curve */
+  --home-min: 11vw;     /* the home block's least height */
+  --block-pad: 0.75rem;   /* the sidebar blocks' padding */
+}
+@media (max-width: 1500px) {
+  :root { --bar-width: 200px; --bar-height: 24px; --outer-curve: 130px; --divider: 0.4rem; --site-h: 130px; }
+}
+@media (max-width: 1300px) {
+  :root { --bar-width: 180px; --bar-height: 20px; --outer-curve: 100px; --inner-curve: 40px; --site-h: 100px; }
+}
+@media (max-width: 950px) {
+  :root { --bar-width: 150px; }
+}
+@media (max-width: 750px) {
+  :root { --bar-width: 120px; --bar-height: 16px; --outer-curve: 80px; --inner-curve: 34px; --site-h: 80px; }
+}
+@media (max-width: 525px) {
+  :root {
+    --bar-width: 62px; --bar-height: 10px; --outer-curve: 40px; --divider: 0.3rem;
+    --site-h: 44px; --sidebar-top: 44px; --block-pad: 0.5rem;
+  }
+}
+/* The home block: 11vw, between 90px and 160px. */
+@media (min-width: 1455px) { :root { --home-min: 160px; } }
+@media (max-width: 818px) { :root { --home-min: 90px; } }
+
+/* ── The page ──────────────────────────────────────────────── */
+/* Every width and height includes its padding and border. */
+*, *:before, *:after { box-sizing: border-box; }
+
+html {
+  font-size: 22px;
+  background-color: #000;
+}
+@media (max-width: 1300px) { html { font-size: 19.2px; } }
+
+body {
+  display: flex;
+  margin: 0;
+  padding: 10px 0 0 5px;
+  background-color: #000;
+  color: var(--body-ink);
+  font-family: "Antonio", "Arial Narrow", "Avenir Next Condensed", sans-serif;
+  font-weight: normal;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+@media (max-width: 525px) { body { padding: 0.25rem; } }
+
+/* Black strips across the window's top and bottom edges: content that
+   scrolls under them is cut off cleanly at the frame's edges. */
+body:before,
+body:after {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  height: 10px;
+  background-color: #000;
+}
+body:before { top: 0; }
+body:after { bottom: 0; }
+@media (max-width: 525px) {
+  body:before, body:after { display: none; }
+}
+
+p { margin: 0 0 1.15rem; }
+a { color: var(--link-ink); text-decoration: underline; }
+a:hover { filter: brightness(115%); }
+a:active { filter: brightness(80%); }
+
+/* Inline code is monospace; a block of it (pre) keeps the page font. */
+pre { font-family: inherit; }
+.code, code {
+  font-family: monospace;
+  padding: 0.5rem 1rem;
+  background-color: #000;
+  color: var(--code-ink);
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+h1, h2, h3, h4 {
+  color: var(--heading-ink);
+  font-weight: normal;
+  text-transform: uppercase;
+}
+h1 { font-size: calc(1.25rem + 3.5vw); line-height: 1.1; }
+h2 { font-size: calc(1.1rem + 2.25vw); line-height: 1.1; }
+@media (min-width: 1024px) { h2 { font-size: 2.3rem; } }
+@media (min-width: 1729px) { h1 { font-size: 4rem; } }
+
+button {
+  border: none;
+  outline: none;
+  color: #000;
+  font-family: inherit;
+}
+button:hover { filter: brightness(115%); }
+button:active { filter: brightness(85%); }
+
+/* ── The frame ─────────────────────────────────────────────── */
+/* .frame-head is the upper elbow: the sidebar's top (.sidebar-head: the home
+   and site blocks) and right of it .head-main (the banner, the quick
+   controls, the upper bar row). .frame-body is the lower elbow: the sidebar
+   (.sidebar: page blocks 03-09 and the closing block 10) and right of it
+   .body-main (the lower bar row, the content). The divider between the
+   elbows is .frame-body's top margin. */
+.frame {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 15px 0 5px;
+}
+@media (max-width: 525px) {
+  .frame { padding: 0 0.25rem 0 0; }
+}
+.frame-head,
+.frame-body {
+  display: flex;
+}
+.frame-body { margin-top: var(--divider); }
+
+/* the sidebar: bold black labels, right-aligned */
+/* The sidebar and its head are as wide as --bar-width, and narrower only when the column
+   beside them cannot be: that column starts from nothing and takes the
+   rest, down to its own least width. */
+.sidebar-head,
+.sidebar {
+  flex: 0 1 auto;
+  width: var(--bar-width);
+  font-size: 1rem;
+  font-weight: bold;
+  line-height: 1.2;
+  color: #000;
+  text-align: right;
+  text-transform: uppercase;
+  -webkit-transition: width 1s;
+  transition: width 1s;
+}
+@media (max-width: 959px) {
+  .sidebar-head, .sidebar { font-size: 2vw; }
+}
+@media (max-width: 840px) {
+  .sidebar-head, .sidebar { font-size: 0.875rem; }
+}
+
+/* Upper elbow: the sidebar's top, its outside corner rounded. */
+.sidebar-head {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--elbow-upper);
+  border-bottom-left-radius: var(--outer-curve);
+}
+.home {
+  display: flex;
+  flex: 1 0 auto;
+  justify-content: flex-end;
+  align-items: flex-end;
+  width: 100%;
+  min-height: var(--home-min);
+  margin: 0;
+  padding: 0.75rem;
+  border: 0;
+  border-bottom: var(--gap-line);
+  border-radius: 0;
+  background-color: var(--home-fill);
+  color: #000;
+  font: inherit;
+  text-align: right;
+  text-decoration: none;
+}
+.site-block {
+  flex: none;
+  height: var(--site-h);
+  padding: 0.75rem;
+}
+
+.head-main {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  flex: 1 1 0;
+}
+/* The banner: 0.75rem + 4vw, between 1.25rem and 4rem. */
+.banner {
+  position: relative;
+  z-index: 1;
+  padding: 0 0 1rem 5px;
+  color: var(--banner-ink);
+  font-size: calc(0.75rem + 4vw);
+  line-height: 1.1;
+  text-align: right;
+  text-transform: uppercase;
+}
+@media (min-width: 1788px) { .banner { font-size: 4rem; } }
+/* The page's quick controls, right-aligned under the banner. */
+.head-ctl {
+  position: relative;
+  z-index: 1;
+  padding-top: 0.5rem;
+}
+
+/* The bar rows: five segments parted by the narrow gap. */
+.seg-row {
+  display: flex;
+  position: relative;
+  flex: none;
+  height: var(--bar-height);
+}
+.seg {
+  flex: none;
+  height: 100%;
+  border-right: var(--gap-line);
+}
+.seg-1 { width: 40%; }
+.seg-2 { width: 4%; }
+.seg-3 { width: 17%; }
+.seg-4 { width: 35%; }
+.seg-5 { width: 4%; border-right: 0; }
+/* The upper row: 2vw below what is above it, between 15px and 30px. */
+.seg-row-head { margin-top: 2vw; }
+@media (max-width: 750px) { .seg-row-head { margin-top: 15px; } }
+@media (min-width: 1500px) { .seg-row-head { margin-top: 30px; } }
+.seg-row-head .seg-1 { background-color: var(--upper-seg-1); }
+.seg-row-head .seg-2 { background-color: var(--upper-seg-2); }
+.seg-row-head .seg-3 { background-color: var(--upper-seg-3); }
+.seg-row-head .seg-4 { background-color: var(--upper-seg-4); }
+.seg-row-head .seg-5 { background-color: var(--upper-seg-5); }
+.seg-row-body .seg-1 { background-color: var(--lower-seg-1); }
+.seg-row-body .seg-2 { background-color: var(--lower-seg-2); }
+.seg-row-body .seg-3 { background-color: var(--lower-seg-3); height: 50%; }
+.seg-row-body .seg-4 { background-color: var(--lower-seg-4); }
+.seg-row-body .seg-5 { background-color: var(--lower-seg-5); }
+
+/* The inside corners: where a bar row meets the sidebar, a square of the
+   elbow's colour under a black square rounded on that corner. */
+.seg-row:before,
+.seg-row:after {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: var(--inner-curve);
+  height: var(--inner-curve);
+}
+.seg-row-head:before,
+.seg-row-head:after { bottom: 100%; }
+.seg-row-body:before,
+.seg-row-body:after { top: 100%; }
+.seg-row-head:before { background-color: var(--elbow-upper); }
+.seg-row-body:before { background-color: var(--elbow-lower); }
+.seg-row:after { background-color: #000; }
+.seg-row-head:after { border-bottom-left-radius: var(--inner-curve); }
+.seg-row-body:after { border-top-left-radius: var(--inner-curve); }
+
+/* Lower elbow: the sidebar, its outside corner rounded; its panels start
+   below the curve. */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--sidebar-top);
+  background-color: var(--elbow-lower);
+  border-top-left-radius: var(--outer-curve);
+  overflow: hidden;
+}
+.blocks {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+}
+.block {
+  display: block;
+  flex: none;
+  padding: var(--block-pad);
+  border-bottom: var(--gap-line);
+  color: var(--nav-text, #000);
+  text-decoration: none;
+}
+/* A page link's label sits at the top; a filler's placement shows only
+   where a theme writes in it. */
+.sidebar a.block { display: block; }
+a.block:hover, a.home:hover { filter: brightness(115%); }
+a.block:active, a.home:active { filter: brightness(80%); }
+.block-3 { border-top: var(--gap-line); }
+.block-4 {
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  height: 22vh;
+  max-height: 300px;
+  background-color: var(--block-4-fill);
+}
+.block-5 {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  height: 4.25rem;
+  background-color: var(--block-5-fill);
+}
+.block-6 { height: 29vh; max-height: 360px; background-color: var(--block-6-fill); }
+.block-7 { height: 27vh; max-height: 350px; background-color: var(--block-7-fill); }
+.block-8 { height: 15vh; background-color: var(--block-8-fill); }
+.block-9 { flex: 1 0 auto; min-height: 27vh; border-bottom: 0; }
+.block-10 {
+  height: 30vh;
+  border-top: var(--gap-line);
+  border-bottom: 0;
+  background-color: var(--block-10-fill);
+}
+@media (max-width: 525px) {
+  .block-4, .block-6, .block-7 { height: 18vh; }
+  .block-code, .site-block .block-code { display: none; }
+}
+.sidebar .block.here,
+.sidebar-head .home.here { background-color: var(--here-color); color: var(--here-text); }
+
+.body-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+}
+/* The content: its top padding 4vw (between 1rem and 30px), its left 3vw
+   (between 20px and 50px). */
+main {
+  display: block;
+  position: relative;
+  z-index: 1; /* over the lower inside corner */
+  padding: 30px 0 0.5rem 3vw;
+}
+@media (max-width: 749px) { main { padding-top: 4vw; } }
+@media (max-width: 480px) { main { padding-top: 1rem; } }
+@media (max-width: 666px) { main { padding-left: 20px; } }
+@media (min-width: 1667px) { main { padding-left: 50px; } }
+@media (max-width: 525px) { main { overflow: auto; } }
+main > :first-child { margin-top: 0; }
+
+/* ── Text bar (a section heading) ──────────────────────────── */
+/* A start cap, the title, a long bar, an end cap, parted by the wide gap.
+   .the-end puts the title at the far end, before the end cap. */
+.text-bar {
+  display: flex;
+  margin: 2.75rem 0;
+}
+.text-bar > * { flex: none; margin: 0 var(--gap-wide) 0 0; }
+.text-bar > :last-child { margin-right: 0; }
+.tb-cap {
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 100vmax 0 0 100vmax;
+  background-color: var(--textbar-cap);
+}
+.tb-cap.tb-end { border-radius: 0 100vmax 100vmax 0; }
+.tb-bar {
+  flex: 1 1 auto;
+  height: 1.85rem;
+  background-color: var(--textbar-fill);
+}
+.text-bar > h3,
+.text-bar > h4 {
+  color: var(--textbar-ink);
+  font-size: 2.1rem;
+  line-height: 0.75;
+  white-space: nowrap;
+}
+.text-bar.the-end > h3,
+.text-bar.the-end > h4 { -webkit-box-ordinal-group: 3; order: 2; }
+.text-bar.the-end > .tb-bar { -webkit-box-ordinal-group: 2; order: 1; }
+.text-bar.the-end > .tb-end { -webkit-box-ordinal-group: 4; order: 3; }
+
+/* ── Status pills ──────────────────────────────────────────── */
+.pillbox {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-gap: var(--gap-wide) var(--gap-narrow);
+  margin: 1.25rem auto;
+  font-size: 0.9rem;
+  text-align: right;
+}
+.pill {
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  height: 56px;
+  padding: 0 0.75rem 0.35rem 0;
+  color: #000;
+  font-weight: bold;
+}
+.pill:hover { filter: brightness(115%); }
+.pill:active { filter: brightness(80%); }
+.pill:nth-child(odd) { border-radius: 100vmax 0 0 100vmax; }
+.pill:nth-child(1) { background-color: var(--pill-1-color); }
+.pill:nth-child(2) { background-color: var(--pill-2-color); }
+.pill:nth-child(3) { background-color: var(--pill-3-color); }
+.pill:nth-child(4) { background-color: var(--pill-4-color); }
+.pill:nth-child(5) { background-color: var(--pill-5-color); }
+.pill:nth-child(6) { background-color: var(--pill-6-color); }
+
+/* ── Buttons ───────────────────────────────────────────────── */
+/* A stadium, its label at the bottom right. */
+.btn {
+  display: -webkit-box;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  width: 224px;
+  height: 80px;
+  margin: 0.5rem 0 1rem;
+  padding: 0 1.75rem 0.675rem;
+  border-radius: 100vmax;
+  background-color: var(--btn-fill);
+  color: #000;
+  font-size: 1rem;
+  font-weight: bold;
+  line-height: 1.175;
+  text-align: right;
+  text-decoration: none;
+  text-transform: uppercase;
+  vertical-align: top;
+  cursor: pointer;
+}
+@media (max-width: 1300px) { .btn { width: 200px; height: 74px; } }
+.btn:hover { filter: brightness(115%); }
+.btn:active { filter: brightness(85%); }
+
+/* A button row: links or buttons two to a row, coloured in turn. */
+.btn-row {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+}
+.btn-row > a,
+.btn-row > button {
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  width: 210px;
+  height: 75px;
+  margin: 0 0.25rem 0.5rem;
+  padding: 0 1.75rem 0.675rem;
+  border-radius: 100vmax;
+  color: #000;
+  font-size: 1rem;
+  font-weight: bold;
+  line-height: 1.175;
+  text-align: right;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+/* Larger on wide windows; on narrow ones, one column at the right. */
+@media (min-width: 1500px) {
+  .btn-row > a, .btn-row > button { width: 238px; height: 86px; margin: 0 7px 14px; }
+}
+@media (max-width: 1300px) {
+  .btn-row { grid-template-columns: auto; justify-content: end; }
+  .btn-row > a, .btn-row > button { width: 178px; height: 64px; margin: 0 0 11px; }
+}
+@media (max-width: 525px) {
+  .btn-row > a, .btn-row > button { width: 161px; height: 62px; margin-bottom: 10px; }
+}
+.btn-row > :nth-child(4n+1) { background-color: var(--btn-row-1); }
+.btn-row > :nth-child(4n+2) { background-color: var(--btn-row-2); }
+.btn-row > :nth-child(4n+3) { background-color: var(--btn-row-3); }
+.btn-row > :nth-child(4n+4) { background-color: var(--btn-row-4); }
+
+/* ── Lists ─────────────────────────────────────────────────── */
+.bullets {
+  margin: 1.15rem 0;
+  padding: 0;
+  list-style: none;
+}
+.bullets > li {
+  position: relative;
+  padding: 0.2rem 0 0.2rem 2.25rem;
+}
+.bullets > li:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.2rem;
+  width: 34px;
+  height: 18px;
+  margin-top: 1.5em; /* sits on the foot of the first line */
+  -webkit-transform: translateY(-100%);
+  transform: translateY(-100%);
+  border-radius: 50%;
+  background-color: var(--bullet, var(--bullet-fill));
+}
+
+/* ── Accordion ─────────────────────────────────────────────── */
+/* A stadium bar with a cap at its left end and a chevron at its right;
+   native <details>, so it works without JavaScript. */
+.accordion { margin: 0.4rem 0; }
+.accordion > summary {
+  display: block;
+  position: relative;
+  height: 3rem;
+  margin-left: 3.5rem;
+  padding: 0 3.5rem 0 0.55rem;
+  border-radius: 0 100vmax 100vmax 0;
+  background-color: var(--african-violet);
+  color: #000;
+  font-size: 1.25rem;
+  line-height: 3rem;
+  text-align: left;
+  list-style: none;
+  cursor: pointer;
+  outline: none;
+}
+.accordion > summary::-webkit-details-marker { display: none; }
+.accordion > summary:before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -3.5rem;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 100vmax 0 0 100vmax;
+  background-color: var(--moonlit-violet);
+}
+.accordion > summary:after {
+  content: "\276F";
+  position: absolute;
+  top: 0;
+  right: 1.5rem;
+  font-weight: bold;
+  -webkit-transform: rotate(90deg);
+  transform: rotate(90deg);
+  -webkit-transition: -webkit-transform 0.4s;
+  transition: transform 0.4s;
+}
+.accordion[open] > summary:after {
+  -webkit-transform: rotate(-90deg);
+  transform: rotate(-90deg);
+}
+.accordion > summary:hover { background-color: var(--violet-creme); }
+.accordion > summary:hover:before { background-color: var(--orange); }
+
+/* ── Data cascade ──────────────────────────────────────────── */
+/* Columns of short numbers that light up group by group (.cg-1 to .cg-7)
+   on a 6s cycle and flash in turn. */
+.cascade {
+  display: flex;
+  justify-content: flex-end;
+  padding-left: 2rem;
+  overflow: hidden;
+  font-size: 0.75rem;
+  line-height: 0.875rem;
+}
+/* Too little room for it on a small screen. */
+@media (max-width: 768px) { .cascade { display: none; } }
+.cascade-col { text-align: right; }
+.cascade-col + .cascade-col { margin-left: var(--gap-wide); }
+.cg-1, .cg-2, .cg-3, .cg-4, .cg-5, .cg-6, .cg-7 {
+  color: #000;
+  -webkit-animation: 6s linear infinite;
+  animation: 6s linear infinite;
+}
+.cg-1 { -webkit-animation-name: cg-1; animation-name: cg-1; }
+.cg-2 { -webkit-animation-name: cg-2; animation-name: cg-2; }
+.cg-3 { -webkit-animation-name: cg-3; animation-name: cg-3; }
+.cg-4 { -webkit-animation-name: cg-4; animation-name: cg-4; }
+.cg-5 { -webkit-animation-name: cg-5; animation-name: cg-5; }
+.cg-6 { -webkit-animation-name: cg-6; animation-name: cg-6; }
+.cg-7 { -webkit-animation-name: cg-7; animation-name: cg-7; }
+@-webkit-keyframes cg-1 { 0%, 2% { color: #000; } 3%, 29%, 31%, 66%, 68%, 100% { color: var(--cascade-ink); } 30%, 67% { color: var(--cascade-flash); } }
+@keyframes cg-1 { 0%, 2% { color: #000; } 3%, 29%, 31%, 66%, 68%, 100% { color: var(--cascade-ink); } 30%, 67% { color: var(--cascade-flash); } }
+@-webkit-keyframes cg-2 { 0%, 5% { color: #000; } 6%, 39%, 41%, 79%, 81%, 100% { color: var(--cascade-ink); } 40%, 80% { color: var(--cascade-flash); } }
+@keyframes cg-2 { 0%, 5% { color: #000; } 6%, 39%, 41%, 79%, 81%, 100% { color: var(--cascade-ink); } 40%, 80% { color: var(--cascade-flash); } }
+@-webkit-keyframes cg-3 { 0%, 8% { color: #000; } 9%, 34%, 36%, 89%, 91%, 100% { color: var(--cascade-ink); } 35%, 90% { color: var(--cascade-flash); } }
+@keyframes cg-3 { 0%, 8% { color: #000; } 9%, 34%, 36%, 89%, 91%, 100% { color: var(--cascade-ink); } 35%, 90% { color: var(--cascade-flash); } }
+@-webkit-keyframes cg-4 { 0%, 11% { color: #000; } 12%, 49%, 51%, 71%, 73%, 100% { color: var(--cascade-ink); } 50%, 72% { color: var(--cascade-flash); } }
+@keyframes cg-4 { 0%, 11% { color: #000; } 12%, 49%, 51%, 71%, 73%, 100% { color: var(--cascade-ink); } 50%, 72% { color: var(--cascade-flash); } }
+@-webkit-keyframes cg-5 { 0%, 14% { color: #000; } 15%, 44%, 46%, 84%, 86%, 100% { color: var(--cascade-ink); } 45%, 85% { color: var(--cascade-flash); } }
+@keyframes cg-5 { 0%, 14% { color: #000; } 15%, 44%, 46%, 84%, 86%, 100% { color: var(--cascade-ink); } 45%, 85% { color: var(--cascade-flash); } }
+@-webkit-keyframes cg-6 { 0%, 17% { color: #000; } 18%, 54%, 56%, 94%, 96%, 100% { color: var(--cascade-ink); } 55%, 95% { color: var(--cascade-flash); } }
+@keyframes cg-6 { 0%, 17% { color: #000; } 18%, 54%, 56%, 94%, 96%, 100% { color: var(--cascade-ink); } 55%, 95% { color: var(--cascade-flash); } }
+@-webkit-keyframes cg-7 { 0%, 20% { color: #000; } 21%, 59%, 61%, 76%, 78%, 100% { color: var(--cascade-ink); } 60%, 77% { color: var(--cascade-flash); } }
+@keyframes cg-7 { 0%, 20% { color: #000; } 21%, 59%, 61%, 76%, 78%, 100% { color: var(--cascade-ink); } 60%, 77% { color: var(--cascade-flash); } }
+
+/* ── Image frame ───────────────────────────────────────────── */
+/* A picture boxed by an LCARS bar: the left bar (upper colour, then the
+   lower), a title label along the top, the image on black in a thin rounded
+   border, and a strip of blocks along the bottom. */
+.picture-frame {
+  display: inline-block;
+  position: relative;
+  margin: 2.75rem 0;
+  padding-left: 45px;
+  vertical-align: top;
+}
+/* the left bar: upper colour for its top 56%, then a lower block and the
+   lower elbow, parted by black cuts */
+.picture-frame:before,
+.picture-frame:after {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 45px;
+}
+.picture-frame:before {
+  top: 0;
+  height: 56%;
+  border-top-left-radius: 50px;
+  background-color: var(--picture-upper);
+}
+.picture-frame:after {
+  top: 56%;
+  bottom: calc(40px + 1.55rem);
+  margin-top: 0.625rem;
+  margin-bottom: 0.625rem;
+  background-color: var(--picture-lower);
+}
+.pf-title {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  margin-left: -45px;
+  background-color: var(--picture-upper);
+  border-top-left-radius: 50px;
+}
+.pf-label {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 100%;
+  margin-left: auto;
+  padding: 0 0 0 0.75rem;
+  background-color: #000;
+}
+.pf-label > h4 {
+  margin: 0 0.75rem 0 0;
+  color: var(--picture-ink);
+  font-size: 2.05rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+.pf-label:after {
+  content: "";
+  width: 38px;
+  height: 100%;
+  border-radius: 0 100vmax 100vmax 0;
+  background-color: var(--picture-lower);
+}
+.pf-body {
+  position: relative;
+  z-index: 1;
+  padding: 1rem;
+  border-radius: 28px 0 0 28px;
+  background-color: #000;
+}
+.pf-holder {
+  padding: 1rem;
+  border: 2px solid var(--picture-border);
+  border-radius: 20px;
+}
+.pf-holder > img { display: block; max-width: 100%; }
+.pf-base {
+  display: flex;
+  position: relative;
+  height: 40px;
+  margin-left: -45px;
+}
+.pf-base:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 80px;
+  height: calc(40px + 1.55rem);
+  border-bottom-left-radius: 50px;
+  background-color: var(--picture-lower);
+}
+.pf-base > div { flex: none; height: 100%; margin-right: 0.625rem; }
+.pf-b1 { width: 80px; }
+.pf-b2 { width: 59px; background-color: var(--picture-accent); }
+.pf-b3 { width: 34px; background-color: var(--picture-lower); }
+.pf-b4 {
+  width: 35px;
+  border-left: 10px solid var(--picture-accent);
+  border-right: 10px solid var(--picture-lower);
+}
+.pf-b5 { width: 41px; background-color: var(--picture-lower); }
+
+/* ── Gallery ───────────────────────────────────────────────── */
+.gallery {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gallery > li {
+  margin: 0 0.5rem 1rem;
+  font-size: 0.875rem;
+  text-align: center;
+}
+.gallery img {
+  display: block;
+  box-sizing: content-box; /* the border frames the full image */
+  max-width: 100%;
+  border: 2px solid transparent;
+}
+.gallery > li > div { padding: 0.5rem 0 0.25rem; }
+.gallery a:hover img { border-color: var(--body-ink); }
+.gallery.thumbs img { width: 332px; height: auto; }
+
+/* ── Small helpers ─────────────────────────────────────────── */
+/* Columns side by side, 2vw apart both ways, that wrap below about 400px
+   each. */
+.flexbox { display: flex; flex-wrap: wrap; margin-right: -2vw; }
+.col { flex: 1 1 400px; margin: 0 2vw 2vw 0; }
+.buttons { display: flex; flex-wrap: wrap; }
+
+/* ── Utilities: one per palette name ───────────────────────── */
+.font-african-violet { color: var(--african-violet); }
+.font-almond { color: var(--almond); }
+.font-almond-creme { color: var(--almond-creme); }
+.font-blue { color: var(--blue); }
+.font-bluey { color: var(--bluey); }
+.font-butterscotch { color: var(--butterscotch); }
+.font-gold { color: var(--gold); }
+.font-golden-orange { color: var(--golden-orange); }
+.font-gray { color: var(--gray); }
+.font-green { color: var(--green); }
+.font-ice { color: var(--ice); }
+.font-lilac { color: var(--lilac); }
+.font-lima-bean { color: var(--lima-bean); }
+.font-magenta { color: var(--magenta); }
+.font-mars { color: var(--mars); }
+.font-moonlit-violet { color: var(--moonlit-violet); }
+.font-orange { color: var(--orange); }
+.font-peach { color: var(--peach); }
+.font-red { color: var(--red); }
+.font-sky { color: var(--sky); }
+.font-space-white { color: var(--space-white); }
+.font-sunflower { color: var(--sunflower); }
+.font-tomato { color: var(--tomato); }
+.font-violet-creme { color: var(--violet-creme); }
+
+.background-african-violet { background-color: var(--african-violet); }
+.background-almond { background-color: var(--almond); }
+.background-almond-creme { background-color: var(--almond-creme); }
+.background-blue { background-color: var(--blue); }
+.background-bluey { background-color: var(--bluey); }
+.background-butterscotch { background-color: var(--butterscotch); }
+.background-gold { background-color: var(--gold); }
+.background-golden-orange { background-color: var(--golden-orange); }
+.background-gray { background-color: var(--gray); }
+.background-green { background-color: var(--green); }
+.background-ice { background-color: var(--ice); }
+.background-lilac { background-color: var(--lilac); }
+.background-lima-bean { background-color: var(--lima-bean); }
+.background-magenta { background-color: var(--magenta); }
+.background-mars { background-color: var(--mars); }
+.background-moonlit-violet { background-color: var(--moonlit-violet); }
+.background-orange { background-color: var(--orange); }
+.background-peach { background-color: var(--peach); }
+.background-red { background-color: var(--red); }
+.background-sky { background-color: var(--sky); }
+.background-space-white { background-color: var(--space-white); }
+.background-sunflower { background-color: var(--sunflower); }
+.background-tomato { background-color: var(--tomato); }
+.background-violet-creme { background-color: var(--violet-creme); }
+
+.button-african-violet { background-color: var(--african-violet); }
+.button-almond { background-color: var(--almond); }
+.button-almond-creme { background-color: var(--almond-creme); }
+.button-blue { background-color: var(--blue); }
+.button-bluey { background-color: var(--bluey); }
+.button-butterscotch { background-color: var(--butterscotch); }
+.button-gold { background-color: var(--gold); }
+.button-golden-orange { background-color: var(--golden-orange); }
+.button-gray { background-color: var(--gray); }
+.button-green { background-color: var(--green); }
+.button-ice { background-color: var(--ice); }
+.button-lilac { background-color: var(--lilac); }
+.button-lima-bean { background-color: var(--lima-bean); }
+.button-magenta { background-color: var(--magenta); }
+.button-mars { background-color: var(--mars); }
+.button-moonlit-violet { background-color: var(--moonlit-violet); }
+.button-orange { background-color: var(--orange); }
+.button-peach { background-color: var(--peach); }
+.button-red { background-color: var(--red); }
+.button-sky { background-color: var(--sky); }
+.button-space-white { background-color: var(--space-white); }
+.button-sunflower { background-color: var(--sunflower); }
+.button-tomato { background-color: var(--tomato); }
+.button-violet-creme { background-color: var(--violet-creme); }
+
+.bullet-african-violet { --bullet: var(--african-violet); }
+.bullet-almond { --bullet: var(--almond); }
+.bullet-almond-creme { --bullet: var(--almond-creme); }
+.bullet-blue { --bullet: var(--blue); }
+.bullet-bluey { --bullet: var(--bluey); }
+.bullet-butterscotch { --bullet: var(--butterscotch); }
+.bullet-gold { --bullet: var(--gold); }
+.bullet-golden-orange { --bullet: var(--golden-orange); }
+.bullet-gray { --bullet: var(--gray); }
+.bullet-green { --bullet: var(--green); }
+.bullet-ice { --bullet: var(--ice); }
+.bullet-lilac { --bullet: var(--lilac); }
+.bullet-lima-bean { --bullet: var(--lima-bean); }
+.bullet-magenta { --bullet: var(--magenta); }
+.bullet-mars { --bullet: var(--mars); }
+.bullet-moonlit-violet { --bullet: var(--moonlit-violet); }
+.bullet-orange { --bullet: var(--orange); }
+.bullet-peach { --bullet: var(--peach); }
+.bullet-red { --bullet: var(--red); }
+.bullet-sky { --bullet: var(--sky); }
+.bullet-space-white { --bullet: var(--space-white); }
+.bullet-sunflower { --bullet: var(--sunflower); }
+.bullet-tomato { --bullet: var(--tomato); }
+.bullet-violet-creme { --bullet: var(--violet-creme); }
+
+/* ── Animations ────────────────────────────────────────────── */
+/* blink: hard on/off cuts; pulse: breathes by brightness. Hovering an
+   animated element holds it still. */
+.blink { -webkit-animation: blink 2s step-end infinite; animation: blink 2s step-end infinite; }
+.blink-slow { -webkit-animation: blink 3.5s step-end infinite; animation: blink 3.5s step-end infinite; }
+.blink-fast { -webkit-animation: blink 1s step-end infinite; animation: blink 1s step-end infinite; }
+@-webkit-keyframes blink { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes blink { 0% { opacity: 1; } 50% { opacity: 0; } }
+.pulse { -webkit-animation: pulse 2s ease-in-out infinite; animation: pulse 2s ease-in-out infinite; }
+.pulse-rate-high { -webkit-animation: pulse 1s ease-in-out infinite; animation: pulse 1s ease-in-out infinite; }
+.pulse-rate-low { -webkit-animation: pulse 3s ease-in-out infinite; animation: pulse 3s ease-in-out infinite; }
+@-webkit-keyframes pulse { 0%, 100% { -webkit-filter: brightness(100%); filter: brightness(100%); } 50% { -webkit-filter: brightness(55%); filter: brightness(55%); } }
+@keyframes pulse { 0%, 100% { -webkit-filter: brightness(100%); filter: brightness(100%); } 50% { -webkit-filter: brightness(55%); filter: brightness(55%); } }
+.blink:hover, .blink-slow:hover, .blink-fast:hover,
+.pulse:hover, .pulse-rate-high:hover, .pulse-rate-low:hover,
+.cg-1:hover, .cg-2:hover, .cg-3:hover, .cg-4:hover, .cg-5:hover, .cg-6:hover, .cg-7:hover {
+  -webkit-animation-play-state: paused;
+  animation-play-state: paused;
+}

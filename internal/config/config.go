@@ -1,0 +1,252 @@
+// Package config loads runtime configuration from the environment, with an
+// optional .env file for local development. Real environment variables always
+// take precedence over .env entries.
+package config
+
+import (
+	"bufio"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+// Config holds all runtime settings.
+type Config struct {
+	Addr    string // TCP listen address, e.g. ":8080": the consoles' port
+	HAHost  string // Home Assistant host[:port], e.g. "192.168.1.100:8123"
+	HAToken string // long-lived access token (or Supervisor token in an add-on)
+
+	// SupervisorToken is the add-on's token for the Supervisor's API (and
+	// for Home Assistant through the Supervisor, unless HAToken is a user's).
+	SupervisorToken string
+	// IngressAddr is the add-on's sidebar listener, which only Home
+	// Assistant's ingress proxy may use; "" standalone.
+	IngressAddr string
+
+	// Pairing makes consoles pair before they see a page (internal/devices).
+	Pairing     bool
+	DevicesPath string // where paired consoles are kept
+	// AdminKey lets the consoles' port serve the pairing admin page, behind
+	// HTTP Basic authentication with this password; "" = only the sidebar.
+	AdminKey string
+	// TLSCert and TLSKey are PEM files: the consoles' port serves HTTPS
+	// with them, reading them again when they change.
+	TLSCert, TLSKey string
+
+	HASSL    bool   // connect with wss:// instead of ws://
+	Addon    bool   // running as a HA add-on: reach HA via the Supervisor proxy
+	Mock     bool   // serve fabricated data instead of connecting to HA
+	Frozen   bool   // with Mock: fabricated values never drift
+	Dev      bool   // development mode (verbose logging)
+	DebugAPI bool   // expose the JSON debug API (/api/*); off in production
+	Theme    string // colour overlay: static/theme-<name>.css ("" = the classic base)
+	SitePath string // the site file (pages and controls); reloaded when it changes
+}
+
+// OptionsPath is where the Supervisor writes an add-on's options.
+const OptionsPath = "/data/options.json"
+
+// Load reads .env (best effort) then the environment and returns the Config.
+func Load() Config {
+	loadDotEnv(".env")
+	return load(OptionsPath)
+}
+
+// addonOptions are the settings on the add-on's Configuration tab.
+type addonOptions struct {
+	Theme    string `json:"theme"`
+	Pairing  *bool  `json:"pairing"`
+	SSL      bool   `json:"ssl"`
+	Certfile string `json:"certfile"`
+	Keyfile  string `json:"keyfile"`
+	HAToken  string `json:"ha_token"`
+}
+
+// SSLDir is where an add-on that maps the ssl folder finds certificates.
+const SSLDir = "/ssl"
+
+// AddonHAHost is Home Assistant Core as add-ons reach it directly, for a
+// user's token (the Supervisor's proxy takes only its own).
+const AddonHAHost = "homeassistant:8123"
+
+func load(optionsPath string) Config {
+	// Add-on mode is explicit (ADDON) or inferred from the Supervisor token the
+	// HA Supervisor injects into add-on containers. In that mode the token comes
+	// from SUPERVISOR_TOKEN and HA is reached at ws://supervisor/core/websocket.
+	addon := getbool("ADDON", os.Getenv("SUPERVISOR_TOKEN") != "")
+
+	// In the add-on, the Configuration tab's options apply wherever the
+	// environment doesn't set the same thing.
+	var opts addonOptions
+	if addon {
+		if data, err := os.ReadFile(optionsPath); err == nil {
+			_ = json.Unmarshal(data, &opts)
+		}
+	}
+
+	// A user's token (HA_TOKEN, or the add-on's ha_token) reaches Home
+	// Assistant directly; without one the add-on goes through the
+	// Supervisor with its own token.
+	token := getenv("HA_TOKEN", strings.TrimSpace(opts.HAToken))
+	host := os.Getenv("HA_HOST")
+	if token != "" && addon && host == "" {
+		host = AddonHAHost
+	}
+	if token == "" {
+		token = os.Getenv("SUPERVISOR_TOKEN")
+	}
+
+	cert, key := os.Getenv("TLS_CERT"), os.Getenv("TLS_KEY")
+	if addon && opts.SSL && cert == "" && key == "" {
+		cert = filepath.Join(SSLDir, getstr(opts.Certfile, "fullchain.pem"))
+		key = filepath.Join(SSLDir, getstr(opts.Keyfile, "privkey.pem"))
+	}
+	pairing := addon // the add-on pairs consoles unless told not to
+	if opts.Pairing != nil {
+		pairing = *opts.Pairing
+	}
+	ingress := ""
+	if addon {
+		ingress = ":" + getenv("INGRESS_PORT", "8099")
+	}
+
+	dev := getbool("DEV", false)
+	return Config{
+		Addr:    ":" + getenv("PORT", "8080"),
+		HAHost:  host,
+		HAToken: token,
+
+		SupervisorToken: os.Getenv("SUPERVISOR_TOKEN"),
+		IngressAddr:     ingress,
+		Pairing:         getbool("PAIRING", pairing),
+		DevicesPath:     getenv("DEVICES", defaultDevices(addon)),
+		AdminKey:        os.Getenv("ADMIN_KEY"),
+		TLSCert:         cert,
+		TLSKey:          key,
+
+		HASSL: getbool("HA_SSL", false),
+		Addon: addon,
+		// Standalone defaults to mock (offline-friendly dev); an add-on has live
+		// HA via the Supervisor, so it defaults to real data.
+		Mock:   getbool("MOCK", !addon),
+		Frozen: getbool("MOCK_FROZEN", false),
+		Dev:    dev,
+		// The JSON debug API is a dev convenience, not used by the UI; default it
+		// to dev mode so it's off on an exposed/production instance.
+		DebugAPI: getbool("DEBUG_API", dev),
+		Theme:    theme(getenv("THEME", opts.Theme)),
+		SitePath: getenv("SITE", defaultSite(addon)),
+	}
+}
+
+// Port is the HTTP port from Addr (8080 if it can't be read).
+func (c Config) Port() int {
+	if i := strings.LastIndexByte(c.Addr, ':'); i >= 0 {
+		if p, err := strconv.Atoi(c.Addr[i+1:]); err == nil {
+			return p
+		}
+	}
+	return 8080
+}
+
+// defaultSite is where the site file lives unless SITE says otherwise: the
+// add-on's own config folder, or site/site.yaml under the working directory.
+func defaultSite(addon bool) string {
+	if addon {
+		return "/config/site.yaml"
+	}
+	return "site/site.yaml"
+}
+
+// defaultDevices is where paired consoles are kept unless DEVICES says
+// otherwise: the add-on's private data folder, or data/ under the working
+// directory.
+func defaultDevices(addon bool) string {
+	if addon {
+		return "/data/devices.json"
+	}
+	return "data/devices.json"
+}
+
+// TLS reports whether the consoles' port serves HTTPS.
+func (c Config) TLS() bool { return c.TLSCert != "" || c.TLSKey != "" }
+
+// ViaSupervisor reports whether Home Assistant is reached through the
+// Supervisor's proxy, with its token.
+func (c Config) ViaSupervisor() bool { return c.Addon && c.HAHost == "" }
+
+func getstr(v, def string) string {
+	if v = strings.TrimSpace(v); v != "" {
+		return v
+	}
+	return def
+}
+
+func getenv(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
+
+func getbool(key string, def bool) bool {
+	v := strings.TrimSpace(os.Getenv(key))
+	if v == "" {
+		return def
+	}
+	b, err := strconv.ParseBool(v)
+	if err != nil {
+		return def
+	}
+	return b
+}
+
+// loadDotEnv parses simple KEY=VALUE lines from path and sets any variable not
+// already present in the environment (so real env vars win). A missing file is
+// not an error. Blank lines and lines beginning with # are ignored; surrounding
+// single or double quotes on the value are stripped, and an unquoted value ends
+// at " #" (an end-of-line comment).
+func loadDotEnv(path string) {
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		key, val, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		key = strings.TrimSpace(key)
+		val = strings.TrimSpace(val)
+		if q := val[:min(1, len(val))]; q == `"` || q == "'" {
+			if end := strings.Index(val[1:], q); end >= 0 {
+				val = val[1 : end+1]
+			}
+		} else if i := strings.Index(val, " #"); i >= 0 {
+			val = strings.TrimSpace(val[:i])
+		} else if i := strings.Index(val, "\t#"); i >= 0 {
+			val = strings.TrimSpace(val[:i])
+		}
+		if _, exists := os.LookupEnv(key); !exists {
+			_ = os.Setenv(key, val)
+		}
+	}
+}
+
+// theme normalises a theme name: classic is the base stylesheet
+// alone, "".
+func theme(name string) string {
+	if name == "classic" {
+		return ""
+	}
+	return name
+}

@@ -1,0 +1,124 @@
+/* The HA-LCARS themes: HA-LCARS's colour roles mapped onto Duotronic LCARS.
+
+   Each theme-ha-lcars-<name>.css declares one HA-LCARS theme's role tokens
+   (--lcars-ui-*, --lcars-card-*, each with its text colour); this sheet,
+   loaded before it, gives every Duotronic LCARS colour slot the role that plays the
+   same part in HA-LCARS (Home Assistant's own screens) and LCARdS (its LCARS
+   cards). Load AFTER lcars.compat.css and components.compat.css. The
+   mapping, with what each role does in HA-LCARS and LCARdS, is documented in
+   docs/design/themes.md. HA-LCARS: github.com/th3jesta/ha-lcars (MIT,
+   Copyright (c) 2024 Jesse Wisener; see LICENSE.md). */
+
+:root {
+	/* Frame — ui-primary: HA's header bar and sidebar background, and the
+	   elbows of the LCARdS shell. Its accents: ui-tertiary (HA's header clock),
+	   ui-secondary, ui-quaternary (the LCARdS shell's second elbow segment)
+	   and the card colours. */
+	--elbow-upper: var(--lcars-ui-primary);
+	--elbow-lower: var(--lcars-ui-primary);
+	--upper-seg-1: var(--lcars-ui-primary);
+	--upper-seg-2: var(--lcars-ui-tertiary);
+	--upper-seg-3: var(--lcars-ui-secondary);
+	--upper-seg-4: var(--lcars-ui-quaternary);
+	--upper-seg-5: var(--lcars-ui-primary);
+	--lower-seg-1: var(--lcars-ui-primary);
+	--lower-seg-2: var(--lcars-card-top-color);
+	--lower-seg-3: var(--lcars-ui-secondary);
+	--lower-seg-4: var(--lcars-ui-quaternary);
+	--lower-seg-5: var(--lcars-card-bottom-color);
+
+	/* Sidebar — ui-secondary: HA's sidebar items; the selected item is
+	   ui-tertiary. Here: the page blocks (the rule below) and the current
+	   page; unused positions stay dim in ui-quaternary. */
+	--home-fill: var(--lcars-ui-secondary);
+	--block-4-fill: var(--lcars-ui-quaternary);
+	--block-5-fill: var(--lcars-ui-quaternary);
+	--block-6-fill: var(--lcars-ui-quaternary);
+	--block-7-fill: var(--lcars-ui-quaternary);
+	--block-8-fill: var(--lcars-ui-quaternary);
+	--block-10-fill: var(--lcars-ui-quaternary);
+	--nav-text: var(--lcars-ui-secondary-text);
+	--here-color: var(--lcars-ui-tertiary);
+	--here-text: var(--lcars-ui-tertiary-text);
+
+	/* Controls — ui-tertiary is HA's primary colour (switches that are on,
+	   sliders, links) and an LCARdS button's "on" colour. Off takes
+	   ui-quaternary, HA's secondary background: dim, as LCARdS dims off. */
+	--active-color: var(--lcars-ui-tertiary);
+	--active-text: var(--lcars-ui-tertiary-text);
+	--inactive-color: var(--lcars-ui-quaternary);
+	--inactive-text: var(--lcars-ui-quaternary-text);
+
+	/* Card colours — HA-LCARS frames a group of cards with a header elbow
+	   (card-top), side bars (card-mid) and a footer elbow (card-bottom); LCARdS
+	   elbows take the same three. Here: the bezel pieces round a control
+	   cluster, and the section heading bars. */
+	--bezel-top-color: var(--lcars-card-top-color);
+	--bezel-mid-color: var(--lcars-card-mid-color);
+	--bezel-bottom-color: var(--lcars-card-bottom-color);
+	--textbar-fill: var(--lcars-card-top-color);
+	--textbar-cap: var(--lcars-card-mid-color);
+
+	/* card-button: HA-LCARS's buttons and entity rows, an LCARdS button at
+	   rest and the filled track of an LCARdS slider. Here: status cells (by
+	   position, with the other card colours for rhythm) and bar fills. */
+	--pill-1-color: var(--lcars-card-button-color);
+	--pill-1-text: var(--lcars-card-button-text);
+	--pill-2-color: var(--lcars-card-mid-color);
+	--pill-2-text: var(--lcars-card-mid-text);
+	--pill-3-color: var(--lcars-card-top-color);
+	--pill-3-text: var(--lcars-card-top-text);
+	--pill-4-color: var(--lcars-card-button-color);
+	--pill-4-text: var(--lcars-card-button-text);
+	--pill-5-color: var(--lcars-card-mid-color);
+	--pill-5-text: var(--lcars-card-mid-text);
+	--pill-6-color: var(--lcars-card-top-color);
+	--pill-6-text: var(--lcars-card-top-text);
+	--bar-fill-color: var(--lcars-card-button-color);
+	--btn-fill: var(--lcars-card-button-color);
+	--btn-row-1: var(--lcars-card-top-color);
+	--btn-row-2: var(--lcars-card-mid-color);
+	--btn-row-3: var(--lcars-card-button-color);
+	--btn-row-4: var(--lcars-card-bottom-color);
+
+	/* Text on black — ui-text-heading is HA's heading-card title colour; the
+	   banner takes ui-tertiary, like the current page it names. */
+	--banner-ink: var(--lcars-ui-tertiary);
+	--textbar-ink: var(--lcars-ui-text-heading);
+	--heading-ink: var(--lcars-ui-text-heading);
+	--body-ink: var(--lcars-ui-secondary);
+	--link-ink: var(--lcars-ui-tertiary);
+	--code-ink: var(--lcars-card-mid-color);
+	--cascade-ink: var(--lcars-ui-secondary);
+	--picture-border: var(--lcars-card-top-color);
+
+	/* History charts: as LCARdS draws them over HA-LCARS, whose palette
+	   (--lcars-orange, --lcars-blue, --lcars-gray, --lcars-text-gray,
+	   --lcars-red) is the same in every theme, then LCARdS's own yellow,
+	   green, light orange and light blue. A gauge's value is in the accent
+	   orange. */
+	--chart-1-color: #ff7700;
+	--chart-2-color: #4455ff;
+	--chart-3-color: #f9ef97;
+	--chart-4-color: #266239;
+	--chart-5-color: #ff977b;
+	--chart-6-color: #93e1ff;
+	--chart-grid-color: #666688;
+	--chart-axis-color: #d3d3d3;
+	--chart-threshold-color: #dd4444;
+	--chart-value-color: #ff7700;
+
+	/* Kept from the base: the meter and readout level colours (cool, warm,
+	   alert) and the alert red. HA-LCARS's status colours don't suit them:
+	   its error colour is a near-black red in most themes. */
+}
+
+/* Page blocks take ui-secondary wherever they sit in the sidebar (the base
+   colours blocks by position); the current page's rule outranks this one. */
+.sidebar a.block { background-color: var(--lcars-ui-secondary); }
+
+/* Text on the frame's own fills takes the role's text colour: some themes'
+   frame colours are too dark for the base's black. */
+.sidebar-head { color: var(--lcars-ui-primary-text); }
+.home { color: var(--lcars-ui-secondary-text); }
+.block-10 { color: var(--lcars-ui-quaternary-text); }

@@ -1,0 +1,11 @@
+{{define "content"}}
+  {{template "lcars-bar" "Pairing"}}
+  <p>This console isn't paired yet. To pair it, approve this code
+     {{if .Addon}}in Home Assistant: <b>Duotronic Core</b> in the sidebar →
+     <b>Consoles</b>{{else if .AdminKey}}on this server's
+     <span class="core-code">/_/consoles</span> page{{else}}on the server's
+     Consoles page{{end}}, and give the console a name.</p>
+  <div class="pair-code">{{.Code}}</div>
+  <p>This page checks every few seconds and opens as soon as the code is
+     approved. The code changes after 15 minutes.</p>
+{{end}}

@@ -1,0 +1,18 @@
+{
+  "name": "dlcars",
+  "displayName": "Duotronic LCARS",
+  "version": "0.1.0",
+  "description": "Designs, writes and checks Duotronic LCARS site files: LCARS dashboards for Home Assistant, served to old wall tablets and displays. Bundles the site file reference and design guide, and checks each site file Claude writes.",
+  "author": {
+    "name": "Andrew DeJong"
+  },
+  "homepage": "https://github.com/adejong5/dlcars",
+  "repository": "https://github.com/adejong5/dlcars",
+  "keywords": [
+    "home-assistant",
+    "lcars",
+    "dashboard",
+    "kiosk",
+    "star-trek"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "showcase",
+  "private": true,
+  "type": "module",
+  "description": "Builds docs/img/showcase.gif, the README's tour of Duotronic LCARS: serves tools/showcase/site.yaml with mock data under each theme, screenshots pages with Playwright and joins them with ffmpeg. Needs Go, ffmpeg and Node. First time: npm install && npx playwright install chromium. Then: npm run build",
+  "scripts": {
+    "build": "node showcase.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.61.1"
+  }
+}

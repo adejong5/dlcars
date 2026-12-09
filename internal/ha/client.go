@@ -1,0 +1,369 @@
+package ha
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
+)
+
+// LiveClient is a Source backed by a live Home Assistant WebSocket connection.
+// It authenticates, seeds from get_states, subscribes to state_changed, and
+// reconnects with backoff.
+type LiveClient struct {
+	url       string
+	token     string
+	log       *slog.Logger
+	store     *Store
+	connected atomic.Bool
+	seeded    atomic.Bool // the store holds HA's full state (first get_states done)
+
+	// OnSeed, if set before Run, is called each time the store is (re)filled
+	// from HA's full state: on first connect and after each reconnect.
+	OnSeed func()
+
+	mu     sync.Mutex      // serializes writes and guards conn
+	conn   *websocket.Conn // active connection; nil when disconnected
+	nextID atomic.Int64    // command id counter (ids 1–3 reserved for setup)
+
+	loc atomic.Pointer[time.Location] // Home Assistant's time zone, from get_config
+
+	pendingMu sync.Mutex              // guards pending
+	pending   map[int]chan callResult // command id → waiter for HA's result
+}
+
+// callResult carries HA's reply to a command back to the waiting caller.
+type callResult struct {
+	success bool
+	err     string
+	result  json.RawMessage
+}
+
+// Setup command ids, sent on every connect.
+const (
+	idGetStates = 1
+	idSubscribe = 2
+	idGetConfig = 3
+)
+
+// NewLive returns a live client for the given WebSocket URL. Build the URL with
+// BuildWSURL (standalone) or use SupervisorWSURL (add-on).
+func NewLive(url, token string, log *slog.Logger) *LiveClient {
+	c := &LiveClient{
+		url:     url,
+		token:   token,
+		log:     log,
+		store:   NewStore(),
+		pending: make(map[int]chan callResult),
+	}
+	c.nextID.Store(idGetConfig)
+	return c
+}
+
+func (c *LiveClient) State(id string) (State, bool) { return c.store.Get(id) }
+func (c *LiveClient) All() []State                  { return c.store.All() }
+
+// Subscribe forwards to the underlying store.
+func (c *LiveClient) Subscribe() (<-chan string, func()) { return c.store.Subscribe() }
+
+// Seeded reports whether the store has been filled from HA's full state.
+func (c *LiveClient) Seeded() bool { return c.seeded.Load() }
+
+// Connected reports whether the WebSocket is currently authenticated.
+func (c *LiveClient) Connected() bool { return c.connected.Load() }
+
+// ErrNotConnected is returned by CallService when there is no live connection.
+var ErrNotConnected = errors.New("ha: not connected to Home Assistant")
+
+var errAuthInvalid = errors.New("ha: auth_invalid (check HA_TOKEN)")
+
+// CallService invokes a Home Assistant service and waits for HA's result,
+// returning an error if HA reports failure, the connection is down, or the
+// reply times out. The resulting state still arrives via the state_changed
+// subscription; this just confirms the command was accepted.
+func (c *LiveClient) CallService(domain, service string, data, target map[string]any) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := map[string]any{"type": "call_service", "domain": domain, "service": service}
+	if data != nil {
+		cmd["service_data"] = data
+	}
+	if target != nil {
+		cmd["target"] = target
+	}
+	if _, err := c.request(ctx, cmd); err != nil {
+		return fmt.Errorf("ha: %s.%s: %w", domain, service, err)
+	}
+	return nil
+}
+
+// request sends a command (its "id" is added) and waits for HA's result.
+func (c *LiveClient) request(ctx context.Context, cmd map[string]any) (json.RawMessage, error) {
+	id := int(c.nextID.Add(1))
+	cmd["id"] = id
+	ch := make(chan callResult, 1)
+	c.pendingMu.Lock()
+	c.pending[id] = ch
+	c.pendingMu.Unlock()
+	defer func() {
+		c.pendingMu.Lock()
+		delete(c.pending, id)
+		c.pendingMu.Unlock()
+	}()
+
+	c.mu.Lock()
+	if c.conn == nil {
+		c.mu.Unlock()
+		return nil, ErrNotConnected
+	}
+	wctx, wcancel := context.WithTimeout(ctx, 5*time.Second)
+	err := wsjson.Write(wctx, c.conn, cmd)
+	wcancel()
+	c.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+
+	select {
+	case res := <-ch:
+		if !res.success {
+			return nil, fmt.Errorf("failed: %s", res.err)
+		}
+		return res.result, nil
+	case <-ctx.Done():
+		return nil, fmt.Errorf("timed out awaiting %v result: %w", cmd["type"], ctx.Err())
+	}
+}
+
+// Run maintains the connection until ctx is cancelled, reconnecting with
+// exponential backoff (3s..60s). A bad token stops the loop — retrying it is
+// pointless and noisy.
+func (c *LiveClient) Run(ctx context.Context) {
+	attempt := 0
+	for ctx.Err() == nil {
+		err := c.connectOnce(ctx)
+		if ctx.Err() != nil {
+			return
+		}
+		if errors.Is(err, errAuthInvalid) {
+			c.log.Error("HA auth invalid; not reconnecting", "err", err)
+			return
+		}
+		delay := backoff(attempt)
+		attempt++
+		c.log.Warn("HA disconnected; reconnecting", "in", delay.String(), "err", err)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(delay):
+		}
+	}
+}
+
+func (c *LiveClient) connectOnce(ctx context.Context) error {
+	conn, _, err := websocket.Dial(ctx, c.url, nil)
+	if err != nil {
+		return err
+	}
+	defer conn.Close(websocket.StatusNormalClosure, "")
+	conn.SetReadLimit(32 << 20) // get_states can be large (hundreds of entities)
+
+	if err := authenticate(ctx, conn, c.token); err != nil {
+		return err
+	}
+
+	c.connected.Store(true)
+	defer c.connected.Store(false)
+	c.log.Info("connected to HA", "url", c.url)
+
+	// Seed current states, subscribe to changes, and learn the time zone.
+	if err := wsjson.Write(ctx, conn, cmdMsg{ID: idGetStates, Type: "get_states"}); err != nil {
+		return err
+	}
+	if err := wsjson.Write(ctx, conn, cmdMsg{ID: idSubscribe, Type: "subscribe_events", EventType: "state_changed"}); err != nil {
+		return err
+	}
+	if err := wsjson.Write(ctx, conn, cmdMsg{ID: idGetConfig, Type: "get_config"}); err != nil {
+		return err
+	}
+
+	// Publish the connection so CallService can write to it.
+	c.mu.Lock()
+	c.conn = conn
+	c.mu.Unlock()
+	defer func() {
+		c.mu.Lock()
+		c.conn = nil
+		c.mu.Unlock()
+		c.failPending() // unblock any in-flight CallService waiters
+	}()
+
+	for {
+		var msg wsMsg
+		if err := wsjson.Read(ctx, conn, &msg); err != nil {
+			return err
+		}
+		c.handle(msg)
+	}
+}
+
+// authenticate performs HA's handshake: auth_required → auth → auth_ok |
+// auth_invalid.
+func authenticate(ctx context.Context, conn *websocket.Conn, token string) error {
+	var m wsMsg
+	if err := wsjson.Read(ctx, conn, &m); err != nil {
+		return err
+	}
+	if err := wsjson.Write(ctx, conn, authMsg{Type: "auth", AccessToken: token}); err != nil {
+		return err
+	}
+	if err := wsjson.Read(ctx, conn, &m); err != nil {
+		return err
+	}
+	switch m.Type {
+	case "auth_ok":
+		return nil
+	case "auth_invalid":
+		return errAuthInvalid
+	}
+	return fmt.Errorf("ha: unexpected auth reply %q", m.Type)
+}
+
+// handle applies one decoded message to the store. It performs no I/O, so it is
+// unit-tested directly with captured fixtures.
+func (c *LiveClient) handle(m wsMsg) {
+	switch m.Type {
+	case "result":
+		if m.ID == idGetConfig && m.Success != nil && *m.Success {
+			c.setTimeZone(m.Result)
+			return
+		}
+		if m.ID == idGetStates && len(m.Result) > 0 {
+			var states []State
+			if err := json.Unmarshal(m.Result, &states); err != nil {
+				c.log.Warn("get_states decode failed", "err", err)
+				return
+			}
+			for _, st := range states {
+				c.store.Set(st)
+			}
+			c.log.Info("seeded states from HA", "count", len(states))
+			c.seeded.Store(true)
+			if c.OnSeed != nil {
+				c.OnSeed()
+			}
+			return
+		}
+		// Deliver to a waiting CallService, if any.
+		c.pendingMu.Lock()
+		ch, waiting := c.pending[m.ID]
+		c.pendingMu.Unlock()
+		if waiting {
+			ch <- callResult{success: m.Success != nil && *m.Success, err: errText(m.Error), result: m.Result}
+			return
+		}
+		if m.Success != nil && !*m.Success {
+			c.log.Warn("HA command failed", "id", m.ID, "error", errText(m.Error))
+		}
+	case "event":
+		if m.Event != nil && m.Event.EventType == "state_changed" && m.Event.Data.NewState != nil {
+			c.store.Set(*m.Event.Data.NewState)
+		}
+	}
+}
+
+// SupervisorWSURL is the HA WebSocket endpoint when running as an add-on: the
+// Supervisor proxies to Home Assistant Core, authenticated with SUPERVISOR_TOKEN.
+const SupervisorWSURL = "ws://supervisor/core/websocket"
+
+// BuildWSURL builds the standalone HA WebSocket URL. host may omit the port
+// (defaults to :8123).
+func BuildWSURL(host string, ssl bool) string {
+	proto := "ws"
+	if ssl {
+		proto = "wss"
+	}
+	return fmt.Sprintf("%s://%s/api/websocket", proto, normalizeHost(host))
+}
+
+// normalizeHost appends the default HA port when none is given.
+func normalizeHost(host string) string {
+	if host == "" || strings.Contains(host, ":") {
+		return host
+	}
+	return host + ":8123"
+}
+
+// failPending notifies any in-flight CallService waiters that the connection
+// dropped, so they return promptly instead of waiting out the timeout.
+func (c *LiveClient) failPending() {
+	c.pendingMu.Lock()
+	for id, ch := range c.pending {
+		select {
+		case ch <- callResult{err: "connection lost"}:
+		default:
+		}
+		delete(c.pending, id)
+	}
+	c.pendingMu.Unlock()
+}
+
+// backoff returns 3s, 6s, 12s, … capped at 60s.
+func backoff(attempt int) time.Duration {
+	d := (3 * time.Second) << attempt
+	if d <= 0 || d > 60*time.Second {
+		return 60 * time.Second
+	}
+	return d
+}
+
+// ── wire types ──────────────────────────────────────────────
+
+type authMsg struct {
+	Type        string `json:"type"`
+	AccessToken string `json:"access_token"`
+}
+
+type cmdMsg struct {
+	ID        int    `json:"id"`
+	Type      string `json:"type"`
+	EventType string `json:"event_type,omitempty"`
+}
+
+type wsMsg struct {
+	Type    string          `json:"type"`
+	ID      int             `json:"id"`
+	Success *bool           `json:"success"`
+	Result  json.RawMessage `json:"result"`
+	Event   *wsEvent        `json:"event"`
+	Error   *wsError        `json:"error"`
+	Message string          `json:"message"`
+}
+
+type wsError struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+func errText(e *wsError) string {
+	if e == nil {
+		return ""
+	}
+	return e.Code + ": " + e.Message
+}
+
+type wsEvent struct {
+	EventType string `json:"event_type"`
+	Data      struct {
+		EntityID string `json:"entity_id"`
+		NewState *State `json:"new_state"`
+	} `json:"data"`
+}

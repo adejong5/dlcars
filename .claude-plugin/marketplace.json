@@ -1,0 +1,15 @@
+{
+  "name": "dlcars",
+  "description": "Duotronic LCARS for Claude: the skill for designing and checking Duotronic LCARS site files.",
+  "owner": {
+    "name": "Andrew DeJong",
+    "url": "https://github.com/adejong5"
+  },
+  "plugins": [
+    {
+      "name": "dlcars",
+      "description": "Designs, writes and checks Duotronic LCARS site files: LCARS dashboards for Home Assistant, served to old wall tablets and consoles.",
+      "source": "./plugins/dlcars"
+    }
+  ]
+}

@@ -1,0 +1,276 @@
+{{/* Shared LCARS component library. Each block takes a view model and emits
+     the markup + classes the theme/components CSS expects. */}}
+
+{{/* lcars-bar: a titled section divider — left cap, text box, bar, end cap
+     (div-built; --gap-wide between pieces). Data: a string title. Add class
+     "the-end" on the wrapper to move the text to the far end. */}}
+{{define "lcars-bar"}}<div class="text-bar"><div class="tb-cap"></div><h3>{{.}}</h3><div class="tb-bar"></div><div class="tb-cap tb-end"></div></div>{{end}}
+
+{{/* cell: one live readout's inner fragment (label + value). Data: view.Tile.
+     A two-state entity (Lit on/off) gets a cell-lit layer that fills the pill
+     with the toggle colours; it lives inside the fragment because live updates
+     replace only the pill's contents. Alert classes go on the value.
+     Single line — also used as SSE event data. */}}
+{{define "cell"}}{{if .Lit}}<span class="cell-lit lit-{{.Lit}}"></span>{{end}}<span>{{.Label}}</span><span class="val{{if .Class}} {{.Class}}{{end}}">{{.Value}}</span>{{end}}
+
+{{/* pill-gauge: a value against a range, gradient fill clipped to Frac.
+     Data: view.Gauge {Label, Display, Frac, OK}. */}}
+{{define "pill-gauge"}}<div class="pill-gauge">
+  <div class="fill" style="{{clipinset .Frac}}"></div>
+  <span class="text">{{.Label}}</span>
+  <span class="text">{{.Display}}</span>
+</div>{{end}}
+
+{{/* bar-row: one bar's inner fragment (label + track + value). Data: view.Bar.
+     Also used as SSE event data, swapped into its .bar-row wrapper. */}}
+{{define "bar-row"}}<span class="bar-label">{{.Label}}</span><div class="bar-track"><div class="bar-fill" style="{{widthpct .Frac}};background:{{css .Color}}"></div></div><span class="bar-value">{{.Display}}</span>{{end}}
+
+{{/* readout: one instrument line's inner fragment — left cap, label, the state
+     as large text on the black cutout (text-bar style), a colour-coded chip,
+     and a pill end cap with the unit. Data: view.Readout. Single line — also
+     used as SSE event data, swapped into its .readout wrapper. */}}
+{{define "readout"}}<span class="ro-cap"></span><span class="ro-label">{{.Label}}</span><span class="ro-value"{{if .Color}} style="{{css (printf "color:%s" .Color)}}"{{end}}>{{.Value}}</span><span class="ro-chip"{{if .Color}} style="{{css (printf "background:%s" .Color)}}"{{end}}></span><span class="ro-unit">{{.Unit}}</span>{{end}}
+
+{{/* readout-stack: a vertical stack of readouts sharing section widths. The
+     stack owns the layout: per-section widths come from --ro-label-w /
+     --ro-value-w / --ro-unit-w (and the shell colour from --ro-color), set on
+     the stack so every row lines up. Data: []view.Readout. */}}
+{{define "readout-stack"}}<div class="readout-stack">
+  {{range .}}<div class="readout">{{template "readout" .}}</div>{{end}}
+</div>{{end}}
+
+{{/* bar-chart: a set of horizontal bars. Data: []view.Bar {Label, Display,
+     Frac, Color}. */}}
+{{define "bar-chart"}}<div class="bar-chart">
+  {{range .}}<div class="bar-row">{{template "bar-row" .}}</div>{{end}}
+</div>{{end}}
+
+{{/* toggle: a control button that posts to its action endpoint and is replaced
+     by the updated fragment. Data: serverToggle {ID, Label, State, On}. */}}
+{{define "toggle"}}<form hx-post="_/action/{{.ID}}" hx-swap="outerHTML" style="display:inline">
+  <button type="submit" class="btn {{if .On}}toggle-on{{else}}toggle-off{{end}}">{{.Label}} &middot; {{.State}}</button>
+</form>{{end}}
+
+{{/* pill-toggle: the same control as a pillbox pill — an actionable entity
+     (light, lock) shown label-left / state-right, gold when on, dim when off.
+     Posts with ?s=pill so the action handler returns this variant. Data:
+     serverToggle. */}}
+{{define "pill-toggle"}}<button type="submit" class="pill pill-toggle {{if .On}}pill-on{{else}}pill-off{{end}}"
+    hx-post="_/action/{{.ID}}?s=pill" hx-swap="outerHTML">{{.Label}}<span class="val">{{.State}}</span></button>{{end}}
+
+{{/* side-toggle: the same control as a sidebar block, gold when on,
+     dim when off. Posts with ?s=side so the action handler returns this
+     variant. Data: serverToggle. */}}
+{{define "side-toggle"}}<button type="submit" class="side-button side-toggle {{if .On}}toggle-on{{else}}toggle-off{{end}}"
+    hx-post="_/action/{{.ID}}?s=side" hx-swap="outerHTML">{{.Label}} &middot; {{.State}}</button>{{end}}
+
+{{/* level-meter: segmented vertical gauge (inline SVG, geometry precomputed).
+     Lit segments use solid per-segment colours: a gradient's url(#id) breaks
+     under <base href> on any non-base page. Data: view.Meter. */}}
+{{define "level-meter"}}<svg class="level-meter" viewBox="0 0 {{.VW}} {{.VH}}" preserveAspectRatio="none" role="meter">
+  {{$w := .RectW}}{{range .Segs}}<rect x="2" y="{{.Y}}" width="{{$w}}" height="{{.H}}" rx="{{.R}}" ry="{{.R}}" {{if .Lit}}style="{{css (printf "fill:%s" .Color)}}"{{else}}fill="rgba(255,255,255,0.06)"{{end}}/>{{end}}
+</svg>{{end}}
+
+{{/* meter-block: a labelled segmented gauge's inner fragment (level-meter +
+     value + label). Data: view.MeterBlock. Also used as SSE event data,
+     swapped into its .meter-block wrapper. */}}
+{{define "meter-block"}}{{template "level-meter" .Meter}}<span class="meter-value">{{.Display}}</span><span class="meter-label">{{.Label}}</span>{{end}}
+
+{{/* cascade-cols: the columns of a data cascade (no wrapper — the caller owns
+     it, so live cascades can swap just the body). Data: [][]cascadeCell. */}}
+{{define "cascade-cols"}}{{range .}}<div class="cascade-col">
+    {{range .}}<div class="cg-{{.Row}}{{if .Cls}} {{.Cls}}{{end}}"{{if .Delay}} style="animation-delay:{{.Delay}}"{{end}}>{{.Text}}</div>{{end}}
+  </div>{{end}}{{end}}
+
+{{/* data-cascade: the animated number grid. Data: [][]cascadeCell{Row, Text};
+     the look's cg-N classes (the row's group) drive the colour cycling. */}}
+{{define "data-cascade"}}<div class="cascade" id="default">
+  {{template "cascade-cols" .}}
+</div>{{end}}
+
+{{/* accordion: collapsible section via native <details> (no JS; degrades to
+     open on ancient browsers). Data: {Title, Body}. */}}
+{{define "accordion"}}<details class="accordion">
+  <summary>{{.Title}}</summary>
+  <div class="acc-body">{{.Body}}</div>
+</details>{{end}}
+
+{{/* image-frame: titled, bordered image with the LCARS base blocks.
+     Data: {Title, Src, Alt}. */}}
+{{define "image-frame"}}<div class="picture-frame">
+  <div class="pf-title"><div class="pf-label"><h4>{{.Title}}</h4></div></div>
+  <div class="pf-body"><div class="pf-holder"><img src="{{.Src}}" alt="{{.Alt}}"></div></div>
+  <div class="pf-base"><div class="pf-b1"></div><div class="pf-b2"></div><div class="pf-b3"></div><div class="pf-b4"></div><div class="pf-b5"></div></div>
+</div>{{end}}
+
+{{/* gallery: image grid. Data: {Thumbs bool, Images []{Src, Alt, Caption}}. */}}
+{{define "gallery"}}<ul class="gallery{{if .Thumbs}} thumbs{{end}}">
+  {{range .Images}}<li><img src="{{.Src}}" alt="{{.Alt}}">{{if .Caption}}<div>{{.Caption}}</div>{{end}}</li>{{end}}
+</ul>{{end}}
+
+{{/* nav-buttons: a button row. Data: a list of {Label, Href}. The look
+     styles a .btn-row's links and buttons alike, coloured by position, so
+     use a bare <a> per item (no nested button). */}}
+{{define "nav-buttons"}}<nav class="btn-row">{{range .}}<a href="{{.Href}}">{{.Label}}</a>{{end}}</nav>{{end}}
+
+{{/* slider: a slider's box. The server draws the slider into it with
+     LCARdS's slider card (internal/slider), at the size the box asks for
+     (frame.html adds it), when the page loads, when the box changes size,
+     and when the slider's entity changes, over the SSE stream; frame.html holds the redraw back while the
+     slider is dragged. Data: sliderView */}}
+{{define "slider"}}<div class="slider" id="{{.ID}}" hx-get="_/cells/{{.ID}}" hx-trigger="load, resized, sse:{{.ID}}" style="{{css (printf "height:%s" .Height)}}"></div>{{end}}
+
+{{/* slider-draw: a slider's drawing, LCARdS's markup. A ring's carries its
+     value's place on its sweep, which the next touch in a drag sends back.
+     Data: sliderPart */}}
+{{define "slider-draw"}}<div class="slider-draw" id="{{.ID}}-draw"{{with .Fraction}} data-fraction="{{.}}"{{end}}>{{.HTML}}</div>{{end}}
+
+{{/* slider-drawn: a slider's drawing with its control over it, where
+     LCARdS puts its own: a transparent range input, or for an upright
+     slider or a ring an overlay that sends where it is touched (frame.html).
+     Each posts to _/slider/{id}, which sets the value and answers with the
+     drawing: on frame.html's "slide" while the slider is dragged (LCARdS's
+     control.live_update), at most five times a second, and on its
+     "slideend" when it is let go. Data: sliderPart */}}
+{{define "slider-drawn"}}{{template "slider-draw" .}}
+{{- with .Control}}{{$box := css (printf "left:%gpx;top:%gpx;width:%gpx;height:%gpx" .Left .Top .Width .Height)}}
+{{- if eq .Kind "range"}}<input type="range" class="slider-range" name="v" min="{{.Min}}" max="{{.Max}}" step="{{.Step}}" value="{{$.Value}}" style="{{$box}}"
+  hx-post="_/slider/{{$.ID}}" hx-trigger="{{if .Live}}slide, {{end}}slideend" hx-target="#{{$.ID}}-draw" hx-swap="outerHTML" hx-sync="this:queue last">
+{{- else}}<div class="slider-touch slider-{{.Kind}}" data-slider="{{$.ID}}" style="{{$box}}"
+  hx-post="_/slider/{{$.ID}}" hx-trigger="{{if .Live}}slide, {{end}}slideend" hx-target="#{{$.ID}}-draw" hx-swap="outerHTML" hx-sync="this:queue last"></div>
+{{- end}}{{end}}{{end}}
+
+{{/* chart: a chart's box. The server draws the chart into it as SVG, with
+     Apache ECharts and LCARdS's chart code (internal/echarts), at the size
+     the box has: frame.html's script adds it to each request. The drawing
+     arrives when the page loads, when the box changes size, every .Every
+     seconds, and (.Live) with each
+     state change of its entities, over the SSE stream. Data: chartView
+     (internal/server). */}}
+{{define "chart"}}<div class="chart" id="{{.ID}}" hx-get="_/cells/{{.ID}}" hx-trigger="load, resized, every {{.Every}}s{{if .Live}}, sse:{{.ID}} delay:200ms{{end}}"{{if .Height}} style="{{css (printf "height:%s" .Height)}}"{{end}}></div>{{end}}
+
+{{/* consoles-body: the Consoles admin page (internal/server/pairing.go):
+     approve a waiting console's code with a name, and revoke paired ones.
+     Also the answer to approving or revoking, which replaces it. Data:
+     consolesData. */}}
+{{define "consoles-body"}}
+  {{if not .Pairing}}
+    {{template "lcars-bar" "Pairing"}}
+    <p class="font-gold">Pairing is off: any browser that reaches the consoles'
+       port sees the pages and can press their buttons. Turn it on with the
+       add-on's <b>Pair consoles</b> option, or <span class="core-code">PAIRING=true</span>.</p>
+  {{else}}
+    {{template "lcars-bar" "Pair a console"}}
+    {{if .Message}}<p class="font-gold">{{.Message}}</p>{{end}}
+    {{if .Problem}}<p class="font-red">{{.Problem}}</p>{{end}}
+    <p>A console that isn't paired shows a four-letter code. Enter it with a
+       name for the console.</p>
+    <form class="consoles-form" hx-post="_/consoles/approve" hx-target="#consoles">
+      <label>Code <input name="code" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
+      <label>Name <input name="name" maxlength="40" autocomplete="off" required></label>
+      <button type="submit" class="consoles-button">Approve</button>
+    </form>
+    <div hx-get="_/consoles/waiting" hx-trigger="every 3s">{{template "consoles-waiting" .}}</div>
+
+    {{template "lcars-bar" "Paired consoles"}}
+    {{if .Devices}}
+      <table class="core-table">
+        <tr><th>Console</th><th>Paired</th><th>Last seen</th><th>From</th><th></th></tr>
+        {{range .Devices}}<tr>
+          <td>{{.Name}}</td><td>{{.Created}}</td><td>{{if .Seen}}{{.Seen}}{{else}}not since the server started{{end}}</td><td>{{.Addr}}</td>
+          <td><button class="consoles-button consoles-revoke" hx-post="_/consoles/revoke" hx-vals='{"hash": "{{.Hash}}"}'
+               hx-target="#consoles" hx-confirm="Unpair {{.Name}}? It will need a new code.">Revoke</button></td>
+        </tr>{{end}}
+      </table>
+    {{else}}
+      <p>No console is paired yet.</p>
+    {{end}}
+  {{end}}
+{{end}}
+
+{{/* consoles-waiting: the consoles showing a code, refreshed every few
+     seconds on the Consoles page. Data: consolesData. */}}
+{{define "consoles-waiting"}}{{if .Waiting}}
+  <table class="core-table">
+    <tr><th>Waiting</th><th>From</th><th>Browser</th><th></th></tr>
+    {{range .Waiting}}<tr><td class="core-code">{{.Code}}</td><td>{{.Addr}}</td><td>{{.Agent}}</td><td>{{.Age}}</td></tr>{{end}}
+  </table>
+{{else}}<p>No console is waiting.</p>{{end}}{{end}}
+
+{{/* dash-section: one section of a dashboard, in a page column or a panel.
+     Data: sectionView. Two shapes (docs/design/dashboards.md):
+       - Read-only readout groups are bar-headed (the normal page rhythm).
+       - Control clusters (sections carrying switches) are boxed in a full
+         top+middle+bottom bezel, titled with an <h1> in the top piece.
+     Every live element is an SSE swap target (event = element id) with an
+     infrequent hx-get fallback poll; the SSE connection is opened by the
+     frame. */}}
+{{define "dash-section"}}
+  {{if .BotGroup}}
+    {{/* control cluster → boxed bezel: header (top) → content group per
+         middle piece → last content group in the bottom (base) piece. */}}
+    {{$s := .}}
+    <div class="dash-sec bezel-box"{{if .Color}} style="{{css (printf "--bezel-color:%s" .Color)}}"{{end}}>
+      <div class="bezel top-bezel bezel--left"><div class="bezel-content"><h1>{{.Heading}}</h1></div></div>
+      {{range .MidGroups}}
+        <div class="bezel bezel--left middle"><div class="bezel-content">
+          <div class="pillbox{{if $s.PillCols}} pb-{{$s.PillCols}}{{end}}">
+            {{range .}}<span class="toggle-slot" id="pill-{{.ID}}" sse-swap="pill-{{.ID}}">{{template "pill-toggle" .}}</span>{{end}}
+          </div>
+        </div></div>
+      {{end}}
+      <div class="bezel bottom-bezel bezel--left"><div class="bezel-content">
+        <div class="pillbox{{if $s.PillCols}} pb-{{$s.PillCols}}{{end}}">
+          {{range .BotGroup}}<span class="toggle-slot" id="pill-{{.ID}}" sse-swap="pill-{{.ID}}">{{template "pill-toggle" .}}</span>{{end}}
+        </div>
+      </div></div>
+    </div>
+  {{else}}
+    {{/* read-only readout → bar heading, no frame */}}
+    <div class="dash-sec">
+      {{if .Heading}}<div class="text-bar the-end"><div class="tb-cap"></div><h4>{{.Heading}}</h4><div class="tb-bar"></div><div class="tb-cap tb-end"></div></div>{{end}}
+
+      {{if eq .Kind "cells"}}
+        <div class="pillbox{{if .PillCols}} pb-{{.PillCols}}{{end}}">
+          {{range .Elems}}<div class="pill" id="{{.ID}}" sse-swap="{{.ID}}"
+               hx-get="_/cells/{{.ID}}" hx-trigger="every 60s">{{template "cell" .Tile}}</div>{{end}}
+        </div>
+      {{end}}
+
+      {{if eq .Kind "bars"}}
+        <div class="bar-chart">
+          {{range .Elems}}<div class="bar-row" id="{{.ID}}" sse-swap="{{.ID}}"
+               hx-get="_/cells/{{.ID}}" hx-trigger="every 60s">{{template "bar-row" .Bar}}</div>{{end}}
+        </div>
+      {{end}}
+
+      {{if eq .Kind "readouts"}}
+        {{/* live variant of readout-stack: each row is an SSE swap target */}}
+        <div class="readout-stack"{{if .Color}} style="{{css (printf "--ro-color:%s;--ro-text:black" .Color)}}"{{end}}>
+          {{range .Elems}}<div class="readout" id="{{.ID}}" sse-swap="{{.ID}}"
+               hx-get="_/cells/{{.ID}}" hx-trigger="every 60s">{{template "readout" .Readout}}</div>{{end}}
+        </div>
+      {{end}}
+
+      {{if eq .Kind "meters"}}
+        <div class="meter-row">
+          {{range .Elems}}<div class="meter-block" id="{{.ID}}" sse-swap="{{.ID}}"
+               hx-get="_/cells/{{.ID}}" hx-trigger="every 60s">{{template "meter-block" .Meter}}</div>{{end}}
+        </div>
+      {{end}}
+
+      {{if eq .Kind "chart"}}
+        {{template "chart" .Chart}}
+      {{end}}
+
+      {{if eq .Kind "slider"}}
+        {{template "slider" .Slider}}
+      {{end}}
+
+      {{if eq .Kind "cascade"}}
+        <div class="cascade dash-cascade" id="{{.ID}}" sse-swap="{{.ID}}"
+             hx-get="_/cells/{{.ID}}" hx-trigger="every 60s">{{template "cascade-cols" .Cascade}}</div>
+      {{end}}
+    </div>
+  {{end}}
+{{end}}

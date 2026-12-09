@@ -1,0 +1,26 @@
+# Duotronic LCARS as a container, from the published multi-arch image:
+#
+#   docker compose up -d
+#
+# Before the first start: copy .env.example to .env and set HA_HOST, HA_TOKEN
+# and MOCK=false, and put your site file at site/site.yaml (readable by
+# others: chmod o+r site/site.yaml). Edits to it reload live. To build the
+# image from this clone instead: docker compose up -d --build
+services:
+  dlcars:
+    image: ghcr.io/adejong5/dlcars:latest
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # The site folder is mounted below; these override .env.
+      SITE: /site/site.yaml
+      PORT: "8080"
+    volumes:
+      # The folder, not the file, so editors that save by replacing the file
+      # still reload.
+      - ./site:/site:ro

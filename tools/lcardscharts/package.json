@@ -1,0 +1,13 @@
+{
+  "name": "lcardscharts",
+  "private": true,
+  "type": "module",
+  "description": "Builds internal/echarts/charts.js: Apache ECharts and LCARdS's chart option builders (at the release pinned in build.mjs) in one script, which Duotronic LCARS runs in QuickJS to draw its charts. Needs Node and git. First time: npm ci. Then: npm run build",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "echarts": "6.1.0",
+    "esbuild": "0.25.12"
+  }
+}

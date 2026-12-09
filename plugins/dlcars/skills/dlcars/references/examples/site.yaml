@@ -1,0 +1,173 @@
+# yaml-language-server: $schema=../site-file/site.schema.json
+# Example Duotronic LCARS site: every section kind, built-in and site presets, and
+# each kind of control. Run it with fabricated data:
+#
+#   SITE=examples/site.yaml MOCK=true go run ./cmd/dlcars
+#
+# Your own site goes in site/site.yaml (gitignored) or wherever SITE points.
+# docs/site-file/ describes every setting. Check it with:
+#
+#   go run ./cmd/dlcars check examples/site.yaml
+
+site: EXAMPLE
+
+presets:                       # site presets, used with `preset:` like the built-ins
+  hot_core: { alert_at: 160 }  # red at 160 and above
+  busy:     { alert_at: 85 }
+
+controls:
+  shields:   { label: Shields, entity: switch.shields }
+  red_alert: { label: Red Alert, entity: input_boolean.red_alert, domain: input_boolean }
+  climate:   { label: Environment, entity: climate.main_deck }
+  airlock:
+    label: Airlock
+    entity: lock.airlock_2
+    on: unlock
+    off: lock
+    inactive_states: [locked]  # only "locked" counts as off
+  bridge:      { label: Bridge, entity: light.bridge }
+  ready_room:  { label: Ready Room, entity: light.ready_room }
+  mess_hall:   { label: Mess Hall, entity: light.mess_hall }
+  sickbay:     { label: Sickbay, entity: light.sickbay }
+  engineering: { label: Engineering, entity: light.engineering }
+  running:     { label: Running, entity: light.running_lights }
+  docking:     { label: Docking, entity: light.docking_lights }
+
+pages:
+  - slug: ops
+    title: Operations
+    controls: [shields, red_alert]
+    columns:
+      - - heading: Security
+          kind: cells
+          pill_cols: 1
+          items:
+            - { entity: sensor.grid_power, label: Grid, decimals: 1 }
+            - { entity: binary_sensor.airlock_2, label: Airlock 2, preset: [opened, alert_on] }
+            - { entity: binary_sensor.shuttle_bay, label: Shuttle Bay, preset: opened }
+      - - heading: Motion
+          kind: cells
+          items:
+            - { entity: binary_sensor.deck_1_motion, label: Deck 1, preset: motion }
+            - { entity: binary_sensor.deck_2_motion, label: Deck 2, preset: motion }
+            - { entity: binary_sensor.deck_3_motion, label: Deck 3, preset: motion }
+            - { entity: binary_sensor.cargo_1_motion, label: Cargo 1, preset: motion }
+      - - heading: Lighting
+          kind: controls
+          pill_cols: 3
+          color: gold
+          groups:
+            - [bridge, ready_room, mess_hall, sickbay, engineering]   # middle piece
+            - [running, docking]                                      # bottom piece
+        - heading: Bridge brightness
+          kind: slider          # LCARdS's slider card: drag to set it
+          entity: light.bridge
+          preset: pills-left-border-rounded
+          text: { state: { show: true } }
+
+  - slug: thermal
+    title: Thermal
+    columns:
+      - - heading: Decks
+          kind: meters
+          items:
+            - { entity: sensor.deck_1_temperature, label: Deck 1, preset: room_temp_f }
+            - { entity: sensor.deck_2_temperature, label: Deck 2, preset: room_temp_f }
+            - { entity: sensor.cargo_humidity, label: Cargo, preset: percent }
+        - heading: Environment
+          kind: controls
+          pill_cols: 1
+          color: ice
+          groups: [[climate, airlock]]
+      - - heading: Core
+          kind: readouts
+          color: butterscotch
+          items:
+            - { entity: sensor.warp_core_temperature, label: Warp Core, min: 0, max: 200, unit: "°F" }
+            - { entity: sensor.impulse_load, label: Impulse, preset: percent }
+        - heading: Reserves
+          kind: bars
+          items:
+            - { entity: sensor.shuttle_1_battery, label: Shuttle 1, preset: battery }
+            - { entity: sensor.uplink_download, label: Uplink, max: 500, unit: " Mb/s", decimals: 1, color: african-violet }
+
+  - slug: systems
+    title: Systems
+    columns:
+      # A data cascade: three cells per column (usage, temperature, load).
+      - - heading: Telemetry
+          kind: cascade
+          items:
+            - { entity: sensor.core_1_usage, unit: "%", decimals: 0, preset: busy }
+            - { entity: sensor.core_1_temperature, unit: "°F", decimals: 0, preset: hot_core }
+            - { entity: sensor.core_1_load, decimals: 2 }
+            - { entity: sensor.core_2_usage, unit: "%", decimals: 0, preset: busy }
+            - { entity: sensor.core_2_temperature, unit: "°F", decimals: 0, preset: hot_core }
+            - { entity: sensor.core_2_load, decimals: 2 }
+        # A gauge per core: its current usage.
+        - heading: Core usage
+          kind: chart
+          chart_type: radialBar
+          sources:
+            - { entity: sensor.core_1_usage, name: Core 1, unit: "%", float_precision: 0 }
+            - { entity: sensor.core_2_usage, name: Core 2, unit: "%", float_precision: 0 }
+      - - heading: Maintenance
+          kind: cells
+          items:
+            - { entity: update.computer_core, label: Core, preset: update }
+            - { entity: sensor.fan_speed, label: Fan, unit: " rpm", decimals: 0 }
+            - { entity: sensor.hull_status, label: Hull, states: { nominal: OK, breach: BREACH }, alert_states: [breach] }
+        # Current values: where the power goes.
+        - heading: Power draw
+          kind: chart
+          chart_type: donut
+          sources:
+            - { entity: sensor.shield_power, name: Shields, unit: " MW", float_precision: 1 }
+            - { entity: sensor.impulse_power, name: Impulse, unit: " MW", float_precision: 1 }
+            - { entity: sensor.life_support_power, name: Life support, unit: " MW", float_precision: 1 }
+
+  - slug: history
+    title: History
+    columns:
+      # Charts are LCARdS's chart card: each source's history from Home
+      # Assistant's recorder.
+      - - heading: Deck temperatures
+          kind: chart
+          yaxis:
+            - { min: 55, max: 85 }
+          # shaded when the deck's environment was heating or cooling
+          state_bands:
+            - { entity: climate.main_deck, attribute: hvac_action, states: [heating, cooling], label: true }
+          style:
+            thresholds:
+              - { value: 78, label: Warm }
+              - { value: 62, label: Cold, color: ice, dash: true }
+          sources:
+            - { entity: sensor.deck_1_temperature, name: Deck 1, unit: "°F", float_precision: 0 }
+            - { entity: sensor.deck_2_temperature, name: Deck 2, unit: "°F", float_precision: 0, curve: straight }
+        - heading: Grid power
+          kind: chart
+          chart_type: area
+          graph_span: 12h
+          height: 6rem
+          # load on its own axis, on the right
+          yaxis:
+            - id: power
+            - { id: load, opposite: true, min: 0, max: 100 }
+          sources:
+            - { entity: sensor.grid_power, name: Grid, unit: " kW", group_by: { duration: 30min } }
+            - { entity: sensor.grid_load, name: Load, unit: "%", float_precision: 0, type: line, yaxis_id: load }
+      - - heading: Energy per day
+          kind: chart
+          chart_type: column
+          graph_span: 7d
+          height: 10rem
+          sources:
+            - { entity: sensor.warp_core_output, name: Output, unit: " MWh", statistics: { type: change, period: day } }
+        - heading: Activity
+          kind: chart
+          chart_type: rangeBar
+          sources:
+            - { entity: climate.main_deck, name: Environment, min_duration: 30min }
+            - { entity: light.bridge, name: Bridge }
+            - { entity: binary_sensor.airlock_2, name: Airlock 2, states: { on: OPEN, off: SEALED } }

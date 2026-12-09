@@ -1,0 +1,121 @@
+package server
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/adejong5/dlcars/internal/site"
+)
+
+func sliderServer(t *testing.T) *Server {
+	t.Helper()
+	st, err := site.Parse("site.yaml", []byte(`
+pages:
+  - slug: bridge
+    title: Bridge
+    columns:
+      - - kind: slider
+          heading: Lights
+          entity: light.bridge
+          preset: pills-basic
+        - kind: slider
+          entity: light.bridge
+          preset: ring
+        - kind: slider
+          entity: sensor.deck_1
+          preset: gauge-basic
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := exampleServer(t)
+	srv.SetSite(st)
+	return srv
+}
+
+func sliderPost(id string, form url.Values) *http.Request {
+	req := httptest.NewRequest(http.MethodPost, "/_/slider/"+id, strings.NewReader(form.Encode()))
+	req.Header.Set("HX-Request", "true")
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	return req
+}
+
+// A slider's box asks for its drawing; the drawing comes with the control
+// the page sets the value with, where LCARdS puts its own.
+func TestSliderDrawing(t *testing.T) {
+	srv := sliderServer(t)
+	h := srv.Handler()
+	mustContain(t, get(t, h, "/bridge", nil),
+		`<div class="slider" id="bridge-slider0" hx-get="_/cells/bridge-slider0" hx-trigger="load, resized, sse:bridge-slider0" style="height:5rem">`,
+		`id="bridge-slider1"`, `style="height:14rem"`)
+	if ids := srv.index().slidersByEnt["light.bridge"]; len(ids) != 2 {
+		t.Errorf("light.bridge's sliders: %v", ids)
+	}
+
+	part := get(t, h, "/_/cells/bridge-slider0?w=400&h=60", nil)
+	mustContain(t, part, `<div class="slider-draw" id="bridge-slider0-draw">`, `width="400" height="60"`,
+		`<input type="range" class="slider-range" name="v" min="0" max="100" step="1"`,
+		`hx-post="_/slider/bridge-slider0" hx-trigger="slide, slideend" hx-target="#bridge-slider0-draw"`,
+		`id="bridge-slider0-track-zone"`)
+	mustContain(t, get(t, h, "/_/cells/bridge-slider1?w=220&h=220", nil),
+		`<div class="slider-touch slider-ring" data-slider="bridge-slider1"`, `hx-trigger="slide, slideend"`)
+
+	// a sensor's slider only shows its value
+	part = get(t, h, "/_/cells/bridge-slider2?w=400&h=90", nil)
+	if strings.Contains(part, "slider-range") || strings.Contains(part, "slider-touch") {
+		t.Error("a sensor's slider has a control")
+	}
+}
+
+// A value the page sends is set with LCARdS's service call, and the answer
+// is the slider drawn at it.
+func TestSliderSets(t *testing.T) {
+	srv := sliderServer(t)
+	h := srv.Handler()
+
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, sliderPost("bridge-slider0", url.Values{"v": {"20"}, "w": {"400"}, "h": {"60"}}))
+	if rr.Code != http.StatusOK || !strings.HasPrefix(rr.Body.String(), `<div class="slider-draw" id="bridge-slider0-draw">`) || strings.Contains(rr.Body.String(), "slider-range") {
+		t.Fatalf("set: %d %.200s", rr.Code, rr.Body.String())
+	}
+	if st, _ := srv.src.State("light.bridge"); st.State != "on" || st.Attributes["brightness"] != 51.0 {
+		t.Errorf("light.bridge after 20%%: %s %v", st.State, st.Attributes)
+	}
+
+	// a touch on the ring: its top is its middle
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, sliderPost("bridge-slider1", url.Values{"x": {"0.5"}, "y": {"0"}, "w": {"220"}, "h": {"220"}}))
+	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), `data-fraction="0.5"`) {
+		t.Fatalf("ring: %d %.200s", rr.Code, rr.Body.String())
+	}
+	if st, _ := srv.src.State("light.bridge"); st.Attributes["brightness"] != 128.0 {
+		t.Errorf("light.bridge after the ring's middle: %v", st.Attributes)
+	}
+
+	cases := []struct {
+		name string
+		req  *http.Request
+		code int
+	}{
+		{"locked", sliderPost("bridge-slider2", url.Values{"v": {"5"}}), http.StatusConflict},
+		{"unknown", sliderPost("bridge-slider9", url.Values{"v": {"5"}}), http.StatusNotFound},
+		{"no value", sliderPost("bridge-slider0", url.Values{}), http.StatusBadRequest},
+	}
+	plain := sliderPost("bridge-slider0", url.Values{"v": {"5"}})
+	plain.Header.Del("HX-Request")
+	cases = append(cases, struct {
+		name string
+		req  *http.Request
+		code int
+	}{"not htmx", plain, http.StatusForbidden})
+	for _, c := range cases {
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, c.req)
+		if rr.Code != c.code {
+			t.Errorf("%s: %d, want %d", c.name, rr.Code, c.code)
+		}
+	}
+}

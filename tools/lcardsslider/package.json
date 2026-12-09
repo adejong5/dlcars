@@ -1,0 +1,13 @@
+{
+  "name": "lcardsslider",
+  "private": true,
+  "type": "module",
+  "description": "Builds internal/slider/slider.js: LCARdS's slider card (at the release pinned in build.mjs) with linkedom for the page it draws into, in one script, which Duotronic LCARS runs in QuickJS to draw its sliders. Needs Node and git. First time: npm ci. Then: npm run build",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "esbuild": "0.25.12",
+    "linkedom": "0.18.15"
+  }
+}

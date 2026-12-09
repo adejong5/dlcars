@@ -1,0 +1,18 @@
+# Built-in presets. A preset is a named set of item settings; an item uses one
+# or more with `preset:` and its own settings win. Settings a preset makes
+# that don't apply to the section's kind are ignored, so one preset (percent)
+# serves bars and meters alike. Sites add their own under `presets:`.
+
+# Ranges
+room_temp_f: { min: 50, max: 90, unit: "°F", decimals: 1, segments: 16 }
+room_temp_c: { min: 10, max: 32, unit: "°C", decimals: 1, segments: 16 }
+percent:     { min: 0, max: 100, unit: "%", decimals: 0, segments: 16 }
+battery:     { max: 100, unit: "%", decimals: 0, color: ice }
+
+# State words
+opened:      { states: { "on": OPEN, "off": CLOSED } }
+motion:      { states: { "on": MOTION, "off": CLEAR } }
+update:      { states: { "on": AVAILABLE, "off": CURRENT } }
+
+# Alerts
+alert_on:    { alert_states: ["on"] }

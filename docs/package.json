@@ -1,0 +1,15 @@
+{
+  "name": "dlcars-docs",
+  "private": true,
+  "type": "module",
+  "description": "The Duotronic LCARS documentation website: the Markdown in this folder, built with VitePress. npm ci, then npm run dev (live preview) or npm run build (to .vitepress/dist).",
+  "scripts": {
+    "dev": "vitepress dev",
+    "build": "vitepress build",
+    "preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "github-slugger": "^2.0.0",
+    "vitepress": "^1.6.4"
+  }
+}

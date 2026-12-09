@@ -1,0 +1,60 @@
+# Home Assistant add-on manifest. The Supervisor pulls a prebuilt multi-arch
+# image (published by .github/workflows/release.yml on a version tag, from the
+# Dockerfile's "addon" target), so this folder needs no Dockerfile or source.
+# Keep `version` in sync with the image tag the release workflow pushes.
+name: Duotronic Core
+version: "0.1.0"
+slug: dlcars
+description: Star Trek LCARS dashboards for Home Assistant, built for old wall consoles
+url: https://github.com/adejong5/dlcars
+arch:
+  - aarch64
+  - amd64
+  - armv7
+init: false # scratch image; the binary is the entrypoint, no init system
+boot: auto
+startup: application
+image: ghcr.io/adejong5/{arch}-dlcars
+
+# The Core page, in the sidebar, behind Home Assistant's login. The server
+# reads X-Ingress-Path so its relative URLs work under the proxy prefix, and
+# answers on this port only to the ingress proxy. Consoles are approved here.
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:television-guide
+panel_title: Duotronic Core
+
+# The console port: the same pages, reached directly by console browsers
+# that can't run Home Assistant's login. Off until the user sets a port. Each
+# console pairs with a code first (the pairing option), over HTTPS with the
+# certificate in /ssl (the ssl option).
+ports:
+  8080/tcp: null
+ports_description:
+  8080/tcp: Console port for wall consoles (leave empty to turn off)
+
+# The site file: /addon_configs/<repository>_dlcars/site.yaml on the host,
+# /config/site.yaml in the container. A starter is written on first start.
+map:
+  - type: addon_config
+    read_only: false
+  - type: ssl # certificates, such as the Let's Encrypt add-on's
+
+# SUPERVISOR_TOKEN for Home Assistant Core (ws://supervisor/core/websocket),
+# and the Supervisor's own API for the add-on's config folder and port.
+homeassistant_api: true
+hassio_api: true
+
+options:
+  theme: classic
+  pairing: true
+  ssl: false
+  certfile: fullchain.pem
+  keyfile: privkey.pem
+schema:
+  theme: list(classic|lower-decks|lower-decks-padd|nemesis-blue|ha-lcars-25c|ha-lcars-breen|ha-lcars-cardassia|ha-lcars-classic|ha-lcars-default|ha-lcars-kronos|ha-lcars-lower-decks-i|ha-lcars-lower-decks-ii|ha-lcars-modern|ha-lcars-navigation|ha-lcars-nemesis-blue|ha-lcars-picard-i|ha-lcars-picard-ii|ha-lcars-red-alert|ha-lcars-romulus|ha-lcars-tng|ha-lcars-tngbuttons|ha-lcars-transporter|ha-lcars-zeldaar|lcards-picard-blue-accent|lcards-picard-red-accent)
+  pairing: bool
+  ssl: bool
+  certfile: str
+  keyfile: str
+  ha_token: password?

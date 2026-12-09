@@ -1,0 +1,426 @@
+package server
+
+import (
+	"context"
+	"crypto/x509"
+	"errors"
+	"net"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/adejong5/dlcars/internal/devices"
+)
+
+// Pairing (decisions/0014): with it on, the consoles' port serves a page only
+// to a console that holds a device token, in a cookie. A console without one
+// is shown a code to approve on the admin page, which is in Home Assistant's
+// sidebar (the add-on's ingress), or on the consoles' port for whoever signs
+// in with ADMIN_KEY (admin.go).
+
+const (
+	deviceCookie = "dlcars_device"
+	pairCookie   = "dlcars_pair"
+	// The device cookie's lifetime; browsers that cap it (Chrome: 400 days)
+	// get it again each day the console is used (devices.Store.Reissue).
+	deviceCookieAge = 10 * 365 * 24 * time.Hour
+	// pairRefresh is how often a waiting console asks whether it's approved.
+	pairRefresh = 3
+	// ingressProxy is the address of the Supervisor's ingress proxy, the
+	// only client of the add-on's ingress port.
+	ingressProxy = "172.30.32.2"
+)
+
+type roleKeyT struct{}
+
+var roleKey roleKeyT
+
+type role int
+
+const (
+	roleAdmin  role = iota // the sidebar, ADMIN_KEY, or one port without pairing: may manage consoles
+	roleDevice             // a console: paired, or on the add-on's consoles' port without pairing
+)
+
+func withRole(ctx context.Context, r role) context.Context {
+	return context.WithValue(ctx, roleKey, r)
+}
+
+type deviceKeyT struct{}
+
+var deviceKey deviceKeyT
+
+// pairedDevice is the paired console making a request, if it is one.
+func pairedDevice(r *http.Request) (devices.Device, bool) {
+	d, ok := r.Context().Value(deviceKey).(devices.Device)
+	return d, ok
+}
+
+// isAdmin reports whether a request may manage consoles.
+func isAdmin(r *http.Request) bool {
+	ro, ok := r.Context().Value(roleKey).(role)
+	return !ok || ro == roleAdmin
+}
+
+// SetDevices turns pairing on for the consoles' port (ConsoleHandler), with
+// the paired consoles kept in st.
+func (s *Server) SetDevices(st *devices.Store) { s.devices = st }
+
+// ConsoleHandler serves the consoles' port: with pairing on, only paired
+// consoles see pages. Without it, the add-on's consoles see the pages but
+// not the admin side, which is in the sidebar; standalone, the one port is
+// everything, as Handler is. It never takes an ingress prefix: only the
+// sidebar's port is behind the proxy.
+func (s *Server) ConsoleHandler() http.Handler {
+	var inner http.Handler
+	switch {
+	case s.devices != nil:
+		inner = s.guard(s.mux)
+	case s.cfg.Addon:
+		inner = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			s.mux.ServeHTTP(w, r.WithContext(withRole(r.Context(), roleDevice)))
+		})
+	default:
+		return s.Handler()
+	}
+	h := s.logRequests(http.NewCrossOriginProtection().Handler(inner))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Del("X-Ingress-Path")
+		h.ServeHTTP(w, r)
+	})
+}
+
+// IngressHandler serves the add-on's sidebar port: everything, as Handler
+// does, to Home Assistant's ingress proxy, whose login stands in front; to
+// anything else, nothing.
+func (s *Server) IngressHandler() http.Handler {
+	h := s.Handler()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if host, _, err := net.SplitHostPort(r.RemoteAddr); err != nil || host != ingressProxy {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
+}
+
+// guard lets a paired console through, and pairs any other.
+func (s *Server) guard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Path
+		// The live stream is a GET the cross-origin check passes: refuse
+		// it to other sites' pages here.
+		if p == "/_/sse" && crossSite(r) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		switch {
+		case strings.HasPrefix(p, "/_/static/"):
+			next.ServeHTTP(w, r) // stylesheets and scripts, for the pairing page too
+			return
+		case p == "/healthz":
+			writeJSON(w, http.StatusOK, map[string]any{"status": "ok"}) // no details
+			return
+		case p == "/_/login" || p == "/_/logout":
+			next.ServeHTTP(w, r)
+			return
+		case s.signedIn(r):
+			next.ServeHTTP(w, r.WithContext(withRole(r.Context(), roleAdmin)))
+			return
+		case p == "/_/consoles" || strings.HasPrefix(p, "/_/consoles/"):
+			s.signIn(w, r)
+			return
+		}
+		if c, err := r.Cookie(deviceCookie); err == nil {
+			if d, ok := s.devices.Device(c.Value); ok {
+				s.devices.Saw(d.Hash, clientAddr(r), r.UserAgent())
+				if s.devices.Reissue(d.Hash) {
+					setCookie(w, r, deviceCookie, c.Value, deviceCookieAge)
+				}
+				ctx, done := s.devices.Track(r.Context(), d.Hash)
+				defer done()
+				ctx = context.WithValue(withRole(ctx, roleDevice), deviceKey, d)
+				next.ServeHTTP(w, r.WithContext(ctx))
+				return
+			}
+		}
+		s.pair(w, r)
+	})
+}
+
+// crossSite reports whether a request comes from another site's page: its
+// Origin names another host, or the browser says so (Sec-Fetch-Site).
+func crossSite(r *http.Request) bool {
+	if sf := r.Header.Get("Sec-Fetch-Site"); sf == "cross-site" || sf == "same-site" {
+		return true
+	}
+	if o := r.Header.Get("Origin"); o != "" {
+		u, err := url.Parse(o)
+		return err != nil || !strings.EqualFold(u.Host, r.Host)
+	}
+	return false
+}
+
+// pair answers a console that isn't paired: with its token if its code was
+// approved, else with the page showing its code.
+func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	page := r.Method == http.MethodGet && r.Header.Get("HX-Request") == "" && !strings.HasPrefix(r.URL.Path, "/_/cells/") &&
+		r.URL.Path != "/_/sse" && r.URL.Path != "/_/reload"
+	if !page {
+		// A page whose console was revoked loads itself again, and pairs.
+		w.Header().Set("HX-Refresh", "true")
+		http.Error(w, "pair this console first", http.StatusUnauthorized)
+		return
+	}
+	var id string
+	if c, err := r.Cookie(pairCookie); err == nil {
+		id = c.Value
+	}
+	if token, name, ok := s.devices.Collect(id); ok {
+		s.devices.Reissue(devices.Hash(token))
+		setCookie(w, r, deviceCookie, token, deviceCookieAge)
+		setCookie(w, r, pairCookie, "", -1)
+		s.log.Info("console paired", "name", name, "addr", clientAddr(r))
+		http.Redirect(w, r, r.URL.RequestURI(), http.StatusSeeOther)
+		return
+	}
+	newID, req := s.devices.Ask(id, clientAddr(r), r.UserAgent())
+	if newID != id {
+		setCookie(w, r, pairCookie, newID, devices.RequestTTL)
+	}
+	d := pairData{
+		frameData: frameData{Title: "Pairing", Banner: "PAIR THIS CONSOLE", Theme: s.cfg.Theme, Refresh: pairRefresh},
+		Code:      req.Code,
+		Addon:     s.cfg.Addon,
+		AdminKey:  s.cfg.AdminKey != "",
+	}
+	if err := s.render.Page(w, "pair", d); err != nil {
+		s.log.Error("render pairing", "err", err)
+	}
+}
+
+type pairData struct {
+	frameData
+	Code     string
+	Addon    bool // approve in Home Assistant's sidebar
+	AdminKey bool // approve at /_/consoles on this port
+}
+
+// setCookie sets (or with a negative age, clears) one of the pairing
+// cookies: kept from scripts and from other sites' requests, and sent only
+// over HTTPS when the page came over it.
+func setCookie(w http.ResponseWriter, r *http.Request, name, value string, age time.Duration) {
+	c := &http.Cookie{Name: name, Value: value, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil}
+	if age < 0 {
+		c.MaxAge = -1
+		c.Expires = time.Unix(1, 0)
+	} else {
+		c.MaxAge = int(age.Seconds())
+		c.Expires = time.Now().Add(age) // for browsers without Max-Age
+	}
+	http.SetCookie(w, c)
+}
+
+func clientAddr(r *http.Request) string {
+	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+		return host
+	}
+	return r.RemoteAddr
+}
+
+// The admin page: the consoles waiting with their codes, the paired ones,
+// and approving and revoking.
+
+type consolesData struct {
+	frameData
+	Pairing bool
+	Waiting []waitingView
+	Devices []deviceView
+	Message string // the last action's result
+	Problem string // or what went wrong
+
+	// The setup, on the full page only.
+	Addon       bool
+	ConsoleBase string // where consoles open pages; "" = no console port yet
+	HTTPS       bool
+	Cert        *certView
+	SignedIn    bool // with the admin key: offer to sign out
+}
+
+type certView struct {
+	Names, Issuer, Expires string
+	Soon, Expired          bool // within 14 days; past
+}
+
+func newCertView(c *x509.Certificate, now time.Time) *certView {
+	if c == nil {
+		return nil
+	}
+	v := &certView{Names: strings.Join(c.DNSNames, ", "), Issuer: c.Issuer.CommonName,
+		Expires: c.NotAfter.Local().Format("2 Jan 2006"), Expired: now.After(c.NotAfter),
+		Soon: now.Add(14 * 24 * time.Hour).After(c.NotAfter)}
+	if len(c.Issuer.Organization) > 0 {
+		v.Issuer = c.Issuer.Organization[0]
+	}
+	if v.Names == "" {
+		v.Names = c.Subject.CommonName
+	}
+	return v
+}
+
+type waitingView struct {
+	Code, Addr, Agent, Age string
+}
+
+type deviceView struct {
+	Name, Hash, Created, Seen, Addr string
+}
+
+func (s *Server) consolesView(r *http.Request) consolesData {
+	d := consolesData{
+		frameData: s.coreFrame(r, s.index(), tabConsoles, "Consoles", "CONSOLES"),
+		Pairing:   s.devices != nil,
+	}
+	if s.devices == nil {
+		return d
+	}
+	now := time.Now()
+	for _, q := range s.devices.Requests() {
+		if q.Approved() {
+			continue
+		}
+		d.Waiting = append(d.Waiting, waitingView{Code: q.Code, Addr: q.Addr, Agent: shortAgent(q.Agent), Age: ago(now.Sub(q.Created))})
+	}
+	devs, seen := s.devices.Devices()
+	for _, x := range devs {
+		v := deviceView{Name: x.Name, Hash: x.Hash, Created: x.Created.Local().Format("2 Jan 2006")}
+		if sn, ok := seen[x.Hash]; ok {
+			v.Seen, v.Addr = ago(now.Sub(sn.At)), sn.Addr
+		}
+		d.Devices = append(d.Devices, v)
+	}
+	return d
+}
+
+func (s *Server) handleConsoles(w http.ResponseWriter, r *http.Request) {
+	if !isAdmin(r) {
+		http.NotFound(w, r)
+		return
+	}
+	d := s.consolesView(r)
+	d.Addon, d.HTTPS, d.SignedIn = s.cfg.Addon, s.cfg.TLS(), s.signedIn(r)
+	d.ConsoleBase = s.consoleBase(r, s.addon(r))
+	if d.HTTPS {
+		d.Cert = newCertView(s.leaf(), time.Now())
+	}
+	if err := s.render.Page(w, "consoles", d); err != nil {
+		s.log.Error("render consoles", "err", err)
+	}
+}
+
+// handleConsolesWaiting is the list of waiting codes, which the admin page
+// polls.
+func (s *Server) handleConsolesWaiting(w http.ResponseWriter, r *http.Request) {
+	if !isAdmin(r) {
+		http.NotFound(w, r)
+		return
+	}
+	if err := s.render.Fragment(w, "consoles-waiting", s.consolesView(r)); err != nil {
+		s.log.Error("render consoles", "err", err)
+	}
+}
+
+func (s *Server) handleConsolesApprove(w http.ResponseWriter, r *http.Request) {
+	s.consolesAction(w, r, func(d *consolesData) error {
+		name := devices.CleanName(r.FormValue("name"))
+		if err := s.devices.Approve(r.FormValue("code"), name); err != nil {
+			return err
+		}
+		s.log.Info("console approved", "name", name)
+		d.Message = name + " is paired: it shows its page in a few seconds."
+		return nil
+	})
+}
+
+func (s *Server) handleConsolesRevoke(w http.ResponseWriter, r *http.Request) {
+	s.consolesAction(w, r, func(d *consolesData) error {
+		hash := r.FormValue("hash")
+		name := ""
+		devs, _ := s.devices.Devices()
+		for _, x := range devs {
+			if x.Hash == hash {
+				name = x.Name
+			}
+		}
+		if err := s.devices.Revoke(hash); err != nil {
+			return err
+		}
+		s.log.Info("console revoked", "name", name)
+		d.Message = name + " is unpaired: it shows a new code to pair again."
+		return nil
+	})
+}
+
+// consolesAction runs an admin action posted by the page's htmx (as
+// control actions are: other sites can't send the header), and answers with
+// the page's lists and the result.
+func (s *Server) consolesAction(w http.ResponseWriter, r *http.Request, act func(*consolesData) error) {
+	if !isAdmin(r) || s.devices == nil {
+		http.NotFound(w, r)
+		return
+	}
+	if r.Header.Get("HX-Request") != "true" {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	var d consolesData
+	err := act(&d)
+	v := s.consolesView(r)
+	v.Message = d.Message
+	if err != nil {
+		v.Problem = err.Error()
+		if errors.Is(err, devices.ErrNoCode) {
+			v.Problem = "No console is showing that code. Check it on the console: codes change after 15 minutes."
+		}
+	}
+	if err := s.render.Fragment(w, "consoles-body", v); err != nil {
+		s.log.Error("render consoles", "err", err)
+	}
+}
+
+// shortAgent names a browser by its user agent's last word ("Chrome/49.0"),
+// enough to tell consoles apart.
+func shortAgent(ua string) string {
+	f := strings.Fields(ua)
+	if len(f) == 0 {
+		return ""
+	}
+	last := f[len(f)-1]
+	if strings.HasPrefix(last, "Safari/") && len(f) > 1 && !strings.Contains(ua, "Chrome/") {
+		for _, x := range f {
+			if strings.HasPrefix(x, "Version/") {
+				return "Safari " + strings.TrimPrefix(x, "Version/")
+			}
+		}
+	}
+	if strings.HasPrefix(last, "Safari/") && len(f) > 1 {
+		last = f[len(f)-2]
+	}
+	return strings.Replace(last, "/", " ", 1)
+}
+
+// ago is a duration as "just now", "5 min ago", "3 h ago", "2 days ago".
+func ago(d time.Duration) string {
+	switch {
+	case d < time.Minute:
+		return "just now"
+	case d < time.Hour:
+		return strconv.Itoa(int(d/time.Minute)) + " min ago"
+	case d < 48*time.Hour:
+		return strconv.Itoa(int(d/time.Hour)) + " h ago"
+	}
+	return strconv.Itoa(int(d/(24*time.Hour))) + " days ago"
+}

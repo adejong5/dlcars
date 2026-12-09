@@ -1,0 +1,15 @@
+{{/* dash: the generic dashboard page. Data: dashData {frameData, Cols}.
+     Every page of the site renders through this template; each section
+     through dash-section (components.html), which the frame also uses for
+     the site's panels. */}}
+{{define "content"}}
+  <div class="text-bar"><div class="tb-cap"></div><h3>{{.Title}}</h3><div class="tb-bar"></div><div class="tb-cap tb-end"></div></div>
+
+  <div class="dash-live flexbox dash-cols">
+    {{range .Cols}}
+      <div class="col">
+        {{range .}}{{template "dash-section" .}}{{end}}
+      </div>
+    {{end}}
+  </div>
+{{end}}

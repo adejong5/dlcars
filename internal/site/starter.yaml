@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/adejong5/dlcars/main/docs/site-file/site.schema.json
+#
+# Your Duotronic LCARS site: the pages your consoles show. Saving this file updates
+# every open page within a few seconds; a mistake is listed, with its line,
+# on the Duotronic LCARS page in the Home Assistant sidebar.
+#
+# Every setting is described at
+# https://adejong5.github.io/dlcars/site-file/
+#
+# Replace the page below with your own: each item names one of your entities
+# (Settings → Devices & services → Entities lists them).
+
+site: HOME
+
+controls: {}   # buttons for lights, switches, locks: see the docs' Controls page
+
+pages:
+  - slug: home
+    title: Home
+    columns:
+      - - heading: Status
+          kind: cells
+          pill_cols: 1
+          items:
+            - { entity: sun.sun, label: Sun, states: { above_horizon: DAY, below_horizon: NIGHT } }

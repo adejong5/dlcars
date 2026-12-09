@@ -1,0 +1,261 @@
+{{define "content"}}
+  <p>Component library demo. Each section describes a component, shows it live,
+     and gives the template call that produces it. Components are defined in
+     <span class="code">components.html</span>; their view models live in
+     <span class="code">internal/view</span>. Your pages are listed in the
+     <a href="./">Core</a>.</p>
+
+  {{template "lcars-bar" "Text bar"}}
+  <p>A titled section divider — the equivalent of a heading. Use one to introduce
+     each group of readouts or controls on a page.</p>
+  <div class="demo">
+    <div class="demo-render">{{template "lcars-bar" "Section Title"}}</div>
+    <pre class="demo-code">{{`{{template "lcars-bar" "Section Title"}}`}}</pre>
+  </div>
+
+  {{template "lcars-bar" "Pill gauge"}}
+  <p>A single value against a range, shown as a stadium pill with a gradient fill
+     clipped to the value's position. Best for percentages, temperatures, and
+     speeds where one number matters. Build with
+     <span class="code">view.RenderGauge</span>; its <span class="code">Frac</span>
+     (0–1) drives the fill and the colour reflects the level.</p>
+  <div class="demo">
+    <div class="demo-render">{{range .Gauges}}{{template "pill-gauge" .}}{{end}}</div>
+    <pre class="demo-code">{{`{{range .Gauges}}{{template "pill-gauge" .}}{{end}}
+
+view.Gauge{Label, Display, Frac, OK}
+view.RenderGauge(spec, rawState, known)`}}</pre>
+  </div>
+
+  {{template "lcars-bar" "Bar chart"}}
+  <p>A handful of comparable values as horizontal bars, each with its own max,
+     unit, and colour. Good for a compact at-a-glance comparison (throughput,
+     resource usage). Pass a list of <span class="code">view.Bar</span>.</p>
+  <div class="demo">
+    <div class="demo-render">{{template "bar-chart" .Bars}}</div>
+    <pre class="demo-code">{{`{{template "bar-chart" .Bars}}
+
+[]view.Bar{Label, Display, Frac, Color}
+view.RenderBar(spec, rawState, known)`}}</pre>
+  </div>
+
+  {{template "lcars-bar" "Readout stack"}}
+  <p>A vertical stack of instrument lines. Each row: a capped LCARS bar carrying
+     the entity label, the state as large text on the black cutout (the text-bar
+     treatment), a colour-coded chip, and a pill end cap with the unit. The value
+     text and chip share the coded colour (nearest stop), so a hot reading reads
+     red. The stack owns the section widths —
+     <span class="code">--ro-label-w / --ro-value-w / --ro-unit-w</span> — and the
+     shell colour <span class="code">--ro-color</span>, so every row lines up.
+     Build rows with <span class="code">view.RenderReadout</span>.</p>
+  <div class="demo">
+    <div class="demo-render">{{template "readout-stack" .Readouts}}</div>
+    <pre class="demo-code">{{`{{template "readout-stack" .Readouts}}
+
+[]view.Readout{Label, Value, Unit, Frac, Color, OK}
+view.RenderReadout(spec, rawState, known)
+// spec: {Label, Min, Max, Unit, Decimals, Stops}
+// widths/colour: style="--ro-label-w:7rem;--ro-color:var(--ice)"`}}</pre>
+  </div>
+
+  {{template "lcars-bar" "Level meter"}}
+  <p>A single value as a segmented vertical gauge (VU-meter style): pill segments
+     light from the bottom up, each coloured by its height in the scale, so the
+     colour tracks the level. Inline SVG, scales to any box. Build with
+     <span class="code">view.RenderMeter(value, min, max, segments, gap, stops)</span>.</p>
+  <div class="demo">
+    <div class="demo-render" style="display:flex;gap:1.5rem;align-items:flex-end">
+      {{range .Meters}}<div class="level-meter-box">{{template "level-meter" .}}</div>{{end}}
+    </div>
+    <pre class="demo-code">{{`{{template "level-meter" $meter}}
+
+view.RenderMeter(72, 55, 85, 16, 3,
+  []string{"var(--ice)","var(--gold)","var(--mars)"})`}}</pre>
+  </div>
+
+  {{template "lcars-bar" "History chart"}}
+  <p>A value's history as lines, areas or columns, a timeline of states, or
+     a pie, donut or gauge of values now, drawn by the server with Apache
+     ECharts and LCARdS's chart code at the size of its box. A site file's
+     <span class="code">chart</span> section makes one
+     (docs/site-file/charts.md).</p>
+  <div class="demo">
+    <div class="demo-render">{{template "chart" .Chart}}</div>
+    <pre class="demo-code">{{`{{template "chart" .Chart}}
+
+- heading: Deck temperature
+  kind: chart
+  chart_type: area
+  graph_span: 12h
+  style:
+    thresholds: [{ value: 78, label: Warm }]
+  sources:
+    - { entity: sensor.demo_temperature, name: Deck 1, unit: "°F" }`}}</pre>
+  </div>
+
+  {{template "lcars-bar" "Data cascade"}}
+  <p>The animated number grid — the workhorse for showing lots of telemetry at
+     once. Cells carry <span class="code">cg-N</span> classes that
+     the look colour-cycles. Pass columns of cells; mix live entity values with decorative
+     filler.</p>
+  <div class="demo">
+    <div class="demo-render">{{template "data-cascade" .Cascade}}</div>
+    <pre class="demo-code">{{`{{template "data-cascade" .Cascade}}
+
+// [][]cascadeCell{Row, Text} — columns of cells`}}</pre>
+  </div>
+
+  {{template "lcars-bar" "Status pillbox"}}
+  <p>A grid of pills for compact status readouts or quick links. The theme colours
+     pills by position. Each pill is a label with a <span class="code">.val</span>
+     suffix for its value.</p>
+  <div class="demo">
+    <div class="demo-render">
+      <div class="pillbox">
+        <div class="pill">Protect<span class="val">on</span></div>
+        <div class="pill">Filter<span class="val">on</span></div>
+        <div class="pill">Safe<span class="val">off</span></div>
+        <div class="pill">DNS<span class="val">14823</span></div>
+      </div>
+    </div>
+    <pre class="demo-code">{{`<div class="pillbox">
+  <div class="pill">Label<span class="val">value</span></div>
+</div>`}}</pre>
+  </div>
+
+  {{template "lcars-bar" "Colours"}}
+  <p>The theme's colour vocabulary. Every name is a CSS variable
+     (<span class="code">var(--gold)</span>) and a family of utility classes —
+     <span class="code">font-*</span> (text), <span class="code">background-*</span>,
+     <span class="code">button-*</span>, and <span class="code">bullet-*</span>
+     (list markers). Use the names, not raw values: other themes may restyle
+     them.</p>
+  <div class="demo">
+    <div class="demo-render">
+      <div class="swatch-grid">
+        {{range .Palette}}<div class="swatch background-{{.}}">{{.}}</div>{{end}}
+      </div>
+      <div class="util-row">
+        {{range .Palette}}<span class="font-{{.}}">■</span>{{end}}
+      </div>
+      <ul class="bullets demo-bullets">
+        <li class="bullet-gold">bullet-gold list item</li>
+        <li class="bullet-mars">bullet-mars list item</li>
+        <li class="bullet-ice">bullet-ice list item</li>
+      </ul>
+      <button class="btn button-african-violet">button-african-violet</button>
+      <button class="btn button-butterscotch">button-butterscotch</button>
+    </div>
+    <pre class="demo-code">{{`color: var(--gold);
+<span class="font-mars">alert text</span>
+<div class="background-ice">...</div>
+<button class="btn button-gold">GO</button>
+<li class="bullet-sky">item</li>`}}</pre>
+  </div>
+
+  {{template "lcars-bar" "Animations"}}
+  <p>Attention states. <span class="code">blink</span> hard-cuts (2s; also
+     <span class="code">blink-slow</span> 3.5s / <span class="code">blink-fast</span> 1s);
+     <span class="code">pulse</span> breathes by brightness (2s; also
+     <span class="code">pulse-rate-high</span> 1s /
+     <span class="code">pulse-rate-low</span> 3s). Apply to any element —
+     reserve them for states that genuinely need eyes on them.</p>
+  <div class="demo">
+    <div class="demo-render">
+      <div class="swatch-grid">
+        <div class="swatch background-mars blink-slow">blink-slow</div>
+        <div class="swatch background-mars blink">blink</div>
+        <div class="swatch background-mars blink-fast">blink-fast</div>
+        <div class="swatch background-gold pulse-rate-low">pulse-rate-low</div>
+        <div class="swatch background-gold pulse">pulse</div>
+        <div class="swatch background-gold pulse-rate-high">pulse-rate-high</div>
+      </div>
+    </div>
+    <pre class="demo-code">{{`<div class="pill background-mars blink">ALERT</div>
+<div class="pill background-gold pulse">STANDBY</div>`}}</pre>
+  </div>
+
+  {{template "lcars-bar" "Toggle"}}
+  <p>An actionable button. It POSTs to its action endpoint; the server calls the
+     Home Assistant service, then returns the updated button which htmx swaps in.
+     It needs JavaScript: the server accepts only htmx requests from its own
+     pages. This live one toggles the first defined control for real.</p>
+  <div class="demo">
+    <div class="demo-render">{{if .Toggle.ID}}{{template "toggle" .Toggle}}{{else}}<em>(define a control in the site file to demo a live toggle)</em>{{end}}</div>
+    <pre class="demo-code">{{`{{template "toggle" .Toggle}}
+
+// serverToggle{ID, Label, State, On}; POST /_/action/{ID}`}}</pre>
+  </div>
+
+  {{template "lcars-bar" "Accordion"}}
+  <p>A collapsible section for tucking away secondary detail. Built on native
+     <span class="code">&lt;details&gt;</span> — no JavaScript, and it degrades to
+     simply open on very old browsers.</p>
+  <div class="demo">
+    <div class="demo-render">{{template "accordion" .Accordion}}</div>
+    <pre class="demo-code">{{`{{template "accordion" .Accordion}}
+
+// {Title, Body}`}}</pre>
+  </div>
+
+  {{template "lcars-bar" "Bezel (elbow frame)"}}
+  <p>The signature elbow frames. A coloured bar runs along the top or bottom and
+     bends into one or both side bars, wrapping content. Stack a top + bottom (or
+     add a middle) to box a group. Pick sides with
+     <span class="code">bezel--left|right|both</span>; set the colour with
+     <span class="code">--bezel-color</span>.</p>
+  <div class="demo">
+    <div class="demo-render">
+      <div class="bezel top-bezel bezel--left"><div class="bezel-content" style="min-height:56px;padding:0.5rem 1rem;color:var(--gold)">top-bezel, sides=left</div></div>
+      <div class="bezel bottom-bezel bezel--both" style="--bezel-color:var(--african-violet)"><div class="bezel-content" style="min-height:56px;padding:0.5rem 1rem;color:var(--african-violet)">bottom-bezel, sides=both</div></div>
+    </div>
+    <pre class="demo-code">{{`<div class="bezel top-bezel bezel--left">
+  <div class="bezel-content">...</div>
+</div>
+<!-- colour: style="--bezel-color: var(--mars)" -->`}}</pre>
+  </div>
+
+  {{template "lcars-bar" "Image frame"}}
+  <p>A titled, bordered image with the LCARS base blocks — for a camera snapshot
+     or any single image. Pass a title and image source.</p>
+  <div class="demo">
+    <div class="demo-render">{{template "image-frame" .Image}}</div>
+    <pre class="demo-code">{{`{{template "image-frame" .Image}}
+
+// {Title, Src, Alt}`}}</pre>
+  </div>
+
+  {{template "lcars-bar" "Gallery"}}
+  <p>A simple image grid. Add
+     <span class="code">thumbs</span> for fixed-size thumbnails; each item can
+     have a caption.</p>
+  <div class="demo">
+    <div class="demo-render">{{template "gallery" .Gallery}}</div>
+    <pre class="demo-code">{{`{{template "gallery" .Gallery}}
+
+// {Thumbs, Images:[]{Src, Alt, Caption}}`}}</pre>
+  </div>
+
+  {{template "lcars-bar" "Button row"}}
+  <p>The top-frame button row, here as links. A page's quick controls (its
+     <span class="code">controls</span>) fill the same row with toggles;
+     page-to-page navigation belongs to the side panels.</p>
+  <div class="demo">
+    <div class="demo-render">{{template "nav-buttons" .NavItems}}</div>
+    <pre class="demo-code">{{`{{template "nav-buttons" .NavItems}}
+
+// []{Label, Href} — placed in the page frame's top area`}}</pre>
+  </div>
+
+  {{template "lcars-bar" "Side panels"}}
+  <p>The coloured panel stack down the left frame — the dashboard's page-to-page
+     navigation. It's structural (part of the page frame), so it's shown here as
+     markup rather than rendered in the content column.</p>
+  <div class="demo">
+    <div class="demo-render"><em>(rendered in the left frame of each page)</em></div>
+    <pre class="demo-code">{{`<div class="blocks">
+  <a class="block block-3" href="ops">03<span class="block-code">-OPS</span></a>
+  <div class="block block-4">&nbsp;</div> ...
+</div><div class="block block-10">10</div>`}}</pre>
+  </div>
+{{end}}

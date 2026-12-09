@@ -1,0 +1,12 @@
+{{define "content"}}
+  {{template "lcars-bar" "Sign in"}}
+  {{if .Problem}}<p class="font-red">{{.Problem}}</p>{{end}}
+  <p>Sign in with the admin key (<span class="core-code">ADMIN_KEY</span>) to
+     pair consoles and see the Core. This browser stays signed in for 30
+     days.</p>
+  <form class="consoles-form" method="post" action="_/login">
+    <input type="hidden" name="next" value="{{.Next}}">
+    <label>Admin key <input type="password" name="key" autocomplete="current-password" required autofocus></label>
+    <button type="submit" class="consoles-button">Sign in</button>
+  </form>
+{{end}}

@@ -1,0 +1,14 @@
+{
+  "name": "oldcheck",
+  "private": true,
+  "type": "module",
+  "description": "Renders Duotronic LCARS pages in an old Chromium and a current one and compares every element's box (decisions/0001). npm run fetch downloads the pinned old Chromium; npm run check builds the server, serves the example site at several screen sizes, and fails on any layout that differs. See docs/development/css.md.",
+  "scripts": {
+    "fetch": "node fetch.mjs",
+    "check": "node fetch.mjs && node check.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.61.1",
+    "pngjs": "^7.0.0"
+  }
+}

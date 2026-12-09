@@ -1,0 +1,107 @@
+name: Release
+
+# On a version tag (vX.Y.Z), publish:
+# - ghcr.io/adejong5/dlcars: the standalone image (the Dockerfile's default
+#   target), one multi-arch tag for amd64, arm64, arm/v7 and arm/v6, run by
+#   compose.yaml and `docker run`;
+# - ghcr.io/adejong5/{arch}-dlcars: the add-on images (the "addon" target),
+#   one per arch, as the Supervisor expects.
+# The Dockerfile cross-compiles with Go in a stage on the runner's own
+# platform, so no emulation is needed.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      v: ${{ steps.ver.outputs.v }}
+    steps:
+      - uses: actions/checkout@v5
+
+      # The add-on installs the image tagged with addon/config.yaml's version,
+      # so a tag that doesn't match it would publish an add-on that can't
+      # install.
+      - name: Tag matches the add-on version
+        id: ver
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          if ! grep -qx "version: \"$v\"" addon/config.yaml; then
+            echo "::error file=addon/config.yaml::version is not \"$v\" (the tag is $GITHUB_REF_NAME)"
+            exit 1
+          fi
+          echo "v=$v" >> "$GITHUB_OUTPUT"
+
+  image:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/adejong5/dlcars
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64,linux/arm/v7,linux/arm/v6
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  addon:
+    needs: version
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - arch: aarch64
+            platform: linux/arm64
+          - arch: amd64
+            platform: linux/amd64
+          - arch: armv7
+            platform: linux/arm/v7
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: addon
+          platforms: ${{ matrix.platform }}
+          push: true
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            io.hass.type=addon
+            io.hass.arch=${{ matrix.arch }}
+            io.hass.version=${{ needs.version.outputs.v }}
+          tags: |
+            ghcr.io/adejong5/${{ matrix.arch }}-dlcars:${{ needs.version.outputs.v }}
+            ghcr.io/adejong5/${{ matrix.arch }}-dlcars:latest

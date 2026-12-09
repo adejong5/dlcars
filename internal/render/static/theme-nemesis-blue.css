@@ -1,0 +1,62 @@
+/* Duotronic LCARS theme nemesis-blue: the look in the deep blues of Nemesis.
+
+   A colour overlay, loaded after lcars.compat.css and components.compat.css:
+   it restates colour slots and component roles, nothing else. */
+
+:root {
+  /* the frame */
+  --elbow-upper: #2266ff;
+  --elbow-lower: #2266ff;
+  --home-fill: #ccaa88;
+  --block-4-fill: #2266ff;
+  --block-5-fill: #6699ff;
+  --block-6-fill: #2266ff;
+  --block-7-fill: #2266ff;
+  --block-8-fill: #ebf0ff;
+  --block-10-fill: #2266ff;
+  --upper-seg-1: #2266ff;
+  --upper-seg-2: var(--sunflower);
+  --upper-seg-3: #6699ff;
+  --upper-seg-4: #2233ff;
+  --upper-seg-5: #52526a;
+  --lower-seg-1: #2266ff;
+  --lower-seg-2: #ff8833;
+  --lower-seg-3: #ebf0ff;
+  --lower-seg-4: #2266ff;
+  --lower-seg-5: #52526a;
+  /* text on black */
+  --body-ink: #6699ff;
+  --banner-ink: #88bbff;
+  --heading-ink: #88bbff;
+  --link-ink: #6699ff;
+  --code-ink: #99cc33;
+  /* components */
+  --cascade-ink: #2266ff;
+  --cascade-flash: #ebf0ff;
+  --textbar-fill: #2266ff;
+  --textbar-cap: #2233ff;
+  --textbar-ink: #ebf0ff;
+  --btn-fill: #6699ff;
+  --btn-row-1: #6699ff;
+  --btn-row-2: #cc6666;
+  --btn-row-3: var(--sunflower);
+  --btn-row-4: #cc2233;
+  --pill-1-color: #2266ff;
+  --pill-2-color: #6699ff;
+  --pill-3-color: #6699ff;
+  --pill-4-color: #2266ff;
+  --pill-5-color: #2233ff;
+  --pill-6-color: #2233ff;
+  --picture-border: #6699ff;
+  --picture-upper: #2266ff;
+  --picture-lower: #6699ff;
+  --picture-accent: #adcaff;
+  --picture-ink: var(--almond-creme);
+
+  /* component roles */
+  --active-color: #ff8833;
+  --highlight-color: #ebf0ff;
+  --level-low: #6699ff;
+  --level-mid: #ff8833;
+  --level-high: #ff7744;
+}

@@ -1,0 +1,56 @@
+/* Duotronic LCARS theme lower-decks: the look in Lower Decks' oranges.
+
+   A colour overlay, loaded after lcars.compat.css and components.compat.css:
+   it restates colour slots and component roles, nothing else. */
+
+:root {
+  /* the frame */
+  --elbow-upper: #ff4400;
+  --elbow-lower: #ff4400;
+  --home-fill: var(--orange);
+  --block-4-fill: var(--orange);
+  --block-5-fill: #ffaa44;
+  --block-6-fill: var(--butterscotch);
+  --block-7-fill: #ffaa44;
+  --block-8-fill: var(--butterscotch);
+  --block-10-fill: var(--orange);
+  --upper-seg-1: #ff4400;
+  --upper-seg-2: var(--orange);
+  --upper-seg-3: var(--sunflower);
+  --upper-seg-4: #ffaa44;
+  --upper-seg-5: #ff4400;
+  --lower-seg-1: #ff4400;
+  --lower-seg-2: var(--orange);
+  --lower-seg-3: var(--sunflower);
+  --lower-seg-4: #ffaa44;
+  --lower-seg-5: #ff4400;
+  /* text on black */
+  --body-ink: #ff9911;
+  --banner-ink: var(--sunflower);
+  --heading-ink: var(--sunflower);
+  --link-ink: #ff4400;
+  --code-ink: #ff4400;
+  /* components */
+  --cascade-ink: var(--orange);
+  --cascade-flash: #ffeecc;
+  --textbar-fill: #ff4400;
+  --textbar-cap: #ffaa44;
+  --textbar-ink: #ffaa44;
+  --btn-fill: #ffaa44;
+  --btn-row-1: var(--sunflower);
+  --btn-row-2: #ffaa44;
+  --btn-row-3: var(--orange);
+  --btn-row-4: #ff4400;
+  --picture-border: var(--sunflower);
+  --picture-upper: var(--orange);
+  --picture-lower: #ffaa44;
+  --picture-accent: var(--sunflower);
+  --picture-ink: var(--almond-creme);
+
+  /* component roles */
+  --active-color: #ffaa44;
+  --highlight-color: #ffeecc;
+  --level-low: #ffeecc;
+  --level-mid: #ff9911;
+  --level-high: #ff4400;
+}

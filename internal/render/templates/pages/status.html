@@ -1,0 +1,12 @@
+{{define "content"}}
+  {{template "lcars-bar" "Status"}}
+  <table class="core-table">
+    <tr><td>Home Assistant</td><td>{{if eq .HA ""}}fabricated data{{else if eq .HA "connected"}}connected{{else}}<span class="font-red">not connected</span>{{end}}</td></tr>
+    <tr><td>Site</td><td>{{.Pages}} page{{if ne .Pages 1}}s{{end}}{{if .Problem}}: <span class="font-gold">its last change didn't load, so this is the version before it</span>{{end}}</td></tr>
+    {{if .Warnings}}<tr><td>Entities</td><td class="font-gold">{{.Warnings}} not in Home Assistant</td></tr>{{end}}
+    {{if .Console}}<tr><td>This console</td><td>{{.Console}}, paired {{.Paired}}</td></tr>{{end}}
+    <tr><td>Connection</td><td>{{if .HTTPS}}HTTPS{{else}}HTTP{{end}}</td></tr>
+    <tr><td>Time</td><td>{{.Time}}</td></tr>
+  </table>
+  <p>The site's pages are on <a href="_/pages">Pages</a>.</p>
+{{end}}

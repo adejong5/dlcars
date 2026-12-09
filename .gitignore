@@ -1,0 +1,27 @@
+# Local config & secrets (HA host/token) — never commit
+/.env
+/.env.local
+
+# Your site file (entity ids, room names, page layouts) — personal, never
+# commit. examples/site.yaml is the committed example.
+/site/
+
+# Personal agent settings
+/.claude/settings.local.json
+
+# Build output
+/dlcars
+/bin/
+
+# Go test artifacts
+*.test
+*.out
+
+# Docs website (docs/.vitepress): dependencies and build output
+node_modules/
+/docs/.vitepress/dist/
+/docs/.vitepress/cache/
+
+# oldcheck: downloaded old browsers and its screenshots
+/tools/oldcheck/browsers/
+/tools/oldcheck/out/

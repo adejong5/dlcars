@@ -1,0 +1,132 @@
+# The site file
+
+A site's dashboards are **data, not code**: one YAML file listing its pages,
+their sections, the readouts in them, and the controls. Duotronic LCARS reads the
+file, checks it, and renders it.
+
+- [Pages](pages.md): slugs, titles, banners, columns
+- [Sections](sections.md): the seven section kinds
+- [Items](items.md): the readouts in a section and their settings
+- [Charts](charts.md): LCARdS's chart card: history, timelines, pies, gauges, sankeys and more
+- [Sliders](sliders.md): LCARdS's slider card: set a brightness, a position, a volume
+- [Controls](controls.md): buttons bound to entities
+- [Presets](presets.md): named bundles of item settings
+- [Colours](colours.md): palette names, theme variables, hex
+
+[`examples/site.yaml`](../../examples/site.yaml) uses every feature; copy it to
+start a site.
+
+## Where it lives
+
+The server reads the file named by `SITE`:
+
+| Running as | Default |
+|---|---|
+| `go run` or the container | `site/site.yaml` under the working directory (ignored by git) |
+| Home Assistant add-on | `/addon_configs/<repository>_dlcars/site.yaml` on the Home Assistant host: the add-on's own folder, not Home Assistant's configuration ([Your site](../getting-started/addon.md#your-site)) |
+
+The page at `/`, the Core's **LCARS** tab, shows which file is loaded and
+any problems in it; its **Pages** tab has each page's address for consoles.
+
+## Live reload
+
+The server checks the file every two seconds. **Save a change and every open
+page refreshes itself.** A change with mistakes is rejected: every problem is
+listed with its line number in the Core (`/`), in the log and under
+`site.errors` in `/healthz`, and the last good version keeps serving. Fix the
+file and it loads on the next check.
+
+## Checking
+
+Problems are reported as `file:line: message`, all at once, with a suggestion
+for a misspelt name:
+
+```
+site.yaml:14: control "hvc" is not defined under controls (did you mean "hvac"?)
+site.yaml:22: unknown preset "openned" (did you mean "opened"?)
+site.yaml:31: "segments" does not apply to a bars item (it uses: label, max, unit, decimals, color)
+```
+
+To check a file without the server, run:
+
+```sh
+go run ./cmd/dlcars check site/site.yaml
+```
+
+When Home Assistant is configured (`HA_HOST` and `HA_TOKEN`), `check` also
+compares the file with Home Assistant's entities and warns about:
+
+- an entity Home Assistant doesn't have, with the closest id;
+- a bar, meter or readout on an entity whose state isn't a number;
+- a control on an entity that can't be switched, such as a sensor.
+
+```
+site.yaml:41: warning: entity sensor.kitchn_temp is not in Home Assistant (did you mean sensor.kitchen_temp?)
+```
+
+Warnings don't stop the file loading. The server connected to Home
+Assistant checks the same things on every change and lists them under
+`site.warnings` in `/healthz`. `check` exits with status 0 when the file
+loads (`-strict` makes warnings count), 1 when it has problems, and 2 when it
+can't run; `-offline` skips Home Assistant.
+
+The file is plain YAML. Home Assistant's `!include` is not supported; keep
+the whole site in one file.
+
+## Editor support
+
+[`site.schema.json`](site.schema.json) is a JSON Schema for the site file.
+With an editor that understands YAML schemas (VS Code with the Red Hat YAML
+extension, or any editor using `yaml-language-server`), put this first line
+in your site file for completion, descriptions on hover, and errors as you
+type:
+
+```yaml
+# yaml-language-server: $schema=../docs/site-file/site.schema.json
+```
+
+The path is relative to the site file; the line above suits `site/site.yaml`.
+`dlcars schema` prints the same schema. It catches the shape of the file;
+`check` catches the rest (control ids that don't exist, missing `max`, and
+so on).
+
+## Top level
+
+<!-- generated: top -->
+| Setting | Required | Meaning |
+|---|---|---|
+| `site` |  | The installation's name, shown in the frame and in default banners. |
+| `presets` |  | Your own [presets](presets.md): named sets of item settings. |
+| `controls` |  | The [controls](controls.md): buttons, by id, for pages and controls sections to use. |
+| `panels` |  | Columns left of every page's sidebar, left to right: each a list of [sections](sections.md), or a second sidebar of `buttons` ([Panels](pages.md#panels)). |
+| `pages` |  | The [pages](pages.md), in nav order; at most 7. |
+<!-- end generated -->
+
+## A minimal site
+
+```yaml
+site: EXAMPLE
+
+controls:
+  hvac: { label: HVAC, entity: climate.house }
+
+pages:
+  - slug: climate
+    title: Climate
+    controls: [hvac]                      # ctl-nav: this page's quick action
+    columns:
+      - - heading: Temperatures
+          kind: meters
+          items:
+            - { entity: sensor.living_room_temp, label: Living, preset: room_temp_f }
+            - { entity: sensor.kitchen_temp, label: Kitchen, preset: room_temp_f }
+      - - heading: Status
+          kind: cells
+          pill_cols: 1
+          items:
+            - { entity: climate.house, label: HVAC }
+            - { entity: binary_sensor.window, label: Window, preset: [opened, alert_on] }
+```
+
+For which component suits which entity, see
+[Designing dashboards](../design/dashboards.md).

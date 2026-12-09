@@ -1,0 +1,1397 @@
+{
+  "$id": "https://raw.githubusercontent.com/adejong5/dlcars/main/docs/site-file/site.schema.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "definitions": {
+    "button": {
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "$ref": "#/definitions/colour",
+          "description": "A page link or label's colour; default the sidebar blocks' colours in turn."
+        },
+        "control": {
+          "description": "A control id: the button switches it and shows its label and state.",
+          "pattern": "^[a-z0-9_]+$",
+          "type": "string"
+        },
+        "label": {
+          "description": "The button's text; for a page link, default the page's title. A button with no control or page shows only its label, and shares the panel's spare height with the other labels.",
+          "type": "string"
+        },
+        "page": {
+          "description": "A page's slug: the button links to it, and is lit on it.",
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "chart_style": {
+      "additionalProperties": false,
+      "properties": {
+        "gauge": {
+          "additionalProperties": false,
+          "description": "gauge and radialBar: { start_angle, end_angle, min, max }, and for radialBar { hollow, total, percent }. The arc runs clockwise from start_angle to end_angle, degrees from the top, -360–360; default -135 to 135 on a gauge, -90 to 90 on a radial bar. The range runs min to max; default 0 to 100. hollow is a radial bar's empty middle, percent of the radius, 0–95; default 65. total: true shows the sum of the rings in the middle; percent: true shows each value as a percentage of the range, rounded (Gauges).",
+          "properties": {
+            "end_angle": {
+              "maximum": 360,
+              "minimum": -360,
+              "type": "number"
+            },
+            "hollow": {
+              "maximum": 95,
+              "minimum": 0,
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "min": {
+              "type": "number"
+            },
+            "percent": {
+              "type": "boolean"
+            },
+            "start_angle": {
+              "maximum": 360,
+              "minimum": -360,
+              "type": "number"
+            },
+            "total": {
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "legend": {
+          "additionalProperties": false,
+          "description": "{ show }: each series' name, colour and latest value; default shown when there are two or more, and on a pie, donut or polar area.",
+          "properties": {
+            "show": {
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "radar": {
+          "additionalProperties": false,
+          "description": "radar: { min, max }, the scale every spoke shares; default 0 to just above the highest value.",
+          "properties": {
+            "max": {
+              "type": "number"
+            },
+            "min": {
+              "type": "number"
+            }
+          },
+          "type": "object"
+        },
+        "thresholds": {
+          "description": "Lines across the chart at values, each { value, label, color, dash }; default colour the alert red.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "color": {
+                "$ref": "#/definitions/colour"
+              },
+              "dash": {
+                "type": "boolean"
+              },
+              "label": {
+                "type": "string"
+              },
+              "value": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "value"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "zero_line": {
+          "description": "true draws a dashed line at 0.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "colour": {
+      "anyOf": [
+        {
+          "enum": [
+            "african-violet",
+            "almond",
+            "almond-creme",
+            "blue",
+            "bluey",
+            "butterscotch",
+            "gold",
+            "golden-orange",
+            "gray",
+            "green",
+            "ice",
+            "lilac",
+            "lima-bean",
+            "magenta",
+            "mars",
+            "moonlit-violet",
+            "orange",
+            "peach",
+            "red",
+            "sky",
+            "space-white",
+            "sunflower",
+            "tomato",
+            "violet-creme"
+          ]
+        },
+        {
+          "pattern": "^var\\(--[a-zA-Z0-9-]+\\)$",
+          "type": "string"
+        },
+        {
+          "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+          "type": "string"
+        }
+      ],
+      "description": "A palette name, var(--name) or #hex."
+    },
+    "control": {
+      "additionalProperties": false,
+      "properties": {
+        "active_states": {
+          "description": "The control is on only in these states.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "domain": {
+          "description": "The service domain; default the entity's (light for light.porch).",
+          "type": "string"
+        },
+        "entity": {
+          "description": "The entity it acts on.",
+          "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+          "type": "string"
+        },
+        "inactive_states": {
+          "description": "The control is on except in these states (not with active_states).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "label": {
+          "description": "The button text.",
+          "type": "string"
+        },
+        "off": {
+          "description": "The service that turns it off; default turn_off.",
+          "type": "string"
+        },
+        "on": {
+          "description": "The service that turns it on; default turn_on.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "entity"
+      ],
+      "type": "object"
+    },
+    "item_bars": {
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "$ref": "#/definitions/colour",
+          "description": "The bar's colour."
+        },
+        "decimals": {
+          "description": "Decimal places, 0–6. On cells, unset shows the raw state.",
+          "maximum": 6,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "entity": {
+          "description": "The Home Assistant entity id, like sensor.outside_temp.",
+          "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+          "type": "string"
+        },
+        "label": {
+          "description": "The caption.",
+          "type": "string"
+        },
+        "max": {
+          "description": "The top of the scale. Required (directly or from a preset) on bars, meters and readouts.",
+          "type": "number"
+        },
+        "preset": {
+          "description": "One preset name, or a list applied in order.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "unit": {
+          "description": "Appended to the value; write \" ms\" for a space.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entity"
+      ],
+      "type": "object"
+    },
+    "item_cascade": {
+      "additionalProperties": false,
+      "properties": {
+        "alert_at": {
+          "description": "Alert when the value is at or above this.",
+          "type": "number"
+        },
+        "alert_below": {
+          "description": "Alert when the value is below this.",
+          "type": "number"
+        },
+        "alert_states": {
+          "description": "States shown as an alert: [on].",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "decimals": {
+          "description": "Decimal places, 0–6. On cells, unset shows the raw state.",
+          "maximum": 6,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "entity": {
+          "description": "The Home Assistant entity id, like sensor.outside_temp.",
+          "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+          "type": "string"
+        },
+        "preset": {
+          "description": "One preset name, or a list applied in order.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "states": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Display words for states: { on: OPEN, off: CLOSED }.",
+          "type": "object"
+        },
+        "unit": {
+          "description": "Appended to the value; write \" ms\" for a space.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entity"
+      ],
+      "type": "object"
+    },
+    "item_cells": {
+      "additionalProperties": false,
+      "properties": {
+        "alert_at": {
+          "description": "Alert when the value is at or above this.",
+          "type": "number"
+        },
+        "alert_below": {
+          "description": "Alert when the value is below this.",
+          "type": "number"
+        },
+        "alert_states": {
+          "description": "States shown as an alert: [on].",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "decimals": {
+          "description": "Decimal places, 0–6. On cells, unset shows the raw state.",
+          "maximum": 6,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "entity": {
+          "description": "The Home Assistant entity id, like sensor.outside_temp.",
+          "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+          "type": "string"
+        },
+        "label": {
+          "description": "The caption.",
+          "type": "string"
+        },
+        "preset": {
+          "description": "One preset name, or a list applied in order.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "states": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Display words for states: { on: OPEN, off: CLOSED }.",
+          "type": "object"
+        },
+        "unit": {
+          "description": "Appended to the value; write \" ms\" for a space.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entity"
+      ],
+      "type": "object"
+    },
+    "item_meters": {
+      "additionalProperties": false,
+      "properties": {
+        "decimals": {
+          "description": "Decimal places, 0–6. On cells, unset shows the raw state.",
+          "maximum": 6,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "entity": {
+          "description": "The Home Assistant entity id, like sensor.outside_temp.",
+          "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+          "type": "string"
+        },
+        "label": {
+          "description": "The caption.",
+          "type": "string"
+        },
+        "max": {
+          "description": "The top of the scale. Required (directly or from a preset) on bars, meters and readouts.",
+          "type": "number"
+        },
+        "min": {
+          "description": "The bottom of the scale; default 0.",
+          "type": "number"
+        },
+        "preset": {
+          "description": "One preset name, or a list applied in order.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "segments": {
+          "description": "Meter segments, 2–64; default 16.",
+          "maximum": 64,
+          "minimum": 2,
+          "type": "integer"
+        },
+        "stops": {
+          "description": "Colours from low to high; default the theme's level colours.",
+          "items": {
+            "$ref": "#/definitions/colour"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "unit": {
+          "description": "Appended to the value; write \" ms\" for a space.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entity"
+      ],
+      "type": "object"
+    },
+    "item_readouts": {
+      "additionalProperties": false,
+      "properties": {
+        "decimals": {
+          "description": "Decimal places, 0–6. On cells, unset shows the raw state.",
+          "maximum": 6,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "entity": {
+          "description": "The Home Assistant entity id, like sensor.outside_temp.",
+          "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+          "type": "string"
+        },
+        "label": {
+          "description": "The caption.",
+          "type": "string"
+        },
+        "max": {
+          "description": "The top of the scale. Required (directly or from a preset) on bars, meters and readouts.",
+          "type": "number"
+        },
+        "min": {
+          "description": "The bottom of the scale; default 0.",
+          "type": "number"
+        },
+        "preset": {
+          "description": "One preset name, or a list applied in order.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "stops": {
+          "description": "Colours from low to high; default the theme's level colours.",
+          "items": {
+            "$ref": "#/definitions/colour"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "unit": {
+          "description": "Appended to the value; write \" ms\" for a space.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entity"
+      ],
+      "type": "object"
+    },
+    "page": {
+      "additionalProperties": false,
+      "properties": {
+        "banner": {
+          "description": "The large banner text. Default: the site name and title in capitals, EXAMPLE • CLIMATE.",
+          "type": "string"
+        },
+        "columns": {
+          "description": "Columns left to right; each is a list of sections top to bottom.",
+          "items": {
+            "items": {
+              "$ref": "#/definitions/section"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "controls": {
+          "description": "Control ids for the quick-action buttons under the banner (Controls). Keep it to one or two.",
+          "items": {
+            "pattern": "^[a-z0-9_]+$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "screen": {
+          "description": "The console size the page is laid out for, in pixels: 1280x800, from 320x240 to 7680x4320. In a window of another size the page is scaled to fit. Default: 1920x1080.",
+          "pattern": "^([0-9]{3,4})x([0-9]{3,4})$",
+          "type": "string"
+        },
+        "slug": {
+          "description": "The page's URL path (/climate). Lower-case letters, digits and -; not healthz.",
+          "not": {
+            "enum": [
+              "healthz"
+            ]
+          },
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "type": "string"
+        },
+        "title": {
+          "description": "Shown on the page's sidebar block and as the page heading.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug",
+        "title",
+        "columns"
+      ],
+      "type": "object"
+    },
+    "panel": {
+      "description": "A list of sections, or a sidebar: a mapping with buttons.",
+      "oneOf": [
+        {
+          "items": {
+            "$ref": "#/definitions/section"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "buttons": {
+              "description": "The sidebar's buttons, top to bottom.",
+              "items": {
+                "$ref": "#/definitions/button"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "required": [
+            "buttons"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "preset": {
+      "additionalProperties": false,
+      "description": "Item settings, applied wherever the preset is used; settings that don't apply to an item's section kind are ignored.",
+      "properties": {
+        "alert_at": {
+          "description": "Alert when the value is at or above this.",
+          "type": "number"
+        },
+        "alert_below": {
+          "description": "Alert when the value is below this.",
+          "type": "number"
+        },
+        "alert_states": {
+          "description": "States shown as an alert: [on].",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "color": {
+          "$ref": "#/definitions/colour",
+          "description": "The bar's colour."
+        },
+        "decimals": {
+          "description": "Decimal places, 0–6. On cells, unset shows the raw state.",
+          "maximum": 6,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "label": {
+          "description": "The caption.",
+          "type": "string"
+        },
+        "max": {
+          "description": "The top of the scale. Required (directly or from a preset) on bars, meters and readouts.",
+          "type": "number"
+        },
+        "min": {
+          "description": "The bottom of the scale; default 0.",
+          "type": "number"
+        },
+        "segments": {
+          "description": "Meter segments, 2–64; default 16.",
+          "maximum": 64,
+          "minimum": 2,
+          "type": "integer"
+        },
+        "states": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Display words for states: { on: OPEN, off: CLOSED }.",
+          "type": "object"
+        },
+        "stops": {
+          "description": "Colours from low to high; default the theme's level colours.",
+          "items": {
+            "$ref": "#/definitions/colour"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "unit": {
+          "description": "Appended to the value; write \" ms\" for a space.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "section": {
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "cells"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "additionalProperties": false,
+            "properties": {
+              "heading": true,
+              "items": {
+                "items": {
+                  "$ref": "#/definitions/item_cells"
+                }
+              },
+              "kind": true,
+              "pill_cols": true
+            },
+            "required": [
+              "items"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "bars"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "additionalProperties": false,
+            "properties": {
+              "heading": true,
+              "items": {
+                "items": {
+                  "$ref": "#/definitions/item_bars"
+                }
+              },
+              "kind": true
+            },
+            "required": [
+              "items"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "meters"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "additionalProperties": false,
+            "properties": {
+              "heading": true,
+              "items": {
+                "items": {
+                  "$ref": "#/definitions/item_meters"
+                }
+              },
+              "kind": true
+            },
+            "required": [
+              "items"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "readouts"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "additionalProperties": false,
+            "properties": {
+              "color": true,
+              "heading": true,
+              "items": {
+                "items": {
+                  "$ref": "#/definitions/item_readouts"
+                }
+              },
+              "kind": true
+            },
+            "required": [
+              "items"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "cascade"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "additionalProperties": false,
+            "properties": {
+              "heading": true,
+              "items": {
+                "items": {
+                  "$ref": "#/definitions/item_cascade"
+                }
+              },
+              "kind": true
+            },
+            "required": [
+              "items"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "controls"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "additionalProperties": false,
+            "properties": {
+              "color": true,
+              "groups": true,
+              "heading": true,
+              "kind": true,
+              "pill_cols": true
+            },
+            "required": [
+              "groups"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "chart"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "additionalProperties": false,
+            "properties": {
+              "chart_type": true,
+              "graph_span": true,
+              "heading": true,
+              "height": true,
+              "kind": true,
+              "sources": true,
+              "state_bands": true,
+              "style": {
+                "$ref": "#/definitions/chart_style"
+              },
+              "yaxis": true
+            },
+            "required": [
+              "sources"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "slider"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "additionalProperties": false,
+            "properties": {
+              "component": true,
+              "control": true,
+              "entity": true,
+              "heading": true,
+              "height": true,
+              "kind": true,
+              "preset": true,
+              "ranges_attribute": true,
+              "state_attribute": true,
+              "style": {
+                "type": "object"
+              },
+              "text": true
+            },
+            "required": [
+              "entity"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "chart_type": {
+          "description": "What the chart draws: line, area, column, bar, scatter, rangeArea, candlestick, boxPlot, rangeBar, heatmap, calendar, themeRiver, polarBar, pie, donut, polarArea, radialBar, gauge, radar, treemap, sunburst, sankey, barRace; default line.",
+          "enum": [
+            "line",
+            "area",
+            "column",
+            "bar",
+            "scatter",
+            "rangeArea",
+            "candlestick",
+            "boxPlot",
+            "rangeBar",
+            "heatmap",
+            "calendar",
+            "themeRiver",
+            "polarBar",
+            "pie",
+            "donut",
+            "polarArea",
+            "radialBar",
+            "gauge",
+            "radar",
+            "treemap",
+            "sunburst",
+            "sankey",
+            "barRace"
+          ]
+        },
+        "color": {
+          "$ref": "#/definitions/colour",
+          "description": "controls: the bezel colour; readouts: the readout shell colour."
+        },
+        "component": {
+          "description": "The drawing, when no preset sets it: default, picard, demo, shaped, ring; default default.",
+          "enum": [
+            "default",
+            "picard",
+            "demo",
+            "shaped",
+            "ring"
+          ]
+        },
+        "control": {
+          "$ref": "#/definitions/slider_control",
+          "description": "What it sets and how: below."
+        },
+        "entity": {
+          "description": "The entity it shows and sets: a light's brightness, a cover's position, a fan's speed, a climate's or water heater's temperature, a media player's volume, a humidifier's humidity, a valve's position, an input_number or a number. Any other number, a sensor's say, it only shows.",
+          "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+          "type": "string"
+        },
+        "graph_span": {
+          "description": "How much time it shows, up to now: 30min, 6h, 2d, 1w; default 24h.",
+          "pattern": "^\\d+(\\.\\d+)?\\s*[a-zA-Z]+$",
+          "type": "string"
+        },
+        "groups": {
+          "description": "controls: lists of control ids, one list per bezel piece (below).",
+          "items": {
+            "items": {
+              "pattern": "^[a-z0-9_]+$",
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "heading": {
+          "description": "The section's title: a text bar, or for controls the bezel's top piece.",
+          "type": "string"
+        },
+        "height": {
+          "description": "The chart's height, axes and legend included: a number of pixels, or a length in px, rem, em or vh; default 12rem.",
+          "oneOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "pattern": "^\\d+(\\.\\d+)?(px|rem|em|vh)$",
+              "type": "string"
+            }
+          ]
+        },
+        "items": {
+          "description": "Every kind but controls and chart: the readouts, each naming an entity (Items).",
+          "minItems": 1,
+          "type": "array"
+        },
+        "kind": {
+          "description": "What the section shows: cells, bars, meters, readouts, cascade, controls, chart, slider.",
+          "enum": [
+            "cells",
+            "bars",
+            "meters",
+            "readouts",
+            "cascade",
+            "controls",
+            "chart",
+            "slider"
+          ]
+        },
+        "pill_cols": {
+          "description": "cells and controls: the pill grid, 1 for wide rows or 3 for a dense array; default 2 across.",
+          "enum": [
+            1,
+            3
+          ]
+        },
+        "preset": {
+          "description": "LCARdS's look for it: pills-basic, pills-left-border, pills-left-border-rounded, gauge-basic, gauge-left-border, gauge-left-border-rounded, shaped-horizontal, shaped-vertical, ring, picard-ring, picard-gauge-vertical, picard-gauge-column (Presets).",
+          "enum": [
+            "pills-basic",
+            "pills-left-border",
+            "pills-left-border-rounded",
+            "gauge-basic",
+            "gauge-left-border",
+            "gauge-left-border-rounded",
+            "shaped-horizontal",
+            "shaped-vertical",
+            "ring",
+            "picard-ring",
+            "picard-gauge-vertical",
+            "picard-gauge-column"
+          ]
+        },
+        "ranges_attribute": {
+          "description": "The attribute LCARdS compares with a style's above, below and between ranges; default the state. brightness_pct is a light's brightness, 0–100.",
+          "type": "string"
+        },
+        "sources": {
+          "description": "What it shows: below.",
+          "items": {
+            "$ref": "#/definitions/source"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "state_attribute": {
+          "description": "The attribute whose value picks a style's state colour, before the state.",
+          "type": "string"
+        },
+        "state_bands": {
+          "description": "Shade an entity's states behind the series, each { entity, attribute, states, min_duration, color, opacity, label }; default its active states at 0.2 (State bands).",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "attribute": {
+                "type": "string"
+              },
+              "color": {
+                "oneOf": [
+                  {
+                    "$ref": "#/definitions/colour"
+                  },
+                  {
+                    "additionalProperties": {
+                      "$ref": "#/definitions/colour"
+                    },
+                    "type": "object"
+                  }
+                ]
+              },
+              "entity": {
+                "type": "string"
+              },
+              "label": {
+                "type": "boolean"
+              },
+              "min_duration": {
+                "pattern": "^\\d+(\\.\\d+)?\\s*[a-zA-Z]+$",
+                "type": "string"
+              },
+              "opacity": {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              "states": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "entity"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "text": {
+          "description": "LCARdS's text fields: the name and value labels, where they go and how they look, and fields of your own.",
+          "type": "object"
+        },
+        "yaxis": {
+          "description": "The value axes, each { id, show, opposite, min, max, decimals }; sources pick one with yaxis_id, or use the first. One axis needs no id. opposite: true puts an axis on the right (Value axes).",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "decimals": {
+                "maximum": 6,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "id": {
+                "type": "string"
+              },
+              "max": {
+                "type": "number"
+              },
+              "min": {
+                "type": "number"
+              },
+              "opposite": {
+                "type": "boolean"
+              },
+              "show": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "slider_control": {
+      "additionalProperties": false,
+      "properties": {
+        "attribute": {
+          "description": "The attribute it shows and sets; default the domain's: a light's brightness, a cover's current_position … Also settable: a light's color_temp_kelvin, a cover's current_tilt_position, a climate's target_temp_low, target_temp_high and humidity. Any other attribute is shown, not set.",
+          "type": "string"
+        },
+        "invert_value": {
+          "description": "true swaps the ends: the slider's low end sets the high value.",
+          "type": "boolean"
+        },
+        "live_update": {
+          "description": "The entity follows the slider while it is dragged, at most five times a second, not only when it is let go. Default true for a light, false for anything else.",
+          "type": "boolean"
+        },
+        "locked": {
+          "description": "true: it only shows the value. Default false when it can set its attribute.",
+          "type": "boolean"
+        },
+        "max": {
+          "description": "The high end; default the attribute's (100 for a percentage).",
+          "type": "number"
+        },
+        "min": {
+          "description": "The low end; default the attribute's (0 for a percentage).",
+          "type": "number"
+        },
+        "step": {
+          "description": "The step between values; default the attribute's.",
+          "exclusiveMinimum": 0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "source": {
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "$ref": "#/definitions/colour",
+          "description": "Its colour; default the next chart colour; on a rangeBar, every active state's."
+        },
+        "curve": {
+          "description": "The line: smooth, straight, stepline, monotoneCubic; default smooth.",
+          "enum": [
+            "smooth",
+            "straight",
+            "stepline",
+            "monotoneCubic"
+          ]
+        },
+        "entity": {
+          "description": "The Home Assistant entity id, like sensor.outside_temp.",
+          "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+          "type": "string"
+        },
+        "feeds": {
+          "description": "sankey: the box it supplies, like House (a supply, drawn on the left).",
+          "type": "string"
+        },
+        "float_precision": {
+          "description": "Decimal places, 0–6.",
+          "maximum": 6,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "group_by": {
+          "additionalProperties": false,
+          "description": "Combine readings into time buckets: { duration, func, fill }, func avg, min, max, median, sum, first, last, delta, diff, minmax, ohlc, box (default avg; minmax, ohlc and box are for rangeArea, candlestick and boxPlot), fill last, null, zero (default last).",
+          "properties": {
+            "duration": {
+              "pattern": "^\\d+(\\.\\d+)?\\s*[a-zA-Z]+$",
+              "type": "string"
+            },
+            "fill": {
+              "enum": [
+                "last",
+                "null",
+                "zero"
+              ]
+            },
+            "func": {
+              "enum": [
+                "avg",
+                "min",
+                "max",
+                "median",
+                "sum",
+                "first",
+                "last",
+                "delta",
+                "diff",
+                "minmax",
+                "ohlc",
+                "box"
+              ]
+            }
+          },
+          "required": [
+            "duration"
+          ],
+          "type": "object"
+        },
+        "min_duration": {
+          "description": "rangeBar: states shorter than this join the one before, like 10min.",
+          "pattern": "^\\d+(\\.\\d+)?\\s*[a-zA-Z]+$",
+          "type": "string"
+        },
+        "name": {
+          "description": "Its name in the legend and labels; default the entity's friendly name.",
+          "type": "string"
+        },
+        "opacity": {
+          "description": "Fill opacity, 0–1; default 0.7.",
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "part_of": {
+          "description": "sankey: the box it is part of, like Kitchen.",
+          "type": "string"
+        },
+        "path": {
+          "description": "sunburst: the rings it sits in, from the middle out, like [Deck 1, Bridge].",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "preset": {
+          "description": "One preset name, or a list applied in order; a preset's label and decimals are a source's name and float_precision.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "states": {
+          "description": "rangeBar: the states to draw, a list of exact states and active, inactive, unavailable, above:N, between:N:M; default every state. A mapping gives the words on their bars too: { on: OPEN, off: CLOSED }.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            }
+          ]
+        },
+        "statistics": {
+          "additionalProperties": false,
+          "description": "Plot long-term statistics: { type, period }, type mean, min, max, sum, state, change (default mean), period 5minute, hour, day, week, month (default hour).",
+          "properties": {
+            "period": {
+              "enum": [
+                "5minute",
+                "hour",
+                "day",
+                "week",
+                "month"
+              ]
+            },
+            "type": {
+              "enum": [
+                "mean",
+                "min",
+                "max",
+                "sum",
+                "state",
+                "change"
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "stroke_dash": {
+          "description": "Dash length, 0–20; default 0, a solid line.",
+          "maximum": 20,
+          "minimum": 0,
+          "type": "number"
+        },
+        "stroke_width": {
+          "description": "Line width, 0–20; default 2.",
+          "maximum": 20,
+          "minimum": 0,
+          "type": "number"
+        },
+        "type": {
+          "description": "Draw it as line, area, column, bar, scatter; default the chart's chart_type.",
+          "enum": [
+            "line",
+            "area",
+            "column",
+            "bar",
+            "scatter"
+          ]
+        },
+        "unit": {
+          "description": "Its unit; default the entity's.",
+          "type": "string"
+        },
+        "yaxis_id": {
+          "description": "Plot it on the yaxis with this id; default the first.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "entity"
+      ],
+      "type": "object"
+    }
+  },
+  "properties": {
+    "controls": {
+      "additionalProperties": {
+        "$ref": "#/definitions/control"
+      },
+      "description": "The controls: buttons, by id, for pages and controls sections to use.",
+      "propertyNames": {
+        "pattern": "^[a-z0-9_]+$"
+      },
+      "type": "object"
+    },
+    "pages": {
+      "description": "The pages, in nav order; at most 7.",
+      "items": {
+        "$ref": "#/definitions/page"
+      },
+      "maxItems": 7,
+      "type": "array"
+    },
+    "panels": {
+      "description": "Columns left of every page's sidebar, left to right: each a list of sections, or a second sidebar of buttons (Panels).",
+      "items": {
+        "$ref": "#/definitions/panel"
+      },
+      "type": "array"
+    },
+    "presets": {
+      "additionalProperties": {
+        "$ref": "#/definitions/preset"
+      },
+      "description": "Your own presets: named sets of item settings.",
+      "propertyNames": {
+        "pattern": "^[a-z0-9_]+$"
+      },
+      "type": "object"
+    },
+    "site": {
+      "description": "The installation's name, shown in the frame and in default banners.",
+      "type": "string"
+    }
+  },
+  "title": "Duotronic LCARS site file",
+  "type": "object"
+}

@@ -1,0 +1,751 @@
+/* Duotronic LCARS component layer — old-browser-compatible. MAINTAINED SOURCE.
+   Our widgets and overrides on top of the look (lcars.compat.css). Hand-
+   authored in ~2017-approved CSS: no clamp()/min()/max(), no :has(), no
+   logical properties, no flex gap (use child margins), grid-gap not gap,
+   no text-box. `go run ./tools/cssgen` lints this file against that list. */
+
+/* Role variables. Components reference roles, never decorative
+   palette names directly; a theme re-points roles at its own decorative
+   names (decoratives themselves are immutable vocabulary). Defaults are the
+   classic assignments. */
+:root {
+  --active-color: var(--gold);        /* lit/on controls, default accents */
+  --active-text: black;               /* text on --active-color */
+  --inactive-color: #667;             /* off controls (shown dimmed) */
+  --inactive-text: black;             /* text on --inactive-color */
+  --highlight-color: var(--space-white); /* values and labels on black */
+  --here-color: var(--highlight-color); /* the current page's sidebar block */
+  --here-text: black;
+  --nav-text: black;                  /* text on the sidebar blocks */
+  --bar-fill-color: var(--active-color); /* bar chart fill when no colour is set */
+  --level-low: var(--ice);            /* gauge gradient: low → */
+  --level-mid: var(--gold);           /*                  mid → */
+  --level-high: var(--mars);          /*                  high/danger */
+  /* History charts: the series colours in order (LCARdS's: orange, blue,
+     yellow, green, light orange, light blue), the grid, the axis labels,
+     threshold lines, and inactive states on a timeline. */
+  --chart-1-color: var(--orange);
+  --chart-2-color: var(--blue);
+  --chart-3-color: var(--lima-bean);
+  --chart-4-color: var(--green);
+  --chart-5-color: var(--almond);
+  --chart-6-color: var(--ice);
+  --chart-grid-color: var(--gray);
+  --chart-axis-color: var(--highlight-color);
+  --chart-threshold-color: var(--red);
+  --chart-value-color: var(--orange); /* a gauge's value, in its middle */
+  --chart-inactive-color: var(--inactive-color);
+  --chart-inactive-text: var(--inactive-text);
+  /* The HA-LCARS colour names LCARdS's chart code reads (internal/echarts
+     draws the charts with it), on the chart roles. */
+  --lcars-orange: var(--chart-value-color);
+  --lcars-blue: var(--chart-2-color);
+  --lcars-yellow: var(--chart-3-color);
+  --lcars-green: var(--chart-4-color);
+  --lcars-red: var(--chart-threshold-color);
+  --lcars-gray: var(--chart-grid-color);
+  --lcars-text-light: var(--chart-axis-color);
+  --lcars-text-dark: black;
+  /* Home Assistant's colours a timeline reads: graph colours for states in
+     turn, and its inactive states. */
+  --graph-color-1: var(--chart-1-color);
+  --graph-color-2: var(--chart-2-color);
+  --graph-color-3: var(--chart-3-color);
+  --graph-color-4: var(--chart-4-color);
+  --graph-color-5: var(--chart-5-color);
+  --graph-color-6: var(--chart-6-color);
+  --state-inactive-color: var(--chart-inactive-color);
+  --state-climate-heat-color: var(--chart-1-color);
+  --state-climate-heating-color: var(--chart-1-color);
+  --state-climate-cool-color: var(--chart-2-color);
+  --state-climate-cooling-color: var(--chart-2-color);
+}
+
+/* Component styles not provided by the look's stylesheet: the pill gauge,
+   bar chart, bezels and the rest of Duotronic LCARS's components. Loaded after
+   lcars.compat.css. */
+
+/* ── Pill gauge ────────────────────────────────────────────── */
+.pill-gauge {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 2.2rem;
+  min-width: 240px;
+  padding-left: 1.1rem; padding-right: 1.1rem;
+  border-radius: 100vmax;
+  background-color: #1a1a2a;
+  overflow: hidden;
+}
+.pill-gauge .fill {
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
+  background: linear-gradient(90deg, var(--level-low), var(--level-mid) 65%, var(--level-high));
+  transition: clip-path 800ms;
+}
+.pill-gauge .text {
+  position: relative;
+  font-weight: bold;
+  text-transform: uppercase;
+  color: var(--highlight-color, #f5f6fa);
+  white-space: nowrap;
+}
+
+/* ── Bar chart ─────────────────────────────────────────────── */
+.bar-chart {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  font-size: 0.7rem;
+  padding: 0.9em 1em;
+  box-sizing: border-box;
+}
+.bar-chart > * + * { margin-top: 0.5em; }
+.bar-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-gap: 0.65em;
+  align-items: center;
+  min-width: 0;
+}
+.bar-label {
+  line-height: 1;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--highlight-color, #f5f6fa);
+  text-align: right;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+.bar-track {
+  height: 1.2em;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 0.5em;
+  overflow: hidden;
+  min-width: 0;
+}
+.bar-fill {
+  height: 100%;
+  border-radius: 0.5em;
+  background-color: var(--bar-fill-color, #fa0); /* an item's color: overrides */
+  transition: width 0.7s ease;
+}
+.bar-value {
+  line-height: 1;
+  font-weight: bold;
+  color: var(--highlight-color, #f5f6fa);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ── Readout ───────────────────────────────────────────────── */
+/* One instrument line: left cap · label · the state as large text on the black
+   cutout (the text-bar treatment) · colour-coded chip · pill end cap with the
+   unit. Readouts live in a .readout-stack, which owns the section widths
+   (--ro-label-w / --ro-value-w / --ro-unit-w) and the shell colour
+   (--ro-color, default the active colour; --ro-text, the label and unit text
+   on it) so every row lines up. The value text and chip
+   carry the coded colour inline. Black gaps separate the pieces. */
+.readout-stack {
+  --ro-label-w: 7rem;
+  --ro-value-w: 3rem;
+  --ro-unit-w: 2.75rem;
+  display: flex;
+  flex-direction: column;
+}
+.readout {
+  display: flex;
+  align-items: center;
+  height: 1.3rem;
+  margin-top: 0.4rem; margin-bottom: 0.4rem;
+}
+.ro-cap {
+  flex: none;
+  width: 0.8rem;
+  height: 100%;
+  margin-right: var(--gap-narrow); /* gap */
+  border-radius: 100vmax 0 0 100vmax;
+  background: var(--ro-color, var(--active-color));
+}
+.ro-label,
+.ro-unit {
+  flex: none;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding-left: 0.5rem; padding-right: 0.5rem;
+  background: var(--ro-color, var(--active-color));
+  color: var(--ro-text, var(--active-text, black));
+  font-weight: bold;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ro-label {
+  width: var(--ro-label-w, 7rem);
+  justify-content: flex-end; /* LCARS: text hugs the readout it names */
+}
+.ro-value {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--ro-value-w, 3rem);
+  padding-left: 0.35rem; padding-right: 0.35rem;
+  padding-bottom: 0.07em; /* optical centre: glyphs sit low in the line box */
+  font-size: 1.55rem;
+  line-height: 1;
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--ro-color, var(--active-color));
+  white-space: nowrap;
+}
+.ro-chip {
+  flex: none;
+  width: 0.5rem;
+  height: 100%;
+  margin-right: var(--gap-narrow); /* gap before the end cap */
+  background: var(--ro-color, var(--active-color));
+}
+.ro-unit {
+  width: var(--ro-unit-w, 2.75rem);
+  justify-content: center;
+  border-radius: 0 100vmax 100vmax 0;
+}
+
+/* ── Bezels (LCARS elbow frames) ───────────────────────────── */
+.bezel {
+  box-sizing: border-box;
+  width: 100%;
+  background: var(--bezel-color, var(--lower-seg-1, #c66));
+}
+/* A theme may colour the pieces apart (--bezel-top/-mid/-bottom-color); a
+   group's own colour (--bezel-color) still paints the whole frame. */
+.top-bezel { background: var(--bezel-color, var(--bezel-top-color, var(--lower-seg-1, #c66))); }
+.bezel.middle { background: var(--bezel-color, var(--bezel-mid-color, var(--lower-seg-1, #c66))); }
+.bottom-bezel { background: var(--bezel-color, var(--bezel-bottom-color, var(--lower-seg-1, #c66))); }
+.bezel > .bezel-content {
+  width: 100%;
+  height: 100%;
+  background: #000;
+}
+/* Inter-piece gap = --gap-narrow (the same token as the sidebar button gaps), so
+   stacked bezel pieces read as segments like the sidebar. Sibling margins
+   collapse, so middle pieces carry both sides. */
+.top-bezel    { padding-top: 15px; margin-bottom: var(--gap-narrow); }
+.bezel.middle { margin-top: var(--gap-narrow); margin-bottom: var(--gap-narrow); }
+.bottom-bezel { padding-bottom: 15px; margin-top: var(--gap-narrow); }
+
+.bezel--left  { padding-left: 60px; }
+.bezel--right { padding-right: 60px; }
+.bezel--both  { padding-left: 60px; padding-right: 60px; }
+
+/* outer corner radius = inner + bar (45 = 30 + 15); inner on the content */
+.top-bezel.bezel--left,  .top-bezel.bezel--both  { border-top-left-radius: 45px; }
+.top-bezel.bezel--right, .top-bezel.bezel--both  { border-top-right-radius: 45px; }
+.top-bezel.bezel--left  > .bezel-content,
+.top-bezel.bezel--both  > .bezel-content { border-top-left-radius: 30px; }
+.top-bezel.bezel--right > .bezel-content,
+.top-bezel.bezel--both  > .bezel-content { border-top-right-radius: 30px; }
+
+.bottom-bezel.bezel--left,  .bottom-bezel.bezel--both  { border-bottom-left-radius: 45px; }
+.bottom-bezel.bezel--right, .bottom-bezel.bezel--both  { border-bottom-right-radius: 45px; }
+.bottom-bezel.bezel--left  > .bezel-content,
+.bottom-bezel.bezel--both  > .bezel-content { border-bottom-left-radius: 30px; }
+.bottom-bezel.bezel--right > .bezel-content,
+.bottom-bezel.bezel--both  > .bezel-content { border-bottom-right-radius: 30px; }
+
+/* ── Level meter ───────────────────────────────────────────── */
+.level-meter { display: block; width: 100%; height: 100%; }
+
+/* ── Accordion (native <details>, no JS) ───────────────────── */
+.accordion .acc-body { padding: 0.75rem 1rem; background: rgba(255, 255, 255, 0.04); }
+
+/* ── Demo page (the component showcase at /) ───────────────── */
+.demo .level-meter-box { width: 40px; height: 180px; }
+/* The sample cascade wraps its columns when the half-width column is too
+   narrow for them. */
+.demo .cascade { flex-wrap: wrap; min-height: 9rem; }
+.demo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-gap: 1rem 1.5rem; align-items: center; margin-top: 0.75rem; margin-bottom: 1.75rem; }
+.demo-render { display: flex; flex-direction: column; min-width: 0; }
+.demo-render > * + * { margin-top: 0.5rem; }
+.demo-render > .picture-frame { -ms-flex-item-align: center; align-self: center; }
+.demo-code { margin: 0; padding: 0.75rem 1rem; background: #11131c; border-radius: 0.4rem; color: var(--highlight-color, #f5f6fa); font-size: 0.8rem; line-height: 1.4; overflow-x: auto; white-space: pre; }
+.demo-code .k { color: var(--gold); }
+
+/* On medium and narrow screens, stack the code snippet below the demo instead
+   of beside it. */
+@media (max-width: 1300px) {
+  .demo { grid-template-columns: 1fr; }
+}
+
+/* Palette + animation swatches (the Colours / Animations demo sections).
+   Colour comes from the look's background-* utilities; this is layout only. */
+.swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-gap: var(--gap-wide) var(--gap-narrow);
+}
+.swatch {
+  padding: 0.45rem 0.6rem;
+  border-radius: 100vmax;
+  color: black;
+  font-weight: bold;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+.util-row { line-height: 1; font-size: 1.2rem; letter-spacing: 0.15rem; }
+.demo-bullets { margin: 0; }
+.demo-bullets li { padding-top: 0.2rem; padding-bottom: 0.2rem; }
+@media (max-width: 750px) {
+  .swatch-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ── Dashboard pages (dash.html) ───────────────────────────── */
+/* The page panels in the sidebar (frame.html) are lit for the current page
+   by the look (.here, --here-color); the home block too, at the Core's
+   first tab. */
+
+/* Functional button array under the banner: the look's buttons, right-
+   aligned, wrapping. Our toggles keep their state colours (on = active, off
+   = inactive). Slots are the swap targets. */
+/* Wrapped rows are 0.5rem apart (the negative margin keeps the first row
+   where it was). */
+.ctl-nav { display: flex; flex-wrap: wrap; justify-content: flex-end; margin-top: -0.5rem; }
+.ctl-nav .toggle-slot { margin-top: 0.5rem; }
+.ctl-nav .toggle-slot + .toggle-slot { margin-left: var(--gap-wide); }
+.btn.toggle-on { background-color: var(--active-color); color: var(--active-text, black); }
+.btn.toggle-off { background-color: var(--inactive-color, #667); color: var(--inactive-text, black); }
+.toggle-slot { display: inline-block; }
+
+/* Columns of sections, sized for a 1080p console. Read-only readout groups are
+   bar-headed; control clusters (switches) are boxed in a full bezel. */
+.dash-cols { align-items: flex-start; }
+.dash-sec { margin-bottom: 1.1rem; }
+.dash-sec .text-bar { margin-top: 0.75rem; margin-bottom: 0.75rem; }
+
+/* Control-cluster bezel: a segmented top+middle*+bottom elbow frame. The top
+   piece holds the h1 header; each middle and the bottom piece holds a content
+   group's pillbox. Each piece's black content needs enough height for the elbow
+   curve to render (the outer 45px radius clamps flat on a short block), so the
+   bottom keeps a min-height floor for short groups. */
+.bezel-box .top-bezel > .bezel-content { min-height: 2rem; padding: 0.25rem 1rem 0.35rem; }
+.bezel-box .middle > .bezel-content,
+.bezel-box .bottom-bezel > .bezel-content { min-height: 1.4rem; padding: 0.2rem 1rem 0.4rem; }
+.bezel-box .pillbox { margin: 0; }
+.bezel-box h1 {
+  margin: 0;
+  font-size: 1.4rem;
+  text-align: left;
+  line-height: 1.1;
+  color: var(--bezel-color, var(--active-color));
+}
+
+/* Live cells: the look's .pill end-justifies its content, running the label
+   and value together; spread them label-left value-right, and tighten the
+   grid so full arrays (all lights) fit the viewport. */
+.dash-live .pill {
+  height: 38px;
+  justify-content: space-between;
+  padding-left: 0.75rem;
+  font-size: 0.78rem;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.dash-live .pill .val { margin-left: 0.5em; }
+.dash-live .pillbox { grid-gap: var(--gap-wide) var(--gap-narrow); margin: 0.5rem auto; }
+.dash-live .pillbox.pb-1 { grid-template-columns: 1fr; }
+.dash-live .pillbox.pb-3 { grid-template-columns: 1fr 1fr 1fr; }
+
+/* Pill toggles (actionable lights/locks): a pill that posts on click. On =
+   active, off = inactive, dimmed — the control both acts and reads back its state. The
+   slot is a grid cell so it lines up with read-only pills in the same box. */
+.dash-live .toggle-slot { display: block; }
+.dash-live .pill-toggle {
+  width: 100%;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-weight: bold;
+  text-transform: uppercase;
+  color: black;
+}
+.dash-live .pillbox .pill-toggle.pill-on { background-color: var(--active-color); color: var(--active-text, black); }
+.dash-live .pillbox .pill-toggle.pill-off { background-color: var(--inactive-color, #667); color: var(--inactive-text, black); opacity: 0.7; }
+.dash-live .pill-toggle:hover { filter: brightness(112%); }
+.dash-live .pill-toggle:active { filter: brightness(85%); }
+
+/* The look colours only pills 1-6; long arrays (all lights) cycle the same
+   palette so every pill is visible. But toggles carry their own on/off colour,
+   so exclude them from the positional palette. */
+.dash-live .pill:nth-child(6n+1) { background-color: var(--pill-1-color); color: var(--pill-1-text, black); border-radius: 100vmax 0 0 100vmax; }
+.dash-live .pill:nth-child(6n+2) { background-color: var(--pill-2-color); color: var(--pill-2-text, black); }
+.dash-live .pill:nth-child(6n+3) { background-color: var(--pill-3-color); color: var(--pill-3-text, black); border-radius: 100vmax 0 0 100vmax; }
+.dash-live .pill:nth-child(6n+4) { background-color: var(--pill-4-color); color: var(--pill-4-text, black); }
+.dash-live .pill:nth-child(6n+5) { background-color: var(--pill-5-color); color: var(--pill-5-text, black); border-radius: 100vmax 0 0 100vmax; }
+.dash-live .pill:nth-child(6n+6) { background-color: var(--pill-6-color); color: var(--pill-6-text, black); }
+
+/* Two-state cells (binary sensors: motion, doors, …) take the toggle colours
+   instead of the positional palette: on = active, off = inactive, dimmed. The
+   cell-lit layer fills the pill beneath its text (z-index -1 inside the
+   pill's stacking context), so the pill keeps its shape and swap target. The
+   off colour sits at 0.7 over black, matching .pill-toggle.pill-off. */
+.dash-live .pill { position: relative; z-index: 0; }
+.dash-live .cell-lit {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-color: black;
+}
+.dash-live .cell-lit.lit-on { background-color: var(--active-color); }
+.dash-live .cell-lit.lit-on ~ span { color: var(--active-text, black); }
+.dash-live .cell-lit.lit-off ~ span { color: var(--inactive-text, black); }
+.dash-live .cell-lit.lit-off:before {
+  content: "";
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+  border-radius: inherit;
+  background-color: var(--inactive-color, #667);
+  opacity: 0.7;
+}
+.dash-live .bar-chart { font-size: 0.75rem; }
+
+/* Segmented meters: a row of labelled level-meters. */
+.meter-row { display: flex; justify-content: space-around; margin-top: 0.5rem; }
+.meter-block { display: flex; flex-direction: column; align-items: center; width: 4rem; }
+.meter-block .level-meter { width: 36px; height: 150px; }
+.meter-value { margin-top: 0.35rem; font-weight: bold; color: var(--highlight-color, #f5f6fa); font-variant-numeric: tabular-nums; }
+.meter-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.8; color: var(--highlight-color, #f5f6fa); text-align: center; }
+
+/* ── Chart ──────────────────────────────────────────────── */
+/* chart (components.html): a box the server draws an SVG chart into at the
+   box's size; a height the site file gives is set inline. Until the drawing
+   arrives the box keeps its place. */
+.chart { position: relative; height: 12rem; margin-top: 0.5rem; overflow: hidden; color: var(--chart-axis-color); }
+.chart svg { display: block; max-width: 100%; }
+.chart-empty {
+  position: absolute; top: 50%; left: 0; right: 0;
+  margin-top: -0.75em; line-height: 1.5em;
+  font-size: 0.75rem; text-align: center; letter-spacing: 0.1em;
+}
+
+/* ── Slider ─────────────────────────────────────────────── */
+/* slider (components.html): a box the server draws an LCARdS slider into at
+   the box's size, with the page's control over the drawing where LCARdS puts
+   its own: a range input, or an overlay that reports where it is touched.
+   The control is transparent: the drawing is what shows. A height the site
+   file gives, or its default, is set inline. */
+.slider { position: relative; height: 5rem; margin-top: 0.5rem; overflow: hidden; }
+.slider-draw, .slider-draw .slider-container {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+}
+.slider-draw svg { position: absolute; left: 0; top: 0; display: block; }
+.slider-range, .slider-touch {
+  position: absolute; z-index: 1; margin: 0; padding: 0;
+  opacity: 0; cursor: pointer;
+  touch-action: none; -webkit-tap-highlight-color: transparent;
+}
+.slider-range {
+  -webkit-appearance: none; -moz-appearance: none; background: transparent; border: none; outline: none;
+}
+.slider-range::-webkit-slider-runnable-track { height: 100%; background: transparent; border: none; }
+.slider-range::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 20px; height: 100%; background: transparent; border: none;
+}
+.slider-range::-moz-range-track { height: 100%; background: transparent; border: none; }
+.slider-range::-moz-range-thumb { width: 20px; height: 100%; background: transparent; border: none; }
+.slider-ring { border-radius: 50%; }
+
+/* Live data cascade: sized by its content, reading left-to-right. */
+.dash-cascade {
+  height: auto;
+  justify-content: flex-start;
+  padding: 0.5rem 0 0.25rem;
+}
+/* sibling margins, not flex gap: the flex display lives on the look's
+   .cascade rule */
+.dash-cascade .cascade-col { text-align: left; }
+.dash-cascade .cascade-col + .cascade-col { margin-left: 1.25rem; }
+
+/* ── Kiosk sizing ──────────────────────────────────────────── */
+/* A dashboard fills exactly its page's screen, with no scrolling: it is laid
+   out at that size (the frame's sized stylesheets) and scaled to the window.
+   The frame is a column: the upper elbow keeps its height, the lower one
+   takes the rest; its tall decorative panels are made compact and the
+   content flexes to the height left. */
+.dash-frame {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 10px); /* the body's top padding */
+  overflow: hidden;
+}
+.dash-frame > .frame-head { flex: none; }
+.dash-frame > .frame-body { flex: 1 1 auto; min-height: 0; }
+/* The home block keeps its least height; the site block under it takes
+   whatever more the banner and its controls need. */
+.dash-frame .home { flex: none; }
+.dash-frame .site-block { flex: 1 0 auto; height: auto; min-height: var(--site-h); }
+
+/* Site panels (the site file's panels): columns left of the frame, as tall
+   as it. A panel of sections is narrower as the screen narrows; a sidebar
+   panel is as wide as the frame's sidebar, its buttons like the sidebar blocks.
+   Labels share the height left over; links and controls keep theirs. */
+.site-panel {
+  flex: none;
+  width: 350px;
+  height: calc(100vh - 10px); /* the body's top padding */
+  margin-right: 10px;
+  overflow: hidden;
+}
+@media (max-width: 1500px) { .site-panel { width: 300px; } }
+@media (max-width: 1300px) { .site-panel { width: 260px; } }
+@media (max-width: 950px)  { .site-panel { width: 220px; } }
+@media (max-width: 750px)  { .site-panel { width: 180px; } }
+@media (max-width: 525px)  { .site-panel { width: 150px; margin-right: 0.25rem; } }
+.site-panel.dash-live { padding-left: 0.5rem; }
+/* A narrow panel's pills shrink below their text's width, not past its edge. */
+.site-panel .pillbox { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.site-panel .pillbox.pb-1 { grid-template-columns: minmax(0, 1fr); }
+.site-panel .pillbox.pb-3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
+.site-panel.dash-live > .dash-sec:first-child .text-bar,
+.site-panel.dash-live > .dash-sec:first-child.bezel-box { margin-top: 0; }
+.site-sidebar {
+  display: flex;
+  flex-direction: column;
+  width: var(--bar-width);
+  font-size: 1rem;
+  line-height: 1.175;
+}
+@media (max-width: 840px) { .site-sidebar { font-size: 0.875rem; } }
+.side-slot { display: block; flex: none; }
+.site-sidebar .side-button {
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  height: 80px;
+  padding: var(--block-pad);
+  border: 0;
+  border-bottom: var(--gap-line);
+  border-radius: 0;
+  font: inherit;
+  font-weight: bold;
+  text-transform: uppercase;
+  text-align: right;
+  text-decoration: none;
+  color: black;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: default;
+}
+.site-sidebar .side-label { flex: 1 1 0; min-height: 0; }
+.site-sidebar a.side-button, .site-sidebar .side-toggle { cursor: pointer; }
+.site-sidebar a.side-button:hover, .site-sidebar .side-toggle:hover { filter: brightness(115%); }
+.site-sidebar a.side-button.here { background-color: var(--here-color, #f5f6fa) !important; color: var(--here-text, black); }
+.site-sidebar .side-toggle.toggle-on { background-color: var(--active-color); color: var(--active-text, black); }
+.site-sidebar .side-toggle.toggle-off { background-color: var(--inactive-color, #667); color: var(--inactive-text, black); }
+
+/* Sidebar: uniform page blocks, short fillers, the closing block at the bottom.
+   (px, not rem: the root font size changes with the screen width.) */
+.dash-frame .blocks { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+/* Unused fillers (any of 03-09, as a site has fewer pages) carry a single
+   &nbsp; line; its line box and padding set the height rather than the
+   look's tall vh heights. Page links keep the rule below. */
+.dash-frame .blocks > .block { height: auto; min-height: 0; max-height: none; }
+.dash-frame .blocks > a.block { height: 80px; }
+.dash-frame .block-10 { height: 60px; min-height: 0; max-height: none; }
+/* On a shorter screen the column gives way: the fillers shrink first, then
+   the page blocks, so it always fits. */
+.dash-frame .blocks > a.block { flex: 0 1 auto; min-height: 0; overflow: hidden; }
+.dash-frame .blocks > div.block { flex: 0 100 auto; overflow: hidden; }
+
+/* Content: main takes the leftover height; slight excess clips instead of
+   scrolling the kiosk. */
+.dash-frame .body-main { min-height: 0; }
+.dash-frame main { flex: 1 1 auto; min-height: 0; overflow: hidden; padding-top: 0.75rem; margin-bottom: 0.5rem; }
+.dash-frame main > .text-bar { margin-top: 0.75rem; margin-bottom: 1rem; }
+
+/* Short screens. The look sizes its frame by width alone; a page for a
+   screen under 1080px tall gets a smaller frame in three steps, by height,
+   set through the frame's dimension properties (lcars.compat.css):
+
+     step      bar-width  outer-curve  inner-curve  bar-height  site-h  sidebar-top
+     <=1079px     180         100           40          20        100       60
+     <= 800px     150          80           34          16         80       50
+     <= 600px     120          60           28          12         60       40
+
+   site-h, the site block's height, clears both arcs of the upper elbow, so
+   the home block above it never covers them; sidebar-top = bar-height +
+   inner-curve is where the lower inside corner ends, and the page blocks
+   start. A narrow
+   screen whose own (width) values are smaller keeps them: the nested width
+   blocks restate the look's values where they are the smaller.
+
+   The content's text follows the root font size (rem), which each step sets
+   on a dashboard's html (class "sized": a page laid out at its screen
+   size); the look's is 22px, 19.2px at 1300px wide or less. Chart text is
+   drawn at its own size. */
+@media (max-height: 1079px) {
+  html.sized { font-size: 19px; }
+  /* Content parts sized in px follow the text. */
+  .dash-live .pill { height: 33px; }
+  .meter-block .level-meter { height: 130px; }
+  .dash-frame, .site-sidebar {
+    --bar-width: 180px; --bar-height: 20px; --outer-curve: 100px; --inner-curve: 40px;
+    --site-h: 100px; --sidebar-top: 60px; --home-min: 100px;
+  }
+  @media (max-width: 950px) { .dash-frame, .site-sidebar { --bar-width: 150px; } }
+  @media (max-width: 750px) {
+    .dash-frame, .site-sidebar {
+      --bar-width: 120px; --bar-height: 16px; --outer-curve: 80px; --inner-curve: 34px;
+      --site-h: 80px; --sidebar-top: 50px;
+    }
+  }
+  @media (max-width: 525px) {
+    .dash-frame, .site-sidebar {
+      --bar-width: 62px; --bar-height: 10px; --outer-curve: 40px;
+      --site-h: 44px; --sidebar-top: 44px;
+    }
+  }
+  .dash-frame .banner { font-size: 60px; padding-bottom: 0.5rem; }
+  .dash-frame .head-ctl { padding-top: 0; }
+  .dash-frame .ctl-nav .btn { height: 56px; margin-top: 0.5rem; margin-bottom: 0.5rem; }
+  /* A button too short for two lines keeps its label on one, and widens. */
+  .dash-frame .ctl-nav .btn {
+    width: auto; min-width: 200px; white-space: nowrap; padding-left: 1.25rem; padding-right: 1.25rem;
+  }
+  .dash-frame .seg-row-head { margin-top: 16px; }
+  .dash-frame .blocks > a.block, .site-sidebar .side-button { height: 64px; }
+  /* A label too long for the column ends in an ellipsis, not a hidden
+     second line. */
+  .dash-frame .blocks > a.block { white-space: nowrap; text-overflow: ellipsis; }
+  /* The black strip across the window's bottom covers the frame's last
+     10px: the label sits 14px above the bottom, and the block is as tall as
+     it needs. */
+  .dash-frame .block-10 { height: auto; padding-top: 0.25rem; padding-bottom: 14px; }
+}
+@media (max-height: 800px) {
+  html.sized { font-size: 17px; }
+  .dash-live .pill { height: 30px; }
+  .meter-block .level-meter { height: 116px; }
+  .dash-frame, .site-sidebar {
+    --bar-width: 150px; --bar-height: 16px; --outer-curve: 80px; --inner-curve: 34px;
+    --site-h: 80px; --sidebar-top: 50px; --home-min: 64px;
+  }
+  @media (max-width: 750px) { .dash-frame, .site-sidebar { --bar-width: 120px; } }
+  @media (max-width: 525px) {
+    .dash-frame, .site-sidebar {
+      --bar-width: 62px; --bar-height: 10px; --outer-curve: 40px;
+      --site-h: 44px; --sidebar-top: 44px;
+    }
+  }
+  .dash-frame, .site-sidebar { --block-pad: 0.5rem; }
+  .dash-frame .sidebar-head, .dash-frame .sidebar, .site-sidebar { font-size: 18px; }
+  .dash-frame .banner { font-size: 46px; padding-bottom: 0.25rem; }
+  .dash-frame .ctl-nav .btn { height: 44px; font-size: 18px; padding-bottom: 0.4rem; margin-top: 0.35rem; margin-bottom: 0.35rem; }
+  .dash-frame .seg-row-head { margin-top: 10px; }
+  .dash-frame .blocks > a.block, .site-sidebar .side-button { height: 48px; padding-top: 0.4rem; }
+}
+@media (max-height: 600px) {
+  html.sized { font-size: 15px; }
+  .dash-live .pill { height: 28px; }
+  .meter-block .level-meter { height: 100px; }
+  .dash-frame, .site-sidebar {
+    --bar-width: 120px; --bar-height: 12px; --outer-curve: 60px; --inner-curve: 28px;
+    --site-h: 60px; --sidebar-top: 40px; --home-min: 44px;
+  }
+  @media (max-width: 525px) {
+    .dash-frame, .site-sidebar {
+      --bar-width: 62px; --bar-height: 10px; --outer-curve: 40px;
+      --site-h: 40px; --sidebar-top: 38px;
+    }
+  }
+  .dash-frame .sidebar-head, .dash-frame .sidebar, .site-sidebar { font-size: 15px; }
+  .dash-frame .banner { font-size: 36px; padding-bottom: 0; }
+  .dash-frame .ctl-nav .btn { height: 36px; min-width: 160px; font-size: 15px; padding-bottom: 0.3rem; margin-top: 0.25rem; margin-bottom: 0.25rem; }
+  .dash-frame .seg-row-head { margin-top: 6px; }
+  .dash-frame { --divider: 4px; }
+  .dash-frame .blocks > a.block, .site-sidebar .side-button { height: 40px; padding-top: 0.3rem; }
+  /* Fillers lose their padding so they, not the page blocks, give way. */
+  .dash-frame .blocks > div.block { padding-top: 0; padding-bottom: 0; }
+  .dash-frame .block-10 { padding-top: 0.1rem; }
+  .dash-frame main { padding-top: 0.25rem; }
+  .dash-frame main > .text-bar { margin-top: 0.5rem; margin-bottom: 0.5rem; }
+}
+
+/* Core page (/): the site's status, pages and console addresses. */
+.core-list { margin: 0.5rem 0 1rem 1.5rem; padding: 0; line-height: 1.6; }
+.core-table { border-collapse: collapse; margin: 0.5rem 0 1.5rem; }
+.core-table th { text-align: left; color: var(--bluey); font-weight: normal; padding: 0.25rem 2rem 0.25rem 0; }
+.core-table td { padding: 0.25rem 2rem 0.25rem 0; }
+.core-code { font-family: monospace; font-size: 0.85em; color: var(--space-white); }
+/* Inline code is a different font in a line of Antonio: kept to its own
+   height, it stays inside the line's, which then doesn't hang on how a
+   browser rounds the two fonts' metrics (Chrome 103 made such lines 1px
+   taller than current Chrome does). */
+.core-code, span.code, code { line-height: 1; }
+/* Pairing: the code a console shows, and the Consoles admin page's form. */
+.pair-code { margin: 2rem 0; font-size: 8rem; line-height: 1; letter-spacing: 0.15em; color: var(--gold); }
+.consoles-form { margin: 0.5rem 0 1rem; }
+.consoles-form label { display: inline-block; margin-right: 1.5rem; margin-bottom: 0.5rem; color: var(--bluey); }
+.consoles-form input {
+  margin-left: 0.5rem; padding: 0.3rem 0.6rem;
+  font: inherit; color: black; background-color: var(--space-white);
+  border: none; border-radius: 4px;
+}
+.consoles-form input[name="code"] { width: 6em; text-transform: uppercase; letter-spacing: 0.1em; }
+
+/* ── Narrow screens: the Core on a phone ─────────────────────
+   Dashboards are sized for kiosks and keep the look's layout; the Core
+   is opened from anywhere. In it, wide content must not squeeze the frame:
+   the sidebar keeps its width, the content may shrink below its own, and
+   long words (addresses) break. */
+.frame:not(.dash-frame) .sidebar-head,
+.frame:not(.dash-frame) .sidebar { flex-shrink: 0; }
+.frame:not(.dash-frame) .head-main,
+.frame:not(.dash-frame) .body-main { min-width: 0; }
+.frame:not(.dash-frame) main { word-wrap: break-word; overflow-wrap: break-word; }
+@media (max-width: 650px) {
+  /* Tables stack: each row's first cell on a line of its own (the label,
+     or the page or console), the rest flowing after it. Header rows go. */
+  .core-table, .core-table tbody, .core-table tr { display: block; }
+  .core-table tr { margin-bottom: 0.75rem; }
+  .core-table th { display: none; }
+  .core-table td { display: inline-block; padding: 0 0.75rem 0 0; vertical-align: middle; }
+  .core-table td:first-child { display: block; color: var(--bluey); }
+  /* A cell is as narrow as its longest word, so an address must be allowed
+     to break anywhere to fit. */
+  .core-table .core-code { word-break: break-all; }
+}
+@media (max-width: 525px) {
+  /* The look narrows the sidebar here and hides the blocks' names
+     (.block-code), leaving the Core's tabs as bare numbers. Outside
+     dashboards, keep a column wide enough to name them. */
+  .frame:not(.dash-frame) { --bar-width: 112px; }
+  .frame:not(.dash-frame) .sidebar .block-code { display: inline; }
+  /* Section headings shrink, and shorten rather than run off the edge. */
+  .frame:not(.dash-frame) main .text-bar h3 {
+    flex: 0 1 auto; min-width: 0; font-size: 1.3rem;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  /* Kiosk components wider than a phone scroll rather than being cut off. */
+  .frame:not(.dash-frame) main { overflow-x: auto; }
+  .pair-code { font-size: 5rem; }
+  .consoles-form label { display: block; margin-right: 0; }
+  .consoles-form input { display: block; margin-left: 0; margin-top: 0.25rem; }
+}
+.consoles-button {
+  padding: 0.35rem 1.25rem;
+  font: inherit; text-transform: uppercase;
+  background-color: var(--orange); border-radius: 100vmax;
+}
+.consoles-revoke { background-color: var(--red); }

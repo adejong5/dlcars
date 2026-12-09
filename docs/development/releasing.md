@@ -1,0 +1,76 @@
+# Releasing
+
+A release publishes two sets of images to the GitHub container registry,
+both built from the one `Dockerfile`:
+
+| Image | Target | Platforms | Used by |
+|---|---|---|---|
+| `ghcr.io/adejong5/dlcars` | default (unprivileged) | amd64, arm64, arm/v7, arm/v6, as one multi-arch tag | `compose.yaml`, `docker run` |
+| `ghcr.io/adejong5/{arch}-dlcars` | `addon` (root) | aarch64, amd64, armv7, one image each | the Home Assistant add-on |
+
+The Dockerfile's build stage runs on the build machine and cross-compiles
+with Go (`GOARCH`, and `GOARM` from the platform's variant), so no emulation
+is needed.
+
+1. Bump `version` in `addon/config.yaml`.
+2. Tag the repository `vX.Y.Z` and push the tag. The release workflow
+   (`.github/workflows/release.yml`) checks that the tag matches the add-on's
+   `version`, then pushes the standalone image as `X.Y.Z`, `X.Y` and `latest`,
+   and each add-on image as `X.Y.Z` and `latest`.
+
+The Supervisor installs the add-on image tagged with `addon/config.yaml`'s
+`version`, so the two must match; the workflow stops before publishing if
+they don't.
+
+New packages on the registry start private: after the first release, make
+`dlcars` and each `{arch}-dlcars` package public (the package's settings
+on GitHub), or pulls fail.
+
+## Checks
+
+`.github/workflows/ci.yml` runs on every push to `main` and every pull
+request:
+
+- **go:** `gofmt`, `go mod tidy -diff`, `go vet`, `go test -race` (which
+  includes the staleness tests for generated files) and `tools/cssgen`.
+- **image:** builds the standalone image for every release platform, without
+  pushing.
+- **docs:** builds the documentation website, which fails on a link to a page
+  that doesn't exist.
+
+The layout check in `tools/oldcheck` needs browsers; run it by hand when
+changing the stylesheets or the page markup.
+
+## The documentation website
+
+`docs/` is also a [VitePress](https://vitepress.dev) site, published to
+GitHub Pages by `.github/workflows/docs.yml` on each push to `main` that
+changes it. The pages stay plain Markdown that reads the same on GitHub: the
+config (`docs/.vitepress/config.mts`) serves each `README.md` as its folder's
+index, gives headings GitHub's anchors, and sends links to files outside
+`docs/` to the file on GitHub. New pages need an entry in its sidebar.
+
+To preview it:
+
+```sh
+cd docs
+npm ci
+npm run dev       # http://localhost:5173/dlcars/
+npm run build     # to docs/.vitepress/dist; fails on a dead link
+```
+
+Pages needs turning on once, with **GitHub Actions** as the source
+(the repository's Settings → Pages).
+
+## The add-on folder
+
+| File | Shown |
+|---|---|
+| `config.yaml` | The manifest: ingress, the console port, the config folder map, options. |
+| `translations/en.yaml` | Labels for the options and the console port. |
+| `README.md` | The add-on store listing. |
+| `DOCS.md` | The add-on's Documentation tab. |
+
+How the add-on fits together is in
+[ADR 0005](../../decisions/0005-server-side-ha-and-deployment.md) and
+[ADR 0009](../../decisions/0009-addon-core-and-console-port.md).

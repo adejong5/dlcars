@@ -1,0 +1,621 @@
+package server
+
+import (
+	"fmt"
+	"math/rand/v2"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/adejong5/dlcars/internal/chart"
+	"github.com/adejong5/dlcars/internal/site"
+	"github.com/adejong5/dlcars/internal/view"
+)
+
+// frameData is the common data every page needs (used by frame.html): titles,
+// the sidebar blocks (primary navigation), and the page's functional
+// controls (the button array top-right under the banner).
+type frameData struct {
+	Title   string
+	Banner  string
+	Site    string // installation name in the 01 panel (the site label)
+	Theme   string // colour overlay stylesheet name ("" = the classic base)
+	Base    string // ingress path prefix ("" when standalone)
+	Live    bool   // open the SSE stream (dashboard pages)
+	Watch   bool   // reload when the site or its problems change (the Core)
+	Refresh int    // load the page again every this many seconds (pairing); 0 = never
+	Home    bool   // the home block ("LCARS") links to / (the Core, or a console's status)
+	AtHome  bool   // and this is /
+	// ScreenW×ScreenH is the screen a dashboard is laid out for; 0 for the
+	// Core's pages, which fit the window.
+	ScreenW, ScreenH int
+	Blocks           []blockLink
+	Controls         []serverToggle
+	// SitePanels are the site's panels (dashboards), drawn left of the
+	// sidebar.
+	SitePanels []panelView
+}
+
+// panelView is one of the site's panels: sections, or a sidebar of Buttons.
+type panelView struct {
+	Sections []sectionView
+	Buttons  []buttonView
+}
+
+// buttonView is one sidebar button: a control (Toggle), a page link (Href),
+// or a label. Color is the CSS colour of a link or label.
+type buttonView struct {
+	Label  string
+	Color  string
+	Href   string
+	Here   bool
+	Toggle *serverToggle
+}
+
+// blockLink is one sidebar block. N is its number (3-9), which picks its colour;
+// filler blocks have no Href and render inert.
+type blockLink struct {
+	N    int
+	Code string // block text, e.g. "04-THERMAL"
+	Href string
+	Here bool // this is the current page
+}
+
+// ── Site index ─────────────────────────────────────────────
+//
+// The dashboards come from the site file (package site). An index is the site
+// plus the lookups the handlers need, built once per load and never mutated,
+// so a reload swaps the whole index atomically under in-flight requests.
+
+// liveElem is an element with its page-scoped identity: the HTML element id,
+// SSE event name, and fallback-poll path segment are all ID.
+type liveElem struct {
+	ID   string
+	Elem site.Elem
+}
+
+type index struct {
+	site          *site.Site
+	elemByID      map[string]liveElem     // poll target
+	elemsByEntity map[string][]liveElem   // SSE fan-out
+	cascadeByID   map[string][]site.Elem  // cascade sections
+	cascadesByEnt map[string][]string     // entity → cascade ids
+	chartByID     map[string]*chart.Spec  // chart sections
+	chartsByEnt   map[string][]string     // entity → pie, donut and gauge charts showing its state
+	sliderByID    map[string]*site.Slider // slider sections
+	slidersByEnt  map[string][]string     // entity → its sliders
+	controlsByEnt map[string]site.Control // external control changes
+	controlByID   map[string]site.Control // actions
+	pageBySlug    map[string]site.Page
+}
+
+// emptySite has no pages: the Core says how to start one.
+var emptySite = &site.Site{Label: "LCARS"}
+
+// cascadeRows is how many cells stack in one data-cascade column.
+const cascadeRows = 3
+
+func newIndex(st *site.Site) *index {
+	ix := &index{
+		site:          st,
+		elemByID:      map[string]liveElem{},
+		elemsByEntity: map[string][]liveElem{},
+		cascadeByID:   map[string][]site.Elem{},
+		cascadesByEnt: map[string][]string{},
+		chartByID:     map[string]*chart.Spec{},
+		chartsByEnt:   map[string][]string{},
+		sliderByID:    map[string]*site.Slider{},
+		slidersByEnt:  map[string][]string{},
+		controlsByEnt: map[string]site.Control{},
+		controlByID:   map[string]site.Control{},
+		pageBySlug:    map[string]site.Page{},
+	}
+	for _, p := range st.Pages {
+		ix.pageBySlug[p.Slug] = p
+		n, nc, nch, ns := 0, 0, 0, 0
+		for _, col := range p.Sections() {
+			for _, sec := range col {
+				if sec.Slider != nil {
+					id := fmt.Sprintf("%s-slider%d", p.Slug, ns)
+					ns++
+					ix.sliderByID[id] = sec.Slider
+					ix.slidersByEnt[sec.Slider.Entity] = append(ix.slidersByEnt[sec.Slider.Entity], id)
+					continue
+				}
+				if sec.Kind == site.KindChart {
+					id := fmt.Sprintf("%s-chart%d", p.Slug, nch)
+					ix.chartByID[id] = sec.Chart
+					nch++
+					if chart.IsValue(sec.Chart.Type) {
+						for _, se := range sec.Chart.Series {
+							if se.Stats == nil && se.Group == nil && !slices.Contains(ix.chartsByEnt[se.Entity], id) {
+								ix.chartsByEnt[se.Entity] = append(ix.chartsByEnt[se.Entity], id)
+							}
+						}
+					}
+					continue
+				}
+				if sec.Kind == site.KindCascade {
+					id := fmt.Sprintf("%s-casc%d", p.Slug, nc)
+					nc++
+					ix.cascadeByID[id] = sec.Elems
+					for _, e := range sec.Elems {
+						ix.cascadesByEnt[e.Entity] = append(ix.cascadesByEnt[e.Entity], id)
+					}
+					continue
+				}
+				for _, e := range sec.Elems {
+					le := liveElem{ID: fmt.Sprintf("%s-%d", p.Slug, n), Elem: e}
+					ix.elemByID[le.ID] = le
+					ix.elemsByEntity[e.Entity] = append(ix.elemsByEntity[e.Entity], le)
+					n++
+				}
+			}
+		}
+	}
+	for _, c := range st.Controls {
+		ix.controlsByEnt[c.Entity] = c
+		ix.controlByID[c.ID] = c
+	}
+	return ix
+}
+
+// sidebarBlocks builds the sidebar: one block per dashboard page (from
+// 03) plus inert fillers up to 09, marking the current page.
+func (ix *index) sidebarBlocks(current string) []blockLink {
+	var ps []blockLink
+	n := 3
+	for _, p := range ix.site.Pages {
+		ps = append(ps, blockLink{
+			N:    n,
+			Code: fmt.Sprintf("%02d-%s", n, strings.ToUpper(p.Title)),
+			Href: p.Slug,
+			Here: p.Slug == current,
+		})
+		n++
+	}
+	for ; n <= 9; n++ {
+		ps = append(ps, blockLink{N: n, Code: fmt.Sprintf("%02d", n)})
+	}
+	return ps
+}
+
+// elemView carries one rendered element to the dash template; Kind picks the
+// block, and the matching field is populated.
+type elemView struct {
+	ID      string
+	Kind    site.ElemKind
+	Tile    view.Tile
+	Bar     view.Bar
+	Meter   view.MeterBlock
+	Readout view.Readout
+}
+
+func (s *Server) renderElem(le liveElem) elemView {
+	st, ok := s.src.State(le.Elem.Entity)
+	ev := elemView{ID: le.ID, Kind: le.Elem.Kind}
+	switch le.Elem.Kind {
+	case site.ElemBar:
+		ev.Bar = view.RenderBar(le.Elem.Bar, st.State, ok)
+	case site.ElemMeter:
+		ev.Meter = view.RenderMeterBlock(le.Elem.Meter, st.State, ok)
+	case site.ElemReadout:
+		ev.Readout = view.RenderReadout(le.Elem.Readout, st.State, ok)
+	default:
+		ev.Tile = view.RenderTile(le.Elem.Tile, st.State, ok)
+	}
+	return ev
+}
+
+// fragData returns the template data matching an elemView's fragment kind.
+func (ev elemView) fragData() any {
+	switch ev.Kind {
+	case site.ElemBar:
+		return ev.Bar
+	case site.ElemMeter:
+		return ev.Meter
+	case site.ElemReadout:
+		return ev.Readout
+	default:
+		return ev.Tile
+	}
+}
+
+// renderCascade formats a cascade section's entities into data-cascade columns
+// (cascadeRows cells per column, colour row classes cycled diagonally).
+func (s *Server) renderCascade(elems []site.Elem) [][]cascadeCell {
+	phase := cascadePhase(time.Now())
+	var cols [][]cascadeCell
+	for i := 0; i < len(elems); i += cascadeRows {
+		var col []cascadeCell
+		for j := i; j < i+cascadeRows && j < len(elems); j++ {
+			st, ok := s.src.State(elems[j].Entity)
+			t := view.RenderTile(elems[j].Tile, st.State, ok)
+			col = append(col, cascadeCell{Row: (i/cascadeRows+j-i)%7 + 1, Text: t.Value, Cls: t.Class, Delay: phase})
+		}
+		cols = append(cols, col)
+	}
+	return cols
+}
+
+// The theme's data cascade colour cycle: 6000ms, starting 200ms after a cell
+// appears, and dark at its start.
+const cascadeCycleMs, cascadeStartMs = 6000, 200
+
+// cascadePhase is the animation-delay that joins a newly rendered cascade cell
+// to the colour cycle where the clock has it. A live cascade re-renders whole
+// whenever one of its entities changes; without this every re-render would
+// restart the cycle from its dark start, and a busy cascade would stay mostly
+// dark.
+func cascadePhase(now time.Time) string {
+	return strconv.FormatInt(cascadeStartMs-now.UnixMilli()%cascadeCycleMs, 10) + "ms"
+}
+
+type sectionView struct {
+	Heading  string
+	Kind     string
+	PillCols int
+	Color    string
+	ID       string // cascade sections: the swap target id
+	Elems    []elemView
+	Chart    chartView
+	Slider   sliderView
+	Cascade  [][]cascadeCell
+	// Control bezel: each group of toggles renders in one bezel piece. BotGroup
+	// is the last group (bottom/base piece); MidGroups are the earlier ones
+	// (middle pieces). A non-empty BotGroup marks the section as a bezel.
+	MidGroups [][]serverToggle
+	BotGroup  []serverToggle
+}
+
+type dashData struct {
+	frameData
+	Cols [][]sectionView
+}
+
+// handleDash renders a page of the current site; the slug is the request path.
+func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
+	ix := s.index()
+	p, ok := ix.pageBySlug[r.PathValue("slug")]
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	data := dashData{frameData: frameData{
+		Title: p.Title, Banner: p.Banner, Site: ix.site.Label, Theme: s.cfg.Theme, Base: BasePath(r), Live: true,
+		Home: true, Blocks: ix.sidebarBlocks(p.Slug), Controls: s.pageControls(ix, p),
+		ScreenW: p.Screen.W, ScreenH: p.Screen.H,
+	}}
+	// Element ids number the page's sections in Sections order, as the
+	// index does: the panels', then the columns'.
+	n, nc, nch, ns := 0, 0, 0, 0
+	for ci, col := range p.Sections() {
+		var cv []sectionView
+		for _, sec := range col {
+			sv := sectionView{Heading: sec.Heading, Kind: sec.Kind, PillCols: sec.PillCols, Color: sec.Color}
+			for gi, group := range sec.Groups {
+				var ts []serverToggle
+				for _, id := range group {
+					if c, ok := ix.controlByID[id]; ok {
+						ts = append(ts, s.toggleView(c))
+					}
+				}
+				if gi == len(sec.Groups)-1 {
+					sv.BotGroup = ts // last group → bottom (base) piece
+				} else {
+					sv.MidGroups = append(sv.MidGroups, ts)
+				}
+			}
+			if sec.Slider != nil {
+				sv.ID = fmt.Sprintf("%s-slider%d", p.Slug, ns)
+				ns++
+				sv.Slider = sliderView{ID: sv.ID, Height: sec.Slider.Height}
+			} else if sec.Kind == site.KindChart {
+				sv.ID = fmt.Sprintf("%s-chart%d", p.Slug, nch)
+				nch++
+				sv.Chart = s.chartSlot(sv.ID, sec.Chart)
+			} else if sec.Kind == site.KindCascade {
+				sv.ID = fmt.Sprintf("%s-casc%d", p.Slug, nc)
+				nc++
+				sv.Cascade = s.renderCascade(ix.cascadeByID[sv.ID])
+			} else {
+				for range sec.Elems {
+					sv.Elems = append(sv.Elems, s.renderElem(ix.elemByID[fmt.Sprintf("%s-%d", p.Slug, n)]))
+					n++
+				}
+			}
+			cv = append(cv, sv)
+		}
+		if ci < len(p.Panels) {
+			data.SitePanels = append(data.SitePanels, panelView{Sections: cv, Buttons: s.panelButtons(ix, p, p.Panels[ci])})
+		} else {
+			data.Cols = append(data.Cols, cv)
+		}
+	}
+	if err := s.render.Page(w, "dash", data); err != nil {
+		s.log.Error("render page", "slug", p.Slug, "err", err)
+		http.Error(w, "render error", http.StatusInternalServerError)
+	}
+}
+
+// panelButtons builds a panel's sidebar of buttons for page p. A link or label
+// without a colour takes the sidebar blocks' colours in turn.
+func (s *Server) panelButtons(ix *index, p site.Page, pn site.Panel) []buttonView {
+	var bs []buttonView
+	for i, b := range pn.Buttons {
+		bv := buttonView{Label: b.Label, Color: b.Color}
+		if bv.Color == "" {
+			bv.Color = fmt.Sprintf("var(--block-%d-fill)", 4+i%5)
+		}
+		switch {
+		case b.Control != "":
+			if c, ok := ix.controlByID[b.Control]; ok {
+				tv := s.toggleView(c)
+				bv.Toggle = &tv
+			}
+		case b.Page != "":
+			bv.Href, bv.Here = b.Page, b.Page == p.Slug
+			if bv.Label == "" {
+				bv.Label = ix.pageBySlug[b.Page].Title
+			}
+		}
+		bs = append(bs, bv)
+	}
+	return bs
+}
+
+// pageControls resolves a page's control IDs to live toggle views.
+func (s *Server) pageControls(ix *index, p site.Page) []serverToggle {
+	var ts []serverToggle
+	for _, id := range p.Controls {
+		if c, ok := ix.controlByID[id]; ok {
+			ts = append(ts, s.toggleView(c))
+		}
+	}
+	return ts
+}
+
+// handleCell returns one live element's fragment (the fallback-poll target).
+// Cascade section ids resolve to the whole cascade body.
+func (s *Server) handleCell(w http.ResponseWriter, r *http.Request) {
+	ix := s.index()
+	id := r.PathValue("id")
+	sp, ok := ix.chartByID[id]
+	if id == demoChartID {
+		sp, ok = demoChart(), true
+	}
+	if ok {
+		s.serveChart(w, r, id, sp)
+		return
+	}
+	if sl, ok := ix.sliderByID[id]; ok {
+		s.serveSlider(w, r, id, sl)
+		return
+	}
+	if elems, ok := ix.cascadeByID[id]; ok {
+		if err := s.render.Fragment(w, "cascade-cols", s.renderCascade(elems)); err != nil {
+			s.log.Error("render cascade", "err", err)
+			http.Error(w, "render error", http.StatusInternalServerError)
+		}
+		return
+	}
+	le, ok := ix.elemByID[id]
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	ev := s.renderElem(le)
+	if err := s.render.Fragment(w, string(ev.Kind), ev.fragData()); err != nil {
+		s.log.Error("render cell", "err", err)
+		http.Error(w, "render error", http.StatusInternalServerError)
+	}
+}
+
+// ── Controls (hx-post actions) ─────────────────────────────────
+
+type serverToggle struct {
+	ID    string
+	Label string
+	State string
+	On    bool
+}
+
+func (s *Server) toggleView(c site.Control) serverToggle {
+	on := false
+	if st, ok := s.src.State(c.Entity); ok {
+		on = c.Active(st.State)
+	}
+	return serverToggle{ID: c.ID, Label: c.Label, State: onoff(on), On: on}
+}
+
+// handleAction toggles a control's entity and returns the updated button
+// (?s=pill returns the pill-toggle variant, ?s=side the side-toggle one). The
+// service set is reflected
+// optimistically; SSE/poll reconcile the real state.
+//
+// Only htmx requests are accepted (HX-Request: true). A cross-site form cannot
+// set that header and a cross-site script that tries triggers a CORS preflight
+// the server never grants, so this blocks CSRF even on old browsers that send
+// no Sec-Fetch-Site/Origin for http.CrossOriginProtection to check.
+func (s *Server) handleAction(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get("HX-Request") != "true" {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	c, ok := s.index().controlByID[r.PathValue("id")]
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	svcOn, svcOff := c.Services()
+	st, _ := s.src.State(c.Entity)
+	service := svcOn
+	if c.Active(st.State) {
+		service = svcOff
+	}
+	if err := s.src.CallService(c.Domain, service, nil, map[string]any{"entity_id": c.Entity}); err != nil {
+		s.log.Error("call service", "entity", c.Entity, "err", err)
+		http.Error(w, "service call failed", http.StatusBadGateway)
+		return
+	}
+	on := service == svcOn
+	frag := "toggle"
+	switch r.URL.Query().Get("s") {
+	case "pill":
+		frag = "pill-toggle"
+	case "side":
+		frag = "side-toggle"
+	}
+	tv := serverToggle{ID: c.ID, Label: c.Label, State: onoff(on), On: on}
+	if err := s.render.Fragment(w, frag, tv); err != nil {
+		s.log.Error("render toggle", "err", err)
+		http.Error(w, "render error", http.StatusInternalServerError)
+	}
+}
+
+func onoff(on bool) string {
+	if on {
+		return "ON"
+	}
+	return "OFF"
+}
+
+// ── Component demo (/components) ───────────────────────────────────
+
+type cascadeCell struct {
+	Row   int
+	Text  string
+	Cls   string // threshold class (e.g. view.AlertClass)
+	Delay string // animation-delay for live cells (cascadePhase); "" = the theme's
+}
+
+type navItem struct {
+	Label string
+	Href  string
+}
+
+type galleryImage struct {
+	Src, Alt, Caption string
+}
+
+type galleryData struct {
+	Thumbs bool
+	Images []galleryImage
+}
+
+type imageFrameData struct {
+	Title, Src, Alt string
+}
+
+type accordionData struct {
+	Title, Body string
+}
+
+type indexData struct {
+	frameData
+	Palette   []string // theme colour names (--<name> vars + utility classes)
+	Gauges    []view.Gauge
+	Bars      []view.Bar
+	Readouts  []view.Readout
+	Toggle    serverToggle
+	Meters    []view.Meter
+	Chart     chartView
+	Cascade   [][]cascadeCell
+	NavItems  []navItem
+	Image     imageFrameData
+	Gallery   galleryData
+	Accordion accordionData
+}
+
+func (s *Server) handleComponents(w http.ResponseWriter, r *http.Request) {
+	ix := s.index()
+	data := indexData{
+		frameData: s.coreFrame(r, ix, tabComponents, "Components", "COMPONENTS"),
+		Palette:   site.Palette,
+		Gauges: []view.Gauge{
+			{Label: "Cold", Display: "58.0°F", Frac: 0.10, OK: true},
+			{Label: "Comfort", Display: "71.0°F", Frac: 0.53, OK: true},
+			{Label: "Hot", Display: "84.0°F", Frac: 0.97, OK: true},
+		},
+		Bars: []view.Bar{
+			{Label: "Download", Display: "842 Mb/s", Frac: 0.84, Color: "var(--ice)"},
+			{Label: "Upload", Display: "31 Mb/s", Frac: 0.31, Color: "var(--african-violet)"},
+			{Label: "Ping", Display: "12 ms", Frac: 0.12, Color: "var(--gold)"},
+		},
+		Readouts: []view.Readout{
+			view.RenderReadout(view.ReadoutSpec{Label: "Deck 2", Min: 50, Max: 90, Unit: "°F", Decimals: 0, Stops: site.LevelStops}, "63", true),
+			view.RenderReadout(view.ReadoutSpec{Label: "Core", Min: 0, Max: 100, Unit: "%", Decimals: 0, Stops: site.LevelStops}, "88", true),
+			view.RenderReadout(view.ReadoutSpec{Label: "Aux", Min: 0, Max: 100, Unit: "%", Decimals: 0, Stops: site.LevelStops}, "unknown", true),
+		},
+		Meters: []view.Meter{
+			view.RenderMeter(25, 0, 100, 16, 3, site.LevelStops),
+			view.RenderMeter(60, 0, 100, 16, 3, site.LevelStops),
+			view.RenderMeter(90, 0, 100, 12, 4, site.LevelStops),
+		},
+		Chart:    chartView{ID: demoChartID, Every: 60},
+		Cascade:  demoCascade(),
+		NavItems: demoNav(ix),
+		Image:    imageFrameData{Title: "Forward Sensor", Src: "_/static/placeholder.svg", Alt: "placeholder"},
+		Gallery: galleryData{Thumbs: true, Images: []galleryImage{
+			{Src: "_/static/placeholder.svg", Alt: "one", Caption: "Deck 1"},
+			{Src: "_/static/placeholder.svg", Alt: "two", Caption: "Deck 2"},
+		}},
+		Accordion: accordionData{Title: "Diagnostics", Body: "Collapsible detail — secondary readouts tucked away until needed."},
+	}
+	// The live toggle demo needs a defined control; without one the section
+	// renders a hint instead.
+	if cs := ix.site.Controls; len(cs) > 0 {
+		data.Toggle = s.toggleView(cs[0])
+	}
+	if err := s.render.Page(w, "demo", data); err != nil {
+		s.log.Error("render components", "err", err)
+		http.Error(w, "render error", http.StatusInternalServerError)
+	}
+}
+
+// demoNav links the demo's nav-button row to the site's pages (empty when the
+// site has none).
+func demoNav(ix *index) []navItem {
+	var items []navItem
+	for _, p := range ix.site.Pages {
+		items = append(items, navItem{Label: p.Title, Href: p.Slug})
+	}
+	return items
+}
+
+// demoChartID is the component demo's chart.
+const demoChartID = "components-chart"
+
+// demoChart is twelve hours of the mock's fabricated history (whatever the
+// source: serveChart reads the mock for it), with a threshold.
+func demoChart() *chart.Spec {
+	return &chart.Spec{Type: chart.Area, Span: 12 * time.Hour, Axes: []chart.Axis{{}},
+		Thresholds: []chart.Threshold{{Value: 78, Label: "Warm"}},
+		Series:     []chart.Series{{Entity: demoEntity, Label: "Deck 1", Unit: "°F"}}}
+}
+
+// demoCascade builds a sample number grid for the component demo, the same
+// on every page load.
+func demoCascade() [][]cascadeCell {
+	rnd := rand.New(rand.NewPCG(1, 2))
+	pattern := []int{1, 1, 2, 3, 3, 4, 5, 6, 7}
+	cols := make([][]cascadeCell, 12)
+	for c := range cols {
+		col := make([]cascadeCell, len(pattern))
+		for i, p := range pattern {
+			col[i] = cascadeCell{Row: p, Text: digits(rnd, 1+rnd.IntN(6))}
+		}
+		cols[c] = col
+	}
+	return cols
+}
+
+func digits(rnd *rand.Rand, n int) string {
+	s := make([]byte, n)
+	for i := range s {
+		s[i] = byte('0' + rnd.IntN(10))
+	}
+	return string(s)
+}

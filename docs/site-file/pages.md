@@ -1,0 +1,98 @@
+# Pages
+
+A site has up to seven pages, one per sidebar block (03–09).
+
+```yaml
+pages:
+  - slug: climate            # URL path; lower-case letters, digits, -
+    title: Climate           # sidebar block and page heading
+    banner: CUSTOM BANNER    # optional; default "<SITE> • <TITLE>"
+    controls: [hvac]         # ctl-nav: this page's quick actions
+    columns:                 # a list of columns, each a list of sections
+      - - heading: Temperatures
+          kind: meters
+          items: [...]
+        - heading: Humidity
+          kind: bars
+          items: [...]
+      - - heading: Status
+          kind: cells
+          items: [...]
+```
+
+<!-- generated: pages -->
+| Setting | Required | Meaning |
+|---|---|---|
+| `slug` | yes | The page's URL path (`/climate`). Lower-case letters, digits and `-`; not `healthz`. |
+| `title` | yes | Shown on the page's sidebar block and as the page heading. |
+| `banner` |  | The large banner text. Default: the site name and title in capitals, `EXAMPLE • CLIMATE`. |
+| `screen` |  | The console size the page is laid out for, in pixels: `1280x800`, from `320x240` to `7680x4320`. In a window of another size the page is scaled to fit. Default: `1920x1080`. |
+| `controls` |  | Control ids for the quick-action buttons under the banner ([Controls](controls.md)). Keep it to one or two. |
+| `columns` | yes | Columns left to right; each is a list of [sections](sections.md) top to bottom. |
+<!-- end generated -->
+
+The slug `healthz` is reserved: the server answers health checks there. Its
+other addresses all start with `/_/`, which no slug can.
+
+## Screen size
+
+Each page is laid out for one console size, its `screen`, and fills it with
+no scrolling. Set it to the size of the console that shows the page: the
+browser's window size in CSS pixels, which on a tablet is usually its
+resolution divided by its pixel ratio (a 1920×1200 tablet with a ratio of 1.5
+is `1280x800`). Pages for different consoles can have different sizes.
+
+In a window of another size, the page is drawn at its own size and scaled to
+fit, with black bars where the shapes differ. That's how a page shows on a
+desktop browser while you build it.
+
+On a smaller screen the frame takes less room, but a page still holds less
+than it does at 1920×1080. If a page overflows on its console, it holds too
+much: split it.
+
+## Panels
+
+`panels` (at the top level, beside `pages`) adds columns left of every
+page's sidebar, left to right: the LCARS Ultra layout. A panel is one of two
+things:
+
+- **A list of [sections](sections.md)**, like a page's column: cells,
+  readouts, a controls bezel and so on. Its width depends on the screen:
+  350px on a 1920-wide screen, 260px at 1300 wide.
+- **A second sidebar**: a mapping with `buttons`, top to bottom, as wide as
+  the frame's sidebar. A button switches a control, links to a page, or only
+  shows a label. Labels share the height the other buttons leave, so a few of
+  them fill the column the way the frame's own panels do.
+
+```yaml
+panels:
+  - - heading: Status              # a panel of sections
+      kind: cells
+      pill_cols: 1
+      items:
+        - { entity: sensor.crew_aboard, label: Aboard }
+    - heading: Defence
+      kind: controls
+      groups: [[shields, cloak]]
+  - buttons:                       # a second sidebar
+      - { label: 11-1524 }
+      - { page: bridge, label: JS2B-01 }
+      - { control: red_alert }
+      - { label: 12-0730, color: bluey }
+
+pages:
+  - ...
+```
+
+<!-- generated: buttons -->
+| Setting | Required | Meaning |
+|---|---|---|
+| `control` |  | A [control](controls.md) id: the button switches it and shows its label and state. |
+| `page` |  | A page's slug: the button links to it, and is lit on it. |
+| `label` |  | The button's text; for a page link, default the page's title. A button with no control or page shows only its label, and shares the panel's spare height with the other labels. |
+| `color` |  | A page link or label's [colour](colours.md); default the sidebar blocks' colours in turn. |
+<!-- end generated -->
+
+Every page shows the same panels, and they take their width from every
+page's content: two panels take about 600px of a 1920-wide screen. Narrow
+panels suit one pill across (`pill_cols: 1`) and short labels.

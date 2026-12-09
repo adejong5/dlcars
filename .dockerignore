@@ -1,0 +1,26 @@
+.git
+.gitignore
+.env
+.env.example
+*.md
+!LICENSE.md
+decisions/
+docs/
+/dlcars
+/bin/
+
+# site files are mounted at run time, never baked into an image
+site/
+examples/
+
+# add-on packaging, agent plugin, CI (not needed in the image build context)
+addon/
+plugins/
+.claude-plugin/
+.claude/
+.github/
+repository.json
+**/node_modules/
+tools/csscheck/
+compose.yaml
+tools/showcase/

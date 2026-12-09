@@ -1,0 +1,398 @@
+// Package devices keeps the consoles allowed to open Duotronic LCARS's pages when
+// pairing is on: each holds a random token in a cookie, and the server keeps
+// only the token's hash, with the name it was given.
+//
+// A console without a token asks to pair: it gets a short code to show, and
+// waits. Someone with the admin page approves the code and names the
+// console; the console's next request collects its token. Revoking a console
+// forgets its hash and ends its open requests.
+package devices
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Device is a paired console, as the store file keeps it.
+type Device struct {
+	Name    string    `json:"name"`
+	Hash    string    `json:"hash"` // hex SHA-256 of its token
+	Created time.Time `json:"created"`
+}
+
+// Seen is what the server last saw of a device, since it started.
+type Seen struct {
+	At    time.Time
+	Addr  string
+	Agent string
+}
+
+// Request is a console waiting to be approved.
+type Request struct {
+	Code    string
+	Created time.Time
+	Addr    string // the console's address
+	Agent   string // its browser
+	name    string // set on approval
+	token   string // set on approval, until the console collects it
+}
+
+// Approved reports whether the request has been approved.
+func (r Request) Approved() bool { return r.token != "" }
+
+// The pairing settings.
+const (
+	// CodeAlphabet has no 0/O, 1/I/L or U/V lookalikes.
+	CodeAlphabet = "23456789ABCDEFGHJKMNPQRSTWXYZ"
+	CodeLength   = 4
+	// RequestTTL is how long a code waits for approval (and an approved
+	// code for its console to collect the token).
+	RequestTTL = 15 * time.Minute
+	// MaxRequests bounds the codes waiting at once; the oldest goes first.
+	MaxRequests = 20
+	maxName     = 40
+)
+
+// ErrNoCode is returned when a code matches no waiting console.
+var ErrNoCode = errors.New("no console is showing that code")
+
+// Store is the paired devices, kept in a file, and the requests waiting, kept
+// in memory. It is safe for concurrent use.
+type Store struct {
+	path string
+	now  func() time.Time
+
+	mu       sync.Mutex
+	devices  []Device
+	byHash   map[string]int      // hash → index in devices
+	requests map[string]*Request // request id (the waiting console's cookie) → request
+	seen     map[string]Seen
+	issued   map[string]time.Time // hash → when its cookie was last set
+	live     map[string]map[*context.CancelFunc]struct{}
+}
+
+// Open loads the store at path; a missing file is an empty store.
+func Open(path string) (*Store, error) {
+	s := &Store{path: path, now: time.Now, byHash: map[string]int{}, requests: map[string]*Request{},
+		seen: map[string]Seen{}, issued: map[string]time.Time{}, live: map[string]map[*context.CancelFunc]struct{}{}}
+	data, err := os.ReadFile(path)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return s, nil
+	case err != nil:
+		return nil, err
+	}
+	var f struct {
+		Devices []Device `json:"devices"`
+	}
+	if err := json.Unmarshal(data, &f); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	s.devices = f.Devices
+	s.index()
+	return s, nil
+}
+
+func (s *Store) index() {
+	s.byHash = map[string]int{}
+	for i, d := range s.devices {
+		s.byHash[d.Hash] = i
+	}
+}
+
+// save writes the devices to the store file, replacing it whole. Called with
+// s.mu held.
+func (s *Store) save() error {
+	data, err := json.MarshalIndent(struct {
+		Devices []Device `json:"devices"`
+	}{s.devices}, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(s.path), ".devices-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(append(data, '\n')); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), s.path)
+}
+
+// Hash is the hex SHA-256 of a token: what the store keeps. Tokens are 256
+// random bits, so a fast hash is enough.
+func Hash(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+func random(n int) string {
+	b := make([]byte, n)
+	if _, err := rand.Read(b); err != nil {
+		panic(err) // crypto/rand doesn't fail on supported platforms
+	}
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+// Device returns the device a token belongs to.
+func (s *Store) Device(token string) (Device, bool) {
+	if token == "" {
+		return Device{}, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i, ok := s.byHash[Hash(token)]
+	if !ok {
+		return Device{}, false
+	}
+	return s.devices[i], true
+}
+
+// Saw records a device's request.
+func (s *Store) Saw(hash, addr, agent string) {
+	s.mu.Lock()
+	s.seen[hash] = Seen{At: s.now(), Addr: addr, Agent: agent}
+	s.mu.Unlock()
+}
+
+// Reissue reports whether a device's cookie is due to be set again: once a
+// day, so a browser that caps cookie lifetimes (Chrome: 400 days) keeps it
+// for as long as the console is in use.
+func (s *Store) Reissue(hash string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if t, ok := s.issued[hash]; ok && s.now().Sub(t) < 24*time.Hour {
+		return false
+	}
+	s.issued[hash] = s.now()
+	return true
+}
+
+// Track ties a request's context to its device: revoking the device cancels
+// it. The returned function releases it when the request ends.
+func (s *Store) Track(ctx context.Context, hash string) (context.Context, func()) {
+	ctx, cancel := context.WithCancel(ctx)
+	key := &cancel
+	s.mu.Lock()
+	if s.live[hash] == nil {
+		s.live[hash] = map[*context.CancelFunc]struct{}{}
+	}
+	s.live[hash][key] = struct{}{}
+	s.mu.Unlock()
+	return ctx, func() {
+		s.mu.Lock()
+		delete(s.live[hash], key)
+		if len(s.live[hash]) == 0 {
+			delete(s.live, hash)
+		}
+		s.mu.Unlock()
+		cancel()
+	}
+}
+
+// Ask returns the waiting request with the given id, or starts one (with a
+// new id) when there is none. A console keeps its id in a cookie, so it keeps
+// its code while it waits.
+func (s *Store) Ask(id, addr, agent string) (string, Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.expire()
+	if r, ok := s.requests[id]; ok {
+		return id, *r
+	}
+	if len(s.requests) >= MaxRequests {
+		oldest := ""
+		for k, r := range s.requests {
+			if oldest == "" || r.Created.Before(s.requests[oldest].Created) {
+				oldest = k
+			}
+		}
+		delete(s.requests, oldest)
+	}
+	id = random(16)
+	r := &Request{Code: s.newCode(), Created: s.now(), Addr: addr, Agent: agent}
+	s.requests[id] = r
+	return id, *r
+}
+
+// newCode is a code no waiting console shows. Called with s.mu held.
+func (s *Store) newCode() string {
+	for {
+		b := make([]byte, CodeLength)
+		if _, err := rand.Read(b); err != nil {
+			panic(err)
+		}
+		for i := range b {
+			b[i] = CodeAlphabet[int(b[i])%len(CodeAlphabet)]
+		}
+		code := string(b)
+		taken := false
+		for _, r := range s.requests {
+			taken = taken || r.Code == code
+		}
+		if !taken {
+			return code
+		}
+	}
+}
+
+// expire drops requests older than RequestTTL. Called with s.mu held.
+func (s *Store) expire() {
+	for id, r := range s.requests {
+		if s.now().Sub(r.Created) > RequestTTL {
+			delete(s.requests, id)
+		}
+	}
+}
+
+// Requests are the consoles waiting, newest first.
+func (s *Store) Requests() []Request {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.expire()
+	var out []Request
+	for _, r := range s.requests {
+		out = append(out, *r)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Created.After(out[j].Created) })
+	return out
+}
+
+// NormalCode is a code as typed: upper case, without spaces or dashes.
+func NormalCode(code string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == ' ' || r == '-':
+			return -1
+		case r >= 'a' && r <= 'z':
+			return r - 'a' + 'A'
+		}
+		return r
+	}, code)
+}
+
+// CleanName is a device name as kept: trimmed, without control characters,
+// at most 40 characters.
+func CleanName(name string) string {
+	name = strings.Map(func(r rune) rune {
+		if r < ' ' || r == 0x7f {
+			return -1
+		}
+		return r
+	}, strings.TrimSpace(name))
+	if r := []rune(name); len(r) > maxName {
+		name = string(r[:maxName])
+	}
+	return name
+}
+
+// Approve pairs the console showing code under name: it gets a new token,
+// whose hash the store keeps, and collects the token with its next request.
+func (s *Store) Approve(code, name string) error {
+	code, name = NormalCode(code), CleanName(name)
+	if name == "" {
+		return errors.New("give the console a name")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.expire()
+	var r *Request
+	for _, x := range s.requests {
+		if x.Code == code && !x.Approved() {
+			r = x
+		}
+	}
+	if r == nil {
+		return ErrNoCode
+	}
+	for _, d := range s.devices {
+		if strings.EqualFold(d.Name, name) {
+			return fmt.Errorf("a console is already called %q", d.Name)
+		}
+	}
+	token := random(32)
+	s.devices = append(s.devices, Device{Name: name, Hash: Hash(token), Created: s.now().UTC()})
+	if err := s.save(); err != nil {
+		s.devices = s.devices[:len(s.devices)-1]
+		return fmt.Errorf("save the devices: %w", err)
+	}
+	s.index()
+	r.name, r.token = name, token
+	// Restart the wait, so the console has the whole time to collect it.
+	r.Created = s.now()
+	return nil
+}
+
+// Collect returns the token of an approved request, once, and forgets the
+// request.
+func (s *Store) Collect(id string) (token, name string, ok bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.expire()
+	r, found := s.requests[id]
+	if !found || !r.Approved() {
+		return "", "", false
+	}
+	delete(s.requests, id)
+	return r.token, r.name, true
+}
+
+// Devices are the paired consoles, by name, with when each was last seen.
+func (s *Store) Devices() ([]Device, map[string]Seen) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := append([]Device(nil), s.devices...)
+	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
+	seen := map[string]Seen{}
+	for _, d := range out {
+		if x, ok := s.seen[d.Hash]; ok {
+			seen[d.Hash] = x
+		}
+	}
+	return out, seen
+}
+
+// Revoke unpairs a device: its token stops working at once, and its open
+// requests (the live update stream) end.
+func (s *Store) Revoke(hash string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i, ok := s.byHash[hash]
+	if !ok {
+		return errors.New("no such console")
+	}
+	old := s.devices
+	s.devices = append(old[:i:i], old[i+1:]...) // a copy: old stays whole
+	if err := s.save(); err != nil {
+		s.devices = old
+		return fmt.Errorf("save the devices: %w", err)
+	}
+	s.index()
+	for cancel := range s.live[hash] {
+		(*cancel)()
+	}
+	delete(s.live, hash)
+	delete(s.seen, hash)
+	delete(s.issued, hash)
+	return nil
+}

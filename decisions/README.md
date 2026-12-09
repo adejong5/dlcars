@@ -1,0 +1,36 @@
+# Design decisions
+
+Architecture Decision Records (ADRs) for this project. Each file captures one
+significant decision: the context that forced it, the choice made, the
+consequences, and the alternatives that were rejected and why. When a later
+decision changes an earlier one, add a new ADR that supersedes it rather than
+rewriting the old one.
+
+**Status legend:** `Accepted` (decided and in effect) · `Proposed` (a
+provisional default we agreed to start with but expect to revisit) ·
+`Superseded by NNNN`.
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-old-hardware-is-a-primary-constraint.md) | Old-hardware browser support is a primary constraint | Accepted |
+| [0002](0002-server-side-rendering.md) | Render dashboards on the server | Accepted |
+| [0003](0003-htmx-for-partial-updates.md) | Use htmx (1.x) for partial updates | Accepted |
+| [0004](0004-server-stack-go.md) | Server stack: Go (net/http + html/template) | Accepted |
+| [0005](0005-server-side-ha-and-deployment.md) | Server-side HA connection; one binary for container and add-on | Accepted |
+| [0006](0006-live-updates.md) | Live updates: SSE primary, infrequent polling fallback | Accepted |
+| [0007](0007-compat-css-is-the-source.md) | Hand-written old-browser CSS is the source | Accepted |
+| [0008](0008-site-file.md) | Dashboards are a site file, not code | Accepted |
+| [0009](0009-addon-core-and-console-port.md) | The add-on: the Core in the sidebar, consoles on an opt-in port | Accepted; the console port's lack of a login superseded by [0014](0014-console-pairing-and-https.md) |
+| [0010](0010-docs-website-vitepress.md) | The documentation website: VitePress over the docs folder | Accepted |
+| [0011](0011-ha-lcars-themes.md) | HA-LCARS themes: generated role colours, one hand-written mapping | Accepted |
+| [0012](0012-history-charts.md) | History charts drawn by the server, following LCARdS | Accepted; drawing superseded by [0013](0013-echarts-in-quickjs.md) |
+| [0013](0013-echarts-in-quickjs.md) | Charts drawn by ECharts and LCARdS's chart code, in QuickJS | Accepted |
+| [0014](0014-console-pairing-and-https.md) | Consoles pair with a code; the console port serves HTTPS | Accepted; the standalone admin's HTTP Basic login superseded by [0015](0015-server-routes-under-underscore.md) |
+| [0015](0015-server-routes-under-underscore.md) | The Core in tabs, the server's routes under `/_/`, and an admin sign-in | Accepted |
+| [0016](0016-fixed-size-dashboards.md) | Each dashboard has a fixed screen size; the server resolves the stylesheets for it | Accepted |
+| [0017](0017-lcards-sliders-in-quickjs.md) | Sliders drawn and set by LCARdS's slider card, in QuickJS | Accepted |
+| [0018](0018-our-own-lcars-stylesheet.md) | Our own LCARS stylesheet, written from a design specification | Accepted |
+
+Related: [the documentation](../docs/README.md), including
+[designing dashboards](../docs/design/dashboards.md) and
+[the LCARS design language](../docs/design/lcars.md).

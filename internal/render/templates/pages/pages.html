@@ -1,0 +1,19 @@
+{{define "content"}}
+  {{template "lcars-bar" "Pages"}}
+  {{if .Problems}}<p class="font-gold">The site file's last change didn't load: these
+     are the pages from the version before it.{{if .Admin}} <a href="./">LCARS</a> has the problems.{{end}}</p>{{end}}
+  {{if .Pages}}
+    <table class="core-table">
+      <tr><th>Page</th><th>Address</th><th>Screen</th></tr>
+      {{range .Pages}}<tr>
+        <td><a href="{{.Href}}">{{.Title}}</a></td>
+        <td>{{if .ConsoleURL}}<span class="core-code">{{.ConsoleURL}}</span>{{else}}<span class="core-code">/{{.Slug}}</span>{{end}}</td>
+        <td>{{.Screen}}</td>
+      </tr>{{end}}
+    </table>
+  {{else}}
+    <p>The site has no pages yet.</p>
+  {{end}}
+  {{if and .Admin .NoPort}}<p class="font-gold">Consoles can't open these yet: turn on
+     the console port (<a href="_/consoles">Consoles</a> says how).</p>{{end}}
+{{end}}

@@ -1,0 +1,474 @@
+package server
+
+import (
+	"context"
+	"fmt"
+	"html/template"
+	"io"
+	"net/http"
+	"os"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/adejong5/dlcars/internal/chart"
+	"github.com/adejong5/dlcars/internal/echarts"
+	"github.com/adejong5/dlcars/internal/ha"
+)
+
+// historyCache keeps what charts have read from Home Assistant's recorder, so
+// a refresh asks only for what changed since, and charts on several consoles
+// share one read.
+type historyCache struct {
+	h     ha.Historian
+	mu    sync.Mutex
+	hist  map[string]*histEntry // entity, or entity@attribute
+	stats map[string]*statEntry // entity|period
+}
+
+// Re-read history at most this often, and statistics (which Home Assistant
+// writes every 5 minutes, or hourly) as LCARdS does.
+const (
+	histFresh      = 10 * time.Second
+	statsFresh     = 5 * time.Minute
+	statsFreshLong = time.Hour // day, week and month periods
+)
+
+type histEntry struct {
+	mu     sync.Mutex
+	span   time.Duration // the longest window asked for: older points are dropped
+	to     time.Time     // read up to here
+	points []ha.Point
+}
+
+type statEntry struct {
+	mu    sync.Mutex
+	from  time.Time
+	read  time.Time
+	stats []ha.Stat
+}
+
+func newHistoryCache(h ha.Historian) *historyCache {
+	return &historyCache{h: h, hist: map[string]*histEntry{}, stats: map[string]*statEntry{}}
+}
+
+// history returns an entity's states (or an attribute's values) from start
+// to now, beginning with the one at start. On a failed read it returns what
+// it has, with the error.
+func (c *historyCache) history(ctx context.Context, id, attribute string, start, now time.Time) ([]ha.Point, error) {
+	key := id
+	if attribute != "" {
+		key += "@" + attribute
+	}
+	c.mu.Lock()
+	e := c.hist[key]
+	if e == nil {
+		e = &histEntry{}
+		c.hist[key] = e
+	}
+	c.mu.Unlock()
+
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	span := now.Sub(start)
+	switch {
+	case e.points == nil || span > e.span:
+		ps, err := c.h.History(ctx, id, attribute, start, now)
+		if err != nil {
+			return e.points, err
+		}
+		e.points, e.span, e.to = ps, span, now
+	case now.Sub(e.to) >= histFresh:
+		ps, err := c.h.History(ctx, id, attribute, e.to, now)
+		if err != nil {
+			return e.points, err
+		}
+		for _, p := range ps {
+			if n := len(e.points); n == 0 || p.T.After(e.points[n-1].T) {
+				e.points = append(e.points, p)
+			}
+		}
+		e.to = now
+		e.points = trimPoints(e.points, now.Add(-e.span))
+	}
+	return e.points, nil
+}
+
+// trimPoints drops points before from, keeping the last of them: the state
+// the window starts in.
+func trimPoints(ps []ha.Point, from time.Time) []ha.Point {
+	i := 0
+	for i+1 < len(ps) && !ps[i+1].T.After(from) {
+		i++
+	}
+	if i == 0 {
+		return ps
+	}
+	return append([]ha.Point(nil), ps[i:]...)
+}
+
+// statistics returns an entity's statistics for each period from start to
+// now, read again once Home Assistant will have written a new period.
+func (c *historyCache) statistics(ctx context.Context, id, period string, start, now time.Time) ([]ha.Stat, error) {
+	key := id + "|" + period
+	c.mu.Lock()
+	e := c.stats[key]
+	if e == nil {
+		e = &statEntry{}
+		c.stats[key] = e
+	}
+	c.mu.Unlock()
+
+	fresh := statsFresh
+	if period == "day" || period == "week" || period == "month" {
+		fresh = statsFreshLong
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.stats == nil || start.Before(e.from) || now.Sub(e.read) >= fresh {
+		st, err := c.h.Statistics(ctx, id, start, now, period)
+		if err != nil {
+			return e.stats, err
+		}
+		e.stats, e.from, e.read = st, start, now
+	}
+	return e.stats, nil
+}
+
+// chartView is a chart section's place on its page: the box the browser
+// fills by asking for the chart at its size (frame.html adds the size).
+type chartView struct {
+	ID     string
+	Every  int    // refresh, seconds
+	Height string // CSS length; "" = the stylesheet's
+	Live   bool   // redrawn with each state change of its entities (the SSE stream)
+}
+
+// valueEvery is how often a pie, donut or gauge is drawn again: a fallback,
+// since a state change redraws it at once (the SSE stream).
+const valueEvery = 60
+
+func (s *Server) chartSlot(id string, sp *chart.Spec) chartView {
+	cv := chartView{ID: id, Every: chart.RefreshSeconds(sp.Span), Height: sp.Height}
+	if chart.IsValue(sp.Type) {
+		cv.Every, cv.Live = valueEvery, true
+	}
+	return cv
+}
+
+// The chart size when the browser doesn't say, and the sizes accepted.
+const (
+	chartWidth, chartHeight = 600, 200
+	chartMinSize            = 40
+	chartMaxSize            = 4000
+)
+
+// chartTokens are the LCARdS theme tokens a chart's defaults read
+// (chartStyleDefaults): Duotronic LCARS's chart roles and font, at LCARdS's sizes.
+var chartTokens = map[string]any{
+	"components.chart.colors": []string{"var(--chart-1-color)", "var(--chart-2-color)", "var(--chart-3-color)",
+		"var(--chart-4-color)", "var(--chart-5-color)", "var(--chart-6-color)"},
+	"components.chart.gridColor":   "var(--chart-grid-color)",
+	"components.chart.axisColor":   "var(--chart-axis-color)",
+	"components.chart.strokeWidth": 2,
+	"components.chart.fontFamily":  "Antonio, sans-serif",
+	"components.chart.fontSize":    12,
+}
+
+// drawnChart is a chart drawn at a size, kept while its readings stand.
+type drawnChart struct {
+	svg   template.HTML
+	at    time.Time
+	stamp string // the chart's entities' states when drawn
+}
+
+// chartSource is where a chart's readings come from: Home Assistant (or the
+// mock), or for the component demo a mock of its own.
+type chartSource struct {
+	src  ha.Source
+	hist *historyCache // nil when the source keeps no history
+}
+
+// demoEntity is the component demo chart's entity, with the mock's
+// fabricated history between demoRange's ends.
+const demoEntity = "sensor.demo_temperature"
+
+var demoRange = [2]float64{55, 85}
+
+func (s *Server) chartSource(id string) chartSource {
+	if id != demoChartID {
+		return chartSource{src: s.src, hist: s.hist}
+	}
+	s.demoOnce.Do(func() {
+		m := ha.NewMock()
+		m.HintRange(demoEntity, demoRange[0], demoRange[1])
+		s.demo = chartSource{src: m, hist: newHistoryCache(m)}
+	})
+	return s.demo
+}
+
+// serveChart answers a chart's request with its drawing at the size the
+// browser gives (w and h), or a note when it can't be drawn.
+func (s *Server) serveChart(w http.ResponseWriter, r *http.Request, id string, sp *chart.Spec) {
+	width, _ := strconv.Atoi(r.FormValue("w"))
+	height, _ := strconv.Atoi(r.FormValue("h"))
+	svg, err := s.drawChart(r.Context(), id, sp, width, height)
+	if err != nil {
+		s.log.Error("draw chart", "chart", id, "err", err)
+		svg = `<span class="chart-empty">NO DATA</span>`
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	io.WriteString(w, string(svg))
+}
+
+// drawChart draws a chart section w by h pixels, or returns the drawing
+// made a moment ago for the same size and states.
+func (s *Server) drawChart(ctx context.Context, id string, sp *chart.Spec, w, h int) (template.HTML, error) {
+	w, h = fitSize(w, chartWidth), fitSize(h, chartHeight)
+	key := fmt.Sprintf("%s|%d|%d", id, w, h)
+	cs := s.chartSource(id)
+	stamp := cs.stamp(sp)
+	fresh := time.Duration(chart.RefreshSeconds(sp.Span)) * time.Second / 2
+	if chart.IsValue(sp.Type) {
+		fresh = valueEvery * time.Second
+	}
+	s.chartMu.Lock()
+	d, ok := s.drawn[key]
+	s.chartMu.Unlock()
+	if ok && d.stamp == stamp && time.Since(d.at) < fresh {
+		return d.svg, nil
+	}
+
+	req := s.chartRequest(ctx, cs, sp, w, h)
+	out, err := s.charts.Render(req, id, chartPage(id))
+	if err != nil {
+		return "", err
+	}
+	svg := template.HTML(out) // the chart engine's own SVG document
+	s.chartMu.Lock()
+	s.drawn[key] = drawnChart{svg: svg, at: time.Now(), stamp: stamp}
+	s.chartMu.Unlock()
+	return svg, nil
+}
+
+// forgetCharts drops the drawings kept, on a site reload.
+func (s *Server) forgetCharts() {
+	s.chartMu.Lock()
+	s.drawn = map[string]drawnChart{}
+	s.chartMu.Unlock()
+}
+
+func fitSize(n, def int) int {
+	if n < chartMinSize || n > chartMaxSize {
+		return def
+	}
+	return n
+}
+
+// chartPage is the page a chart is on, relative to the document's base: its
+// id less its "-chart<n>".
+func chartPage(id string) string {
+	if id == demoChartID {
+		return tabComponents
+	}
+	if i := strings.LastIndex(id, "-chart"); i > 0 {
+		return id[:i]
+	}
+	return id
+}
+
+// stamp is the states of a chart's entities.
+func (cs chartSource) stamp(sp *chart.Spec) string {
+	var b strings.Builder
+	for _, se := range sp.Series {
+		st, _ := cs.src.State(se.Entity)
+		b.WriteString(st.State)
+		b.WriteByte(0)
+	}
+	for _, bd := range sp.Bands {
+		st, _ := cs.src.State(bd.Entity)
+		b.WriteString(st.State)
+		b.WriteByte(0)
+	}
+	return b.String()
+}
+
+// chartRequest gathers what a chart shows: its config, the entities' states,
+// and each series' history or statistics over the chart's span. A chart of
+// latest values (a pie, a gauge, a radar …) shows each entity's current
+// state, unless the series asks for statistics or group_by, which come from
+// the recorder.
+func (s *Server) chartRequest(ctx context.Context, cs chartSource, sp *chart.Spec, w, h int) echarts.Request {
+	now := time.Now()
+	start := now.Add(-sp.Span)
+	loc := time.Local
+	if cs.hist != nil {
+		loc = cs.hist.h.Location()
+	}
+	req := echarts.Request{
+		Config: sp.LCARdS(), States: map[string]echarts.State{}, Now: now.UnixMilli(), Width: w, Height: h,
+		TimeZone: zoneName(loc), Language: "en", Vars: s.chartVars, Tokens: chartTokens,
+		Rows: make([]any, len(sp.Series)), BandRows: make([]any, len(sp.Bands)),
+	}
+	state := func(id string) {
+		if st, ok := cs.src.State(id); ok {
+			req.States[id] = echarts.State{State: st.State, Attributes: st.Attributes}
+		}
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	value := chart.IsValue(sp.Type)
+	for i, se := range sp.Series {
+		state(se.Entity)
+		if len(se.States) > 0 {
+			if req.Words == nil {
+				req.Words = map[string]map[string]string{}
+			}
+			req.Words[se.Entity] = se.States
+		}
+		switch {
+		case value && se.Stats == nil && se.Group == nil:
+			if st, ok := cs.src.State(se.Entity); ok {
+				req.Rows[i] = []echarts.Row{{S: st.State, LU: float64(now.UnixMilli()) / 1000}}
+			}
+		case cs.hist == nil:
+		case se.Stats != nil:
+			// from a period earlier, so the first period in the window is whole
+			st, err := cs.hist.statistics(ctx, se.Entity, se.Stats.Period, start.Add(-chart.PeriodLength(se.Stats.Period)), now)
+			if err != nil {
+				s.log.Warn("chart: read statistics", "entity", se.Entity, "err", err)
+			}
+			if st != nil {
+				req.Rows[i] = statRows(st)
+			}
+		default:
+			ps, err := cs.hist.history(ctx, se.Entity, "", start, now)
+			if err != nil {
+				s.log.Warn("chart: read history", "entity", se.Entity, "err", err)
+			}
+			if ps != nil {
+				rows := historyRows(ps, "")
+				// thinned to the pixels a line has; a chart that adds readings
+				// up (a heatmap, a 24-hour clock) gets them all
+				if chart.IsSeries(sp.Type) && se.Group == nil {
+					rows = thinRows(rows, start, now, w)
+				}
+				req.Rows[i] = rows
+			}
+		}
+	}
+	for i, b := range sp.Bands {
+		state(b.Entity)
+		if cs.hist == nil {
+			continue
+		}
+		ps, err := cs.hist.history(ctx, b.Entity, b.Attribute, start, now)
+		if err != nil {
+			s.log.Warn("chart: read history", "entity", b.Entity, "attribute", b.Attribute, "err", err)
+		}
+		if ps != nil {
+			req.BandRows[i] = historyRows(ps, b.Attribute)
+		}
+	}
+	return req
+}
+
+// historyRows writes history as Home Assistant's history stream does; an
+// attribute's values go under its name, as the stream's attributes.
+func historyRows(ps []ha.Point, attribute string) []echarts.Row {
+	rows := make([]echarts.Row, len(ps))
+	for i, p := range ps {
+		rows[i] = echarts.Row{S: p.S, LU: float64(p.T.UnixMilli()) / 1000}
+		if attribute != "" {
+			rows[i].A = map[string]any{attribute: p.S}
+		}
+	}
+	return rows
+}
+
+// thinRows keeps, of each of n equal stretches of time from start to end,
+// the earliest lowest and highest reading, in their order: a line through
+// them looks the same n pixels wide, spikes included. Readings that aren't
+// numbers (unavailable) are kept, since they break the line. Short
+// histories are kept whole.
+func thinRows(rows []echarts.Row, start, end time.Time, n int) []echarts.Row {
+	if n < 1 || len(rows) <= 4*n {
+		return rows
+	}
+	from, span := float64(start.UnixMilli())/1000, end.Sub(start).Seconds()
+	out := make([]echarts.Row, 0, 2*n+2)
+	lo, hi, bucket := -1, -1, -1
+	var vlo, vhi float64
+	flush := func() {
+		switch {
+		case lo < 0:
+		case lo == hi:
+			out = append(out, rows[lo])
+		case lo < hi:
+			out = append(out, rows[lo], rows[hi])
+		default:
+			out = append(out, rows[hi], rows[lo])
+		}
+		lo, hi = -1, -1
+	}
+	for i, r := range rows {
+		v, err := strconv.ParseFloat(r.S, 64)
+		if err != nil || v != v {
+			flush()
+			out = append(out, r)
+			continue
+		}
+		b := int((r.LU - from) / span * float64(n))
+		if b != bucket {
+			flush()
+			bucket = b
+		}
+		if lo < 0 || v < vlo {
+			lo, vlo = i, v
+		}
+		if hi < 0 || v > vhi {
+			hi, vhi = i, v
+		}
+	}
+	flush()
+	return out
+}
+
+// statRows writes statistics as Home Assistant's recorder sends them, without
+// the summaries the sensor doesn't keep.
+func statRows(st []ha.Stat) []echarts.StatRow {
+	rows := make([]echarts.StatRow, len(st))
+	for i, x := range st {
+		rows[i] = echarts.StatRow{Start: x.T.UnixMilli(), Mean: kept(x.Mean), Min: kept(x.Min), Max: kept(x.Max),
+			Sum: kept(x.Sum), State: kept(x.State), Change: kept(x.Change)}
+	}
+	return rows
+}
+
+func kept(v float64) *float64 {
+	if v != v { // NaN: not kept
+		return nil
+	}
+	return &v
+}
+
+// zoneName is a time zone's IANA name, which the chart code's clock needs:
+// the server's own zone is read from TZ or the system's settings.
+func zoneName(loc *time.Location) string {
+	if n := loc.String(); n != "Local" && n != "" {
+		return n
+	}
+	if tz := strings.TrimPrefix(os.Getenv("TZ"), ":"); tz != "" {
+		return tz
+	}
+	if b, err := os.ReadFile("/etc/timezone"); err == nil && strings.TrimSpace(string(b)) != "" {
+		return strings.TrimSpace(string(b))
+	}
+	if target, err := os.Readlink("/etc/localtime"); err == nil {
+		if i := strings.Index(target, "zoneinfo/"); i >= 0 {
+			return target[i+len("zoneinfo/"):]
+		}
+	}
+	return "UTC"
+}

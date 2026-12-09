@@ -1,0 +1,120 @@
+package ha
+
+import (
+	"encoding/json"
+	"io"
+	"log/slog"
+	"testing"
+)
+
+func testClient() *LiveClient {
+	return &LiveClient{store: NewStore(), log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+}
+
+func TestHandleGetStatesResult(t *testing.T) {
+	c := testClient()
+	raw := `{"id":1,"type":"result","success":true,"result":[
+	  {"entity_id":"switch.demo_outlet","state":"off","attributes":{"friendly_name":"Demo Outlet"}},
+	  {"entity_id":"sensor.demo_temperature","state":"72.68","attributes":{}}
+	]}`
+	var m wsMsg
+	if err := json.Unmarshal([]byte(raw), &m); err != nil {
+		t.Fatal(err)
+	}
+	c.handle(m)
+
+	if st, ok := c.store.Get("switch.demo_outlet"); !ok || st.State != "off" {
+		t.Fatalf("demo switch not seeded: %+v ok=%v", st, ok)
+	}
+	if st, _ := c.store.Get("sensor.demo_temperature"); st.State != "72.68" {
+		t.Fatalf("temperature not seeded: %q", st.State)
+	}
+}
+
+func TestHandleStateChangedEvent(t *testing.T) {
+	c := testClient()
+	c.store.Set(State{EntityID: "switch.demo_outlet", State: "off"})
+
+	raw := `{"id":2,"type":"event","event":{"event_type":"state_changed","data":{
+	  "entity_id":"switch.demo_outlet",
+	  "new_state":{"entity_id":"switch.demo_outlet","state":"on","attributes":{}},
+	  "old_state":{"entity_id":"switch.demo_outlet","state":"off","attributes":{}}
+	}}}`
+	var m wsMsg
+	if err := json.Unmarshal([]byte(raw), &m); err != nil {
+		t.Fatal(err)
+	}
+	c.handle(m)
+
+	if st, _ := c.store.Get("switch.demo_outlet"); st.State != "on" {
+		t.Fatalf("event did not update state, got %q", st.State)
+	}
+}
+
+func TestHandleIgnoresOtherResults(t *testing.T) {
+	c := testClient()
+	// the subscribe_events ack (id 2) must not be treated as states
+	raw := `{"id":2,"type":"result","success":true,"result":null}`
+	var m wsMsg
+	_ = json.Unmarshal([]byte(raw), &m)
+	c.handle(m)
+	if len(c.store.All()) != 0 {
+		t.Fatalf("non-get_states result populated the store: %v", c.store.All())
+	}
+}
+
+func TestHandleDeliversCallResult(t *testing.T) {
+	c := testClient()
+	c.pending = map[int]chan callResult{}
+
+	// success
+	ch := make(chan callResult, 1)
+	c.pending[5] = ch
+	ok := true
+	c.handle(wsMsg{Type: "result", ID: 5, Success: &ok})
+	if res := <-ch; !res.success {
+		t.Fatalf("want success, got %+v", res)
+	}
+
+	// failure carries the error text
+	ch2 := make(chan callResult, 1)
+	c.pending[6] = ch2
+	no := false
+	c.handle(wsMsg{Type: "result", ID: 6, Success: &no, Error: &wsError{Code: "not_found", Message: "nope"}})
+	if res := <-ch2; res.success || res.err == "" {
+		t.Fatalf("want failure with error text, got %+v", res)
+	}
+}
+
+func TestBuildWSURL(t *testing.T) {
+	if got := BuildWSURL("192.168.1.100", false); got != "ws://192.168.1.100:8123/api/websocket" {
+		t.Fatalf("standalone url: %q", got)
+	}
+	if got := BuildWSURL("ha.local:8123", true); got != "wss://ha.local:8123/api/websocket" {
+		t.Fatalf("ssl url: %q", got)
+	}
+	if SupervisorWSURL != "ws://supervisor/core/websocket" {
+		t.Fatalf("supervisor url: %q", SupervisorWSURL)
+	}
+}
+
+func TestNormalizeHost(t *testing.T) {
+	if got := normalizeHost("192.168.1.100"); got != "192.168.1.100:8123" {
+		t.Fatalf("default port not applied: %q", got)
+	}
+	if got := normalizeHost("ha.local:8123"); got != "ha.local:8123" {
+		t.Fatalf("explicit port changed: %q", got)
+	}
+	if got := normalizeHost(""); got != "" {
+		t.Fatalf("empty host should stay empty: %q", got)
+	}
+}
+
+func TestBackoff(t *testing.T) {
+	cases := map[int]string{0: "3s", 1: "6s", 2: "12s", 3: "24s", 4: "48s", 5: "1m0s", 99: "1m0s"}
+	for attempt, want := range cases {
+		if got := backoff(attempt).String(); got != want {
+			t.Fatalf("backoff(%d) = %s, want %s", attempt, got, want)
+		}
+	}
+}

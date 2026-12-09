@@ -1,0 +1,849 @@
+package site
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/adejong5/dlcars/internal/chart"
+	"github.com/adejong5/dlcars/internal/view"
+)
+
+func loadExample(t *testing.T) *Site {
+	t.Helper()
+	s, err := LoadFile("../../examples/site.yaml")
+	if err != nil {
+		t.Fatalf("example site: %v", err)
+	}
+	return s
+}
+
+func TestExampleSite(t *testing.T) {
+	s := loadExample(t)
+	if s.Label != "EXAMPLE" || len(s.Pages) != 4 {
+		t.Fatalf("label %q, %d pages", s.Label, len(s.Pages))
+	}
+	ops := s.Pages[0]
+	if ops.Banner != "EXAMPLE • OPERATIONS" {
+		t.Errorf("default banner = %q", ops.Banner)
+	}
+	if ops.Screen != DefaultScreen {
+		t.Errorf("default screen = %v", ops.Screen)
+	}
+	if got := s.Controls[0]; got.ID != "shields" || got.Domain != "switch" {
+		t.Errorf("first control (file order, domain from entity) = %+v", got)
+	}
+
+	light := ops.Cols[2][0]
+	if light.Kind != KindControls || light.Color != "var(--gold)" || light.PillCols != 3 || len(light.Groups) != 2 {
+		t.Errorf("lighting bezel = %+v", light)
+	}
+
+	deck := s.Pages[1].Cols[0][0].Elems[0]
+	want := view.MeterSpec{Label: "Deck 1", Min: 50, Max: 90, Unit: "°F", Decimals: 1, Segments: 16, Stops: LevelStops}
+	if deck.Kind != ElemMeter || !reflect.DeepEqual(deck.Meter, want) {
+		t.Errorf("room_temp_f meter = %+v", deck.Meter)
+	}
+	// percent on a readout: segments (meter-only) is ignored, not an error
+	if ro := s.Pages[1].Cols[1][0].Elems[1].Readout; ro.Max != 100 || ro.Unit != "%" {
+		t.Errorf("percent readout = %+v", ro)
+	}
+	if bar := s.Pages[1].Cols[1][1].Elems[0].Bar; bar.Color != "var(--ice)" || bar.Max != 100 {
+		t.Errorf("battery bar = %+v", bar)
+	}
+}
+
+func TestScreen(t *testing.T) {
+	s, err := Parse("site.yaml", []byte("pages:\n  - slug: a\n    title: A\n    screen: 1280x800\n    columns:\n      - - kind: cells\n          items: [{ entity: sensor.x }]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Pages[0].Screen; got != (Screen{1280, 800}) || got.String() != "1280x800" {
+		t.Errorf("screen = %v", got)
+	}
+}
+
+func TestControlsActiveStates(t *testing.T) {
+	s := loadExample(t)
+	var lock Control
+	for _, c := range s.Controls {
+		if c.ID == "airlock" {
+			lock = c
+		}
+	}
+	if on, off := lock.Services(); on != "unlock" || off != "lock" {
+		t.Errorf("lock services %s/%s", on, off)
+	}
+	if lock.Active("locked") || !lock.Active("unlocked") || !lock.Active("unknown") {
+		t.Error("inactive_states: only locked should be inactive")
+	}
+	if on, off := s.Controls[0].Services(); on != "turn_on" || off != "turn_off" {
+		t.Errorf("default services %s/%s", on, off)
+	}
+}
+
+func TestTileFormatting(t *testing.T) {
+	s := loadExample(t)
+	airlock := s.Pages[0].Cols[0][0].Elems[1].Tile
+	if airlock.Format("on") != "OPEN" || airlock.Class("on") != view.AlertClass || airlock.Class("off") != "" {
+		t.Error("opened + alert_on presets not applied")
+	}
+	grid := s.Pages[0].Cols[0][0].Elems[0].Tile
+	if grid.Format("12.345") != "12.3" {
+		t.Errorf("decimals: %q", grid.Format("12.345"))
+	}
+	core := s.Pages[2].Cols[0][0].Elems[1].Tile
+	if core.Label != "" || core.Class("170") != view.AlertClass || core.Class("150") != "" {
+		t.Error("cascade tile: site preset alert_at not applied")
+	}
+}
+
+func TestStatesAndDecimalsTogether(t *testing.T) {
+	s := mustParse(t, `
+pages:
+  - slug: a
+    title: A
+    columns:
+      - - kind: cells
+          items:
+            - { entity: sensor.x, decimals: 1, states: { unavailable: OFFLINE } }
+`)
+	f := s.Pages[0].Cols[0][0].Elems[0].Tile.Format
+	if f("unavailable") != "OFFLINE" || f("2.25") != "2.2" && f("2.25") != "2.3" {
+		t.Errorf("combined formatter: %q %q", f("unavailable"), f("2.25"))
+	}
+}
+
+// Unquoted on/off are plain strings (YAML 1.2), as Home Assistant users write.
+func TestUnquotedOnOff(t *testing.T) {
+	s := mustParse(t, `
+controls:
+  door: { label: Door, entity: lock.door, on: unlock, off: lock }
+pages:
+  - slug: a
+    title: A
+    columns:
+      - - kind: cells
+          items:
+            - { entity: binary_sensor.x, states: { on: YES, off: NO } }
+`)
+	if on, off := s.Controls[0].Services(); on != "unlock" || off != "lock" {
+		t.Errorf("control on/off = %s/%s", on, off)
+	}
+	if got := s.Pages[0].Cols[0][0].Elems[0].Tile.Format("on"); got != "YES" {
+		t.Errorf("states on = %q", got)
+	}
+}
+
+func TestEmptyFile(t *testing.T) {
+	s := mustParse(t, "# nothing yet\n")
+	if len(s.Pages) != 0 || s.Label != "LCARS" {
+		t.Errorf("empty site = %+v", s)
+	}
+}
+
+func mustParse(t *testing.T, src string) *Site {
+	t.Helper()
+	s, err := Parse("test.yaml", []byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+const page = `
+pages:
+  - slug: a
+    title: A
+    columns:
+      - - kind: cells
+          items:
+            - { entity: sensor.x }
+`
+
+// TestProblems: each mistake is reported at its line with a usable message.
+func TestProblems(t *testing.T) {
+	cases := []struct {
+		name, src, want string
+		line            int
+	}{
+		{"unknown setting with suggestion", "site: X\npages:\n  - slug: a\n    titel: A\n", `unknown setting "titel" in a page (did you mean "title"?)`, 4},
+		{"unknown kind", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: tiles\n          items: [{ entity: sensor.x }]\n", `section kind "tiles"`, 5},
+		{"undefined control", "controls:\n  hvac: { label: H, entity: climate.h }\npages:\n  - slug: a\n    title: A\n    controls: [hvc]\n    columns:\n      - - kind: cells\n          items: [{ entity: sensor.x }]\n", `control "hvc" is not defined under controls (did you mean "hvac"?)`, 6},
+		{"unknown preset", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: meters\n          items:\n            - { entity: sensor.x, preset: room_temp }\n", `unknown preset "room_temp"`, 7},
+		{"setting not for kind", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: bars\n          items:\n            - { entity: sensor.x, max: 10, segments: 8 }\n", `"segments" does not apply to a bars item`, 7},
+		{"meter needs max", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: meters\n          items:\n            - { entity: sensor.x }\n", "needs max", 7},
+		{"bad entity", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: cells\n          items:\n            - { entity: Sensor X }\n", "needs an entity id", 7},
+		{"reserved slug", strings.Replace(page, "slug: a", "slug: healthz", 1), `"healthz" is reserved`, 3},
+		{"bad screen", strings.Replace(page, "title: A", "title: A\n    screen: 1280*800", 1), `screen "1280*800": give the width and height`, 5},
+		{"screen too small", strings.Replace(page, "title: A", "title: A\n    screen: 200x100", 1), "from 320x240 to 7680x4320", 5},
+		{"duplicate slug", page + "  - slug: a\n    title: B\n    columns:\n      - - kind: cells\n          items: [{ entity: sensor.y }]\n", `"a" is used twice`, 9},
+		{"duplicate control", "controls:\n  a: { label: A, entity: light.a }\n  a: { label: B, entity: light.b }\n", `"a" is defined twice (first at line 2)`, 3},
+		{"bad colour", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: controls\n          color: goldd\n          groups: [[x]]\ncontrols:\n  x: { label: X, entity: light.x }\n", `colour "goldd"`, 6},
+		{"pill_cols", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: cells\n          pill_cols: 2\n          items: [{ entity: sensor.x }]\n", "pill_cols must be 1 or 3", 6},
+		{"wrong type", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: bars\n          items:\n            - { entity: sensor.x, max: lots }\n", "into a number", 7},
+		{"include", "pages: !include pages.yaml\n", "!include is not available yet", 1},
+		{"both state lists", "controls:\n  a: { label: A, entity: lock.a, active_states: [x], inactive_states: [y] }\n", "not both", 2},
+		{"builtin preset name", "presets:\n  motion: { decimals: 1 }\n", "already a built-in preset", 2},
+		{"too many pages", "pages:\n" + strings.Repeat("  - { slug: p, title: P, columns: [[{ kind: cells, items: [{ entity: sensor.x }] }]] }\n", 8), "too many pages", 9},
+	}
+	for _, c := range cases {
+		_, err := Parse("test.yaml", []byte(c.src))
+		var errs *Errors
+		if !errors.As(err, &errs) {
+			t.Errorf("%s: err = %v, want *Errors", c.name, err)
+			continue
+		}
+		found := false
+		for _, p := range errs.Problems {
+			if strings.Contains(p.Msg, c.want) {
+				found = true
+				if p.Line != c.line {
+					t.Errorf("%s: at line %d, want %d (%s)", c.name, p.Line, c.line, p.Msg)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("%s: no problem containing %q in:\n%v", c.name, c.want, err)
+		}
+	}
+}
+
+// TestProblemsAllReported: independent mistakes are listed together, so an
+// agent can fix them in one pass.
+func TestProblemsAllReported(t *testing.T) {
+	src := `
+pages:
+  - slug: a
+    title: A
+    controls: [nope]
+    columns:
+      - - kind: meters
+          items:
+            - { entity: sensor.x }
+            - { entity: sensor.y, preset: missing }
+`
+	_, err := Parse("site.yaml", []byte(src))
+	var errs *Errors
+	if !errors.As(err, &errs) || len(errs.Problems) < 3 {
+		t.Fatalf("want 3+ problems, got %v", err)
+	}
+	if !strings.HasPrefix(err.Error(), "site.yaml:5: ") {
+		t.Errorf("message format: %s", err)
+	}
+}
+
+func TestWatch(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "site.yaml")
+	// Each version replaces the file whole, as editors that save by renaming
+	// do: os.WriteFile truncates first, and the watcher could read the
+	// empty file between.
+	write := func(data string) {
+		tmp := filepath.Join(dir, "site.yaml.tmp")
+		if err := os.WriteFile(tmp, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(tmp, path); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	type call struct {
+		pages int
+		err   error
+	}
+	var mu sync.Mutex
+	var calls []call
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go Watch(ctx, path, 10*time.Millisecond, func(s *Site, err error) {
+		mu.Lock()
+		defer mu.Unlock()
+		c := call{err: err}
+		if s != nil {
+			c.pages = len(s.Pages)
+		}
+		calls = append(calls, c)
+	})
+	waitFor := func(n int) call {
+		t.Helper()
+		deadline := time.Now().Add(2 * time.Second)
+		for time.Now().Before(deadline) {
+			mu.Lock()
+			if len(calls) >= n {
+				c := calls[n-1]
+				mu.Unlock()
+				return c
+			}
+			mu.Unlock()
+			time.Sleep(5 * time.Millisecond)
+		}
+		t.Fatalf("watch: no call %d", n)
+		return call{}
+	}
+
+	if c := waitFor(1); !errors.Is(c.err, fs.ErrNotExist) {
+		t.Fatalf("missing file: %v", c.err)
+	}
+	write(page)
+	if c := waitFor(2); c.err != nil || c.pages != 1 {
+		t.Fatalf("created: %+v", c)
+	}
+	write("pages: [oops")
+	if c := waitFor(3); c.err == nil {
+		t.Fatal("broken file: no error")
+	}
+	write(page)
+	if c := waitFor(4); c.err != nil || c.pages != 1 {
+		t.Fatalf("fixed: %+v", c)
+	}
+	time.Sleep(50 * time.Millisecond) // unchanged content: no further calls
+	mu.Lock()
+	n := len(calls)
+	mu.Unlock()
+	if n != 4 {
+		t.Fatalf("unchanged file reloaded: %d calls", n)
+	}
+}
+
+func TestCheckEntities(t *testing.T) {
+	s := mustParse(t, `
+controls:
+  hall: { label: Hall, entity: light.hall }
+  door: { label: Door, entity: binary_sensor.door }
+  gone: { label: Gone, entity: switch.gone }
+pages:
+  - slug: a
+    title: A
+    columns:
+      - - kind: meters
+          items:
+            - { entity: sensor.kitchn_temp, max: 90 }
+            - { entity: binary_sensor.door, max: 1 }
+            - { entity: sensor.offline, max: 9 }
+        - kind: cells
+          items:
+            - { entity: binary_sensor.door }
+`)
+	states := map[string]string{
+		"light.hall": "on", "binary_sensor.door": "off", "sensor.offline": "unavailable",
+		"sensor.kitchen_temp": "71.2", "sensor.porch_temp": "60",
+		"light.hallway": "on", "switch.hall_desk_fan": "on", "switch.hall_ceiling_fan": "off", "switch.hall_far": "off",
+	}
+	got := strings.Join(Format("site.yaml", "warning: ", CheckEntities(s, states)), "\n")
+	for _, want := range []string{
+		"site.yaml:4: warning: control door: binary_sensor.door can't be switched",
+		"site.yaml:5: warning: control gone: entity switch.gone is not in Home Assistant",
+		"site.yaml:12: warning: entity sensor.kitchn_temp is not in Home Assistant (did you mean sensor.kitchen_temp?)",
+		`site.yaml:13: warning: a meters item shows a number, but binary_sensor.door is "off"`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "offline") || strings.Contains(got, ":3:") || strings.Contains(got, ":17:") {
+		t.Errorf("unexpected warning in:\n%s", got)
+	}
+}
+
+func TestNearest(t *testing.T) {
+	cands := []string{"switch.hall_desk_fan", "switch.hall_ceiling_fan", "switch.hall_far", "switch.fileserver_fan"}
+	for _, tc := range []struct{ id, want string }{
+		{"switch.hall_fan", "switch.hall_ceiling_fan switch.hall_desk_fan"}, // all words present: both, not hall_far
+		{"switch.file_server_fan", "switch.fileserver_fan"},                 // renamed: closest spelling
+		{"switch.garage", ""},
+	} {
+		if got := strings.Join(nearest(tc.id, cands), " "); got != tc.want {
+			t.Errorf("nearest(%s) = %q, want %q", tc.id, got, tc.want)
+		}
+	}
+}
+
+// chartPage is a page holding one chart section, its settings and items
+// indented to sit under "kind: chart".
+func chartPage(settings, sources string) string {
+	return "pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: chart\n" + settings + "          sources:\n" + sources
+}
+
+// A chart section is LCARdS's chart card: sources and a style.
+func TestChartSection(t *testing.T) {
+	src := chartPage(`          heading: Climate
+          chart_type: area
+          graph_span: 12h
+          yaxis:
+            - { min: 10, max: 30 }
+          style:
+            thresholds:
+              - { value: 25, label: Warm }
+              - { value: 15, color: blue, dash: true }
+            legend: { show: true }
+`, `            - entity: sensor.hall
+              name: Hall
+              unit: "°C"
+              float_precision: 1
+              color: gold
+              curve: stepline
+              group_by: { duration: 30min, func: max }
+            - entity: sensor.energy
+              type: column
+              opacity: 0.4
+              statistics: { type: change, period: day }
+`)
+	s, err := Parse("test.yaml", []byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sec := s.Pages[0].Cols[0][0]
+	sp := sec.Chart
+	if sp == nil || sp.Type != "area" || sp.Span != 12*time.Hour || len(sp.Axes) != 1 || *sp.Axes[0].Min != 10 || *sp.Axes[0].Max != 30 || !*sp.Legend {
+		t.Fatalf("spec %+v", sp)
+	}
+	if len(sp.Thresholds) != 2 || sp.Thresholds[0].Label != "Warm" || sp.Thresholds[1].Color != "var(--blue)" || !sp.Thresholds[1].Dash {
+		t.Errorf("thresholds %+v", sp.Thresholds)
+	}
+	hall, energy := sp.Series[0], sp.Series[1]
+	if hall.Label != "Hall" || hall.Color != "var(--gold)" || hall.Curve != "stepline" || *hall.Decimals != 1 ||
+		hall.Group == nil || hall.Group.Duration != 30*time.Minute || hall.Group.Func != "max" || hall.Group.Fill != "last" {
+		t.Errorf("hall %+v", hall)
+	}
+	if energy.Type != "column" || *energy.Opacity != 0.4 || energy.StrokeWidth != nil || energy.Curve != "" ||
+		energy.Stats == nil || energy.Stats.Type != "change" || energy.Stats.Period != "day" {
+		t.Errorf("energy %+v", energy)
+	}
+	if len(sec.Elems) != 2 || sec.Elems[0].Kind != ElemSeries || sec.Elems[1].Entity != "sensor.energy" {
+		t.Errorf("elems %+v", sec.Elems)
+	}
+
+	// LCARdS's defaults: a 24-hour line chart, the rest left to LCARdS
+	s, err = Parse("test.yaml", []byte(chartPage("", "            - entity: sensor.x\n")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sp := s.Pages[0].Cols[0][0].Chart; sp.Type != "line" || sp.Span != 24*time.Hour || sp.Series[0].Opacity != nil || sp.Series[0].Curve != "" {
+		t.Errorf("defaults %+v", sp)
+	}
+
+	// a preset's label and decimals are a source's name and float_precision
+	src = "presets:\n  temp: { label: Preset, decimals: 2, unit: \"°C\" }\n" +
+		chartPage("", "            - { entity: sensor.a, preset: temp }\n            - { entity: sensor.b, preset: temp, name: Own, float_precision: 0 }\n")
+	if s, err = Parse("test.yaml", []byte(src)); err != nil {
+		t.Fatal(err)
+	}
+	a, b := s.Pages[0].Cols[0][0].Chart.Series[0], s.Pages[0].Cols[0][0].Chart.Series[1]
+	if a.Label != "Preset" || *a.Decimals != 2 || a.Unit != "°C" || b.Label != "Own" || *b.Decimals != 0 {
+		t.Errorf("presets %+v %+v", a, b)
+	}
+}
+
+// Radial bars and gauges take style.gauge; radars style.radar; pies take
+// defaults.
+func TestValueCharts(t *testing.T) {
+	src := chartPage(`          chart_type: radialBar
+          style:
+            gauge: { start_angle: -135, end_angle: 135, max: 40, hollow: 40, total: true, percent: true }
+`, "            - entity: sensor.t\n            - { entity: sensor.b, statistics: { type: change, period: day } }\n")
+	s, err := Parse("test.yaml", []byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sp := s.Pages[0].Cols[0][0].Chart
+	if sp.Type != "radialBar" || sp.GaugeStart != -135 || sp.GaugeEnd != 135 || sp.GaugeHollow != 40 || !sp.GaugeTotal || !sp.GaugePercent {
+		t.Fatalf("spec %+v", sp)
+	}
+	if lo, hi := chart.GaugeRange(*sp); lo != 0 || hi != 40 || sp.Series[1].Stats == nil {
+		t.Errorf("range %g–%g, %+v", lo, hi, sp.Series[1])
+	}
+	s, err = Parse("test.yaml", []byte(chartPage("          chart_type: radialBar\n", "            - entity: sensor.t\n")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sp := s.Pages[0].Cols[0][0].Chart; sp.GaugeStart != -90 || sp.GaugeEnd != 90 || sp.GaugeHollow != 65 || sp.GaugeTotal || sp.GaugePercent {
+		t.Errorf("radialBar defaults %+v", sp)
+	}
+	s, err = Parse("test.yaml", []byte(chartPage("          chart_type: gauge\n          style:\n            gauge: { min: -20, max: 50 }\n", "            - entity: sensor.t\n")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sp := s.Pages[0].Cols[0][0].Chart; sp.GaugeStart != -135 || sp.GaugeEnd != 135 || *sp.GaugeMin != -20 || *sp.GaugeMax != 50 {
+		t.Errorf("gauge %+v", sp)
+	}
+	s, err = Parse("test.yaml", []byte(chartPage("          chart_type: radar\n          style:\n            radar: { max: 10 }\n", "            - entity: sensor.t\n            - entity: sensor.u\n")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sp := s.Pages[0].Cols[0][0].Chart; sp.RadarMin != nil || *sp.RadarMax != 10 {
+		t.Errorf("radar %+v", sp)
+	}
+	if _, err := Parse("test.yaml", []byte(chartPage("          chart_type: donut\n          graph_span: 1d\n", "            - entity: sensor.a\n            - { entity: sensor.b, group_by: { duration: 1d, func: delta } }\n"))); err != nil {
+		t.Errorf("donut: %v", err)
+	}
+}
+
+// The chart types that take their own source settings, or a group_by
+// function of their own.
+func TestChartTypeSources(t *testing.T) {
+	src := chartPage("          chart_type: sunburst\n", "            - { entity: sensor.a, path: [Deck 1, Bridge] }\n            - { entity: sensor.b, path: Kitchen }\n")
+	s, err := Parse("test.yaml", []byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := s.Pages[0].Cols[0][0].Chart.Series; len(p[0].Path) != 2 || p[0].Path[1] != "Bridge" || p[1].Path[0] != "Kitchen" {
+		t.Errorf("sunburst %+v", p)
+	}
+	src = chartPage("          chart_type: sankey\n", "            - { entity: sensor.solar, feeds: House }\n            - { entity: sensor.oven, part_of: Kitchen }\n")
+	if s, err = Parse("test.yaml", []byte(src)); err != nil {
+		t.Fatal(err)
+	}
+	if p := s.Pages[0].Cols[0][0].Chart.Series; p[0].Feeds != "House" || p[1].PartOf != "Kitchen" {
+		t.Errorf("sankey %+v", p)
+	}
+	for typ, fn := range chart.ArrayFuncs {
+		src := chartPage("          chart_type: "+typ+"\n", "            - { entity: sensor.a, group_by: { duration: 1h, func: "+fn+" } }\n")
+		if _, err := Parse("test.yaml", []byte(src)); err != nil {
+			t.Errorf("%s: %v", typ, err)
+		}
+	}
+	if _, err := Parse("test.yaml", []byte(chartPage("          chart_type: rangeArea\n", "            - { entity: sensor.a, statistics: {} }\n"))); err != nil {
+		t.Errorf("rangeArea statistics: %v", err)
+	}
+}
+
+func TestChartAxesBandsHeight(t *testing.T) {
+	src := chartPage(`          height: 200
+          yaxis:
+            - id: temperature
+            - { id: humidity, opposite: true, min: 0, max: 100, decimals: 0 }
+          state_bands:
+            - entity: climate.hall
+              attribute: hvac_action
+              states: [heating, cooling]
+              min_duration: 10min
+              color: { heating: orange, default: "#123456" }
+              label: true
+            - { entity: binary_sensor.window }
+`, "            - entity: sensor.t\n            - { entity: sensor.h, yaxis_id: humidity }\n")
+	s, err := Parse("test.yaml", []byte(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sp := s.Pages[0].Cols[0][0].Chart
+	if sp.Height != "200px" || len(sp.Axes) != 2 || sp.Axes[0].ID != "temperature" || !sp.Axes[1].Opposite || *sp.Axes[1].Max != 100 || *sp.Axes[1].Decimals != 0 {
+		t.Fatalf("spec %+v", sp)
+	}
+	if sp.Series[0].Axis != 0 || sp.Series[1].Axis != 1 {
+		t.Errorf("series axes %d %d", sp.Series[0].Axis, sp.Series[1].Axis)
+	}
+	hall, window := sp.Bands[0], sp.Bands[1]
+	if hall.Attribute != "hvac_action" || len(hall.States) != 2 || hall.MinDuration != 10*time.Minute || !hall.Label ||
+		hall.Colors["heating"] != "var(--orange)" || hall.Colors["default"] != "#123456" || hall.Opacity != nil {
+		t.Errorf("hall band %+v", hall)
+	}
+	if len(window.States) != 0 || window.Line == 0 {
+		t.Errorf("window band %+v", window)
+	}
+	for _, h := range []string{"12rem", "40vh", "180px"} {
+		s, err := Parse("test.yaml", []byte(chartPage("          height: "+h+"\n", "            - entity: sensor.x\n")))
+		if err != nil || s.Pages[0].Cols[0][0].Chart.Height != h {
+			t.Errorf("height %s: %v", h, err)
+		}
+	}
+}
+
+func TestChartProblems(t *testing.T) {
+	x := "            - entity: sensor.x\n"
+	cases := []struct {
+		name, settings, sources, want string
+		line                          int
+	}{
+		{"chart_type", "          chart_type: rader\n", x, `chart_type "rader": use one of line, area`, 6},
+		{"3D chart", "          chart_type: bar3D\n", x, `chart_type "bar3D": LCARdS's 3D charts need WebGL`, 6},
+		{"graph_span", "          graph_span: forever\n", x, "graph_span: duration", 6},
+		{"min above max", "          yaxis:\n            - { min: 5, max: 1 }\n", x, "max must be greater than min", 7},
+		{"style key", "          style:\n            legend_show: true\n", x, `unknown setting "legend_show" in a chart's style`, 7},
+		{"threshold value", "          style:\n            thresholds:\n              - { label: X }\n", x, "a threshold needs a value", 8},
+		{"threshold key", "          style:\n            thresholds:\n              - { value: 1, colour: red }\n", x, `unknown setting "colour" in a threshold (did you mean "color"?)`, 8},
+		{"source label", "", "            - { entity: sensor.x, label: X }\n", `unknown setting "label": a source's label is its name`, 7},
+		{"source decimals", "", "            - { entity: sensor.x, decimals: 1 }\n", "float_precision", 7},
+		{"source key", "", "            - { entity: sensor.x, colour: red }\n", `unknown setting "colour" in a source (did you mean "color"?)`, 7},
+		{"section min", "          min: 0\n", x, "yaxis: [{ min, max }]", 6},
+		{"section thresholds", "          thresholds: []\n", x, "thresholds go under style", 6},
+		{"timeline", "          chart_type: timeline\n", x, "LCARdS's timeline is rangeBar", 6},
+		{"dial", "          chart_type: dial\n", x, "needle dial is gauge", 6},
+		{"float_precision", "", "            - { entity: sensor.x, float_precision: 9 }\n", "float_precision must be 0–6", 7},
+		{"no sources", "          items: [{ entity: sensor.x }]\n", "", "a chart lists sources", 6},
+		{"curve", "", "            - { entity: sensor.x, curve: wavy }\n", `curve "wavy"`, 7},
+		{"stats type", "", "            - { entity: sensor.x, statistics: { type: average } }\n", `statistics type "average"`, 7},
+		{"stats key", "", "            - { entity: sensor.x, statistics: { kind: mean } }\n", `unknown setting "kind" in statistics`, 7},
+		{"group duration", "", "            - { entity: sensor.x, group_by: { func: avg } }\n", "group_by needs a duration", 7},
+		{"group func", "", "            - { entity: sensor.x, group_by: { duration: 1h, func: mean } }\n", `group_by func "mean"`, 7},
+		{"stats and group", "", "            - { entity: sensor.x, statistics: {}, group_by: { duration: 1h } }\n", "not both", 7},
+		{"too many buckets", "          graph_span: 1w\n", "            - { entity: sensor.x, group_by: { duration: 1min } }\n", "at most 1000 buckets", 8},
+		{"opacity", "", "            - { entity: sensor.x, opacity: 2 }\n", "opacity must be 0–1", 7},
+		{"rangeBar series", "          chart_type: rangeBar\n", "            - { entity: climate.x, statistics: {} }\n", "rangeBar chart draws each entity's states", 8},
+		{"rangeBar axis", "          chart_type: rangeBar\n          yaxis:\n            - { max: 4 }\n", "            - entity: climate.x\n", "yaxis does not apply to a rangeBar chart", 7},
+		{"rangeBar curve", "          chart_type: rangeBar\n", "            - { entity: climate.x, curve: straight }\n", "curve does not apply to a rangeBar chart", 8},
+		{"states on a line", "", "            - { entity: sensor.x, states: { on: OPEN } }\n", "states applies to a rangeBar chart only", 7},
+		{"path on a line", "", "            - { entity: sensor.x, path: [A] }\n", "path applies to a sunburst chart only", 7},
+		{"feeds on a pie", "          chart_type: pie\n", "            - { entity: sensor.x, feeds: A }\n", "feeds does not apply to a pie chart", 8},
+		{"feeds and part_of", "          chart_type: sankey\n", "            - { entity: sensor.x, feeds: A, part_of: B }\n", "not both", 8},
+		{"needs minmax", "          chart_type: rangeArea\n", x, "group_by: { func: minmax, duration: 1h }, or statistics", 8},
+		{"needs ohlc", "          chart_type: candlestick\n", "            - { entity: sensor.x, group_by: { duration: 1h } }\n", "func: ohlc", 8},
+		{"box elsewhere", "", "            - { entity: sensor.x, group_by: { duration: 1h, func: box } }\n", "group_by func box is for a boxPlot chart", 7},
+		{"height", "          height: 50%\n", x, "height: write a number of pixels", 6},
+		{"axis id", "          yaxis:\n            - { min: 0 }\n            - { id: b }\n", x, "with several axes, each needs an id", 7},
+		{"axis twice", "          yaxis:\n            - id: a\n            - id: a\n", x, `axis id "a" is used twice`, 8},
+		{"unknown axis", "          yaxis:\n            - id: temperature\n", "            - { entity: sensor.x, yaxis_id: temprature }\n", `yaxis_id "temprature": use one of the chart's axes: temperature (did you mean "temperature"?)`, 9},
+		{"no axes", "", "            - { entity: sensor.x, yaxis_id: right }\n", "the chart has no yaxis with an id", 7},
+		{"band entity", "          state_bands:\n            - { states: [heat] }\n", x, "a state band needs an entity id", 7},
+		{"band key", "          state_bands:\n            - { entity: climate.x, colour: red }\n", x, `unknown setting "colour" in a state band`, 7},
+		{"band opacity", "          state_bands:\n            - { entity: climate.x, opacity: 3 }\n", x, "opacity must be 0–1", 7},
+		{"rangeBar bands", "          chart_type: rangeBar\n          state_bands:\n            - { entity: climate.x }\n", "            - entity: climate.x\n", "state_bands does not apply to a rangeBar chart", 7},
+		{"not for chart", "          pill_cols: 1\n", x, `"pill_cols" does not apply to a chart section`, 6},
+		{"pie thresholds", "          chart_type: pie\n          style:\n            thresholds:\n              - { value: 1 }\n", x, "style.thresholds does not apply to a pie chart", 8},
+		{"pie yaxis", "          chart_type: donut\n          yaxis:\n            - { min: 0 }\n", x, "yaxis does not apply to a donut chart, which shows each source's latest value", 7},
+		{"pie source curve", "          chart_type: pie\n", "            - entity: sensor.x\n              curve: straight\n", "curve does not apply to a pie chart", 9},
+		{"gauge on a line", "          style:\n            gauge: { total: true }\n", x, "style.gauge applies to a radialBar or gauge chart only", 7},
+		{"radar on a pie", "          chart_type: pie\n          style:\n            radar: { max: 1 }\n", x, "style.radar applies to a radar chart only", 8},
+		{"radar range", "          chart_type: radar\n          style:\n            radar: { min: 5, max: 1 }\n", x, "max must be greater than min", 8},
+		{"gauge range", "          chart_type: gauge\n          style:\n            gauge:\n              min: 60\n              max: 50\n", x, "max must be greater than min", 10},
+		{"gauge hollow", "          chart_type: gauge\n          style:\n            gauge: { hollow: 10 }\n", x, "style.gauge.hollow applies to a radialBar chart only", 8},
+		{"gauge angles", "          chart_type: radialBar\n          style:\n            gauge: { start_angle: 90, end_angle: -90 }\n", x, "end after start", 8},
+		{"gauge angle range", "          chart_type: radialBar\n          style:\n            gauge:\n              start_angle: -400\n", x, "style.gauge.start_angle must be -360–360", 9},
+		{"radialBar hollow", "          chart_type: radialBar\n          style:\n            gauge:\n              hollow: 99\n", x, "style.gauge.hollow must be 0–95", 9},
+		{"gauge key", "          chart_type: radialBar\n          style:\n            gauge: { start: 0 }\n", x, `unknown setting "start" in gauge`, 8},
+	}
+	for _, c := range cases {
+		_, err := Parse("test.yaml", []byte(chartPage(c.settings, c.sources)))
+		var errs *Errors
+		if !errors.As(err, &errs) {
+			t.Errorf("%s: err = %v, want *Errors", c.name, err)
+			continue
+		}
+		found := false
+		for _, p := range errs.Problems {
+			if strings.Contains(p.Msg, c.want) {
+				found = true
+				if p.Line != c.line {
+					t.Errorf("%s: at line %d, want %d (%s)", c.name, p.Line, c.line, p.Msg)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("%s: no problem containing %q in:\n%v", c.name, c.want, err)
+		}
+	}
+	// a chart written with items
+	_, err := Parse("test.yaml", []byte("pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: chart\n          items:\n            - { entity: sensor.x, curve: straight }\n"))
+	if err == nil || !strings.Contains(err.Error(), `test.yaml:7: unknown setting "curve": it is a chart source's`) {
+		t.Errorf("chart items: %v", err)
+	}
+	// chart settings on another kind
+	_, err = Parse("test.yaml", []byte("pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: cells\n          graph_span: 2h\n          items: [{ entity: sensor.x }]\n"))
+	if err == nil || !strings.Contains(err.Error(), `"graph_span" does not apply to a cells section`) {
+		t.Errorf("graph_span on cells: %v", err)
+	}
+}
+
+const panelSite = `
+controls:
+  shields: { label: Shields, entity: switch.shields }
+panels:
+  - - kind: cells
+      items:
+        - { entity: sensor.crew }
+  - buttons:
+      - { label: 11-1524 }
+      - { page: a }
+      - { page: b, label: Two, color: gold }
+      - { control: shields }
+pages:
+  - slug: a
+    title: A
+    columns:
+      - - kind: cells
+          items:
+            - { entity: sensor.x }
+  - slug: b
+    title: B
+    columns:
+      - - kind: cells
+          items:
+            - { entity: sensor.y }
+`
+
+// TestPanels: the site's panels are on every page, before its own columns in
+// Sections, in either shape.
+func TestPanels(t *testing.T) {
+	s := mustParse(t, panelSite)
+	for _, p := range s.Pages {
+		if len(p.Panels) != 2 {
+			t.Fatalf("page %s: %d panels", p.Slug, len(p.Panels))
+		}
+		secs := p.Sections()
+		if len(secs) != 3 || len(secs[0]) != 1 || secs[0][0].Elems[0].Entity != "sensor.crew" || secs[1] != nil {
+			t.Fatalf("page %s: sections %+v", p.Slug, secs)
+		}
+	}
+	want := []Button{
+		{Line: 9, Label: "11-1524"},
+		{Line: 10, Page: "a"},
+		{Line: 11, Page: "b", Label: "Two", Color: "var(--gold)"},
+		{Line: 12, Control: "shields"},
+	}
+	if got := s.Pages[0].Panels[1].Buttons; !reflect.DeepEqual(got, want) {
+		t.Fatalf("buttons:\n got %+v\nwant %+v", got, want)
+	}
+}
+
+func TestPanelProblems(t *testing.T) {
+	cases := []struct {
+		name, panels, want string
+		line               int
+	}{
+		{"empty panel", "panels:\n  - []\n", "a panel needs at least one section", 2},
+		{"no buttons", "panels:\n  - buttons: []\n", "a sidebar panel needs buttons", 2},
+		{"scalar", "panels:\n  - sidebar\n", "a panel is a list of sections, or a mapping with buttons", 2},
+		{"panel key", "panels:\n  - buttns: [{ label: X }]\n", `unknown setting "buttns" in a panel (did you mean "buttons"?)`, 2},
+		{"button key", "panels:\n  - buttons:\n      - { lable: X }\n", `unknown setting "lable" in a button`, 3},
+		{"bad section", "panels:\n  - - kind: tiles\n", `section kind "tiles"`, 2},
+		{"unknown control", "panels:\n  - buttons:\n      - { control: shield }\n", `control "shield" is not defined under controls (did you mean "shields"?)`, 3},
+		{"unknown page", "panels:\n  - buttons:\n      - { page: c }\n", `page "c" is not one of the pages`, 3},
+		{"control and page", "panels:\n  - buttons:\n      - { control: shields, page: a }\n", "a control or a page link, not both", 3},
+		{"control label", "panels:\n  - buttons:\n      - control: shields\n        label: S\n", "shows its control's label", 4},
+		{"control colour", "panels:\n  - buttons:\n      - control: shields\n        color: gold\n", "shows its state's colour", 4},
+		{"bad colour", "panels:\n  - buttons:\n      - { label: X, color: goldd }\n", `colour "goldd"`, 3},
+	}
+	for _, c := range cases {
+		// line counts from the panels: two lines of controls come first.
+		src := "controls:\n  shields: { label: Shields, entity: switch.shields }\n" + c.panels + page
+		_, err := Parse("test.yaml", []byte(src))
+		var errs *Errors
+		if !errors.As(err, &errs) {
+			t.Errorf("%s: err = %v, want *Errors", c.name, err)
+			continue
+		}
+		found := false
+		for _, p := range errs.Problems {
+			if strings.Contains(p.Msg, c.want) {
+				found = true
+				if p.Line != c.line+2 {
+					t.Errorf("%s: at line %d, want %d (%s)", c.name, p.Line, c.line+2, p.Msg)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("%s: no problem containing %q in:\n%v", c.name, c.want, err)
+		}
+	}
+}
+
+func sliderPage(settings string) string {
+	return "pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: slider\n" + settings
+}
+
+// A slider section is LCARdS's slider card config, passed on whole.
+func TestSliderSection(t *testing.T) {
+	s, err := Parse("test.yaml", []byte(sliderPage(`          heading: Bridge
+          entity: light.bridge
+          preset: pills-left-border
+          height: 90
+          control: { min: 10, max: 90, step: 5, live_update: false }
+          style:
+            track:
+              segments: { count: 12, 1: { color: red } }
+          text:
+            name: { content: Bridge }
+          ranges_attribute: brightness_pct
+`)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sec := s.Pages[0].Cols[0][0]
+	sl := sec.Slider
+	if sec.Kind != KindSlider || sec.Heading != "Bridge" || sl == nil || sl.Entity != "light.bridge" || sl.Height != "90px" || sl.Line != 5 {
+		t.Fatalf("section %+v slider %+v", sec, sl)
+	}
+	want := map[string]any{
+		"entity": "light.bridge", "preset": "pills-left-border",
+		"control":          map[string]any{"min": 10.0, "max": 90.0, "step": 5.0, "live_update": false},
+		"style":            map[string]any{"track": map[string]any{"segments": map[string]any{"count": 12, "1": map[string]any{"color": "red"}}}},
+		"text":             map[string]any{"name": map[string]any{"content": "Bridge"}},
+		"ranges_attribute": "brightness_pct",
+	}
+	got := map[string]any{}
+	for k, v := range sl.Config {
+		if c, ok := v.(map[string]any); ok && k == "control" {
+			m := map[string]any{}
+			for ck, cv := range c {
+				switch cv := cv.(type) {
+				case *float64:
+					m[ck] = *cv
+				case *bool:
+					m[ck] = *cv
+				default:
+					m[ck] = cv
+				}
+			}
+			v = m
+		}
+		got[k] = v
+	}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("config\n got %v\nwant %v", got, want)
+	}
+
+	// default heights: a bar, a ring, an upright slider
+	for preset, h := range map[string]string{"gauge-basic": "5rem", "picard-ring": "14rem", "shaped-vertical": "18rem", "picard-gauge-column": "18rem"} {
+		s, err := Parse("test.yaml", []byte(sliderPage("          entity: light.x\n          preset: "+preset+"\n")))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := s.Pages[0].Cols[0][0].Slider.Height; got != h {
+			t.Errorf("%s: height %s, want %s", preset, got, h)
+		}
+	}
+}
+
+func TestSliderProblems(t *testing.T) {
+	cases := []struct{ name, settings, want string }{
+		{"no entity", "          preset: ring\n", "test.yaml:5: a slider section needs an entity"},
+		{"entity", "          entity: Bridge\n", `test.yaml:6: a slider needs an entity id like light.bridge (got "Bridge")`},
+		{"preset", "          entity: light.x\n          preset: pills-left\n", `test.yaml:7: slider preset "pills-left": use one of`},
+		{"component", "          entity: light.x\n          component: picrad\n", `test.yaml:7: slider component "picrad": use one of default, picard, demo, shaped, ring (did you mean "picard"?)`},
+		{"control key", "          entity: light.x\n          control: { stepp: 1 }\n", `test.yaml:7: unknown setting "stepp" in a slider's control (did you mean "step"?)`},
+		{"step", "          entity: light.x\n          control: { step: 0 }\n", "test.yaml:7: control step must be more than 0"},
+		{"min is max", "          entity: light.x\n          control: { min: 5, max: 5 }\n", "test.yaml:7: control min and max are the same"},
+		{"height", "          entity: light.x\n          height: tall\n", "test.yaml:7: height: write a number of pixels"},
+		{"items", "          items: [{ entity: light.x }]\n", `test.yaml:6: unknown setting "items": a slider names one entity`},
+		{"animations", "          entity: light.x\n          animations: []\n", `test.yaml:7: unknown setting "animations": LCARdS animates a slider in the browser`},
+		{"tap action", "          entity: light.x\n          tap_action: { action: toggle }\n", `test.yaml:7: unknown setting "tap_action": a slider's actions need LCARdS in the browser`},
+		{"chart key", "          entity: light.x\n          sources: []\n", `test.yaml:7: unknown setting "sources" in a slider section`},
+	}
+	for _, c := range cases {
+		_, err := Parse("test.yaml", []byte(sliderPage(c.settings)))
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v\nwant %q", c.name, err, c.want)
+		}
+	}
+}
+
+// check warns of a slider's entity Home Assistant doesn't have.
+func TestSliderCheck(t *testing.T) {
+	s, err := Parse("test.yaml", []byte(sliderPage("          entity: light.brige\n")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ps := CheckEntities(s, map[string]string{"light.bridge": "on"})
+	if len(ps) != 1 || ps[0].Line != 5 || !strings.Contains(ps[0].Msg, "slider entity light.brige is not in Home Assistant (did you mean light.bridge?)") {
+		t.Errorf("%+v", ps)
+	}
+}

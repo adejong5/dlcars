@@ -1,0 +1,31 @@
+{{define "content"}}
+  {{template "lcars-bar" "Setup"}}
+  <table class="core-table">
+    <tr><td>Address</td><td>{{if .ConsoleBase}}<span class="core-code">{{.ConsoleBase}}/&lt;page&gt;</span>;
+      each page's is on <a href="_/pages">Pages</a>{{else}}<span class="font-gold">no console port yet</span>{{end}}</td></tr>
+    <tr><td>HTTPS</td><td>{{if .HTTPS}}on{{with .Cert}}: certificate for <span class="core-code">{{.Names}}</span>
+      from {{.Issuer}}, {{if .Expired}}<span class="font-red">expired {{.Expires}}</span>{{else if .Soon}}<span class="font-gold">expires {{.Expires}}</span>{{else}}valid until {{.Expires}}{{end}}{{end}}{{else}}off{{end}}</td></tr>
+    <tr><td>Pairing</td><td>{{if .Pairing}}on{{else}}<span class="font-gold">off</span>{{end}}</td></tr>
+  </table>
+  {{if not .ConsoleBase}}
+    <p>Consoles can't open pages through Home Assistant's sidebar: old browsers
+       can't run its login. Turn on the console port: <b>Settings → Add-ons →
+       Duotronic LCARS → Configuration → Network</b>, enter a port (for example
+       <span class="core-code">8080</span>), save and restart the add-on.</p>
+  {{end}}
+  {{if and .Pairing (not .HTTPS)}}
+    <p class="font-gold">The consoles' port serves plain HTTP: anyone on the
+       network can read a console's cookie and use it. Turn on HTTPS
+       ({{if .Addon}}the add-on's <b>HTTPS</b> option{{else}}<span class="core-code">TLS_CERT</span>
+       and <span class="core-code">TLS_KEY</span>{{end}}).</p>
+  {{end}}
+  <p>Setting up a browser or Kiosk Satellite, and what to do when a console
+     doesn't connect: <a href="https://adejong5.github.io/dlcars/getting-started/consoles">Connecting consoles</a>.</p>
+  <div id="consoles">{{template "consoles-body" .}}</div>
+  {{if .SignedIn}}
+    <form class="consoles-form" method="post" action="_/logout">
+      <p>This browser is signed in with the admin key.
+         <button type="submit" class="consoles-button">Sign out</button></p>
+    </form>
+  {{end}}
+{{end}}

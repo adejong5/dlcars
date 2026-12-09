@@ -1,0 +1,57 @@
+/* Duotronic LCARS theme lower-decks-padd: the look in the blues of a Lower Decks
+   PADD.
+
+   A colour overlay, loaded after lcars.compat.css and components.compat.css:
+   it restates colour slots and component roles, nothing else. */
+
+:root {
+  /* the frame */
+  --elbow-upper: #5588ee;
+  --elbow-lower: #5588ee;
+  --home-fill: #455580;
+  --block-4-fill: #7799dd;
+  --block-5-fill: #455580;
+  --block-6-fill: var(--butterscotch);
+  --block-7-fill: #344470;
+  --block-8-fill: var(--butterscotch);
+  --block-10-fill: var(--orange);
+  --upper-seg-1: #5588ee;
+  --upper-seg-2: #88ffff;
+  --upper-seg-3: #7799dd;
+  --upper-seg-4: #5588ee;
+  --upper-seg-5: #66ccff;
+  --lower-seg-1: #5588ee;
+  --lower-seg-2: #88ffff;
+  --lower-seg-3: #7799dd;
+  --lower-seg-4: #5588ee;
+  --lower-seg-5: #66ccff;
+  /* text on black */
+  --body-ink: #7799dd;
+  --banner-ink: #88ffff;
+  --heading-ink: #66ccff;
+  --link-ink: #7799dd;
+  --code-ink: #5588ee;
+  /* components */
+  --cascade-ink: var(--orange);
+  --cascade-flash: #bbddff;
+  --textbar-fill: #455580;
+  --textbar-cap: #7799dd;
+  --textbar-ink: #7799dd;
+  --btn-fill: #5588ee;
+  --btn-row-1: #5588ee;
+  --btn-row-2: #7799dd;
+  --btn-row-3: #66ccff;
+  --btn-row-4: #455580;
+  --picture-border: #7799dd;
+  --picture-upper: #455580;
+  --picture-lower: #7799dd;
+  --picture-accent: var(--ice);
+  --picture-ink: var(--almond-creme);
+
+  /* component roles */
+  --active-color: #88ffff;
+  --highlight-color: #bbddff;
+  --level-low: #66ccff;
+  --level-mid: #88ffff;
+  --level-high: #ff3300;
+}

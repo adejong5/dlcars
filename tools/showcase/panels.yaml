@@ -1,0 +1,74 @@
+# The showcase's panels (go run ./tools/showcase): a frame shows none, the
+# first, or both, each a column left of the sidebar. Each panel starts at
+# "  - " and is copied under the site file's panels.
+
+  # The sensor array, each source's value now, drawn again as they change.
+  - - heading: Sensor Array
+      kind: chart
+      chart_type: polarArea
+      height: 320
+      style:
+        legend: { show: false }
+      sources:
+        - { entity: sensor.sensor_array_01, name: "01", color: butterscotch }
+        - { entity: sensor.sensor_array_02, name: "02", color: gold }
+        - { entity: sensor.sensor_array_03, name: "03", color: butterscotch }
+        - { entity: sensor.sensor_array_04, name: "04", color: gold }
+        - { entity: sensor.sensor_array_05, name: "05", color: butterscotch }
+        - { entity: sensor.sensor_array_06, name: "06", color: gold }
+        - { entity: sensor.sensor_array_07, name: "07", color: butterscotch }
+        - { entity: sensor.sensor_array_08, name: "08", color: gold }
+        - { entity: sensor.sensor_array_09, name: "09", color: butterscotch }
+        - { entity: sensor.sensor_array_10, name: "10", color: gold }
+        - { entity: sensor.sensor_array_11, name: "11", color: butterscotch }
+        - { entity: sensor.sensor_array_12, name: "12", color: gold }
+        - { entity: sensor.sensor_array_13, name: "13", color: butterscotch }
+        - { entity: sensor.sensor_array_14, name: "14", color: gold }
+        - { entity: sensor.sensor_array_15, name: "15", color: butterscotch }
+        - { entity: sensor.sensor_array_16, name: "16", color: gold }
+        - { entity: sensor.sensor_array_17, name: "17", color: butterscotch }
+        - { entity: sensor.sensor_array_18, name: "18", color: gold }
+        - { entity: sensor.sensor_array_19, name: "19", color: butterscotch }
+        - { entity: sensor.sensor_array_20, name: "20", color: gold }
+        - { entity: sensor.sensor_array_21, name: "21", color: butterscotch }
+        - { entity: sensor.sensor_array_22, name: "22", color: gold }
+        - { entity: sensor.sensor_array_23, name: "23", color: butterscotch }
+        - { entity: sensor.sensor_array_24, name: "24", color: gold }
+    - heading: Long Range
+      kind: cells
+      pill_cols: 1
+      items:
+        - { entity: sensor.contacts, label: Contacts, decimals: 0 }
+        - { entity: sensor.scan_range, label: Range, unit: " ly", decimals: 1 }
+        - { entity: sensor.scan_bearing, label: Bearing, unit: "°", decimals: 0 }
+    - heading: Sensor Power
+      kind: bars
+      items:
+        - { entity: sensor.lateral_array, label: Lateral, preset: percent, color: ice }
+        - { entity: sensor.forward_array, label: Forward, preset: percent, color: ice }
+        - { entity: sensor.aft_array, label: Aft, preset: percent, color: ice }
+        - { entity: sensor.navigational_deflector, label: Deflector, preset: percent, color: lilac }
+    - heading: Contacts
+      kind: cells
+      items:
+        - { entity: sensor.contacts_friendly, label: Friendly, decimals: 0 }
+        - { entity: sensor.contacts_unknown, label: Unknown, decimals: 0 }
+        - { entity: sensor.contacts_hostile, label: Hostile, decimals: 0, alert_at: 3 }
+        - { entity: sensor.contacts_stellar, label: Stellar, decimals: 0 }
+        - { entity: binary_sensor.probe_1, label: Probe 1, states: { on: AWAY, off: STOWED } }
+        - { entity: binary_sensor.probe_2, label: Probe 2, states: { on: AWAY, off: STOWED } }
+
+  # A second sidebar: labels, controls and page links.
+  - buttons:
+      - { label: 47-1701 }
+      - { control: red_alert }
+      - { control: shields }
+      - { control: deflector }
+      - { control: tractor }
+      - { control: transporter }
+      - { label: 22-0905, color: mars }
+      - { control: replicators }
+      - { control: cloak }
+      - { page: systems, label: Diagnostics }
+      - { page: engineering, label: Warp Core }
+      - { label: 03-4410 }

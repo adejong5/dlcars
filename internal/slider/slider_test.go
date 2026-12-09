@@ -1,0 +1,142 @@
+package slider
+
+import (
+	"strings"
+	"testing"
+
+	"modernc.org/quickjs"
+)
+
+var bridge = &State{State: "on", Attributes: map[string]any{
+	"brightness": 160.0, "friendly_name": "Bridge", "supported_color_modes": []string{"brightness"}}}
+
+func request(preset string, w, h int) Request {
+	return Request{Config: map[string]any{"entity": "light.bridge", "preset": preset}, State: bridge,
+		Width: w, Height: h, Vars: map[string]string{"--primary-color": "#ff9900"}, ID: "s0", Page: "bridge"}
+}
+
+// Every LCARdS slider preset draws, with its control where LCARdS puts it,
+// its ids its own and its colours resolved.
+func TestPresets(t *testing.T) {
+	e := New(1)
+	defer e.Close()
+	cases := []struct {
+		preset string
+		w, h   int
+		kind   string
+	}{
+		{"pills-basic", 400, 60, "range"}, {"pills-left-border", 400, 70, "range"}, {"pills-left-border-rounded", 400, 70, "range"},
+		{"gauge-basic", 400, 90, "range"}, {"gauge-left-border", 400, 90, "range"}, {"gauge-left-border-rounded", 400, 90, "range"},
+		{"shaped-horizontal", 400, 90, "range"}, {"shaped-vertical", 120, 300, "vertical"},
+		{"ring", 220, 220, "ring"}, {"picard-ring", 220, 220, "ring"},
+		{"picard-gauge-vertical", 160, 400, "vertical"}, {"picard-gauge-column", 140, 400, "vertical"},
+	}
+	for _, c := range cases {
+		r, err := e.Draw(request(c.preset, c.w, c.h))
+		if err != nil {
+			t.Fatalf("%s: %v", c.preset, err)
+		}
+		if !strings.Contains(r.HTML, "<svg") || r.Control == nil || r.Control.Kind != c.kind {
+			t.Errorf("%s: control %+v, want %s", c.preset, r.Control, c.kind)
+			continue
+		}
+		if r.Control.Width <= 0 || r.Control.Height <= 0 || r.Control.Max != 100 {
+			t.Errorf("%s: control %+v", c.preset, r.Control)
+		}
+		if int(r.Value+0.5) != 63 { // brightness 160 of 255
+			t.Errorf("%s: value %v, want 63", c.preset, r.Value)
+		}
+		if strings.Contains(r.HTML, "var(") || strings.Contains(r.HTML, "url(#") || strings.Contains(r.HTML, "slider-input-overlay") {
+			t.Errorf("%s: drawing not made fit for the page", c.preset)
+		}
+		if strings.Contains(strings.ToLower(r.HTML), "pathlength") { // Safari reads it from 14
+			t.Errorf("%s: dashes in fractions of a pathLength", c.preset)
+		}
+		if strings.Contains(r.HTML, ` id="track-zone"`) || !strings.Contains(r.HTML, ` id="s0-track-zone"`) {
+			t.Errorf("%s: ids not the slider's own", c.preset)
+		}
+		if len(r.Errors) > 0 {
+			t.Errorf("%s: %v", c.preset, r.Errors)
+		}
+	}
+}
+
+// A value, or a touch on a ring, is set with LCARdS's service call.
+func TestSend(t *testing.T) {
+	e := New(1)
+	defer e.Close()
+	req := request("pills-basic", 400, 60)
+	v := 20.0
+	req.Value, req.Send = &v, true
+	r, err := e.Draw(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Value != 20 || r.Call == nil || r.Call.Domain != "light" || r.Call.Service != "turn_on" ||
+		r.Call.Data["entity_id"] != "light.bridge" || r.Call.Data["brightness"] != 51.0 {
+		t.Errorf("value 20: %v %+v", r.Value, r.Call)
+	}
+
+	req = request("ring", 220, 220)
+	req.Point, req.Send = &Point{X: 0.5, Y: 0}, true // the top of the ring: its middle
+	r, err = e.Draw(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Value != 50 || r.Fraction == nil || r.Call == nil || r.Call.Data["brightness"] != 128.0 {
+		t.Errorf("ring top: %v %v %+v", r.Value, r.Fraction, r.Call)
+	}
+
+	req = request("shaped-vertical", 120, 300)
+	req.Point, req.Send = &Point{X: 0.5, Y: 0.25}, true
+	if r, err = e.Draw(req); err != nil || r.Value != 75 {
+		t.Errorf("vertical, a quarter down: %v %v", r.Value, err)
+	}
+}
+
+// LCARdS checks the config against its schema; a sensor's slider is locked.
+func TestConfig(t *testing.T) {
+	e := New(1)
+	defer e.Close()
+	req := request("pills-basic", 400, 60)
+	req.Config["control"] = map[string]any{"step": "big"}
+	r, err := e.Draw(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Errors) == 0 {
+		t.Error("no finding for control.step: big")
+	}
+
+	req = Request{Config: map[string]any{"entity": "sensor.deck_1", "preset": "gauge-basic"},
+		State: &State{State: "21.4", Attributes: map[string]any{"unit_of_measurement": "°C"}}, Width: 400, Height: 90, ID: "s1", Page: "p"}
+	if r, err = e.Draw(req); err != nil || r.Control != nil {
+		t.Errorf("sensor: control %+v, %v; want none", r.Control, err)
+	}
+}
+
+// The bundle's WeakMap (see tools/lcardsslider/prelude.js) behaves as one,
+// whether a key can take a property or not.
+func TestWeakMap(t *testing.T) {
+	e := New(1)
+	defer e.Close()
+	var got any
+	if err := e.pool.Do(func(vm *quickjs.VM) error {
+		var err error
+		got, err = vm.Eval(`(function () {
+			var m = new WeakMap(), a = {}, f = Object.freeze({}), out = [];
+			m.set(a, 1).set(f, 2);
+			out.push(m.get(a), m.get(f), m.has(a), m.has({}), Object.keys(a).length);
+			m.set(a, 3);
+			out.push(m.get(a), m['delete'](a), m.has(a), m['delete'](f), m.has(f));
+			try { m.set('x', 1); out.push('no error'); } catch (e) { out.push('TypeError'); }
+			return out.join(' ');
+		})()`, quickjs.EvalGlobal)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if want := "1 2 true false 0 3 true false true false TypeError"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

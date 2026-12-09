@@ -1,0 +1,133 @@
+// Package jsvm keeps a few JavaScript engines, each with a script loaded,
+// for the drawings the server makes with JavaScript: charts
+// (internal/echarts) and sliders (internal/slider). The engine is QuickJS,
+// compiled to Go (modernc.org/quickjs), so the binary needs no cgo.
+package jsvm
+
+import (
+	"fmt"
+	"time"
+
+	"modernc.org/quickjs"
+	"modernc.org/quickjs/intl"
+)
+
+// Pool runs up to n engines. Each is started when first needed: loading a
+// script of a megabyte or two takes a few hundred milliseconds and some tens
+// of megabytes. One engine runs one call at a time, and is replaced after
+// maxCalls of them: QuickJS keeps a little of what each call made (a few
+// kilobytes), which would otherwise add up over weeks.
+type Pool struct {
+	name    string // for errors
+	script  string
+	free    chan *engine
+	slots   chan struct{} // engines that may still be started
+	timeout time.Duration
+}
+
+// maxCalls is how many calls an engine runs before it is replaced.
+var maxCalls = 1000
+
+type engine struct {
+	vm    *quickjs.VM
+	calls int
+}
+
+// New returns a pool of up to n engines that run script, each call
+// interrupted after timeout. name starts its errors.
+func New(name, script string, n int, timeout time.Duration) *Pool {
+	p := &Pool{name: name, script: script, free: make(chan *engine, n), slots: make(chan struct{}, n), timeout: timeout}
+	for range n {
+		p.slots <- struct{}{}
+	}
+	return p
+}
+
+// Do runs f on an engine. An engine that f fails on, or that runs past the
+// time limit, is replaced.
+func (p *Pool) Do(f func(*quickjs.VM) error) error {
+	e, err := p.acquire()
+	if err != nil {
+		return err
+	}
+	timer := time.AfterFunc(p.timeout, e.vm.Interrupt)
+	err = p.run(e.vm, f)
+	e.calls++
+	if !timer.Stop() || err != nil || e.calls >= maxCalls {
+		p.discard(e) // interrupted, failed or worn: start afresh next time
+	} else {
+		p.free <- e
+	}
+	return err
+}
+
+// run calls f; a panic in the engine is an error.
+func (p *Pool) run(vm *quickjs.VM, f func(*quickjs.VM) error) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("%s: %v", p.name, r)
+		}
+	}()
+	return f(vm)
+}
+
+func (p *Pool) acquire() (*engine, error) {
+	select {
+	case e := <-p.free:
+		return e, nil
+	default:
+	}
+	select {
+	case e := <-p.free:
+		return e, nil
+	case <-p.slots:
+		vm, err := p.start()
+		if err != nil {
+			p.slots <- struct{}{}
+			return nil, err
+		}
+		return &engine{vm: vm}, nil
+	}
+}
+
+func (p *Pool) discard(e *engine) {
+	func() {
+		defer func() { recover() }() // a broken engine may panic as it closes
+		e.vm.Close()
+	}()
+	p.slots <- struct{}{}
+}
+
+// Close stops the engines not in use.
+func (p *Pool) Close() {
+	for {
+		select {
+		case e := <-p.free:
+			p.discard(e)
+		default:
+			return
+		}
+	}
+}
+
+// start makes an engine with the script loaded.
+func (p *Pool) start() (vm *quickjs.VM, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("%s: start: %v", p.name, r)
+		}
+	}()
+	vm, err = quickjs.NewVM()
+	if err != nil {
+		return nil, err
+	}
+	if err := intl.Register(vm); err != nil {
+		vm.Close()
+		return nil, err
+	}
+	if _, err := vm.Eval(p.script, quickjs.EvalGlobal); err != nil {
+		vm.Close()
+		return nil, fmt.Errorf("%s: load: %w", p.name, err)
+	}
+	return vm, nil
+}

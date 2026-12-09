@@ -1,0 +1,145 @@
+// showcase: builds docs/img/showcase.gif, the README's tour of Duotronic LCARS.
+//
+// It builds the server, serves tools/showcase/site.yaml with mock data once
+// per theme (some with panels.yaml's panels), screenshots the frames below
+// with Playwright, and joins them into a GIF with ffmpeg. Run from
+// anywhere: npm run build.
+import { chromium } from 'playwright';
+import { spawn, execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, '..', '..');
+const out = join(root, 'docs', 'img', 'showcase.gif');
+
+// Each frame: a theme, a page, how long it shows (seconds, a still each
+// second), and how many of panels.yaml's panels its site has (every frame of
+// a theme the same; the bridge's three columns leave no room for one). A frame with a viewport other than 1920×1080 shows its
+// page laid out for that screen size, centred on black.
+const frames = [
+  { theme: 'classic', page: 'bridge', secs: 3, panels: 0 },
+  { theme: 'classic', page: 'environment', secs: 3, panels: 0 },
+  { theme: 'lower-decks', page: 'systems', secs: 3, panels: 1 },
+  { theme: 'nemesis-blue', page: 'engineering', secs: 3, panels: 2 },
+  { theme: 'ha-lcars-kronos', page: 'bridge', secs: 3, panels: 0 },
+  { theme: 'ha-lcars-breen', page: 'environment', secs: 3, panels: 2 },
+  { theme: 'ha-lcars-picard-ii', page: 'systems', secs: 3, panels: 1 },
+  { theme: 'ha-lcars-romulus', page: 'engineering', secs: 3, panels: 1 },
+  { theme: 'lcards-picard-blue-accent', page: 'bridge', secs: 3, panels: 0 },
+  { theme: 'ha-lcars-red-alert', page: 'environment', secs: 3, panels: 1 },
+  { theme: 'lower-decks-padd', page: 'bridge', secs: 3, panels: 0, viewport: { width: 1024, height: 1366 } },
+];
+const width = 960; // the GIF's width; frames scale down to it
+
+const work = mkdtempSync(join(tmpdir(), 'dlcars-showcase-'));
+const bin = join(work, 'dlcars');
+execFileSync('go', ['build', '-o', bin, './cmd/dlcars'], { cwd: root, stdio: 'inherit' });
+
+// One server per theme, run in the empty work folder so no .env applies.
+// Each serves its own copy of the site file, with its frames' panels, and in
+// which a page that one of its frames shows in another viewport is given
+// that screen size.
+const siteYAML = readFileSync(join(here, 'site.yaml'), 'utf8');
+const panels = readFileSync(join(here, 'panels.yaml'), 'utf8').split(/^(?=  - )/m).slice(1);
+const themes = [...new Set(frames.map((f) => f.theme))];
+const servers = new Map();
+let port = 18300;
+for (const theme of themes) {
+  const p = port++;
+  const counts = new Set(frames.filter((f) => f.theme === theme).map((f) => f.panels));
+  if (counts.size > 1) throw new Error(`${theme}: its frames show different panels`);
+  const [count] = counts;
+  let yaml = siteYAML;
+  if (count > 0) yaml = yaml.replace(/^pages:$/m, `panels:\n${panels.slice(0, count).join('')}\npages:`);
+  for (const f of frames) {
+    if (f.theme !== theme || !f.viewport) continue;
+    const slug = new RegExp(`^( {2}- slug: ${f.page})$`, 'm');
+    if (!slug.test(yaml)) throw new Error(`no page ${f.page} in site.yaml`);
+    yaml = yaml.replace(slug, `$1\n    screen: ${f.viewport.width}x${f.viewport.height}`);
+  }
+  const site = join(work, `site-${theme}.yaml`);
+  writeFileSync(site, yaml);
+  const proc = spawn(bin, [], {
+    cwd: work,
+    stdio: 'ignore',
+    env: {
+      PATH: process.env.PATH,
+      SITE: site,
+      MOCK: 'true',
+      PORT: String(p),
+      THEME: theme,
+    },
+  });
+  servers.set(theme, { proc, base: `http://localhost:${p}/` });
+}
+
+try {
+  for (const { base } of servers.values()) await waitFor(base + 'healthz');
+
+  const browser = await chromium.launch();
+  const shots = [];
+  for (const [i, f] of frames.entries()) {
+    const vp = f.viewport ?? { width: 1920, height: 1080 };
+    const page = await browser.newPage({ viewport: vp });
+    await page.goto(servers.get(f.theme).base + f.page);
+    // Stills: hold blinking and pulsing alerts on, and start while the data
+    // cascade's colour cycle (6 s, set by the clock) has every row lit. Then
+    // a still each second, the live values moving on and the colour cycle
+    // held where it was: each animation, new ones too, set to the first
+    // still's time.
+    await page.addStyleTag({ content: '.blink, .blink-slow, .blink-fast, .pulse, .pulse-rate-high, .pulse-rate-low { animation: none !important; }' });
+    await page.waitForTimeout(1500);
+    while (Date.now() % 6000 < 2400 || Date.now() % 6000 > 3400) await page.waitForTimeout(50);
+    const held = await page.evaluate(() => document.timeline.currentTime);
+    for (let s = 0; s < f.secs; s++) {
+      if (s > 0) await page.waitForTimeout(1000);
+      await page.evaluate(async (t) => {
+        const running = document.getAnimations().filter((a) => a.playState !== 'paused');
+        await Promise.all(running.map((a) => a.ready)); // a new one has no start time until then
+        for (const a of running) {
+          // the first still's time, a whole number of cycles on for one
+          // started since (its clock-set delay puts it in the same place)
+          const { delay, duration } = a.effect.getTiming();
+          let time = t - a.startTime;
+          while (duration > 0 && time + delay < 0) time += duration;
+          a.currentTime = time;
+          a.pause();
+        }
+      }, held);
+      const file = join(work, `frame-${i}-${s}.png`);
+      await page.screenshot({ path: file });
+      shots.push({ file, secs: 1 });
+    }
+    await page.close();
+  }
+  await browser.close();
+
+  // ffmpeg: fit each still into 1920×1080 (portrait ones centred on black),
+  // scale to the GIF width, and give each frame its own palette so every
+  // theme keeps its colours.
+  const list = join(work, 'frames.txt');
+  writeFileSync(list, shots.map((s) => `file '${s.file}'\nduration ${s.secs}\n`).join('') + `file '${shots.at(-1).file}'\n`);
+  const fit = 'scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:black';
+  execFileSync('ffmpeg', [
+    '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list,
+    '-vf', `${fit},scale=${width}:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=single:reserve_transparent=0[p];[b][p]paletteuse=new=1:dither=none`,
+    '-fps_mode', 'vfr', '-loop', '0', out,
+  ], { stdio: 'inherit' });
+  console.log('wrote', out);
+} finally {
+  for (const { proc } of servers.values()) proc.kill();
+  rmSync(work, { recursive: true, force: true });
+}
+
+async function waitFor(url) {
+  for (let i = 0; i < 100; i++) {
+    try {
+      if ((await fetch(url)).ok) return;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`no server at ${url}`);
+}

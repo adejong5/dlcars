@@ -1,0 +1,134 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestGetbool(t *testing.T) {
+	os.Unsetenv("X_BOOL")
+	if !getbool("X_BOOL", true) {
+		t.Fatal("missing var should return the default")
+	}
+	t.Setenv("X_BOOL", "false")
+	if getbool("X_BOOL", true) {
+		t.Fatal("should parse false")
+	}
+	t.Setenv("X_BOOL", "garbage")
+	if !getbool("X_BOOL", true) {
+		t.Fatal("unparseable value should fall back to the default")
+	}
+}
+
+func TestLoadDotEnvRealEnvWins(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, ".env")
+	if err := os.WriteFile(p, []byte("FOO=fromfile\nBAR=barfile\n# comment\n\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("FOO", "fromenv") // already set → file must not override
+	os.Unsetenv("BAR")         // unset → file value should load
+
+	loadDotEnv(p)
+
+	if got := os.Getenv("FOO"); got != "fromenv" {
+		t.Fatalf("real env should win, got %q", got)
+	}
+	if got := os.Getenv("BAR"); got != "barfile" {
+		t.Fatalf("missing var should load from file, got %q", got)
+	}
+	os.Unsetenv("BAR")
+}
+
+// TestLoadDotEnvComments: an unquoted value ends at an end-of-line comment;
+// a quoted value keeps a # inside it.
+func TestLoadDotEnvComments(t *testing.T) {
+	p := filepath.Join(t.TempDir(), ".env")
+	src := "HTC_MOCK=false   # use real data\nHTC_TAB=on\t# tab comment\nHTC_Q=\"a # b\"  # after\nHTC_HASH=pa#ss\n"
+	if err := os.WriteFile(p, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"HTC_MOCK", "HTC_TAB", "HTC_Q", "HTC_HASH"} {
+		t.Setenv(k, "")
+		os.Unsetenv(k)
+	}
+	loadDotEnv(p)
+	want := map[string]string{"HTC_MOCK": "false", "HTC_TAB": "on", "HTC_Q": "a # b", "HTC_HASH": "pa#ss"}
+	for k, v := range want {
+		if got := os.Getenv(k); got != v {
+			t.Errorf("%s = %q, want %q", k, got, v)
+		}
+	}
+}
+
+func TestAddonOptions(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "options.json")
+	os.WriteFile(p, []byte(`{"theme":"nemesis-blue"}`), 0o600)
+	t.Setenv("THEME", "")
+	t.Setenv("SUPERVISOR_TOKEN", "")
+	t.Setenv("ADDON", "true")
+	if got := load(p).Theme; got != "nemesis-blue" {
+		t.Fatalf("theme from options = %q", got)
+	}
+	t.Setenv("THEME", "lower-decks")
+	if got := load(p).Theme; got != "lower-decks" {
+		t.Fatalf("THEME should win, got %q", got)
+	}
+	t.Setenv("THEME", "classic")
+	if got := load(p).Theme; got != "" {
+		t.Fatalf("THEME=classic should be the base, got %q", got)
+	}
+	t.Setenv("THEME", "")
+	os.WriteFile(p, []byte(`{"theme":"classic"}`), 0o600)
+	if got := load(p).Theme; got != "" {
+		t.Fatalf("classic = the base theme, got %q", got)
+	}
+	t.Setenv("ADDON", "false")
+	os.WriteFile(p, []byte(`{"theme":"nemesis-blue"}`), 0o600)
+	if got := load(p).Theme; got != "" {
+		t.Fatalf("options apply only in the add-on, got %q", got)
+	}
+}
+
+// The add-on pairs consoles by default, takes HTTPS from the ssl folder, and
+// reaches Home Assistant directly with a user's token.
+func TestAddonSecurityOptions(t *testing.T) {
+	for _, k := range []string{"HA_TOKEN", "HA_HOST", "PAIRING", "TLS_CERT", "TLS_KEY", "DEVICES", "INGRESS_PORT", "ADMIN_KEY"} {
+		t.Setenv(k, "")
+		os.Unsetenv(k)
+	}
+	t.Setenv("SUPERVISOR_TOKEN", "sup")
+	opts := filepath.Join(t.TempDir(), "options.json")
+
+	write := func(s string) {
+		if err := os.WriteFile(opts, []byte(s), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(`{"theme":"classic"}`)
+	c := load(opts)
+	if !c.Pairing || c.TLS() || c.IngressAddr != ":8099" || c.DevicesPath != "/data/devices.json" ||
+		!c.ViaSupervisor() || c.HAToken != "sup" || c.SupervisorToken != "sup" {
+		t.Errorf("defaults %+v", c)
+	}
+
+	write(`{"pairing":false,"ssl":true,"ha_token":" user "}`)
+	c = load(opts)
+	if c.Pairing || c.TLSCert != "/ssl/fullchain.pem" || c.TLSKey != "/ssl/privkey.pem" ||
+		c.ViaSupervisor() || c.HAHost != AddonHAHost || c.HAToken != "user" || c.SupervisorToken != "sup" {
+		t.Errorf("options %+v", c)
+	}
+	write(`{"ssl":true,"certfile":"kiosk.crt","keyfile":"kiosk.key"}`)
+	if c = load(opts); c.TLSCert != "/ssl/kiosk.crt" || c.TLSKey != "/ssl/kiosk.key" {
+		t.Errorf("cert files %s %s", c.TLSCert, c.TLSKey)
+	}
+
+	// Standalone: no pairing unless asked, one port.
+	os.Unsetenv("SUPERVISOR_TOKEN")
+	t.Setenv("PAIRING", "true")
+	if c = load(opts); !c.Pairing || c.IngressAddr != "" || c.DevicesPath != "data/devices.json" || c.TLS() {
+		t.Errorf("standalone %+v", c)
+	}
+}

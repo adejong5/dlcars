@@ -1,0 +1,113 @@
+name: CI
+
+# The checks AGENTS.md asks for before a change is done, plus the image build
+# for every release platform and the docs website build (which fails on a
+# link to a page that doesn't exist).
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then echo "$unformatted"; exit 1; fi
+
+      - name: go mod tidy
+        run: go mod tidy -diff
+
+      - run: go vet ./...
+
+      # Includes the staleness tests for generated files (the JSON Schema, the
+      # docs tables, the skill's references).
+      - run: go test -race ./...
+
+      - name: Old-browser CSS
+        run: go run ./tools/cssgen
+
+  # internal/echarts/charts.js is built from Apache ECharts and LCARdS at the
+  # releases tools/lcardscharts pins: building it again must change nothing.
+  charts:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/lcardscharts
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/lcardscharts/package-lock.json
+
+      - run: npm ci
+      - run: npm run build
+      - run: git diff --exit-code -- ../../internal/echarts
+
+  # internal/slider/slider.js is built from LCARdS at the release
+  # tools/lcardsslider pins: building it again must change nothing.
+  slider:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/lcardsslider
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/lcardsslider/package-lock.json
+
+      - run: npm ci
+      - run: npm run build
+      - run: git diff --exit-code -- ../../internal/slider
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: docker/setup-buildx-action@v3
+
+      # Every platform the release publishes. Go cross-compiles in the build
+      # stage, so no emulation is needed.
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64,linux/arm/v7,linux/arm/v6
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  docs:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+
+      - run: npm ci
+      - run: npm run build
