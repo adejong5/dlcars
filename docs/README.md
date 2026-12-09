@@ -10,14 +10,15 @@
 - [Connecting consoles](getting-started/consoles.md): HTTP or HTTPS, pairing,
   browsers and Kiosk Satellite, and what to do when a console doesn't connect
 - [The Core](getting-started/core.md): the server's own pages, for the
-  site file's problems, each page's address and pairing consoles
+  site files' problems, each page's address, and pairing and moving consoles
 - [Your first site](getting-started/first-site.md)
 - [Building a site with an AI agent](getting-started/with-an-agent.md): the
   skill, `AGENTS.md` and the Claude Code plugin
 
 ## The site file
 
-Your dashboards, written as one YAML file.
+Your dashboards: each site is one YAML file of pages, and one server serves
+as many sites as you have files.
 
 - [Overview](site-file/README.md): where it lives, live reload, checking
 - [Pages](site-file/pages.md)

@@ -10,7 +10,7 @@ type Readout struct {
 	Value string // formatted number (the unit lives in the end cap)
 	Unit  string
 	Frac  float64 // value position in [Min,Max], clamped 0..1
-	Color string  // coded color for the value + fill (nearest stop)
+	Color string  // coded color for the value + fill (its color step's)
 	OK    bool
 }
 
@@ -20,15 +20,13 @@ type ReadoutSpec struct {
 	Min, Max float64
 	Unit     string
 	Decimals int
-	Stops    []string // coded colors low→high (like a meter's gradient stops)
+	Colors   []ColorStep // coded colors by value, as a meter's
 }
 
 // RenderReadout builds a Readout from a raw state string. Pure.
 func RenderReadout(sp ReadoutSpec, raw string, known bool) Readout {
 	ro := Readout{Label: sp.Label, Unit: sp.Unit, Value: Placeholder}
-	if len(sp.Stops) > 0 {
-		ro.Color = sp.Stops[0]
-	}
+	ro.Color = ColorAt(sp.Colors, sp.Min)
 	f, ok := Num(raw)
 	if !known || !ok {
 		return ro
@@ -45,8 +43,6 @@ func RenderReadout(sp ReadoutSpec, raw string, known bool) Readout {
 	ro.Value = strconv.FormatFloat(f, 'f', sp.Decimals, 64)
 	ro.Frac = frac
 	ro.OK = true
-	if n := len(sp.Stops); n > 0 {
-		ro.Color = sp.Stops[int(frac*float64(n-1)+0.5)]
-	}
+	ro.Color = ColorAt(sp.Colors, sp.Min+frac*(sp.Max-sp.Min))
 	return ro
 }

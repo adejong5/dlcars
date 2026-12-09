@@ -179,12 +179,12 @@ view.RenderMeter(72, 55, 85, 16, 3,
   <p>An actionable button. It POSTs to its action endpoint; the server calls the
      Home Assistant service, then returns the updated button which htmx swaps in.
      It needs JavaScript: the server accepts only htmx requests from its own
-     pages. This live one toggles the first defined control for real.</p>
+     pages. This one presses nothing but itself.</p>
   <div class="demo">
-    <div class="demo-render">{{if .Toggle.ID}}{{template "toggle" .Toggle}}{{else}}<em>(define a control in the site file to demo a live toggle)</em>{{end}}</div>
+    <div class="demo-render">{{template "toggle" .Toggle}}</div>
     <pre class="demo-code">{{`{{template "toggle" .Toggle}}
 
-// serverToggle{ID, Label, State, On}; POST /_/action/{ID}`}}</pre>
+// serverToggle{ID, Label, State, On}; POST /<site>/_/action/{ID}`}}</pre>
   </div>
 
   {{template "lcars-bar" "Accordion"}}

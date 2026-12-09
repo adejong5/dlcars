@@ -53,7 +53,7 @@ func TestCoreStandalone(t *testing.T) {
 	body := get(t, srv.Handler(), "/", nil)
 	mustContain(t, body,
 		`sse-connect="_/sse?watch=site"`, // refreshes as the file changes
-		"is loaded: 4 pages",
+		"is loaded, 4 pages",
 		// LCARS, here, is the home block; the other tabs are sidebar blocks.
 		`<a class="home here" href="./">LCARS</a>`,
 		`<a class="block block-3" href="_/consoles">03<span class="block-code">-CONSOLES</span>`,
@@ -66,15 +66,15 @@ func TestCoreStandalone(t *testing.T) {
 	}
 
 	body = get(t, srv.Handler(), "/_/pages", nil)
-	mustContain(t, body, `<a class="block block-4 here" href="_/pages">`, `<a class="home" href="./">LCARS</a>`, `<a href="ops">Operations</a>`,
-		"http://example.com/thermal") // the address for a console
+	mustContain(t, body, `<a class="block block-4 here" href="_/pages">`, `<a class="home" href="./">LCARS</a>`, `<a href="ex/ops">Operations</a>`,
+		"http://example.com/ex/thermal") // the address for a console
 
-	srv.SetSiteError(errors.New("site.yaml:4: unknown setting \"titel\""))
+	srv.SetSiteError("ex", "site.yaml", errors.New("site.yaml:4: unknown setting \"titel\""))
 	body = get(t, srv.Handler(), "/", nil)
-	mustContain(t, body, "didn't load", `site.yaml:4: unknown setting &#34;titel&#34;`, "Consoles keep showing the last version")
+	mustContain(t, body, "didn't load", `site.yaml:4: unknown setting &#34;titel&#34;`, "Its consoles keep showing the last version")
 	mustContain(t, get(t, srv.Handler(), "/_/pages", nil), "the version before it")
 
-	srv.SetSiteWarnings([]string{"site.yaml:9: entity sensor.x is not in Home Assistant"})
+	srv.SetSiteWarnings("ex", []string{"site.yaml:9: entity sensor.x is not in Home Assistant"})
 	mustContain(t, get(t, srv.Handler(), "/", nil), "site.yaml:9: entity sensor.x is not in Home Assistant")
 	mustContain(t, get(t, srv.Handler(), "/_/components", nil), `<a class="block block-5 here" href="_/components">`)
 }
@@ -84,7 +84,9 @@ func TestCoreNoSite(t *testing.T) {
 	rnd, _ := render.New(false)
 	srv := New(config.Config{Mock: true, SitePath: t.TempDir() + "/site.yaml"}, log, ha.NewMock(), rnd)
 	mustContain(t, get(t, srv.Handler(), "/", nil), "There is no site file yet", "examples/site.yaml")
-	mustContain(t, get(t, srv.Handler(), "/_/pages", nil), "The site has no pages yet")
+	mustContain(t, get(t, srv.Handler(), "/_/pages", nil), "There are no sites yet")
+	srv = New(config.Config{Mock: true, SitePath: t.TempDir()}, log, ha.NewMock(), rnd)
+	mustContain(t, get(t, srv.Handler(), "/", nil), "There are no site files yet", "<span class=\"core-code\">bridge.yaml</span>")
 }
 
 func TestCoreAddon(t *testing.T) {
@@ -94,24 +96,24 @@ func TestCoreAddon(t *testing.T) {
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	rnd, _ := render.New(false)
-	srv := New(config.Config{Addon: true, SitePath: "/config/site.yaml"}, log, ha.NewMock(), rnd)
-	srv.SetSite(st)
+	srv := New(config.Config{Addon: true, SitePath: "/config/sites"}, log, ha.NewMock(), rnd)
+	srv.SetSite("ex", "/config/sites/ex.yaml", st)
 	info := ha.AddonInfo{Slug: "abcd1234_dlcars"}
 	srv.SetAddonInfo(func(context.Context) (ha.AddonInfo, error) { return info, nil })
 	ingress := map[string]string{"X-Ingress-Path": "/_/api/hassio_ingress/xyz", "X-Forwarded-Host": "homeassistant.local:8123"}
 
 	// No console port yet: where to turn it on, and no addresses.
 	body := get(t, srv.Handler(), "/", ingress)
-	mustContain(t, body, "/addon_configs/abcd1234_dlcars/site.yaml", "no console port yet")
+	mustContain(t, body, "/addon_configs/abcd1234_dlcars/sites/ex.yaml", "/addon_configs/abcd1234_dlcars/sites</span>", "no console port yet")
 	mustContain(t, get(t, srv.Handler(), "/_/consoles", ingress), "Turn on the console port", "Pairing is off")
 	body = get(t, srv.Handler(), "/_/pages", ingress)
-	mustContain(t, body, `<span class="core-code">/ops</span>`, "Consoles can't open these yet")
+	mustContain(t, body, `<span class="core-code">/ex/ops</span>`, "Consoles can't open these yet")
 	if strings.Contains(body, "http://homeassistant.local") {
 		t.Error("console address shown without a console port")
 	}
 
 	info.ConsolePort = 8099
-	mustContain(t, get(t, srv.Handler(), "/_/pages", ingress), "http://homeassistant.local:8099/ops")
+	mustContain(t, get(t, srv.Handler(), "/_/pages", ingress), "http://homeassistant.local:8099/ex/ops")
 	mustContain(t, get(t, srv.Handler(), "/", ingress), "http://homeassistant.local:8099", "pairing off")
 
 	// With pairing and HTTPS: the addresses use the certificate's name, and
@@ -124,10 +126,10 @@ func TestCoreAddon(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv.SetDevices(store)
-	mustContain(t, get(t, srv.Handler(), "/_/pages", ingress), "https://kiosk.example.com:8099/ops")
+	mustContain(t, get(t, srv.Handler(), "/_/pages", ingress), "https://kiosk.example.com:8099/ex/ops")
 	mustContain(t, get(t, srv.Handler(), "/", ingress), "0 paired")
 	body = get(t, srv.Handler(), "/_/consoles", ingress)
-	mustContain(t, body, "https://kiosk.example.com:8099/&lt;page&gt;", "certificate for <span class=\"core-code\">kiosk.example.com</span>",
+	mustContain(t, body, "https://kiosk.example.com:8099/</span>", "certificate for <span class=\"core-code\">kiosk.example.com</span>",
 		"from Example CA", "valid until", "Pair a console")
 	if strings.Contains(body, "plain HTTP") {
 		t.Error("warned of plain HTTP with HTTPS on")
@@ -143,13 +145,13 @@ func TestCoreAddonConsolePort(t *testing.T) {
 	srv.cfg.Addon = true
 	h := srv.ConsoleHandler()
 	body := get(t, h, "/", nil)
-	mustContain(t, body, "• STATUS", "Home Assistant", `<a class="home here" href="./">LCARS</a>`, `href="_/pages">03<span class="block-code">-PAGES</span>`)
+	mustContain(t, body, "• STATUS", "Home Assistant", `<a class="home here" href="_/status">LCARS</a>`, `href="_/pages">03<span class="block-code">-PAGES</span>`)
 	for _, no := range []string{"CONSOLES", "examples/site.yaml", "Editing"} {
 		if strings.Contains(body, no) {
 			t.Errorf("a console's status shows %q", no)
 		}
 	}
-	mustContain(t, get(t, h, "/_/pages", nil), `<a href="ops">Operations</a>`, "http://example.com/ops")
+	mustContain(t, get(t, h, "/_/pages", nil), `<a href="ex/ops">Operations</a>`, "http://example.com/ex/ops")
 	rr := httptest.NewRecorder()
 	h.ServeHTTP(rr, httptest.NewRequest("GET", "/_/consoles", nil))
 	if rr.Code != http.StatusNotFound {
@@ -213,32 +215,44 @@ func testCert(t *testing.T, notAfter time.Time, names ...string) *x509.Certifica
 	return c
 }
 
-// The Core's stream reloads on problems and warnings too; a dashboard's
-// stream reloads only when the site itself changes.
+// The Core's stream reloads on any site's problems and warnings too; a
+// page's stream reloads only when its own site changes, and goes where its
+// console is moved.
 func TestReloadSubscriptions(t *testing.T) {
 	srv := exampleServer(t)
-	core, cancelCore := srv.subscribeReload(true)
+	core, cancelCore := srv.subscribe(stream{})
 	defer cancelCore()
-	page, cancelPage := srv.subscribeReload(false)
+	page, cancelPage := srv.subscribe(stream{site: "ex", console: "abc"})
 	defer cancelPage()
+	other, cancelOther := srv.subscribe(stream{site: "other"})
+	defer cancelOther()
+	got := func(ch <-chan string) string {
+		select {
+		case ev := <-ch:
+			return ev
+		default:
+			return ""
+		}
+	}
 
-	srv.SetSiteError(errors.New("x"))
-	select {
-	case <-core:
-	default:
+	srv.SetSiteError("ex", "site.yaml", errors.New("x"))
+	if got(core) != evReload {
 		t.Fatal("Core not told of a new problem")
 	}
-	select {
-	case <-page:
-		t.Fatal("dashboard reloaded for a problem; its site didn't change")
-	default:
+	if got(page) != "" {
+		t.Fatal("page reloaded for a problem; its site didn't change")
 	}
-	srv.SetSite(nil)
-	for name, ch := range map[string]<-chan struct{}{"core": core, "page": page} {
-		select {
-		case <-ch:
-		default:
-			t.Fatalf("%s not told of a new site", name)
-		}
+	srv.RemoveSite("ex")
+	if got(core) != evReload || got(page) != evReload {
+		t.Fatal("not told the site changed")
+	}
+	if got(other) != "" {
+		t.Fatal("another site's page reloaded")
+	}
+	srv.mu.Lock()
+	srv.signalGoto("abc")
+	srv.mu.Unlock()
+	if got(page) != evGoto || got(core) != "" {
+		t.Fatal("goto not only to its console's page")
 	}
 }

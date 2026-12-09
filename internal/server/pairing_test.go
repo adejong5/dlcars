@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/adejong5/dlcars/internal/devices"
+	"github.com/adejong5/dlcars/internal/site"
 )
 
 type exchange struct {
@@ -65,7 +66,7 @@ func TestPairing(t *testing.T) {
 	kiosk := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}, tls: true}
 	admin := &exchange{t: t, h: srv.Handler(), cookies: map[string]string{}}
 
-	rr := kiosk.do("GET", "/ops", nil, nil)
+	rr := kiosk.do("GET", "/ex/ops", nil, nil)
 	m := codeRe.FindStringSubmatch(rr.Body.String())
 	if rr.Code != http.StatusOK || m == nil {
 		t.Fatalf("pairing page: %d %s", rr.Code, rr.Body.String())
@@ -80,18 +81,18 @@ func TestPairing(t *testing.T) {
 		t.Errorf("pair cookie %+v", pc)
 	}
 	// Asking again keeps the code.
-	if m := codeRe.FindStringSubmatch(kiosk.do("GET", "/ops", nil, nil).Body.String()); m == nil || m[1] != code {
+	if m := codeRe.FindStringSubmatch(kiosk.do("GET", "/ex/ops", nil, nil).Body.String()); m == nil || m[1] != code {
 		t.Errorf("code changed: %v", m)
 	}
 
 	// Nothing else gets through; stylesheets and a bare health check do.
-	for _, p := range []string{"/", "/_/cells/ops-cell0", "/_/sse", "/_/components"} {
+	for _, p := range []string{"/", "/ex/_/cells/ops-cell0", "/_/sse", "/_/components"} {
 		rr := kiosk.do("GET", p, nil, map[string]string{"HX-Request": "true"})
 		if rr.Code != http.StatusUnauthorized || rr.Header().Get("HX-Refresh") != "true" {
 			t.Errorf("GET %s unpaired: %d", p, rr.Code)
 		}
 	}
-	if rr := kiosk.do("POST", "/_/action/bridge_lights", nil, map[string]string{"HX-Request": "true"}); rr.Code != http.StatusUnauthorized {
+	if rr := kiosk.do("POST", "/ex/_/action/bridge_lights", nil, map[string]string{"HX-Request": "true"}); rr.Code != http.StatusUnauthorized {
 		t.Errorf("action unpaired: %d", rr.Code)
 	}
 	if rr := kiosk.do("GET", "/_/static/components.compat.css", nil, nil); rr.Code != http.StatusOK {
@@ -117,8 +118,8 @@ func TestPairing(t *testing.T) {
 		"Hall is paired", "<td>Hall</td>")
 
 	// The console's next request collects its token, once.
-	rr = kiosk.do("GET", "/ops", nil, nil)
-	if rr.Code != http.StatusSeeOther || rr.Header().Get("Location") != "/ops" {
+	rr = kiosk.do("GET", "/ex/ops", nil, nil)
+	if rr.Code != http.StatusSeeOther || rr.Header().Get("Location") != "/ex/ops" {
 		t.Fatalf("collect: %d %s", rr.Code, rr.Header().Get("Location"))
 	}
 	var dc *http.Cookie
@@ -133,10 +134,13 @@ func TestPairing(t *testing.T) {
 	if _, ok := kiosk.cookies[pairCookie]; ok {
 		t.Error("pair cookie kept after pairing")
 	}
-	mustContain(t, kiosk.do("GET", "/ops", nil, nil).Body.String(), "OPERATIONS", `sse-connect="_/sse"`)
-	// Its LCARS tab is its status, with its name.
-	mustContain(t, kiosk.do("GET", "/", nil, nil).Body.String(), "• STATUS", "Hall, paired", "HTTPS")
-	if rr := kiosk.do("GET", "/_/cells/ops-cell0", nil, hx); rr.Code == http.StatusUnauthorized {
+	mustContain(t, kiosk.do("GET", "/ex/ops", nil, nil).Body.String(), "OPERATIONS", `sse-connect="_/sse"`)
+	// / takes it to its page; its LCARS tab is its status, with its name.
+	if rr := kiosk.do("GET", "/", nil, nil); rr.Code != http.StatusSeeOther || rr.Header().Get("Location") != "/ex/ops" {
+		t.Errorf("a paired console's /: %d %s", rr.Code, rr.Header().Get("Location"))
+	}
+	mustContain(t, kiosk.do("GET", "/_/status", nil, nil).Body.String(), "• STATUS", "Hall, paired", "ex, 4 pages", "HTTPS")
+	if rr := kiosk.do("GET", "/ex/_/cells/ops-cell0", nil, hx); rr.Code == http.StatusUnauthorized {
 		t.Error("a paired console's poll was refused")
 	}
 	// The stream refuses other sites' pages, even with the cookie.
@@ -147,7 +151,7 @@ func TestPairing(t *testing.T) {
 		t.Errorf("cross-site stream: %d", rr.Code)
 	}
 	// So do actions (http.CrossOriginProtection).
-	if rr := kiosk.do("POST", "/_/action/bridge_lights", nil, map[string]string{"HX-Request": "true", "Sec-Fetch-Site": "cross-site"}); rr.Code != http.StatusForbidden {
+	if rr := kiosk.do("POST", "/ex/_/action/bridge_lights", nil, map[string]string{"HX-Request": "true", "Sec-Fetch-Site": "cross-site"}); rr.Code != http.StatusForbidden {
 		t.Errorf("cross-site action: %d", rr.Code)
 	}
 	// A console's page doesn't open the admin page.
@@ -158,7 +162,7 @@ func TestPairing(t *testing.T) {
 	// Revoked, it pairs again.
 	devs, _ := store.Devices()
 	mustContain(t, admin.do("POST", "/_/consoles/revoke", url.Values{"hash": {devs[0].Hash}}, hx).Body.String(), "Hall is unpaired", "No console is paired")
-	if m := codeRe.FindStringSubmatch(kiosk.do("GET", "/ops", nil, nil).Body.String()); m == nil {
+	if m := codeRe.FindStringSubmatch(kiosk.do("GET", "/ex/ops", nil, nil).Body.String()); m == nil {
 		t.Error("a revoked console still sees the page")
 	}
 }
@@ -273,5 +277,136 @@ func TestShortAgent(t *testing.T) {
 		if got := shortAgent(ua); got != want {
 			t.Errorf("%q: %q, want %q", ua, got, want)
 		}
+	}
+}
+
+// With several sites, a console is paired for one: it opens only that
+// site's pages, comes back to the page it was on, and goes where the admin
+// moves it.
+func TestConsolePlaces(t *testing.T) {
+	srv := exampleServer(t)
+	srv.SetSite("deck", "deck.yaml", &site.Site{Label: "DECK", Pages: []site.Page{
+		{Slug: "one", Title: "One", Banner: "DECK • ONE"}, {Slug: "two", Title: "Two", Banner: "DECK • TWO"}}})
+	store, _ := devices.Open(t.TempDir() + "/devices.json")
+	srv.SetDevices(store)
+	kiosk := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}}
+	admin := &exchange{t: t, h: srv.Handler(), cookies: map[string]string{}}
+	hx := map[string]string{"HX-Request": "true"}
+
+	code := codeRe.FindStringSubmatch(kiosk.do("GET", "/", nil, nil).Body.String())[1]
+	consoles := admin.do("GET", "/_/consoles", nil, nil).Body.String()
+	mustContain(t, consoles, `<select name="site" required>`, "<option>deck</option>", "<option>ex</option>")
+	mustContain(t, admin.do("POST", "/_/consoles/approve", url.Values{"code": {code}, "name": {"Hall"}}, hx).Body.String(), "choose the site it shows")
+	mustContain(t, admin.do("POST", "/_/consoles/approve", url.Values{"code": {code}, "name": {"Hall"}, "site": {"deck"}}, hx).Body.String(),
+		"Hall is paired: it shows deck", `<option value="deck/one" selected>deck · One</option>`, `<option value="ex/ops">ex · Operations</option>`)
+	kiosk.do("GET", "/", nil, nil) // collects its token
+
+	location := func(path string) string {
+		rr := kiosk.do("GET", path, nil, nil)
+		if rr.Code != http.StatusSeeOther {
+			t.Fatalf("GET %s: %d, want a redirect", path, rr.Code)
+		}
+		return rr.Header().Get("Location")
+	}
+	if l := location("/"); l != "/deck/one" {
+		t.Errorf("/ → %s, want its site's first page", l)
+	}
+	// Another site's pages send it back to its own; their parts aren't there.
+	if l := location("/ex/ops"); l != "/" {
+		t.Errorf("another site's page → %s", l)
+	}
+	if rr := kiosk.do("GET", "/ex/_/cells/ops-0", nil, hx); rr.Code != http.StatusNotFound {
+		t.Errorf("another site's cell: %d", rr.Code)
+	}
+	// It comes back to the page it was on.
+	mustContain(t, kiosk.do("GET", "/deck/two", nil, nil).Body.String(), "DECK • TWO", `<base href="/deck/">`, `<a class="home" href="../_/status">LCARS</a>`)
+	if l := location("/"); l != "/deck/two" {
+		t.Errorf("/ → %s, want the page it was on", l)
+	}
+
+	// The admin moves it to another site: its open pages are told to go, and
+	// go there.
+	devs, _ := store.Devices()
+	events, cancel := srv.subscribe(stream{site: "deck", console: devs[0].Hash})
+	defer cancel()
+	mustContain(t, admin.do("POST", "/_/consoles/place", url.Values{"hash": {devs[0].Hash}, "place": {"ex/thermal"}}, hx).Body.String(),
+		"Hall shows ex · Thermal", `<option value="ex/thermal" selected>`)
+	select {
+	case ev := <-events:
+		if ev != evGoto {
+			t.Errorf("event %q, want goto", ev)
+		}
+	default:
+		t.Error("its page wasn't told to go")
+	}
+	if rr := kiosk.do("GET", "/deck/_/goto", nil, hx); rr.Header().Get("HX-Redirect") != "/ex/thermal" {
+		t.Errorf("goto → %q", rr.Header().Get("HX-Redirect"))
+	}
+	mustContain(t, kiosk.do("GET", "/ex/thermal", nil, nil).Body.String(), "EXAMPLE • THERMAL")
+	if l := location("/deck/one"); l != "/" {
+		t.Errorf("its old site's page → %s", l)
+	}
+	mustContain(t, admin.do("POST", "/_/consoles/place", url.Values{"hash": {devs[0].Hash}, "place": {"ex/nope"}}, hx).Body.String(), "site ex has no page")
+
+	// Its site gone, it waits on its status for another.
+	srv.RemoveSite("ex")
+	mustContain(t, kiosk.do("GET", "/", nil, nil).Body.String(), "none: choose this console")
+}
+
+// With one site, a console paired before sites (with no site) takes it.
+func TestConsoleAdoptsTheOnlySite(t *testing.T) {
+	srv := exampleServer(t)
+	store, _ := devices.Open(t.TempDir() + "/devices.json")
+	srv.SetDevices(store)
+	kiosk := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}}
+	admin := &exchange{t: t, h: srv.Handler(), cookies: map[string]string{}}
+	code := codeRe.FindStringSubmatch(kiosk.do("GET", "/", nil, nil).Body.String())[1]
+	mustContain(t, admin.do("POST", "/_/consoles/approve", url.Values{"code": {code}, "name": {"Hall"}}, map[string]string{"HX-Request": "true"}).Body.String(), "it shows ex")
+	kiosk.do("GET", "/", nil, nil)
+	devs, _ := store.Devices()
+	store.Place(devs[0].Hash, "", "")
+	if rr := kiosk.do("GET", "/", nil, nil); rr.Header().Get("Location") != "/ex/ops" {
+		t.Errorf("/ → %d %q", rr.Code, rr.Header().Get("Location"))
+	}
+	if d, _ := store.Lookup(devs[0].Hash); d.Site != "ex" {
+		t.Errorf("site %q, want ex", d.Site)
+	}
+}
+
+// A browser that is both a paired console and signed in as the admin is
+// both: it opens every site, and the page it opens, or the admin picks for
+// it, is its place, which its pages follow.
+func TestAdminsOwnConsole(t *testing.T) {
+	srv := exampleServer(t)
+	srv.SetSite("deck", "deck.yaml", &site.Site{Label: "DECK", Pages: []site.Page{{Slug: "one", Title: "One", Banner: "DECK • ONE"}}})
+	store, _ := devices.Open(t.TempDir() + "/devices.json")
+	srv.SetDevices(store)
+	srv.cfg.AdminKey = "correct horse battery staple"
+	saved := signInDelay
+	defer func() { signInDelay = saved }()
+	signInDelay = 0
+	phone := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}}
+	hx := map[string]string{"HX-Request": "true"}
+
+	code := codeRe.FindStringSubmatch(phone.do("GET", "/", nil, nil).Body.String())[1]
+	phone.do("POST", "/_/login", url.Values{"key": {srv.cfg.AdminKey}, "next": {"/_/consoles"}}, nil)
+	mustContain(t, phone.do("POST", "/_/consoles/approve", url.Values{"code": {code}, "name": {"Phone"}, "site": {"deck"}}, hx).Body.String(), "Phone is paired")
+	phone.do("GET", "/deck/one", nil, nil) // collects its token
+	devs, _ := store.Devices()
+	hash := devs[0].Hash
+
+	// The admin's / is the Core; another site's page opens, and becomes its
+	// place.
+	mustContain(t, phone.do("GET", "/", nil, nil).Body.String(), "Sites")
+	mustContain(t, phone.do("GET", "/ex/ops", nil, nil).Body.String(), "EXAMPLE • OPERATIONS", `hx-trigger="sse:goto"`)
+	if d, _ := store.Lookup(hash); d.Site != "ex" || d.Page != "ops" {
+		t.Errorf("place %s/%s, want ex/ops", d.Site, d.Page)
+	}
+	// Its page's stream is the console's, so moving it from the Consoles
+	// page reaches it.
+	rr := phone.do("POST", "/_/consoles/place", url.Values{"hash": {hash}, "place": {"deck/one"}}, hx)
+	mustContain(t, rr.Body.String(), "Phone shows deck · One")
+	if rr := phone.do("GET", "/ex/_/goto", nil, hx); rr.Header().Get("HX-Redirect") != "/deck/one" {
+		t.Errorf("goto → %q", rr.Header().Get("HX-Redirect"))
 	}
 }

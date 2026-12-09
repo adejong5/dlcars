@@ -58,8 +58,9 @@ jobs:
       - run: npm run build
       - run: git diff --exit-code -- ../../internal/echarts
 
-  # internal/slider/slider.js is built from LCARdS at the release
-  # tools/lcardsslider pins: building it again must change nothing.
+  # internal/slider/slider.js and internal/site/lcards-colors.json are built
+  # from LCARdS at the release tools/lcardsslider pins: building them again
+  # must change nothing.
   slider:
     runs-on: ubuntu-latest
     defaults:
@@ -76,7 +77,7 @@ jobs:
 
       - run: npm ci
       - run: npm run build
-      - run: git diff --exit-code -- ../../internal/slider
+      - run: git diff --exit-code -- ../../internal/slider ../../internal/site/lcards-colors.json
 
   image:
     runs-on: ubuntu-latest

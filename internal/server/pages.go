@@ -26,8 +26,11 @@ type frameData struct {
 	Live    bool   // open the SSE stream (dashboard pages)
 	Watch   bool   // reload when the site or its problems change (the Core)
 	Refresh int    // load the page again every this many seconds (pairing); 0 = never
-	Home    bool   // the home block ("LCARS") links to / (the Core, or a console's status)
-	AtHome  bool   // and this is /
+	Home    bool   // the home block ("LCARS") links to HomeHref
+	// HomeHref is the Core's LCARS tab for the admin, or a console's
+	// status, relative to Base.
+	HomeHref string
+	AtHome   bool // and this is it
 	// ScreenW×ScreenH is the screen a dashboard is laid out for; 0 for the
 	// Core's pages, which fit the window.
 	ScreenW, ScreenH int
@@ -275,17 +278,39 @@ type dashData struct {
 	Cols [][]sectionView
 }
 
-// handleDash renders a page of the current site; the slug is the request path.
+// homeHref is where a page's home block goes, from a page whose base is
+// root ("" for the server's own pages, "../" under /<site>/).
+func homeHref(r *http.Request, root string) string {
+	if isAdmin(r) {
+		if root == "" {
+			return tabLCARS
+		}
+		return root
+	}
+	return root + "_/status"
+}
+
+// handleDash renders a page of a site, /<site>/<slug>, with the site's
+// addresses as its base. A paired console's page is remembered, so it comes
+// back to it.
 func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
-	ix := s.index()
+	name, ix, ok := s.requestSite(w, r)
+	if !ok {
+		return
+	}
 	p, ok := ix.pageBySlug[r.PathValue("slug")]
 	if !ok {
 		http.NotFound(w, r)
 		return
 	}
+	if d, paired := s.console(r); paired {
+		if _, err := s.devices.Place(d.Hash, name, p.Slug); err != nil {
+			s.log.Error("place console", "name", d.Name, "err", err)
+		}
+	}
 	data := dashData{frameData: frameData{
-		Title: p.Title, Banner: p.Banner, Site: ix.site.Label, Theme: s.cfg.Theme, Base: BasePath(r), Live: true,
-		Home: true, Blocks: ix.sidebarBlocks(p.Slug), Controls: s.pageControls(ix, p),
+		Title: p.Title, Banner: p.Banner, Site: ix.site.Label, Theme: s.cfg.Theme, Base: BasePath(r) + "/" + name, Live: true,
+		Home: true, HomeHref: homeHref(r, "../"), Blocks: ix.sidebarBlocks(p.Slug), Controls: s.pageControls(ix, p),
 		ScreenW: p.Screen.W, ScreenH: p.Screen.H,
 	}}
 	// Element ids number the page's sections in Sections order, as the
@@ -380,14 +405,13 @@ func (s *Server) pageControls(ix *index, p site.Page) []serverToggle {
 // handleCell returns one live element's fragment (the fallback-poll target).
 // Cascade section ids resolve to the whole cascade body.
 func (s *Server) handleCell(w http.ResponseWriter, r *http.Request) {
-	ix := s.index()
-	id := r.PathValue("id")
-	sp, ok := ix.chartByID[id]
-	if id == demoChartID {
-		sp, ok = demoChart(), true
+	name, ix, ok := s.requestSite(w, r)
+	if !ok {
+		return
 	}
-	if ok {
-		s.serveChart(w, r, id, sp)
+	id := r.PathValue("id")
+	if sp, ok := ix.chartByID[id]; ok {
+		s.serveChart(w, r, name, id, sp)
 		return
 	}
 	if sl, ok := ix.sliderByID[id]; ok {
@@ -430,7 +454,7 @@ func (s *Server) toggleView(c site.Control) serverToggle {
 	return serverToggle{ID: c.ID, Label: c.Label, State: onoff(on), On: on}
 }
 
-// handleAction toggles a control's entity and returns the updated button
+// handleAction presses a control (its tap_action) and returns the updated button
 // (?s=pill returns the pill-toggle variant, ?s=side the side-toggle one). The
 // service set is reflected
 // optimistically; SSE/poll reconcile the real state.
@@ -444,23 +468,27 @@ func (s *Server) handleAction(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
-	c, ok := s.index().controlByID[r.PathValue("id")]
+	_, ix, ok := s.requestSite(w, r)
+	if !ok {
+		return
+	}
+	c, ok := ix.controlByID[r.PathValue("id")]
 	if !ok {
 		http.NotFound(w, r)
 		return
 	}
-	svcOn, svcOff := c.Services()
 	st, _ := s.src.State(c.Entity)
-	service := svcOn
-	if c.Active(st.State) {
-		service = svcOff
+	call, ok := c.Pressed(st.State)
+	if ok {
+		if err := s.src.CallService(call.Domain, call.Service, call.Data, call.Target); err != nil {
+			s.log.Error("call service", "entity", c.Entity, "err", err)
+			http.Error(w, "service call failed", http.StatusBadGateway)
+			return
+		}
+	} else {
+		call.On = c.Active(st.State)
 	}
-	if err := s.src.CallService(c.Domain, service, nil, map[string]any{"entity_id": c.Entity}); err != nil {
-		s.log.Error("call service", "entity", c.Entity, "err", err)
-		http.Error(w, "service call failed", http.StatusBadGateway)
-		return
-	}
-	on := service == svcOn
+	on := call.On
 	frag := "toggle"
 	switch r.URL.Query().Get("s") {
 	case "pill":
@@ -473,6 +501,40 @@ func (s *Server) handleAction(w http.ResponseWriter, r *http.Request) {
 		s.log.Error("render toggle", "err", err)
 		http.Error(w, "render error", http.StatusInternalServerError)
 	}
+}
+
+// demoToggleID is the component demo's toggle, which presses nothing.
+const demoToggleID = "demo"
+
+// handleDemoCell draws the component demo's chart.
+func (s *Server) handleDemoCell(w http.ResponseWriter, r *http.Request) {
+	if r.PathValue("id") != demoChartID {
+		http.NotFound(w, r)
+		return
+	}
+	s.serveChart(w, r, "", demoChartID, demoChart())
+}
+
+// handleDemoAction presses the component demo's toggle: it changes only
+// itself.
+func (s *Server) handleDemoAction(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get("HX-Request") != "true" {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	if r.PathValue("id") != demoToggleID {
+		http.NotFound(w, r)
+		return
+	}
+	on := !s.demoOn.Load()
+	s.demoOn.Store(on)
+	if err := s.render.Fragment(w, "toggle", demoToggle(on)); err != nil {
+		s.log.Error("render toggle", "err", err)
+	}
+}
+
+func demoToggle(on bool) serverToggle {
+	return serverToggle{ID: demoToggleID, Label: "Demo", State: onoff(on), On: on}
 }
 
 func onoff(on bool) string {
@@ -530,9 +592,8 @@ type indexData struct {
 }
 
 func (s *Server) handleComponents(w http.ResponseWriter, r *http.Request) {
-	ix := s.index()
 	data := indexData{
-		frameData: s.coreFrame(r, ix, tabComponents, "Components", "COMPONENTS"),
+		frameData: s.coreFrame(r, tabComponents, "Components", "COMPONENTS"),
 		Palette:   site.Palette,
 		Gauges: []view.Gauge{
 			{Label: "Cold", Display: "58.0°F", Frac: 0.10, OK: true},
@@ -545,18 +606,18 @@ func (s *Server) handleComponents(w http.ResponseWriter, r *http.Request) {
 			{Label: "Ping", Display: "12 ms", Frac: 0.12, Color: "var(--gold)"},
 		},
 		Readouts: []view.Readout{
-			view.RenderReadout(view.ReadoutSpec{Label: "Deck 2", Min: 50, Max: 90, Unit: "°F", Decimals: 0, Stops: site.LevelStops}, "63", true),
-			view.RenderReadout(view.ReadoutSpec{Label: "Core", Min: 0, Max: 100, Unit: "%", Decimals: 0, Stops: site.LevelStops}, "88", true),
-			view.RenderReadout(view.ReadoutSpec{Label: "Aux", Min: 0, Max: 100, Unit: "%", Decimals: 0, Stops: site.LevelStops}, "unknown", true),
+			view.RenderReadout(view.ReadoutSpec{Label: "Deck 2", Min: 50, Max: 90, Unit: "°F", Decimals: 0, Colors: view.EvenColors(site.LevelStops, 50, 90)}, "63", true),
+			view.RenderReadout(view.ReadoutSpec{Label: "Core", Min: 0, Max: 100, Unit: "%", Decimals: 0, Colors: view.EvenColors(site.LevelStops, 0, 100)}, "88", true),
+			view.RenderReadout(view.ReadoutSpec{Label: "Aux", Min: 0, Max: 100, Unit: "%", Decimals: 0, Colors: view.EvenColors(site.LevelStops, 0, 100)}, "unknown", true),
 		},
 		Meters: []view.Meter{
-			view.RenderMeter(25, 0, 100, 16, 3, site.LevelStops),
-			view.RenderMeter(60, 0, 100, 16, 3, site.LevelStops),
-			view.RenderMeter(90, 0, 100, 12, 4, site.LevelStops),
+			view.RenderMeter(25, 0, 100, 16, 3, view.EvenColors(site.LevelStops, 0, 100)),
+			view.RenderMeter(60, 0, 100, 16, 3, view.EvenColors(site.LevelStops, 0, 100)),
+			view.RenderMeter(90, 0, 100, 12, 4, view.EvenColors(site.LevelStops, 0, 100)),
 		},
 		Chart:    chartView{ID: demoChartID, Every: 60},
 		Cascade:  demoCascade(),
-		NavItems: demoNav(ix),
+		NavItems: s.demoNav(r),
 		Image:    imageFrameData{Title: "Forward Sensor", Src: "_/static/placeholder.svg", Alt: "placeholder"},
 		Gallery: galleryData{Thumbs: true, Images: []galleryImage{
 			{Src: "_/static/placeholder.svg", Alt: "one", Caption: "Deck 1"},
@@ -564,25 +625,40 @@ func (s *Server) handleComponents(w http.ResponseWriter, r *http.Request) {
 		}},
 		Accordion: accordionData{Title: "Diagnostics", Body: "Collapsible detail — secondary readouts tucked away until needed."},
 	}
-	// The live toggle demo needs a defined control; without one the section
-	// renders a hint instead.
-	if cs := ix.site.Controls; len(cs) > 0 {
-		data.Toggle = s.toggleView(cs[0])
-	}
+	data.Toggle = demoToggle(s.demoOn.Load())
 	if err := s.render.Page(w, "demo", data); err != nil {
 		s.log.Error("render components", "err", err)
 		http.Error(w, "render error", http.StatusInternalServerError)
 	}
 }
 
-// demoNav links the demo's nav-button row to the site's pages (empty when the
-// site has none).
-func demoNav(ix *index) []navItem {
+// demoNav links the demo's nav-button row to the pages of the first site
+// the request may open (empty when it has none).
+func (s *Server) demoNav(r *http.Request) []navItem {
 	var items []navItem
-	for _, p := range ix.site.Pages {
-		items = append(items, navItem{Label: p.Title, Href: p.Slug})
+	for _, si := range s.visibleSites(r) {
+		for _, p := range si.ix.site.Pages {
+			items = append(items, navItem{Label: p.Title, Href: si.name + "/" + p.Slug})
+		}
+		break
 	}
 	return items
+}
+
+// visibleSites are the sites a request may open: a paired console's own,
+// or every site.
+func (s *Server) visibleSites(r *http.Request) []namedIndex {
+	all := s.sitePages()
+	d, paired := s.console(r)
+	if !paired || isAdmin(r) {
+		return all
+	}
+	for _, si := range all {
+		if si.name == d.Site {
+			return []namedIndex{si}
+		}
+	}
+	return nil
 }
 
 // demoChartID is the component demo's chart.

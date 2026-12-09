@@ -15,7 +15,7 @@ func TestCheckExitStatus(t *testing.T) {
 	dir := t.TempDir()
 	good := filepath.Join(dir, "good.yaml")
 	bad := filepath.Join(dir, "bad.yaml")
-	os.WriteFile(good, []byte("site: X\npages:\n  - slug: a\n    title: A\n    columns: [[{kind: cells, items: [{entity: sensor.a}]}]]\n"), 0o600)
+	os.WriteFile(good, []byte("site: X\npages:\n  - slug: a\n    title: A\n    columns: [[{type: cells, items: [{entity: sensor.a}]}]]\n"), 0o600)
 	os.WriteFile(bad, []byte("site: X\npagez: []\n"), 0o600)
 
 	cfg := config.Config{SitePath: good} // no HA settings: entities are skipped
@@ -56,11 +56,11 @@ func TestCheckHook(t *testing.T) {
 		}
 		return out.String()
 	}
-	bad := write("bad.yaml", "pages:\n  - slug: a\n    title: A\n    columns: [[{kind: bars, items: [{entity: sensor.a}]}]]\n")
+	bad := write("bad.yaml", "pages:\n  - slug: a\n    title: A\n    columns: [[{type: bars, items: [{entity: sensor.a}]}]]\n")
 	if got := run(bad); !strings.Contains(got, `"decision":"block"`) || !strings.Contains(got, "bad.yaml:4: a bars item needs max") {
 		t.Fatalf("bad site file: %s", got)
 	}
-	good := write("good.yaml", "pages:\n  - slug: a\n    title: A\n    columns: [[{kind: cells, items: [{entity: sensor.a}]}]]\n")
+	good := write("good.yaml", "pages:\n  - slug: a\n    title: A\n    columns: [[{type: cells, items: [{entity: sensor.a}]}]]\n")
 	other := write("compose.yaml", "services:\n  web: { image: x }\n")
 	for _, p := range []string{good, other, filepath.Join(dir, "notes.md"), filepath.Join(dir, "missing.yaml")} {
 		if got := run(p); got != "" {

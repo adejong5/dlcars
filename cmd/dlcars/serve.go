@@ -5,14 +5,13 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
-	"io/fs"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -72,36 +71,65 @@ func serve(cfg config.Config) {
 
 	srv := server.New(cfg, log, src, rnd)
 
-	// With live data, compare the site's entities with Home Assistant's
-	// whenever either changes (a site load, or a (re)connect filling the
-	// store), and report the mismatches as warnings.
-	var current atomic.Pointer[site.Site]
-	checkEntities := func() {
-		st := current.Load()
-		if live == nil || st == nil || !live.Seeded() {
+	// Report each site's warnings: the file's own (Home Assistant layout
+	// settings it ignores) on each load, and with live data its entities
+	// compared with Home Assistant's whenever either changes (a site load,
+	// or a (re)connect filling the store).
+	var currentMu sync.Mutex
+	current := map[string]loadedSite{} // by site name
+	checkEntities := func(name string, loaded bool) {
+		currentMu.Lock()
+		ls, ok := current[name]
+		currentMu.Unlock()
+		if !ok {
 			return
 		}
-		states := map[string]string{}
-		for _, s := range live.All() {
-			states[s.EntityID] = s.State
+		var entities []site.Problem
+		if live != nil && live.Seeded() {
+			states := map[string]string{}
+			for _, s := range live.All() {
+				states[s.EntityID] = s.State
+			}
+			entities = site.CheckEntities(ls.site, states)
+		} else if !loaded {
+			return
 		}
-		warnings := site.Format(cfg.SitePath, "", site.CheckEntities(st, states))
-		for _, w := range warnings {
+		if loaded {
+			for _, w := range site.Format(ls.file, "", ls.site.Warnings) {
+				log.Warn("site file", "at", w)
+			}
+		}
+		for _, w := range site.Format(ls.file, "", entities) {
 			log.Warn("site entity", "at", w)
 		}
-		srv.SetSiteWarnings(warnings)
+		srv.SetSiteWarnings(name, site.Format(ls.file, "", append(append([]site.Problem(nil), ls.site.Warnings...), entities...)))
 	}
 	if live != nil {
-		live.OnSeed = checkEntities
+		live.OnSeed = func() {
+			currentMu.Lock()
+			var names []string
+			for n := range current {
+				names = append(names, n)
+			}
+			currentMu.Unlock()
+			for _, n := range names {
+				checkEntities(n, false)
+			}
+		}
 	}
 
-	// In the app, write a starter site on first start and let the Core ask
-	// the Supervisor where the config folder is and which port consoles use.
+	// In the app, ready the folder of sites on first start (moving the site
+	// file from before there was one into it) and let the Core ask the
+	// Supervisor where the config folder is and which port consoles use.
 	if cfg.Addon {
-		if ok, err := site.Seed(cfg.SitePath); err != nil {
-			log.Warn("could not write a starter site file", "site", cfg.SitePath, "err", err)
-		} else if ok {
-			log.Info("wrote a starter site file", "site", cfg.SitePath)
+		if site.IsFolder(cfg.SitePath) {
+			if wrote, moved, err := site.Seed(cfg.SitePath, config.AddonOldSite); err != nil {
+				log.Warn("could not ready the folder of sites", "sites", cfg.SitePath, "err", err)
+			} else if moved {
+				log.Info("moved the site file into the folder of sites", "from", config.AddonOldSite, "to", filepath.Join(cfg.SitePath, site.StarterName))
+			} else if wrote {
+				log.Info("wrote a starter site", "site", filepath.Join(cfg.SitePath, site.StarterName))
+			}
 		}
 		srv.SetAddonInfo(cachedAddonInfo(cfg.SupervisorToken, cfg.Port()))
 	}
@@ -131,33 +159,39 @@ func serve(cfg config.Config) {
 		srv.SetCertificate(certs.leaf)
 	}
 
-	// Load the site file, then keep watching it: a change that loads swaps in
-	// the new site and refreshes open pages; one that doesn't is logged and the
-	// last good site keeps serving. Wait for the first load before serving.
+	// Load the site files, then keep watching them (decisions/0020): a
+	// change that loads swaps in the new site and refreshes its open pages;
+	// one that doesn't is logged and the site's last good version keeps
+	// serving. A site file added or removed adds or removes its site. Wait
+	// for the first load of each before serving.
 	loaded := make(chan struct{})
-	var once sync.Once
-	go site.Watch(ctx, cfg.SitePath, 2*time.Second, func(st *site.Site, err error) {
-		defer once.Do(func() { close(loaded) })
+	go site.WatchAll(ctx, cfg.SitePath, 2*time.Second, func(ev site.Event) {
 		switch {
-		case errors.Is(err, fs.ErrNotExist):
-			log.Info("no site file; the Core at / says where to create one", "site", cfg.SitePath)
-			srv.SetSite(nil)
-			srv.SetSiteWarnings(nil)
-			current.Store(nil)
-		case err != nil:
-			log.Error("site file not loaded; the current site keeps serving", "site", cfg.SitePath)
-			for _, line := range strings.Split(err.Error(), "\n") {
+		case ev.Gone:
+			log.Info("site file gone", "site", ev.Name, "file", ev.File)
+			srv.RemoveSite(ev.Name)
+			currentMu.Lock()
+			delete(current, ev.Name)
+			currentMu.Unlock()
+		case ev.Err != nil:
+			log.Error("site file not loaded; its last good version keeps serving", "site", ev.Name, "file", ev.File)
+			for _, line := range strings.Split(ev.Err.Error(), "\n") {
 				log.Error("site problem", "at", line)
 			}
-			srv.SetSiteError(err)
+			srv.SetSiteError(ev.Name, ev.File, ev.Err)
 		default:
-			log.Info("site loaded", "site", cfg.SitePath, "pages", len(st.Pages), "controls", len(st.Controls))
-			srv.SetSite(st)
-			current.Store(st)
-			checkEntities()
+			log.Info("site loaded", "site", ev.Name, "file", ev.File, "pages", len(ev.Site.Pages), "controls", len(ev.Site.Controls))
+			srv.SetSite(ev.Name, ev.File, ev.Site)
+			currentMu.Lock()
+			current[ev.Name] = loadedSite{file: ev.File, site: ev.Site}
+			currentMu.Unlock()
+			checkEntities(ev.Name, true)
 		}
-	})
+	}, func() { close(loaded) })
 	<-loaded
+	if len(srv.Sites()) == 0 {
+		log.Info("no site files; the Core at / says where to create one", "sites", cfg.SitePath)
+	}
 
 	newServer := func(addr string, h http.Handler) *http.Server {
 		return &http.Server{
@@ -216,6 +250,12 @@ func serve(cfg config.Config) {
 	if failed {
 		os.Exit(1)
 	}
+}
+
+// loadedSite is a site as it last loaded, and its file.
+type loadedSite struct {
+	file string
+	site *site.Site
 }
 
 // minAdminKey is the shortest ADMIN_KEY accepted: it guards the page that

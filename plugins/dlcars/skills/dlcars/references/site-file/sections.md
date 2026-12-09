@@ -3,10 +3,10 @@
 # Sections
 
 A section is one group on a page: a heading and its readouts, or a framed
-cluster of controls. Its `kind` sets how it looks.
+cluster of controls. Its `type` sets how it looks.
 
 <!-- generated: section-kinds -->
-| `kind` | Shows | Settings |
+| `type` | Shows | Settings |
 |---|---|---|
 | `cells` | labeled state pills | `heading`, `items`, `pill_cols` |
 | `bars` | horizontal bar rows | `heading`, `items` |
@@ -23,15 +23,29 @@ cluster of controls. Its `kind` sets how it looks.
 <!-- generated: sections -->
 | Setting | Required | Meaning |
 |---|---|---|
-| `kind` | yes | What the section shows: `cells`, `bars`, `meters`, `readouts`, `cascade`, `controls`, `chart`, `slider`. |
+| `type` | yes | What the section shows: `cells`, `bars`, `meters`, `readouts`, `cascade`, `controls`, `chart`, `slider`. A card copied from LCARdS may keep its own: `custom:lcards-chart` is `chart`, `custom:lcards-slider` is `slider`. |
 | `heading` |  | The section's title: a text bar, or for `controls` the bezel's top piece. |
-| `items` |  | Every kind but `controls` and `chart`: the readouts, each naming an entity ([Items](items.md)). |
+| `items` |  | Every type but `controls`, `chart` and `slider`: the readouts, each naming an entity ([Items](items.md)). |
 | `groups` |  | `controls`: lists of control ids, one list per bezel piece (below). |
 | `pill_cols` |  | `cells` and `controls`: the pill grid, `1` for wide rows or `3` for a dense array; default 2 across. |
 | `color` |  | `controls`: the bezel [color](colors.md); `readouts`: the readout shell color. |
 <!-- end generated -->
 
-A setting that a section's kind doesn't take is an error.
+A setting that a section's type doesn't take is an error.
+
+## Cards from Home Assistant and LCARdS
+
+Settings that mean the same here as in Home Assistant, HA-LCARS or LCARdS
+have the same names, so a card copied from a dashboard needs few changes
+([Converting a dashboard](converting.md)):
+
+- **LCARdS's chart and slider cards** are sections as they are: keep
+  `type: custom:lcards-chart` or `type: custom:lcards-slider` with the
+  card's settings ([Charts](charts.md), [Sliders](sliders.md)).
+- **Home Assistant's layout settings** (`grid_options`, `layout_options`,
+  `view_layout`, `visibility`, `uix`, `card_mod`) place a card in its
+  dashboard. A section's place is its column, so `check` warns that they
+  are ignored, and the file still loads.
 
 ## Controls sections
 
@@ -41,7 +55,7 @@ bezel: the last group the bottom piece, earlier groups middle pieces.
 
 ```yaml
 - heading: Lighting
-  kind: controls
+  type: controls
   pill_cols: 3
   color: gold
   groups:
@@ -53,4 +67,4 @@ bezel: the last group the bottom piece, earlier groups middle pieces.
 
 A `cascade` stacks its items three to a column, left to right, so order them
 in threes: for example usage, temperature and load for each of several
-machines. Cascade cells show numbers only, so its items take no `label`.
+machines. Cascade cells show numbers only, so its items take no `name`.

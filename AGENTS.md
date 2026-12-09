@@ -12,11 +12,13 @@ are writing their site file, not changing the code.
 - Read [`plugins/dlcars/skills/dlcars/SKILL.md`](plugins/dlcars/skills/dlcars/SKILL.md)
   and follow it. Its references are in the same folder; the originals are in
   [`docs/`](docs/README.md).
-- The site file is the path in `SITE` (in `.env`), by default
-  `site/site.yaml`. `site/` and `.env` are ignored by git: keep it that way.
+- The site files are in the folder `SITE` names (in `.env`), by default
+  `site/`; each `.yaml` file there is a site named after it, its pages at
+  `/<site>/<page>`. `SITE` may also name one file. `site/` and `.env` are
+  ignored by git: keep it that way.
 - Tools, from the repository root: `go run ./cmd/dlcars entities -json`
   lists the user's Home Assistant entities, `go run ./cmd/dlcars check`
-  checks the site file, `go run ./cmd/dlcars` serves it on port 8080.
+  checks the site files, `go run ./cmd/dlcars` serves them on port 8080.
 - Don't change the Go code to make a dashboard work. If the site file can't
   express something, say so; that's a feature request.
 

@@ -16,7 +16,7 @@ lists what Duotronic LCARS leaves out.
 
 ```yaml
 - heading: Temperature
-  kind: chart
+  type: chart
   yaxis:
     - { min: 10, max: 30 }
   style:
@@ -30,8 +30,8 @@ lists what Duotronic LCARS leaves out.
 
 A chart's `sources` are what it shows, one series each: an entity, and how
 to read and draw it. They take [presets](presets.md) like other sections'
-items: a preset's `label` and `decimals` are a source's `name` and
-`float_precision`.
+items: a preset's `name`, `unit`, `float_precision`, `color` and `states`
+apply to a source.
 
 Without `graph_span` a chart shows the last 24 hours, up to now. It is drawn
 again about as often as a pixel's worth of time passes: every 15 seconds for
@@ -92,7 +92,7 @@ Duotronic LCARS can't draw them.
 
 ```yaml
 - heading: Energy per day
-  kind: chart
+  type: chart
   chart_type: column
   graph_span: 7d
   sources:
@@ -133,7 +133,7 @@ first.
 
 ```yaml
 - heading: Hall
-  kind: chart
+  type: chart
   yaxis:
     - id: temperature
     - { id: humidity, opposite: true, min: 0, max: 100, decimals: 0 }
@@ -162,7 +162,7 @@ window open behind the humidity.
 
 ```yaml
 - heading: Hall temperature
-  kind: chart
+  type: chart
   state_bands:
     - entity: climate.hall
       attribute: hvac_action      # what it did, not its mode
@@ -200,7 +200,7 @@ but `off`.
 
 ```yaml
 - heading: Activity
-  kind: chart
+  type: chart
   chart_type: rangeBar
   sources:
     - { entity: climate.hall, name: Hall, min_duration: 10min }
@@ -229,7 +229,7 @@ each period's minimum to maximum.
 
 ```yaml
 - heading: Outside
-  kind: chart
+  type: chart
   chart_type: candlestick
   graph_span: 2d
   sources:
@@ -250,7 +250,7 @@ turns it on or off.
 
 ```yaml
 - heading: Power draw
-  kind: chart
+  type: chart
   chart_type: donut
   sources:
     - { entity: sensor.galley_power, name: Galley }
@@ -273,7 +273,7 @@ tank's level. Give values with different ranges a chart each.
 
 ```yaml
 - heading: Batteries
-  kind: chart
+  type: chart
   chart_type: radialBar
   style:
     gauge: { start_angle: -135, end_angle: 135 }
@@ -309,7 +309,7 @@ under Other.
 
 ```yaml
 - heading: Power by deck
-  kind: chart
+  type: chart
   chart_type: sunburst
   sources:
     - { entity: sensor.galley_power, name: Galley, path: [Deck 2] }
@@ -327,7 +327,7 @@ by side under a Total box, and a supply with `feeds: Total` feeds them all.
 
 ```yaml
 - heading: Power flow
-  kind: chart
+  type: chart
   chart_type: sankey
   sources:
     - { entity: sensor.grid_power, name: Grid, feeds: Total }
@@ -371,7 +371,7 @@ Each source is one series:
 | Setting | Required | Meaning |
 |---|---|---|
 | `entity` | yes | The Home Assistant entity id, like `sensor.outside_temp`. |
-| `preset` |  | One [preset](presets.md) name, or a list applied in order; a preset's `label` and `decimals` are a source's `name` and `float_precision`. |
+| `preset` |  | One [preset](presets.md) name, or a list applied in order; a preset's `name`, `unit`, `float_precision`, `color` and `states` apply. |
 | `name` |  | Its name in the legend and labels; default the entity's friendly name. |
 | `unit` |  | Its unit; default the entity's. |
 | `float_precision` |  | Decimal places, 0–6. |

@@ -1,0 +1,278 @@
+package server
+
+import (
+	"net/http"
+	"sort"
+	"strings"
+
+	"github.com/adejong5/dlcars/internal/devices"
+	"github.com/adejong5/dlcars/internal/ha"
+	"github.com/adejong5/dlcars/internal/site"
+)
+
+// Sites (decisions/0020): the server serves every site file SITE names, each
+// at /<site>/<page>. A paired console belongs to one site and shows one page
+// of it at a time; the server remembers which, and the admin can move it.
+
+// siteSlot is one of the served sites: its current index, swapped whole on
+// a reload, and its file's state (guarded by Server.mu).
+type siteSlot struct {
+	name   string
+	ix     *index
+	status siteStatus
+}
+
+// siteStatus is a site file's state as /healthz and the Core report it.
+type siteStatus struct {
+	Name     string   `json:"name"`
+	Path     string   `json:"path"`
+	Pages    int      `json:"pages"`
+	Errors   []string `json:"errors,omitempty"`   // the last load's problems; the previous good site still serves
+	Warnings []string `json:"warnings,omitempty"` // the file's own, and entity mismatches with Home Assistant (live mode)
+}
+
+// SetSite serves st as the site name, read from path, and tells its open
+// pages to reload, since their elements may have changed.
+func (s *Server) SetSite(name, path string, st *site.Site) {
+	if h, ok := s.src.(ha.RangeHinter); ok {
+		hintRanges(h, st)
+	}
+	ix := newIndex(st)
+	s.forgetCharts(name)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sl := s.slot(name, path)
+	sl.ix = ix
+	sl.status.Path, sl.status.Pages, sl.status.Errors = path, len(st.Pages), nil
+	s.signalSite(name)
+}
+
+// SetSiteError records why the site's file failed to load: the version
+// before it keeps serving, or no pages if none loaded.
+func (s *Server) SetSiteError(name, path string, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sl := s.slot(name, path)
+	sl.status.Errors = strings.Split(err.Error(), "\n")
+	s.signalStatus()
+}
+
+// SetSiteWarnings records the site's warnings.
+func (s *Server) SetSiteWarnings(name string, w []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if sl, ok := s.sites[name]; ok {
+		sl.status.Warnings = w
+		s.signalStatus()
+	}
+}
+
+// RemoveSite stops serving a site whose file is gone. Its open pages reload
+// and find it gone.
+func (s *Server) RemoveSite(name string) {
+	s.forgetCharts(name)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.sites[name]; ok {
+		delete(s.sites, name)
+		s.signalSite(name)
+	}
+}
+
+// slot is the site name, made if new. Call with mu held.
+func (s *Server) slot(name, path string) *siteSlot {
+	sl, ok := s.sites[name]
+	if !ok {
+		sl = &siteSlot{name: name, ix: newIndex(emptySite), status: siteStatus{Name: name, Path: path}}
+		s.sites[name] = sl
+	}
+	return sl
+}
+
+// siteIndex is the site name's current index.
+func (s *Server) siteIndex(name string) (*index, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sl, ok := s.sites[name]
+	if !ok {
+		return nil, false
+	}
+	return sl.ix, true
+}
+
+// Sites are the names of the sites served, by name.
+func (s *Server) Sites() []string {
+	var out []string
+	for _, st := range s.siteList() {
+		out = append(out, st.Name)
+	}
+	return out
+}
+
+// siteList is every site's name and state, by name.
+func (s *Server) siteList() []siteStatus {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]siteStatus, 0, len(s.sites))
+	for _, sl := range s.sites {
+		out = append(out, sl.status)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
+
+// sitePages is every site with its index, by name.
+func (s *Server) sitePages() []namedIndex {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]namedIndex, 0, len(s.sites))
+	for name, sl := range s.sites {
+		out = append(out, namedIndex{name, sl.ix})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
+	return out
+}
+
+type namedIndex struct {
+	name string
+	ix   *index
+}
+
+// console is the paired console making a request, as the store has it now
+// (an admin may have moved it since the request began).
+func (s *Server) console(r *http.Request) (devices.Device, bool) {
+	d, ok := pairedDevice(r)
+	if !ok || s.devices == nil {
+		return devices.Device{}, false
+	}
+	return s.devices.Lookup(d.Hash)
+}
+
+// requestSite is the site a request under /<site>/ is for, and its index:
+// false, with the answer written, when there is no such site or a paired
+// console asks for another site than its own.
+func (s *Server) requestSite(w http.ResponseWriter, r *http.Request) (string, *index, bool) {
+	name := r.PathValue("site")
+	ix, ok := s.siteIndex(name)
+	if !ok {
+		http.NotFound(w, r)
+		return "", nil, false
+	}
+	if d, paired := s.console(r); paired && !isAdmin(r) {
+		if d.Site == "" {
+			d = s.adopt(d)
+		}
+		if d.Site != name {
+			if r.Method == http.MethodGet && r.Header.Get("HX-Request") == "" {
+				http.Redirect(w, r, BasePath(r)+"/", http.StatusSeeOther) // its own place
+			} else {
+				http.NotFound(w, r)
+			}
+			return "", nil, false
+		}
+	}
+	return name, ix, true
+}
+
+// adopt gives a console that has no site the only one there is, if there is
+// only one.
+func (s *Server) adopt(d devices.Device) devices.Device {
+	sites := s.siteList()
+	if len(sites) != 1 {
+		return d
+	}
+	if _, err := s.devices.Place(d.Hash, sites[0].Name, ""); err != nil {
+		s.log.Error("place console", "name", d.Name, "err", err)
+		return d
+	}
+	d.Site, d.Page = sites[0].Name, ""
+	return d
+}
+
+// placeURL is the address of the page a console shows, under the request's
+// ingress prefix: its page, or its site's first page if that is gone; ""
+// when it has no site, or its site has no pages.
+func (s *Server) placeURL(r *http.Request, d devices.Device) string {
+	if d.Site == "" {
+		d = s.adopt(d)
+	}
+	ix, ok := s.siteIndex(d.Site)
+	if !ok || len(ix.site.Pages) == 0 {
+		return ""
+	}
+	page := d.Page
+	if _, ok := ix.pageBySlug[page]; !ok {
+		page = ix.site.Pages[0].Slug
+	}
+	return BasePath(r) + "/" + d.Site + "/" + page
+}
+
+// handleRoot is /: for the admin the Core; for a paired console, the page
+// it shows; for any other console, its status.
+func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
+	if d, ok := s.console(r); ok && !isAdmin(r) {
+		if u := s.placeURL(r, d); u != "" {
+			http.Redirect(w, r, u, http.StatusSeeOther)
+			return
+		}
+		s.handleStatus(w, r)
+		return
+	}
+	s.handleCore(w, r)
+}
+
+// handleSiteRoot is /<site>/: the page a paired console of the site shows,
+// or the site's first page.
+func (s *Server) handleSiteRoot(w http.ResponseWriter, r *http.Request) {
+	name, ix, ok := s.requestSite(w, r)
+	if !ok {
+		return
+	}
+	if d, paired := s.console(r); paired && !isAdmin(r) {
+		if u := s.placeURL(r, d); u != "" {
+			http.Redirect(w, r, u, http.StatusSeeOther)
+			return
+		}
+	}
+	if len(ix.site.Pages) == 0 {
+		http.NotFound(w, r)
+		return
+	}
+	http.Redirect(w, r, BasePath(r)+"/"+name+"/"+ix.site.Pages[0].Slug, http.StatusSeeOther)
+}
+
+// handleGoto answers a page's goto hook (fired by the SSE "goto" event when
+// the admin moves its console) by sending it to the console's page.
+func (s *Server) handleGoto(w http.ResponseWriter, r *http.Request) {
+	u := BasePath(r) + "/"
+	if d, ok := s.console(r); ok {
+		if p := s.placeURL(r, d); p != "" {
+			u = p
+		}
+	}
+	w.Header().Set("HX-Redirect", u)
+	w.WriteHeader(http.StatusOK)
+}
+
+// siteStatic serves the stylesheets, scripts and fonts under a site's
+// addresses, which its pages ask for relative to their base (/<site>/).
+func siteStatic(static http.Handler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		r2 := r.Clone(r.Context())
+		r2.URL.Path = strings.TrimPrefix(r.URL.Path, "/"+r.PathValue("site"))
+		r2.URL.RawPath = ""
+		static.ServeHTTP(w, r2)
+	}
+}
+
+// place moves a paired console to a page, and tells its open pages to go
+// there.
+func (s *Server) place(hash, siteName, page string) error {
+	changed, err := s.devices.Place(hash, siteName, page)
+	if err == nil && changed {
+		s.mu.Lock()
+		s.signalGoto(hash)
+		s.mu.Unlock()
+	}
+	return err
+}

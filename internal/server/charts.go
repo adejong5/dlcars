@@ -209,11 +209,12 @@ func (s *Server) chartSource(id string) chartSource {
 }
 
 // serveChart answers a chart's request with its drawing at the size the
-// browser gives (w and h), or a note when it can't be drawn.
-func (s *Server) serveChart(w http.ResponseWriter, r *http.Request, id string, sp *chart.Spec) {
+// browser gives (w and h), or a note when it can't be drawn. site is the
+// chart's site ("" for the component demo's).
+func (s *Server) serveChart(w http.ResponseWriter, r *http.Request, site, id string, sp *chart.Spec) {
 	width, _ := strconv.Atoi(r.FormValue("w"))
 	height, _ := strconv.Atoi(r.FormValue("h"))
-	svg, err := s.drawChart(r.Context(), id, sp, width, height)
+	svg, err := s.drawChart(r.Context(), site, id, sp, width, height)
 	if err != nil {
 		s.log.Error("draw chart", "chart", id, "err", err)
 		svg = `<span class="chart-empty">NO DATA</span>`
@@ -224,9 +225,9 @@ func (s *Server) serveChart(w http.ResponseWriter, r *http.Request, id string, s
 
 // drawChart draws a chart section w by h pixels, or returns the drawing
 // made a moment ago for the same size and states.
-func (s *Server) drawChart(ctx context.Context, id string, sp *chart.Spec, w, h int) (template.HTML, error) {
+func (s *Server) drawChart(ctx context.Context, site, id string, sp *chart.Spec, w, h int) (template.HTML, error) {
 	w, h = fitSize(w, chartWidth), fitSize(h, chartHeight)
-	key := fmt.Sprintf("%s|%d|%d", id, w, h)
+	key := fmt.Sprintf("%s|%s|%d|%d", site, id, w, h)
 	cs := s.chartSource(id)
 	stamp := cs.stamp(sp)
 	fresh := time.Duration(chart.RefreshSeconds(sp.Span)) * time.Second / 2
@@ -252,10 +253,14 @@ func (s *Server) drawChart(ctx context.Context, id string, sp *chart.Spec, w, h 
 	return svg, nil
 }
 
-// forgetCharts drops the drawings kept, on a site reload.
-func (s *Server) forgetCharts() {
+// forgetCharts drops the drawings kept of a site's charts, on its reload.
+func (s *Server) forgetCharts(site string) {
 	s.chartMu.Lock()
-	s.drawn = map[string]drawnChart{}
+	for k := range s.drawn {
+		if strings.HasPrefix(k, site+"|") {
+			delete(s.drawn, k)
+		}
+	}
 	s.chartMu.Unlock()
 }
 

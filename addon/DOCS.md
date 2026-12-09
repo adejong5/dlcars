@@ -6,20 +6,23 @@ wall tablets, smart displays and Raspberry Pis can show.
 ## Getting started
 
 1. Start the app and open **Duotronic Core** in Home Assistant's
-   sidebar. Its tabs: **LCARS** (the top-left panel), your site file's
+   sidebar. Its tabs: **LCARS** (the top-left panel), your site files'
    state; **Consoles**,
-   setting up and pairing consoles; **Pages**, your pages and their
+   setting up, pairing and moving consoles; **Pages**, your pages and their
    addresses; **Components**, the component demo.
-2. On first start the app writes a starter site file. Edit it (below);
-   the Core and every open page update a few seconds after each save.
+2. On first start the app writes a starter site, `sites/home.yaml`. Edit
+   it, or add more (below); the Core and every open page update a few
+   seconds after each save.
 3. Turn on the **console port** (below) and point each console's browser at
-   its page's address, which the Core's **Pages** tab lists.
+   it; once paired, a console goes on to its page.
 
-## Your site file
+## Your sites
 
-Your dashboards are one YAML file:
-`/addon_configs/<repository>_dlcars/site.yaml`. The Core shows the exact
-path. Open it with any of:
+Each site is one YAML file in `/addon_configs/<repository>_dlcars/sites/`,
+named after its file: `home.yaml` is the site `home`, its pages at
+`/home/<page>`. Add a file for each set of consoles that shows its own
+pages: `bridge.yaml`, `kitchen.yaml`. Name files with lower-case letters,
+digits and `-`. The Core shows the exact path. Open them with any of:
 
 - the **Studio Code Server** app (it can complete and check settings as you
   type: the file's first line points it at the schema);
@@ -29,16 +32,21 @@ path. Open it with any of:
 The format is described in the
 [site file reference](https://adejong5.github.io/dlcars/site-file/).
 A change with a mistake doesn't load: the Core lists each problem with its
-line, and consoles keep showing the last version that loaded. With the
-file loaded, the Core also lists any entity Home Assistant doesn't have.
+line, and that site's consoles keep showing the last version that loaded.
+With a file loaded, the Core also lists any entity Home Assistant doesn't
+have.
+
+If the app's folder has a `site.yaml` and `sites/` has no site files, the
+app moves it into `sites/` as `home.yaml` on start, so its pages are at
+`/home/<page>`.
 
 ### With an AI agent
 
-An AI coding agent can write the file with you. On the computer you run the
+An AI coding agent can write the files with you. On the computer you run the
 agent on, open the `addon_configs` Samba share, clone
 [the repository](https://github.com/adejong5/dlcars), and in its `.env` set
-`SITE` to the site file in the share, plus `HA_HOST` and `HA_TOKEN` so the
-agent can list your entities. The agent then edits the app's file
+`SITE` to the `sites` folder in the share, plus `HA_HOST` and `HA_TOKEN` so the
+agent can list your entities. The agent then edits the app's files
 directly, and the Core shows each change. See
 [Building a site with an AI agent](https://adejong5.github.io/dlcars/getting-started/with-an-agent).
 
@@ -50,16 +58,20 @@ port**, which is off until you set it:
 
 1. **Settings → Apps → Duotronic Core → Configuration → Network.**
 2. Enter a port, for example `8080`, and save.
-3. Restart the app. The Core's **Pages** tab lists each page's address, such as
-   `http://homeassistant.local:8080/security`.
+3. Restart the app. Point consoles at the port, such as
+   `http://homeassistant.local:8080/`; the Core's **Pages** tab lists each
+   page's own address, such as `http://homeassistant.local:8080/home/security`.
 
 ### Pairing
 
-The first time a console opens a page, it shows a four-character code
-instead. Open **Duotronic Core** in the sidebar, then the **Consoles** tab, enter the code
-and a name for the console, and approve it: the console opens its page
-within a few seconds, and keeps working from then on. **Consoles** also
-lists the paired consoles; revoking one makes it show a new code.
+The first time a console opens the port, it shows a four-character code
+instead. Open **Duotronic Core** in the sidebar, then the **Consoles** tab, enter the code,
+a name for the console and the site it shows, and approve it: the console
+opens its site's first page within a few seconds, and keeps working from
+then on. It opens only its own site's pages, and comes back to the page it
+was on. **Consoles** also lists the paired consoles with the page each
+shows: choose another page, of any site, and the console goes there.
+Revoking one makes it show a new code.
 
 With the **Pair consoles** option off, anyone who reaches the console port
 can open the pages and press their buttons.
@@ -77,7 +89,7 @@ it. To serve the console port over HTTPS:
    your router's local DNS).
 3. Turn on the **HTTPS** option. If the files aren't `fullchain.pem` and
    `privkey.pem`, set their names. Restart the app.
-4. Point the consoles at `https://kiosk.example.com:8080/<page>`.
+4. Point the consoles at `https://kiosk.example.com:8080/`.
 
 The app reads the certificate again when it's renewed. Old devices may
 not trust Let's Encrypt's root: Android before 7.1.1 doesn't have it, so

@@ -64,7 +64,7 @@ needed only for the documentation site and the browser layout check.
 ```sh
 git clone https://github.com/<your-account>/dlcars.git
 cd dlcars
-SITE=examples/site.yaml MOCK=true go run ./cmd/dlcars   # http://localhost:8080/ops
+SITE=examples/site.yaml MOCK=true go run ./cmd/dlcars   # http://localhost:8080/site/ops
 ```
 
 `MOCK=true` makes up entity states, so you don't need Home Assistant.

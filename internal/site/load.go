@@ -86,6 +86,12 @@ func Parse(name string, data []byte) (*Site, error) {
 	if len(errs.Problems) > 0 {
 		return nil, errs
 	}
+	warns, problems := migrate(&root)
+	if len(problems) > 0 {
+		errs.Problems = append(errs.Problems, problems...)
+		sortProblems(errs.Problems)
+		return nil, errs
+	}
 	var f fileYAML
 	if err := root.Decode(&f); err != nil {
 		errs.Problems = append(errs.Problems, yamlProblems(err)...)
@@ -93,10 +99,16 @@ func Parse(name string, data []byte) (*Site, error) {
 	}
 	s := build(&f, errs)
 	if len(errs.Problems) > 0 {
-		sort.SliceStable(errs.Problems, func(i, j int) bool { return errs.Problems[i].Line < errs.Problems[j].Line })
+		sortProblems(errs.Problems)
 		return nil, errs
 	}
+	s.Warnings = append(warns, s.Warnings...)
+	sortProblems(s.Warnings)
 	return s, nil
+}
+
+func sortProblems(ps []Problem) {
+	sort.SliceStable(ps, func(i, j int) bool { return ps[i].Line < ps[j].Line })
 }
 
 const defaultLabel = "LCARS"
@@ -126,7 +138,7 @@ type pageYAML struct {
 
 type sectionYAML struct {
 	Heading    string       `yaml:"heading"`
-	Kind       string       `yaml:"kind"`
+	Type       string       `yaml:"type"`
 	PillCols   int          `yaml:"pill_cols"`
 	Color      string       `yaml:"color"`
 	Items      []itemYAML   `yaml:"items"`
@@ -148,7 +160,7 @@ type sectionYAML struct {
 // height.
 type sliderYAML struct {
 	Heading         string         `yaml:"heading"`
-	Kind            string         `yaml:"kind"`
+	Type            string         `yaml:"type"`
 	Height          *lengthYAML    `yaml:"height"`
 	Entity          string         `yaml:"entity"`
 	Preset          string         `yaml:"preset"`
@@ -178,7 +190,6 @@ type controlYAML struct {
 // sliderKeys are LCARdS slider card settings a slider drawn on the server
 // can't honor, and the site file's own that a slider doesn't take.
 var sliderKeys = map[string]string{
-	"type":       "a slider section is LCARdS's slider card: leave out type",
 	"items":      "a slider names one entity, as LCARdS's slider card does: entity: light.bridge",
 	"width":      "a slider fills its column's width; set its height",
 	"min_width":  "a slider fills its column's width; set its height",
@@ -315,24 +326,12 @@ func (st *sourceStates) UnmarshalYAML(n *yaml.Node) error {
 	return nil
 }
 
-// sourceNames are the item settings a source writes in LCARdS's words.
-var sourceNames = map[string]string{"label": "name", "decimals": "float_precision"}
-
 // item is the source as an item.
 func (sy sourceYAML) item() itemYAML {
-	keys := map[string]int{}
-	for k, l := range sy.keys {
-		for item, src := range sourceNames {
-			if k == src {
-				k = item
-			}
-		}
-		keys[k] = l
-	}
-	return itemYAML{Entity: sy.Entity, Preset: sy.Preset, Label: sy.Name, Unit: sy.Unit, Decimals: sy.FloatPrecision,
+	return itemYAML{Entity: sy.Entity, Preset: sy.Preset, Name: sy.Name, Unit: sy.Unit, FloatPrecision: sy.FloatPrecision,
 		Color: sy.Color, States: sy.States.words, Type: sy.Type, Curve: sy.Curve, StrokeWidth: sy.StrokeWidth, StrokeDash: sy.StrokeDash,
 		Opacity: sy.Opacity, Statistics: sy.Statistics, GroupBy: sy.GroupBy, MinDuration: sy.MinDuration, YAxisID: sy.YAxisID,
-		Path: sy.Path, Feeds: sy.Feeds, PartOf: sy.PartOf, line: sy.line, keys: keys}
+		Path: sy.Path, Feeds: sy.Feeds, PartOf: sy.PartOf, line: sy.line, keys: sy.keys}
 }
 
 // lengthYAML is a size: a number of pixels, as LCARdS reads one, or a CSS
@@ -429,45 +428,139 @@ type groupYAML struct {
 // fields distinguish "not set" from zero, so presets merge correctly. The
 // fields without a YAML name are a chart source's own (sourceYAML).
 type itemYAML struct {
-	Entity      string            `yaml:"entity"`
-	Preset      stringList        `yaml:"preset"`
-	Label       *string           `yaml:"label"`
-	Unit        *string           `yaml:"unit"`
-	Decimals    *int              `yaml:"decimals"`
-	Min         *float64          `yaml:"min"`
-	Max         *float64          `yaml:"max"`
-	Segments    *int              `yaml:"segments"`
-	Color       *string           `yaml:"color"`
-	Stops       []string          `yaml:"stops"`
-	States      map[string]string `yaml:"states"`
-	AlertStates []string          `yaml:"alert_states"`
-	AlertAt     *float64          `yaml:"alert_at"`
-	AlertBelow  *float64          `yaml:"alert_below"`
-	Type        *string           `yaml:"-"`
-	Curve       *string           `yaml:"-"`
-	StrokeWidth *float64          `yaml:"-"`
-	StrokeDash  *float64          `yaml:"-"`
-	Opacity     *float64          `yaml:"-"`
-	Statistics  *statsYAML        `yaml:"-"`
-	GroupBy     *groupYAML        `yaml:"-"`
-	MinDuration *string           `yaml:"-"`
-	YAxisID     *string           `yaml:"-"`
-	Path        stringList        `yaml:"-"`
-	Feeds       *string           `yaml:"-"`
-	PartOf      *string           `yaml:"-"`
-	line        int
-	keys        map[string]int // settings written in this mapping → line
+	Entity         string            `yaml:"entity"`
+	Preset         stringList        `yaml:"preset"`
+	Name           *string           `yaml:"name"`
+	Unit           *string           `yaml:"unit"`
+	FloatPrecision *int              `yaml:"float_precision"`
+	Min            *float64          `yaml:"min"`
+	Max            *float64          `yaml:"max"`
+	SegmentCount   *int              `yaml:"segment_count"`
+	Segments       []segmentYAML     `yaml:"segments"`
+	Color          *string           `yaml:"color"`
+	States         map[string]string `yaml:"states"`
+	Alert          stringList        `yaml:"alert"`
+	Type           *string           `yaml:"-"`
+	Curve          *string           `yaml:"-"`
+	StrokeWidth    *float64          `yaml:"-"`
+	StrokeDash     *float64          `yaml:"-"`
+	Opacity        *float64          `yaml:"-"`
+	Statistics     *statsYAML        `yaml:"-"`
+	GroupBy        *groupYAML        `yaml:"-"`
+	MinDuration    *string           `yaml:"-"`
+	YAxisID        *string           `yaml:"-"`
+	Path           stringList        `yaml:"-"`
+	Feeds          *string           `yaml:"-"`
+	PartOf         *string           `yaml:"-"`
+	line           int
+	keys           map[string]int // settings written in this mapping → line
 }
 
 type ctlYAML struct {
-	Label          string   `yaml:"label"`
-	Entity         string   `yaml:"entity"`
-	Domain         string   `yaml:"domain"`
-	On             string   `yaml:"on"`
-	Off            string   `yaml:"off"`
-	ActiveStates   []string `yaml:"active_states"`
-	InactiveStates []string `yaml:"inactive_states"`
+	Name                string      `yaml:"name"`
+	Entity              string      `yaml:"entity"`
+	TapAction           *actionYAML `yaml:"tap_action"`
+	StateClassification *classYAML  `yaml:"state_classification"`
+	line                int
+	keys                map[string]int
+}
+
+// actionYAML is a tap_action, in Home Assistant's and LCARdS's words: the
+// part a console can do.
+type actionYAML struct {
+	Action         string         `yaml:"action"`
+	PerformAction  string         `yaml:"perform_action"`
+	Service        string         `yaml:"service"` // Home Assistant's older perform_action
+	Data           map[string]any `yaml:"data"`
+	ServiceData    map[string]any `yaml:"service_data"` // Home Assistant's older data
+	Target         *targetYAML    `yaml:"target"`
+	NavigationPath string         `yaml:"navigation_path"`
 	line           int
+	keys           map[string]int
+}
+
+// actionKeys are tap_action settings a console can't honor.
+var actionKeys = map[string]string{
+	"confirmation":       "a console doesn't ask before an action",
+	"entity":             "a control's action acts on the control's entity",
+	"navigation_replace": "a console has no browser history to replace",
+	"haptic":             "a console doesn't vibrate",
+	"sound":              "a console plays no sounds",
+}
+
+func (a *actionYAML) UnmarshalYAML(n *yaml.Node) error {
+	type plain actionYAML
+	if err := hint(n, actionKeys); err != nil {
+		return err
+	}
+	keys, err := strictDecode(n, (*plain)(a), "tap_action")
+	if err != nil {
+		return err
+	}
+	a.line, a.keys = n.Line, keys
+	return nil
+}
+
+// targetYAML is a perform-action's target, as Home Assistant takes it.
+type targetYAML struct {
+	EntityID stringList `yaml:"entity_id"`
+	DeviceID stringList `yaml:"device_id"`
+	AreaID   stringList `yaml:"area_id"`
+	FloorID  stringList `yaml:"floor_id"`
+	LabelID  stringList `yaml:"label_id"`
+}
+
+func (t *targetYAML) UnmarshalYAML(n *yaml.Node) error {
+	type plain targetYAML
+	_, err := strictDecode(n, (*plain)(t), "target")
+	return err
+}
+
+// classYAML is LCARdS's state_classification, the part that decides whether
+// a button is lit.
+type classYAML struct {
+	Active   []string `yaml:"active"`
+	Inactive []string `yaml:"inactive"`
+	Else     string   `yaml:"else"`
+	line     int
+	keys     map[string]int
+}
+
+func (c *classYAML) UnmarshalYAML(n *yaml.Node) error {
+	type plain classYAML
+	if n.Kind == yaml.MappingNode {
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			if k := n.Content[i].Value; k != "active" && k != "inactive" && k != "else" {
+				return lineErr{n.Content[i].Line, fmt.Sprintf("state_classification %q: a group of your own is for LCARdS's state maps; a control is lit (active) or not, so it takes active, inactive and else", k)}
+			}
+		}
+	}
+	keys, err := strictDecode(n, (*plain)(c), "state_classification")
+	if err != nil {
+		return err
+	}
+	c.line, c.keys = n.Line, keys
+	return nil
+}
+
+// segmentYAML is one color of a meter or readout, as a segment of Home
+// Assistant's gauge card: the color from a value up.
+type segmentYAML struct {
+	From  *float64 `yaml:"from"`
+	Color string   `yaml:"color"`
+	line  int
+}
+
+func (sg *segmentYAML) UnmarshalYAML(n *yaml.Node) error {
+	type plain segmentYAML
+	if err := hint(n, map[string]string{"label": "a meter and a readout show the value, not a segment's label"}); err != nil {
+		return err
+	}
+	if _, err := strictDecode(n, (*plain)(sg), "a segment"); err != nil {
+		return err
+	}
+	sg.line = n.Line
+	return nil
 }
 
 func (f *fileYAML) UnmarshalYAML(n *yaml.Node) error {
@@ -526,12 +619,12 @@ func hint(n *yaml.Node, hints map[string]string) error {
 
 func (s *sectionYAML) UnmarshalYAML(n *yaml.Node) error {
 	type plain sectionYAML
-	if scalarAt(n, "kind") == KindSlider {
+	if scalarAt(n, "type") == KindSlider {
 		sl := &sliderYAML{}
 		if err := n.Decode(sl); err != nil {
 			return err
 		}
-		*s = sectionYAML{Heading: sl.Heading, Kind: KindSlider, Slider: sl, line: sl.line, keys: sl.keys}
+		*s = sectionYAML{Heading: sl.Heading, Type: KindSlider, Slider: sl, line: sl.line, keys: sl.keys}
 		return nil
 	}
 	if err := hint(n, chartKeys); err != nil {
@@ -663,12 +756,22 @@ func (g *groupYAML) UnmarshalYAML(n *yaml.Node) error {
 	return nil
 }
 
+// controlKeys are a card's action settings a control doesn't take.
+var controlKeys = map[string]string{
+	"hold_action":       "a control acts on a tap: use tap_action",
+	"double_tap_action": "a control acts on a tap: use tap_action",
+}
+
 func (c *ctlYAML) UnmarshalYAML(n *yaml.Node) error {
 	type plain ctlYAML
-	if _, err := strictDecode(n, (*plain)(c), "a control"); err != nil {
+	if err := hint(n, controlKeys); err != nil {
 		return err
 	}
-	c.line = n.Line
+	keys, err := strictDecode(n, (*plain)(c), "a control")
+	if err != nil {
+		return err
+	}
+	c.line, c.keys = n.Line, keys
 	return nil
 }
 
@@ -907,12 +1010,12 @@ func (p *panelYAML) UnmarshalYAML(n *yaml.Node) error {
 
 // buttonYAML is one button of a sidebar panel.
 type buttonYAML struct {
-	Label   *string `yaml:"label"`
-	Control string  `yaml:"control"`
-	Page    string  `yaml:"page"`
-	Color   string  `yaml:"color"`
-	line    int
-	keys    map[string]int
+	Name      *string     `yaml:"name"`
+	Control   string      `yaml:"control"`
+	TapAction *actionYAML `yaml:"tap_action"`
+	Color     string      `yaml:"color"`
+	line      int
+	keys      map[string]int
 }
 
 func (bt *buttonYAML) UnmarshalYAML(n *yaml.Node) error {
@@ -927,11 +1030,16 @@ func (bt *buttonYAML) UnmarshalYAML(n *yaml.Node) error {
 
 type builder struct {
 	errs    *Errors
+	warns   []Problem
 	presets map[string]itemYAML
 }
 
 func (b *builder) add(line int, format string, a ...any) {
 	b.errs.Problems = append(b.errs.Problems, Problem{line, fmt.Sprintf(format, a...)})
+}
+
+func (b *builder) warn(line int, format string, a ...any) {
+	b.warns = append(b.warns, Problem{line, fmt.Sprintf(format, a...)})
 }
 
 func build(f *fileYAML, errs *Errors) *Site {
@@ -1042,25 +1150,46 @@ func build(f *fileYAML, errs *Errors) *Site {
 	for _, pn := range panels {
 		for _, bt := range pn.Buttons {
 			if bt.Page != "" && !pageSlugs[bt.Page] {
-				b.add(bt.Line, "button: page %q is not one of the pages%s", bt.Page, suggest(bt.Page, pageSlugs))
+				b.add(bt.Line, "button: navigation_path /%s is not one of the pages%s", bt.Page, suggest(bt.Page, pageSlugs))
 			}
 		}
 	}
+	s.Warnings = b.warns
 	return s
 }
 
 // button builds one sidebar button; page links are checked once the pages
 // are known.
 func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
-	bt := Button{Line: by.line, Control: by.Control, Page: by.Page}
-	if by.Label != nil {
-		bt.Label = *by.Label
+	bt := Button{Line: by.line, Control: by.Control}
+	if by.Name != nil {
+		bt.Label = *by.Name
 	}
-	if by.Control != "" && by.Page != "" {
-		b.add(by.line, "a button is a control or a page link, not both")
+	if a := by.TapAction; a != nil {
+		switch {
+		case a.Action == "navigate":
+			path, ok := strings.CutPrefix(a.NavigationPath, "/")
+			if !ok || !slugRe.MatchString(path) {
+				b.add(at(a.keys, "navigation_path", a.line), "navigation_path %q: a page's slug after a /, like /climate", a.NavigationPath)
+			}
+			bt.Page = path
+		case a.Action == "none":
+		case a.Action == "":
+			b.add(a.line, "tap_action needs an action: navigate, with navigation_path, for a page link")
+		default:
+			b.add(at(a.keys, "action", a.line), "a panel button's tap_action is navigate, to a page (or none); for anything else, define a control and name it with control")
+		}
+		for _, k := range []string{"perform_action", "service", "data", "service_data", "target"} {
+			if l, ok := a.keys[k]; ok {
+				b.add(l, "%s is for a control's perform-action: a panel button links to a page", k)
+			}
+		}
 	}
-	if line, ok := by.keys["label"]; ok && by.Control != "" {
-		b.add(line, "a control button shows its control's label; set it under controls")
+	if by.Control != "" && by.TapAction != nil {
+		b.add(by.line, "a button is a control or a page link, not both: a control's action is set under controls")
+	}
+	if line, ok := by.keys["name"]; ok && by.Control != "" {
+		b.add(line, "a control button shows its control's name; set it under controls")
 	}
 	if by.Control != "" && !ctlIDs[by.Control] {
 		b.add(at(by.keys, "control", by.line), "control %q is not defined under controls%s", by.Control, suggest(by.Control, ctlIDs))
@@ -1088,27 +1217,92 @@ func parseScreen(v string) (Screen, bool) {
 }
 
 func (b *builder) control(id string, line int, c ctlYAML) Control {
-	ctl := Control{Line: line, ID: id, Label: c.Label, Entity: c.Entity, Domain: c.Domain, SvcOn: c.On, SvcOff: c.Off}
+	ctl := Control{Line: line, ID: id, Label: c.Name, Entity: c.Entity}
 	if !idRe.MatchString(id) {
 		b.add(line, "control id %q: use lower-case letters, digits and _", id)
 	}
-	if c.Label == "" {
-		b.add(c.line, "control %q needs a label", id)
+	if c.Name == "" {
+		b.add(c.line, "control %q needs a name", id)
 	}
+	domain := ""
 	if !entityRe.MatchString(c.Entity) {
 		b.add(c.line, "control %q needs an entity id like light.porch (got %q)", id, c.Entity)
-	} else if ctl.Domain == "" {
-		ctl.Domain = c.Entity[:strings.IndexByte(c.Entity, '.')]
+	} else {
+		domain = c.Entity[:strings.IndexByte(c.Entity, '.')]
 	}
-	switch {
-	case len(c.ActiveStates) > 0 && len(c.InactiveStates) > 0:
-		b.add(c.line, "control %q: set active_states or inactive_states, not both", id)
-	case len(c.ActiveStates) > 0:
-		set := toSet(c.ActiveStates)
-		ctl.ActiveWhen = func(s string) bool { return set[s] }
-	case len(c.InactiveStates) > 0:
-		set := toSet(c.InactiveStates)
-		ctl.ActiveWhen = func(s string) bool { return !set[s] }
+	class := Classification{}
+	if sc := c.StateClassification; sc != nil {
+		class.Active, class.Inactive = toSet(sc.Active), toSet(sc.Inactive)
+		switch sc.Else {
+		case "", "inactive":
+		case "active":
+			class.ElseActive = true
+		default:
+			b.add(at(sc.keys, "else", sc.line), "state_classification else %q: a control is lit or not, so active or inactive", sc.Else)
+		}
+	}
+	ctl.ActiveWhen = class.IsActive
+
+	a := c.TapAction
+	if a == nil {
+		a = &actionYAML{Action: "toggle"}
+	}
+	for _, k := range []string{"navigation_path"} {
+		if l, ok := a.keys[k]; ok && a.Action != "navigate" {
+			b.add(l, "%s is for a navigate action", k)
+		}
+	}
+	switch a.Action {
+	case "toggle":
+		ctl.Press, ctl.Domain = PressToggle, domain
+		for _, k := range []string{"perform_action", "service", "data", "service_data", "target"} {
+			if l, ok := a.keys[k]; ok {
+				b.add(l, "%s is for a perform-action; toggle acts on the control's entity", k)
+			}
+		}
+	case "perform-action", "call-service":
+		ctl.Press = PressAction
+		name, svc := a.PerformAction, a.Service
+		if name != "" && svc != "" {
+			b.add(a.line, "write perform_action only: service is its older name")
+		}
+		if name == "" {
+			name = svc
+		}
+		d, sv, ok := strings.Cut(name, ".")
+		if !ok || !idRe.MatchString(d) || !idRe.MatchString(sv) {
+			b.add(a.line, "tap_action needs perform_action: the action to run, as domain.action, like light.turn_on")
+		}
+		ctl.Domain, ctl.Service = d, sv
+		if a.Data != nil && a.ServiceData != nil {
+			b.add(a.line, "write data only: service_data is its older name")
+		}
+		ctl.Data = a.Data
+		if ctl.Data == nil {
+			ctl.Data = a.ServiceData
+		}
+		ctl.Data, _ = jsonable(ctl.Data).(map[string]any)
+		if t := a.Target; t != nil {
+			ctl.Target = map[string]any{}
+			for k, v := range map[string]stringList{"entity_id": t.EntityID, "device_id": t.DeviceID, "area_id": t.AreaID, "floor_id": t.FloorID, "label_id": t.LabelID} {
+				if len(v) > 0 {
+					ctl.Target[k] = []string(v)
+				}
+			}
+		}
+	case "none":
+		ctl.Press = PressNone
+	case "navigate":
+		b.add(at(a.keys, "action", a.line), "a control acts on its entity; a page link is a panel button: { name: …, tap_action: { action: navigate, navigation_path: /slug } }")
+	case "":
+		b.add(a.line, "tap_action needs an action: toggle, perform-action or none")
+	default:
+		if why, ok := refusedActions[a.Action]; ok {
+			b.add(at(a.keys, "action", a.line), "tap_action %s: %s; use toggle, perform-action or none", a.Action, why)
+		} else {
+			acts := []string{"toggle", "perform-action", "none"}
+			b.add(at(a.keys, "action", a.line), "tap_action %q: use toggle, perform-action or none%s", a.Action, suggest(a.Action, toSet(acts)))
+		}
 	}
 	return ctl
 }
@@ -1131,20 +1325,28 @@ var sectionFields = map[string][]string{
 // itemFields are the item settings each section kind uses: for a chart, its
 // sources' (sourceYAML), by their item names.
 var itemFields = map[string][]string{
-	KindCells:    {"label", "unit", "decimals", "states", "alert_states", "alert_at", "alert_below"},
-	KindCascade:  {"unit", "decimals", "states", "alert_states", "alert_at", "alert_below"},
-	KindBars:     {"label", "max", "unit", "decimals", "color"},
-	KindMeters:   {"label", "min", "max", "unit", "decimals", "segments", "stops"},
-	KindReadouts: {"label", "min", "max", "unit", "decimals", "stops"},
-	KindChart: {"label", "unit", "decimals", "color", "type", "curve", "stroke_width", "stroke_dash", "opacity",
+	KindCells:    {"name", "unit", "float_precision", "states", "alert"},
+	KindCascade:  {"unit", "float_precision", "states", "alert"},
+	KindBars:     {"name", "max", "unit", "float_precision", "color"},
+	KindMeters:   {"name", "min", "max", "unit", "float_precision", "segment_count", "segments"},
+	KindReadouts: {"name", "min", "max", "unit", "float_precision", "segments"},
+	KindChart: {"name", "unit", "float_precision", "color", "type", "curve", "stroke_width", "stroke_dash", "opacity",
 		"statistics", "group_by", "states", "min_duration", "yaxis_id", "path", "feeds", "part_of"},
 }
 
 func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
-	sec := Section{Heading: sy.Heading, Kind: sy.Kind, PillCols: sy.PillCols}
-	allowed, ok := sectionFields[sy.Kind]
-	if !ok {
-		b.add(at(sy.keys, "kind", sy.line), "section kind %q: use one of %s%s", sy.Kind, strings.Join(SectionKinds, ", "), suggest(sy.Kind, toSet(SectionKinds)))
+	sec := Section{Heading: sy.Heading, Kind: sy.Type, PillCols: sy.PillCols}
+	allowed, ok := sectionFields[sy.Type]
+	switch {
+	case ok:
+	case sy.Type == "":
+		b.add(sy.line, "a section needs a type: one of %s", strings.Join(SectionKinds, ", "))
+		return sec
+	case strings.HasPrefix(sy.Type, "custom:lcards-"):
+		b.add(at(sy.keys, "type", sy.line), "section type %q: Duotronic LCARS draws LCARdS's chart and slider cards (custom:lcards-chart, custom:lcards-slider); for LCARdS's other cards, use one of %s", sy.Type, strings.Join(SectionKinds, ", "))
+		return sec
+	default:
+		b.add(at(sy.keys, "type", sy.line), "section type %q: use one of %s%s", sy.Type, strings.Join(SectionKinds, ", "), suggest(sy.Type, toSet(SectionKinds)))
 		return sec
 	}
 	if sy.Slider != nil {
@@ -1152,10 +1354,10 @@ func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 		return sec
 	}
 	for k, line := range sy.keys {
-		if k == "items" && sy.Kind == KindChart {
-			b.add(line, "a chart lists sources, as LCARdS's chart card does: write sources, with name for label and float_precision for decimals")
-		} else if k != "kind" && !contains(allowed, k) {
-			b.add(line, "%q does not apply to a %s section (it uses: %s)", k, sy.Kind, strings.Join(allowed, ", "))
+		if k == "items" && sy.Type == KindChart {
+			b.add(line, "a chart lists sources, as LCARdS's chart card does: write sources")
+		} else if k != "type" && !contains(allowed, k) {
+			b.add(line, "%q does not apply to a %s section (it uses: %s)", k, sy.Type, strings.Join(allowed, ", "))
 		}
 	}
 	if line, ok := sy.keys["pill_cols"]; ok && sy.PillCols != 1 && sy.PillCols != 3 {
@@ -1165,7 +1367,7 @@ func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 		sec.Color = b.color(line, sy.Color)
 	}
 
-	if sy.Kind == KindControls {
+	if sy.Type == KindControls {
 		if len(sy.Groups) == 0 {
 			b.add(sy.line, "a controls section needs groups: a list of lists of control ids")
 		}
@@ -1182,7 +1384,7 @@ func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 		sec.Groups = sy.Groups
 		return sec
 	}
-	if sy.Kind == KindChart {
+	if sy.Type == KindChart {
 		if len(sy.Sources) == 0 {
 			b.add(sy.line, "chart section %q has no sources", sy.Heading)
 		}
@@ -1191,7 +1393,7 @@ func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 				b.add(at(src.keys, "float_precision", src.line), "float_precision must be 0–6")
 				src.FloatPrecision = nil
 			}
-			e := b.elem(sy.Kind, src.item())
+			e := b.elem(sy.Type, src.item())
 			e.Series.Draw = src.States.draw
 			sec.Elems = append(sec.Elems, e)
 		}
@@ -1199,10 +1401,10 @@ func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 		return sec
 	}
 	if len(sy.Items) == 0 {
-		b.add(sy.line, "%s section %q has no items", sy.Kind, sy.Heading)
+		b.add(sy.line, "%s section %q has no items", sy.Type, sy.Heading)
 	}
 	for _, it := range sy.Items {
-		sec.Elems = append(sec.Elems, b.elem(sy.Kind, it))
+		sec.Elems = append(sec.Elems, b.elem(sy.Type, it))
 	}
 	return sec
 }
@@ -1606,17 +1808,10 @@ func (b *builder) elem(kind string, it itemYAML) Elem {
 		return *p
 	}
 	dec := 0
-	if m.Decimals != nil {
-		dec = *m.Decimals
+	if m.FloatPrecision != nil {
+		dec = *m.FloatPrecision
 		if dec < 0 || dec > 6 {
-			b.add(it.line, "decimals must be 0–6")
-		}
-	}
-	stops := LevelStops
-	if len(m.Stops) > 0 && allowed["stops"] {
-		stops = nil
-		for _, c := range m.Stops {
-			stops = append(stops, b.color(it.line, c))
+			b.add(it.line, "float_precision must be 0–6")
 		}
 	}
 	needRange := func() {
@@ -1632,7 +1827,7 @@ func (b *builder) elem(kind string, it itemYAML) Elem {
 	case KindBars:
 		e.Kind = ElemBar
 		needRange()
-		e.Bar = view.BarSpec{Label: str(m.Label), Max: num(m.Max), Unit: str(m.Unit), Decimals: dec}
+		e.Bar = view.BarSpec{Label: str(m.Name), Max: num(m.Max), Unit: str(m.Unit), Decimals: dec}
 		if m.Color != nil {
 			e.Bar.Color = b.color(it.line, *m.Color)
 		}
@@ -1640,23 +1835,25 @@ func (b *builder) elem(kind string, it itemYAML) Elem {
 		e.Kind = ElemMeter
 		needRange()
 		seg := 16
-		if m.Segments != nil {
-			seg = *m.Segments
+		if m.SegmentCount != nil {
+			seg = *m.SegmentCount
 			if seg < 2 || seg > 64 {
-				b.add(it.line, "segments must be 2–64")
+				b.add(it.line, "segment_count must be 2–64")
 			}
 		}
-		e.Meter = view.MeterSpec{Label: str(m.Label), Min: num(m.Min), Max: num(m.Max), Unit: str(m.Unit), Decimals: dec, Segments: seg, Stops: stops}
+		e.Meter = view.MeterSpec{Label: str(m.Name), Min: num(m.Min), Max: num(m.Max), Unit: str(m.Unit), Decimals: dec, Segments: seg,
+			Colors: b.levels(it.line, m, num(m.Min), num(m.Max))}
 	case KindReadouts:
 		e.Kind = ElemReadout
 		needRange()
-		e.Readout = view.ReadoutSpec{Label: str(m.Label), Min: num(m.Min), Max: num(m.Max), Unit: str(m.Unit), Decimals: dec, Stops: stops}
+		e.Readout = view.ReadoutSpec{Label: str(m.Name), Min: num(m.Min), Max: num(m.Max), Unit: str(m.Unit), Decimals: dec,
+			Colors: b.levels(it.line, m, num(m.Min), num(m.Max))}
 	case KindChart:
 		e.Kind = ElemSeries
 		e.Series = b.series(it.Entity, it.line, m)
 	default: // cells, cascade
 		e.Kind = ElemTile
-		e.Tile = view.TileSpec{Label: str(m.Label), Unit: str(m.Unit), Format: formatter(m), Class: classifier(m)}
+		e.Tile = view.TileSpec{Label: str(m.Name), Unit: str(m.Unit), Format: formatter(m), Class: b.alert(it.line, m)}
 		if kind == KindCascade {
 			e.Tile.Label = ""
 		}
@@ -1667,9 +1864,9 @@ func (b *builder) elem(kind string, it itemYAML) Elem {
 // series builds a chart series from an item's merged settings, with LCARdS's
 // defaults.
 func (b *builder) series(entity string, line int, m itemYAML) chart.Series {
-	s := chart.Series{Entity: entity, Decimals: m.Decimals, States: m.States}
-	if m.Label != nil {
-		s.Label = *m.Label
+	s := chart.Series{Entity: entity, Decimals: m.FloatPrecision, States: m.States}
+	if m.Name != nil {
+		s.Label = *m.Name
 	}
 	if m.Unit != nil {
 		s.Unit = *m.Unit
@@ -1770,8 +1967,8 @@ func formatter(m itemYAML) view.Formatter {
 	if len(m.States) > 0 {
 		words = view.Map(m.States)
 	}
-	if m.Decimals != nil {
-		fixed = view.Fixed(*m.Decimals)
+	if m.FloatPrecision != nil {
+		fixed = view.Fixed(*m.FloatPrecision)
 	}
 	switch {
 	case words != nil && fixed != nil:
@@ -1789,49 +1986,64 @@ func formatter(m itemYAML) view.Formatter {
 	return nil
 }
 
-// classifier builds a tile's alert classifier from alert_states / alert_at /
-// alert_below (the first that fires wins), or nil.
-func classifier(m itemYAML) view.Classifier {
-	var cs []view.Classifier
-	if len(m.AlertStates) > 0 {
-		subs := map[string]string{}
-		for _, s := range m.AlertStates {
-			subs[s] = view.AlertClass
+// alert builds a tile's alert classifier from its alert keys, LCARdS's
+// state keys (the item is an alert when any matches), or nil.
+func (b *builder) alert(line int, m itemYAML) view.Classifier {
+	var tests []func(string) bool
+	for _, k := range m.Alert {
+		t, err := stateKey(k)
+		if err != nil {
+			b.add(line, "alert %v", err)
+			continue
 		}
-		cs = append(cs, view.Map2(subs))
+		tests = append(tests, t)
 	}
-	if m.AlertAt != nil {
-		cs = append(cs, view.Hot(*m.AlertAt))
-	}
-	if m.AlertBelow != nil {
-		cs = append(cs, view.Low(*m.AlertBelow))
-	}
-	switch len(cs) {
-	case 0:
+	if len(tests) == 0 {
 		return nil
-	case 1:
-		return cs[0]
 	}
 	return func(raw string) string {
-		for _, c := range cs {
-			if v := c(raw); v != "" {
-				return v
+		for _, t := range tests {
+			if t(raw) {
+				return view.AlertClass
 			}
 		}
 		return ""
 	}
 }
 
+// levels are a meter's or readout's colors: its segments, or the theme's
+// level colors spread evenly.
+func (b *builder) levels(line int, m itemYAML, min, max float64) []view.ColorStep {
+	if len(m.Segments) > 0 {
+		steps := make([]view.ColorStep, 0, len(m.Segments))
+		for _, sg := range m.Segments {
+			st := view.ColorStep{Color: b.color(sg.line, sg.Color)}
+			if sg.From == nil {
+				b.add(sg.line, "a segment needs from: the value its color starts at")
+			} else {
+				st.From = *sg.From
+			}
+			if sg.Color == "" {
+				b.add(sg.line, "a segment needs a color")
+			}
+			steps = append(steps, st)
+		}
+		sort.SliceStable(steps, func(i, j int) bool { return steps[i].From < steps[j].From })
+		return steps
+	}
+	return view.EvenColors(LevelStops, min, max)
+}
+
 // overlay returns base with every setting top sets replacing it.
 func overlay(base, top itemYAML) itemYAML {
-	if top.Label != nil {
-		base.Label = top.Label
+	if top.Name != nil {
+		base.Name = top.Name
 	}
 	if top.Unit != nil {
 		base.Unit = top.Unit
 	}
-	if top.Decimals != nil {
-		base.Decimals = top.Decimals
+	if top.FloatPrecision != nil {
+		base.FloatPrecision = top.FloatPrecision
 	}
 	if top.Min != nil {
 		base.Min = top.Min
@@ -1839,26 +2051,20 @@ func overlay(base, top itemYAML) itemYAML {
 	if top.Max != nil {
 		base.Max = top.Max
 	}
+	if top.SegmentCount != nil {
+		base.SegmentCount = top.SegmentCount
+	}
 	if top.Segments != nil {
 		base.Segments = top.Segments
 	}
 	if top.Color != nil {
 		base.Color = top.Color
 	}
-	if top.Stops != nil {
-		base.Stops = top.Stops
-	}
 	if top.States != nil {
 		base.States = top.States
 	}
-	if top.AlertStates != nil {
-		base.AlertStates = top.AlertStates
-	}
-	if top.AlertAt != nil {
-		base.AlertAt = top.AlertAt
-	}
-	if top.AlertBelow != nil {
-		base.AlertBelow = top.AlertBelow
+	if top.Alert != nil {
+		base.Alert = top.Alert
 	}
 	if top.Type != nil {
 		base.Type = top.Type
@@ -1899,16 +2105,13 @@ func overlay(base, top itemYAML) itemYAML {
 	return base
 }
 
-// color accepts a palette name (→ var(--name)), var(--name) or #hex.
+// color reads a color as the site file writes it (resolveColor).
 func (b *builder) color(line int, c string) string {
-	switch {
-	case contains(Palette, c):
-		return "var(--" + c + ")"
-	case cssVarRe.MatchString(c), hexRe.MatchString(c):
-		return c
+	css, err := resolveColor(c)
+	if err != nil {
+		b.add(line, "%v", err)
 	}
-	b.add(line, "color %q: use a palette name (e.g. gold), var(--name) or #hex", c)
-	return ""
+	return css
 }
 
 // at returns the line of a setting, or def if it wasn't written.

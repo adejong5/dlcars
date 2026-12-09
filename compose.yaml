@@ -3,8 +3,9 @@
 #   docker compose up -d
 #
 # Before the first start: copy .env.example to .env and set HA_HOST, HA_TOKEN
-# and MOCK=false, and put your site file at site/site.yaml (readable by
-# others: chmod o+r site/site.yaml). Edits to it reload live. To build the
+# and MOCK=false, and put your site files in site/, each a site named after
+# its file (site/home.yaml is the site home; readable by others:
+# chmod o+r site/*.yaml). Edits reload live. To build the
 # image from this clone instead: docker compose up -d --build
 services:
   dlcars:
@@ -18,9 +19,9 @@ services:
         required: false
     environment:
       # The site folder is mounted below; these override .env.
-      SITE: /site/site.yaml
+      SITE: /site
       PORT: "8080"
     volumes:
-      # The folder, not the file, so editors that save by replacing the file
-      # still reload.
+      # The folder, not the files, so editors that save by replacing a file
+      # still reload, and a new file is a new site.
       - ./site:/site:ro

@@ -10,20 +10,20 @@ pages:
     controls: [hvac]         # ctl-nav: this page's quick actions
     columns:                 # a list of columns, each a list of sections
       - - heading: Temperatures
-          kind: meters
+          type: meters
           items: [...]
         - heading: Humidity
-          kind: bars
+          type: bars
           items: [...]
       - - heading: Status
-          kind: cells
+          type: cells
           items: [...]
 ```
 
 <!-- generated: pages -->
 | Setting | Required | Meaning |
 |---|---|---|
-| `slug` | yes | The page's URL path (`/climate`). Lower-case letters, digits and `-`; not `healthz`. |
+| `slug` | yes | The page's URL path in its site (`/home/climate` in the site `home`). Lower-case letters, digits and `-`; not `healthz`. |
 | `title` | yes | Shown on the page's sidebar block and as the page heading. |
 | `banner` |  | The large banner text. Default: the site name and title in capitals, `EXAMPLE • CLIMATE`. |
 | `screen` |  | The console size the page is laid out for, in pixels: `1280x800`, from `320x240` to `7680x4320`. In a window of another size the page is scaled to fit. Default: `1920x1080`. |
@@ -31,8 +31,10 @@ pages:
 | `columns` | yes | Columns left to right; each is a list of [sections](sections.md) top to bottom. |
 <!-- end generated -->
 
-The slug `healthz` is reserved: the server answers health checks there. Its
-other addresses all start with `/_/`, which no slug can.
+A page's address is its site's name, then its slug: the page `climate` in
+`home.yaml` is at `/home/climate`. The name `healthz` is reserved, for sites
+and pages alike: the server answers health checks at `/healthz`. Its other
+addresses all start with `/_/`, which no site or slug can.
 
 ## Screen size
 
@@ -60,25 +62,26 @@ things:
   readouts, a controls bezel and so on. Its width depends on the screen:
   350px on a 1920-wide screen, 260px at 1300 wide.
 - **A second sidebar**: a mapping with `buttons`, top to bottom, as wide as
-  the frame's sidebar. A button switches a control, links to a page, or only
-  shows a label. Labels share the height the other buttons leave, so a few of
-  them fill the column the way the frame's own panels do.
+  the frame's sidebar. A button presses a control, links to a page (with
+  Home Assistant's `tap_action: { action: navigate }`), or only shows its
+  name. Names share the height the other buttons leave, so a few of them
+  fill the column the way the frame's own panels do.
 
 ```yaml
 panels:
   - - heading: Status              # a panel of sections
-      kind: cells
+      type: cells
       pill_cols: 1
       items:
-        - { entity: sensor.crew_aboard, label: Aboard }
+        - { entity: sensor.crew_aboard, name: Aboard }
     - heading: Defense
-      kind: controls
+      type: controls
       groups: [[shields, cloak]]
   - buttons:                       # a second sidebar
-      - { label: 11-1524 }
-      - { page: bridge, label: JS2B-01 }
+      - { name: 11-1524 }
+      - { name: JS2B-01, tap_action: { action: navigate, navigation_path: /bridge } }
       - { control: red_alert }
-      - { label: 12-0730, color: bluey }
+      - { name: 12-0730, color: bluey }
 
 pages:
   - ...
@@ -87,12 +90,12 @@ pages:
 <!-- generated: buttons -->
 | Setting | Required | Meaning |
 |---|---|---|
-| `control` |  | A [control](controls.md) id: the button switches it and shows its label and state. |
-| `page` |  | A page's slug: the button links to it, and is lit on it. |
-| `label` |  | The button's text; for a page link, default the page's title. A button with no control or page shows only its label, and shares the panel's spare height with the other labels. |
+| `control` |  | A [control](controls.md) id: the button presses it and shows its name and state. |
+| `tap_action` |  | A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page. |
+| `name` |  | The button's text; for a page link, default the page's title. A button with no control or page link shows only its name, and shares the panel's spare height with the other names. |
 | `color` |  | A page link or label's [color](colors.md); default the sidebar blocks' colors in turn. |
 <!-- end generated -->
 
 Every page shows the same panels, and they take their width from every
 page's content: two panels take about 600px of a 1920-wide screen. Narrow
-panels suit one pill across (`pill_cols: 1`) and short labels.
+panels suit one pill across (`pill_cols: 1`) and short names.

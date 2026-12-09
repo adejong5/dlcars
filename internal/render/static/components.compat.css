@@ -697,11 +697,14 @@
 .pair-code { margin: 2rem 0; font-size: 8rem; line-height: 1; letter-spacing: 0.15em; color: var(--gold); }
 .consoles-form { margin: 0.5rem 0 1rem; }
 .consoles-form label { display: inline-block; margin-right: 1.5rem; margin-bottom: 0.5rem; color: var(--bluey); }
-.consoles-form input {
+.consoles-form input,
+.consoles-form select,
+.consoles-place {
   margin-left: 0.5rem; padding: 0.3rem 0.6rem;
   font: inherit; color: black; background-color: var(--space-white);
   border: none; border-radius: 4px;
 }
+.consoles-place { margin-left: 0; }
 .consoles-form input[name="code"] { width: 6em; text-transform: uppercase; letter-spacing: 0.1em; }
 
 /* ── Narrow screens: the Core on a phone ─────────────────────
@@ -733,15 +736,17 @@
   .frame:not(.dash-frame) { --bar-width: 112px; }
   .frame:not(.dash-frame) .sidebar .block-code { display: inline; }
   /* Section headings shrink, and shorten rather than run off the edge. */
+  .frame:not(.dash-frame) main .text-bar { font-size: 1.3rem; }
   .frame:not(.dash-frame) main .text-bar h3 {
-    flex: 0 1 auto; min-width: 0; font-size: 1.3rem;
+    flex: 0 1 auto; min-width: 0;
     overflow: hidden; text-overflow: ellipsis;
   }
   /* Kiosk components wider than a phone scroll rather than being cut off. */
   .frame:not(.dash-frame) main { overflow-x: auto; }
   .pair-code { font-size: 5rem; }
   .consoles-form label { display: block; margin-right: 0; }
-  .consoles-form input { display: block; margin-left: 0; margin-top: 0.25rem; }
+  .consoles-form input,
+  .consoles-form select { display: block; margin-left: 0; margin-top: 0.25rem; }
 }
 .consoles-button {
   padding: 0.35rem 1.25rem;

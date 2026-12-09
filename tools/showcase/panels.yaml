@@ -4,7 +4,7 @@
 
   # The sensor array, each source's value now, drawn again as they change.
   - - heading: Sensor Array
-      kind: chart
+      type: chart
       chart_type: polarArea
       height: 320
       style:
@@ -35,40 +35,40 @@
         - { entity: sensor.sensor_array_23, name: "23", color: butterscotch }
         - { entity: sensor.sensor_array_24, name: "24", color: gold }
     - heading: Long Range
-      kind: cells
+      type: cells
       pill_cols: 1
       items:
-        - { entity: sensor.contacts, label: Contacts, decimals: 0 }
-        - { entity: sensor.scan_range, label: Range, unit: " ly", decimals: 1 }
-        - { entity: sensor.scan_bearing, label: Bearing, unit: "°", decimals: 0 }
+        - { entity: sensor.contacts, name: Contacts, float_precision: 0 }
+        - { entity: sensor.scan_range, name: Range, unit: " ly", float_precision: 1 }
+        - { entity: sensor.scan_bearing, name: Bearing, unit: "°", float_precision: 0 }
     - heading: Sensor Power
-      kind: bars
+      type: bars
       items:
-        - { entity: sensor.lateral_array, label: Lateral, preset: percent, color: ice }
-        - { entity: sensor.forward_array, label: Forward, preset: percent, color: ice }
-        - { entity: sensor.aft_array, label: Aft, preset: percent, color: ice }
-        - { entity: sensor.navigational_deflector, label: Deflector, preset: percent, color: lilac }
+        - { entity: sensor.lateral_array, name: Lateral, preset: percent, color: ice }
+        - { entity: sensor.forward_array, name: Forward, preset: percent, color: ice }
+        - { entity: sensor.aft_array, name: Aft, preset: percent, color: ice }
+        - { entity: sensor.navigational_deflector, name: Deflector, preset: percent, color: lilac }
     - heading: Contacts
-      kind: cells
+      type: cells
       items:
-        - { entity: sensor.contacts_friendly, label: Friendly, decimals: 0 }
-        - { entity: sensor.contacts_unknown, label: Unknown, decimals: 0 }
-        - { entity: sensor.contacts_hostile, label: Hostile, decimals: 0, alert_at: 3 }
-        - { entity: sensor.contacts_stellar, label: Stellar, decimals: 0 }
-        - { entity: binary_sensor.probe_1, label: Probe 1, states: { on: AWAY, off: STOWED } }
-        - { entity: binary_sensor.probe_2, label: Probe 2, states: { on: AWAY, off: STOWED } }
+        - { entity: sensor.contacts_friendly, name: Friendly, float_precision: 0 }
+        - { entity: sensor.contacts_unknown, name: Unknown, float_precision: 0 }
+        - { entity: sensor.contacts_hostile, name: Hostile, float_precision: 0, alert: ["at_least:3"] }
+        - { entity: sensor.contacts_stellar, name: Stellar, float_precision: 0 }
+        - { entity: binary_sensor.probe_1, name: Probe 1, states: { on: AWAY, off: STOWED } }
+        - { entity: binary_sensor.probe_2, name: Probe 2, states: { on: AWAY, off: STOWED } }
 
-  # A second sidebar: labels, controls and page links.
+  # A second sidebar: names, controls and page links.
   - buttons:
-      - { label: 47-1701 }
+      - { name: 47-1701 }
       - { control: red_alert }
       - { control: shields }
       - { control: deflector }
       - { control: tractor }
       - { control: transporter }
-      - { label: 22-0905, color: mars }
+      - { name: 22-0905, color: mars }
       - { control: replicators }
       - { control: cloak }
-      - { page: systems, label: Diagnostics }
-      - { page: engineering, label: Warp Core }
-      - { label: 03-4410 }
+      - { name: Diagnostics, tap_action: { action: navigate, navigation_path: /systems } }
+      - { name: Warp Core, tap_action: { action: navigate, navigation_path: /engineering } }
+      - { name: 03-4410 }

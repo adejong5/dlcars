@@ -76,7 +76,7 @@ wastes the control.
 
 ### Read-only: display in a section
 
-| Domain | Typical meaning | Suggested section kind |
+| Domain | Typical meaning | Suggested section type |
 |---|---|---|
 | `sensor.*` | Numeric or text telemetry (temperature, power, speed, counts) | `cascade` for many values; `meters` or `bars` for a highlighted one; a [`chart`](../site-file/charts.md) for how it moved, or a pie, donut or gauge to compare values now |
 | `binary_sensor.*` | On/off you can't set (motion, door, presence) | `cells` with `states` or a preset (`motion`, `opened`); a `rangeBar` chart (a timeline) for when |
@@ -91,15 +91,17 @@ wastes the control.
 | `switch.*` | `turn_on` / `turn_off` | toggle |
 | `light.*` | `turn_on` / `turn_off` | toggle (pill toggles in a `controls` section) |
 | `fan.*` | `turn_on` / `turn_off` | toggle |
-| `lock.*` | `lock` / `unlock` | toggle with `on: unlock, off: lock, inactive_states: [locked]` |
-| `climate.*` | `turn_on` / `turn_off` | toggle |
+| `lock.*` | `lock` / `unlock` | toggle; lit while locked, or while open with `state_classification: { inactive: [locked], else: active }` |
+| `cover.*`, `valve.*` | `open_*` / `close_*` | toggle |
+| `climate.*` | `turn_on` / `turn_off` | toggle; lit in LCARdS's active modes (`heat`, `cool`, `auto` …) |
 | `input_boolean.*` | `turn_on` / `turn_off` | toggle |
+| `script.*`, `scene.*`, `button.*` | `turn_on`, `press` | `tap_action: { action: perform-action, … }` (a scene or button also toggles) |
 
 A value to set, such as a light's brightness, a cover's position, a fan's
 speed, a volume, a temperature or an `input_number`, is a
 [`slider`](../site-file/sliders.md) section; a light can have both, a toggle
-and a slider. Buttons, scripts and scenes need controls the site file does
-not offer yet: show their state read-only in the meantime.
+and a slider. A control's `tap_action` and `state_classification` are
+Home Assistant's and LCARdS's ([Controls](../site-file/controls.md)).
 
 ### Patterns
 
@@ -117,3 +119,8 @@ not offer yet: show their state read-only in the meantime.
 
 For organizing a whole home onto pages (by area or by function), see
 [layout strategies](lcars.md#4-layout-strategies).
+
+Consoles with different jobs, a hallway display and a kitchen tablet, say,
+can each have a site: its own file with its own pages, panels and screen
+size. A console's sidebar lists only its own site's pages, so each site
+answers its consoles' questions in at most seven pages.

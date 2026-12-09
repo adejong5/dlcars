@@ -2,7 +2,10 @@
 // theme in HA-LCARS's themes/lcars.yaml, declaring that theme's color tokens
 // (dark mode). HA-LCARS's own themes are named ha-lcars-*, and its accent
 // themes for LCARdS ("LCARS Picard [LCARdS Red Accent]") lcards-*. The shared static/ha-lcars.css maps the tokens onto the
-// components; decisions/0011 explains the split.
+// components; decisions/0011 explains the split. It also writes
+// internal/site/ha-lcars-colors.json, for colors the site file names as
+// var(--lcars-…): each named color of HA-LCARS's palette, and the role tokens
+// of its default theme, LCARS Default.
 //
 //	git clone https://github.com/th3jesta/ha-lcars /tmp/ha-lcars
 //	go run ./tools/halcars -source "th3jesta/ha-lcars@$(git -C /tmp/ha-lcars rev-parse --short HEAD)" /tmp/ha-lcars/themes/lcars.yaml
@@ -12,6 +15,7 @@
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"math"
@@ -22,7 +26,11 @@ import (
 	"strings"
 )
 
-const outDir = "internal/render/static"
+const (
+	outDir       = "internal/render/static"
+	colorsFile   = "internal/site/ha-lcars-colors.json"
+	defaultTheme = "LCARS Default"
+)
 
 // tokens are the HA-LCARS role tokens a theme file declares, each fill with
 // its text color.
@@ -80,6 +88,58 @@ func main() {
 		}
 		fmt.Println("wrote", file)
 	}
+	if err := writeColors(palette, themes); err != nil {
+		fail(err)
+	}
+	fmt.Println("wrote", colorsFile)
+}
+
+// writeColors writes colorsFile: palette, every named color HA-LCARS's
+// palette resolves to one (lcars-orange → #ff7700), and roles, each role
+// token of the default theme.
+func writeColors(palette map[string]string, themes map[string]theme) error {
+	t, ok := themes[defaultTheme]
+	if !ok {
+		return fmt.Errorf("no theme %q", defaultTheme)
+	}
+	out := struct {
+		Palette map[string]string `json:"palette"`
+		Roles   map[string]string `json:"roles"`
+	}{map[string]string{}, map[string]string{}}
+	for k := range palette {
+		if !strings.HasPrefix(k, "lcars-") {
+			continue
+		}
+		if c, err := resolve("var(--"+k+")", palette); err == nil {
+			out.Palette[k] = c
+		}
+	}
+	env := map[string]string{}
+	for _, m := range []map[string]string{palette, t.base, t.dark} {
+		for k, v := range m {
+			env[k] = v
+		}
+	}
+	for _, tk := range tokens {
+		fill, err := resolve("var(--"+tk.fill+")", env)
+		if err != nil {
+			return fmt.Errorf("%s: %w", tk.fill, err)
+		}
+		out.Roles[tk.fill] = fill
+		if tk.text == "" {
+			continue
+		}
+		text, err := resolve("var(--"+tk.text+")", env)
+		if err != nil {
+			return fmt.Errorf("%s: %w", tk.text, err)
+		}
+		out.Roles[tk.text] = TextOn(fill, text) // as the theme files have it
+	}
+	data, err := json.MarshalIndent(out, "", "\t")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(colorsFile, append(data, '\n'), 0o644)
 }
 
 func fail(err error) {

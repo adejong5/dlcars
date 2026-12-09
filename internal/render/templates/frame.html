@@ -204,10 +204,11 @@
        (lcars.compat.css); components.compat.css retunes them for
        dashboards. */}}
   <section class="frame{{if .Live}} dash-frame{{end}}">
-    {{if or .Live .Watch}}<div style="display:none" hx-get="_/reload" hx-trigger="sse:reload" hx-swap="none"></div>{{end}}
+    {{if or .Live .Watch}}<div style="display:none" hx-get="_/reload" hx-trigger="sse:reload" hx-swap="none"></div>
+    <div style="display:none" hx-get="_/goto" hx-trigger="sse:goto" hx-swap="none"></div>{{end}}
     <div class="frame-head">
       <div class="sidebar-head">
-        {{if .Home}}<a class="home{{if .AtHome}} here{{end}}" href="./">LCARS</a>{{else}}<button class="home">LCARS</button>{{end}}
+        {{if .Home}}<a class="home{{if .AtHome}} here{{end}}" href="{{.HomeHref}}">LCARS</a>{{else}}<button class="home">LCARS</button>{{end}}
         <div class="site-block">01<span class="block-code">-{{.Site}}</span></div>
       </div>
       <div class="head-main">

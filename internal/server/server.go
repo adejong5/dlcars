@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -46,68 +45,77 @@ type Server struct {
 	demo      chartSource // the component demo chart's own mock
 	mux       *http.ServeMux
 
-	ix atomic.Pointer[index] // the current site; swapped whole on reload
+	demoOn atomic.Bool // the component demo's toggle
 
 	mu      sync.Mutex
-	status  siteStatus             // reported by /healthz
-	reloads map[chan struct{}]bool // open SSE streams → also told of status changes (the Core)
+	sites   map[string]*siteSlot   // by name
+	streams map[chan string]stream // open SSE streams → what they are told of
 
 	addonInfo func(context.Context) (ha.AddonInfo, error) // nil outside the app
 	cert      func() *x509.Certificate                    // the consoles' certificate; nil without HTTPS
 }
 
-// siteStatus is the site file's state as /healthz reports it.
-type siteStatus struct {
-	Path     string   `json:"path,omitempty"`
-	Pages    int      `json:"pages"`
-	Errors   []string `json:"errors,omitempty"`   // the last load's problems; the previous good site still serves
-	Warnings []string `json:"warnings,omitempty"` // entity mismatches with Home Assistant (live mode)
-}
-
 // New builds a Server with its routes registered, serving no site (only the
 // Core and component demo) until SetSite is called.
 func New(cfg config.Config, log *slog.Logger, src ha.Source, rnd *render.Renderer) *Server {
-	s := &Server{cfg: cfg, log: log, src: src, render: rnd, mux: http.NewServeMux(), reloads: map[chan struct{}]bool{},
+	s := &Server{cfg: cfg, log: log, src: src, render: rnd, mux: http.NewServeMux(),
+		sites: map[string]*siteSlot{}, streams: map[chan string]stream{},
 		charts: echarts.New(chartEngines), sliders: slider.New(sliderEngines), chartVars: render.ThemeVars(cfg.Theme), drawn: map[string]drawnChart{}}
 	if h, ok := src.(ha.Historian); ok {
 		s.hist = newHistoryCache(h)
 	}
-	s.ix.Store(newIndex(emptySite))
-	s.status.Path = cfg.SitePath
 	s.routes()
 	return s
 }
 
-func (s *Server) index() *index { return s.ix.Load() }
-
-// SetSite makes st the served site (nil = none) and tells open pages to
-// reload, since their elements may have changed.
-func (s *Server) SetSite(st *site.Site) {
-	if st == nil {
-		st = emptySite
-	}
-	if h, ok := s.src.(ha.RangeHinter); ok {
-		hintRanges(h, st)
-	}
-	s.ix.Store(newIndex(st))
-	s.forgetCharts()
-	s.mu.Lock()
-	s.status.Pages, s.status.Errors = len(st.Pages), nil
-	s.signal(false)
-	s.mu.Unlock()
+// stream is what an open SSE stream is told of: its site's reloads (a page
+// of the site), or every site's and their problems (the Core and a
+// console's status), and its console's moves.
+type stream struct {
+	site    string // "": watches every site's status
+	console string // the paired console's hash; "": none
 }
 
-// signal tells open SSE streams to reload: every stream when the site
-// changed, or only those watching the status (the Core). Call with mu held.
-func (s *Server) signal(statusOnly bool) {
-	for ch, watchesStatus := range s.reloads {
-		if statusOnly && !watchesStatus {
-			continue
+// The events a stream's channel carries.
+const (
+	evReload = "reload"
+	evGoto   = "goto"
+)
+
+// signalSite tells the site's pages to reload, and the status watchers.
+// Call with mu held.
+func (s *Server) signalSite(name string) {
+	for ch, st := range s.streams {
+		if st.site == name || st.site == "" {
+			send(ch, evReload)
 		}
-		select {
-		case ch <- struct{}{}:
-		default: // already pending
+	}
+}
+
+// signalStatus tells the status watchers (the Core, a console's status) to
+// reload. Call with mu held.
+func (s *Server) signalStatus() {
+	for ch, st := range s.streams {
+		if st.site == "" {
+			send(ch, evReload)
 		}
+	}
+}
+
+// signalGoto tells a console's open pages to go to its page. Call with mu
+// held.
+func (s *Server) signalGoto(console string) {
+	for ch, st := range s.streams {
+		if st.console == console {
+			send(ch, evGoto)
+		}
+	}
+}
+
+func send(ch chan string, ev string) {
+	select {
+	case ch <- ev:
+	default: // full: the page is reloading already
 	}
 }
 
@@ -150,33 +158,15 @@ func hintRanges(h ha.RangeHinter, st *site.Site) {
 	}
 }
 
-// SetSiteWarnings records the current site's entity warnings.
-func (s *Server) SetSiteWarnings(w []string) {
+// subscribe returns a channel of the events st is told of.
+func (s *Server) subscribe(st stream) (<-chan string, func()) {
+	ch := make(chan string, 2)
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.status.Warnings = w
-	s.signal(true)
-}
-
-// SetSiteError records why the site file failed to load; the current site
-// keeps serving.
-func (s *Server) SetSiteError(err error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.status.Errors = strings.Split(err.Error(), "\n")
-	s.signal(true)
-}
-
-// subscribeReload returns a channel signaled on each SetSite and, with
-// status, also on each change to the site's errors or warnings.
-func (s *Server) subscribeReload(status bool) (<-chan struct{}, func()) {
-	ch := make(chan struct{}, 1)
-	s.mu.Lock()
-	s.reloads[ch] = status
+	s.streams[ch] = st
 	s.mu.Unlock()
 	return ch, func() {
 		s.mu.Lock()
-		delete(s.reloads, ch)
+		delete(s.streams, ch)
 		s.mu.Unlock()
 	}
 }
@@ -189,24 +179,36 @@ func (s *Server) Handler() http.Handler {
 }
 
 func (s *Server) routes() {
-	// The site's pages are /<slug>. Everything else the server serves is
-	// under /_/, which no slug can name, except the Core's LCARS tab at /
-	// and the health check.
-	s.mux.HandleFunc("GET /{$}", s.handleCore)    // the Core's LCARS tab: the site's state
-	s.mux.HandleFunc("GET /{slug}", s.handleDash) // the site's pages
+	// A site's pages are /<site>/<page>, and what its pages ask for is under
+	// /<site>/_/. The server's own pages are under /_/, which no site can
+	// name, except the Core's LCARS tab at / and the health check.
+	static := render.Static()
+	s.mux.HandleFunc("GET /{$}", s.handleRoot) // the Core's LCARS tab, or a console's page
 	s.mux.HandleFunc("GET /healthz", s.handleHealth)
-	s.mux.Handle("GET /_/static/", render.Static())
-	s.mux.HandleFunc("GET /_/pages", s.handlePages)           // the site's pages and their addresses
+	s.mux.Handle("GET /_/static/", static)
+	s.mux.HandleFunc("GET /_/status", s.handleStatus)         // a console's status
+	s.mux.HandleFunc("GET /_/pages", s.handlePages)           // the sites' pages and their addresses
 	s.mux.HandleFunc("GET /_/components", s.handleComponents) // component demo
 	s.mux.HandleFunc("GET /_/sse", s.handleSSE)
 	s.mux.HandleFunc("GET /_/reload", s.handleReload)
-	s.mux.HandleFunc("GET /_/cells/{id}", s.handleCell)
-	s.mux.HandleFunc("POST /_/action/{id}", s.handleAction)
-	s.mux.HandleFunc("POST /_/slider/{id}", s.handleSlider)
-	s.mux.HandleFunc("GET /_/consoles", s.handleConsoles) // pairing: approve and revoke consoles
+	s.mux.HandleFunc("GET /_/goto", s.handleGoto)
+	s.mux.HandleFunc("GET /_/cells/{id}", s.handleDemoCell)
+	s.mux.HandleFunc("POST /_/action/{id}", s.handleDemoAction)
+	s.mux.HandleFunc("GET /_/consoles", s.handleConsoles) // pairing: approve, place and revoke consoles
 	s.mux.HandleFunc("GET /_/consoles/waiting", s.handleConsolesWaiting)
 	s.mux.HandleFunc("POST /_/consoles/approve", s.handleConsolesApprove)
+	s.mux.HandleFunc("POST /_/consoles/place", s.handleConsolesPlace)
 	s.mux.HandleFunc("POST /_/consoles/revoke", s.handleConsolesRevoke)
+
+	s.mux.HandleFunc("GET /{site}/{$}", s.handleSiteRoot)
+	s.mux.HandleFunc("GET /{site}/{slug}", s.handleDash)
+	s.mux.HandleFunc("GET /{site}/_/static/", siteStatic(static))
+	s.mux.HandleFunc("GET /{site}/_/sse", s.handleSSE)
+	s.mux.HandleFunc("GET /{site}/_/reload", s.handleReload)
+	s.mux.HandleFunc("GET /{site}/_/goto", s.handleGoto)
+	s.mux.HandleFunc("GET /{site}/_/cells/{id}", s.handleCell)
+	s.mux.HandleFunc("POST /{site}/_/action/{id}", s.handleAction)
+	s.mux.HandleFunc("POST /{site}/_/slider/{id}", s.handleSlider)
 	s.mux.HandleFunc("GET /_/login", s.handleLogin) // standalone: the admin's sign-in
 	s.mux.HandleFunc("POST /_/login", s.handleLogin)
 	s.mux.HandleFunc("POST /_/logout", s.handleLogout)
@@ -273,19 +275,17 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, st)
 }
 
-// handleHealth reports liveness, the current mode, and the site file's state
-// (pages served, and the problems if the last change failed to load). Terminal-verifiable:
+// handleHealth reports liveness, the current mode, and each site file's
+// state (pages served, and the problems if the last change failed to load).
+// Terminal-verifiable:
 //
 //	curl -s localhost:8080/healthz
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
-	s.mu.Lock()
-	st := s.status
-	s.mu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"status": "ok",
 		"mock":   s.cfg.Mock,
 		"addon":  s.cfg.Addon,
-		"site":   st,
+		"sites":  s.siteList(),
 		"time":   time.Now().UTC().Format(time.RFC3339),
 	})
 }

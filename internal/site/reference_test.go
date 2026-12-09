@@ -40,20 +40,12 @@ func TestReferenceCoversLoader(t *testing.T) {
 		sources[s.name] = true
 	}
 	for _, f := range itemFields[KindChart] {
-		if n, ok := sourceNames[f]; ok {
-			f = n
-		}
 		if !sources[f] {
 			t.Errorf("source setting %q has no reference entry", f)
 		}
 	}
 	for _, s := range sourceSettings {
 		f := s.name
-		for item, src := range sourceNames {
-			if src == f {
-				f = item
-			}
-		}
 		if f != "entity" && f != "preset" && !contains(itemFields[KindChart], f) {
 			t.Errorf("source setting %q is documented but the loader doesn't take it", s.name)
 		}
@@ -84,7 +76,7 @@ func TestReferenceCoversLoader(t *testing.T) {
 		t.Errorf("control setting %q has no reference entry", f)
 	}
 	for _, s := range sectionSettings {
-		used := s.name == "kind"
+		used := s.name == "type"
 		for _, fields := range sectionFields {
 			used = used || contains(fields, s.name)
 		}

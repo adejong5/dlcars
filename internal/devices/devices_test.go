@@ -28,18 +28,18 @@ func TestPairing(t *testing.T) {
 		t.Error("collected before approval")
 	}
 
-	if err := s.Approve("ZZZZ", "Hall"); err != ErrNoCode {
+	if err := s.Approve("ZZZZ", "Hall", ""); err != ErrNoCode {
 		t.Errorf("unknown code: %v", err)
 	}
-	if err := s.Approve(r.Code, "  "); err == nil {
+	if err := s.Approve(r.Code, "  ", ""); err == nil {
 		t.Error("approved without a name")
 	}
 	// Codes are typed loosely.
 	typed := strings.ToLower(r.Code[:2]) + "-" + r.Code[2:]
-	if err := s.Approve(typed, " Hall\x07 console "); err != nil {
+	if err := s.Approve(typed, " Hall\x07 console ", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Approve(r.Code, "Again"); err != ErrNoCode {
+	if err := s.Approve(r.Code, "Again", ""); err != ErrNoCode {
 		t.Errorf("approved twice: %v", err)
 	}
 	token, name, ok := s.Collect(id)
@@ -72,7 +72,7 @@ func TestPairing(t *testing.T) {
 
 	// A second console can't take the same name.
 	id2, r2 := s.Ask("", "", "")
-	if err := s.Approve(r2.Code, "hall CONSOLE"); err == nil {
+	if err := s.Approve(r2.Code, "hall CONSOLE", ""); err == nil {
 		t.Error("two consoles with one name")
 	}
 
@@ -128,5 +128,33 @@ func TestReissue(t *testing.T) {
 	now = now.Add(25 * time.Hour)
 	if !s.Reissue("h") {
 		t.Error("a day later sets it again")
+	}
+}
+
+// A console's site and page are kept with it, across a restart.
+func TestPlace(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "devices.json")
+	s, _ := Open(path)
+	id, r := s.Ask("", "", "")
+	if err := s.Approve(r.Code, "Hall", "bridge"); err != nil {
+		t.Fatal(err)
+	}
+	token, _, _ := s.Collect(id)
+	d, _ := s.Device(token)
+	if d.Site != "bridge" || d.Page != "" {
+		t.Fatalf("approved: %+v", d)
+	}
+	if changed, err := s.Place(d.Hash, "bridge", "ops"); !changed || err != nil {
+		t.Fatalf("place: %v %v", changed, err)
+	}
+	if changed, _ := s.Place(d.Hash, "bridge", "ops"); changed {
+		t.Error("the same place again changed it")
+	}
+	s, _ = Open(path)
+	if d, _ := s.Lookup(d.Hash); d.Site != "bridge" || d.Page != "ops" {
+		t.Fatalf("after a restart: %+v", d)
+	}
+	if _, err := s.Place("nobody", "a", "b"); err == nil {
+		t.Error("placed a console that isn't paired")
 	}
 }

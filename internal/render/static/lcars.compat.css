@@ -463,29 +463,32 @@ main > :first-child { margin-top: 0; }
 
 /* ── Text bar (a section heading) ──────────────────────────── */
 /* A start cap, the title, a long bar, an end cap, parted by the wide gap.
-   .the-end puts the title at the far end, before the end cap. */
+   .the-end puts the title at the far end, before the end cap. The bar's
+   font size is the title's, and the caps and bar are sized in em, so a
+   smaller title has smaller chrome. */
 .text-bar {
   display: flex;
   margin: 2.75rem 0;
+  font-size: 2.1rem;
 }
 .text-bar > * { flex: none; margin: 0 var(--gap-wide) 0 0; }
 .text-bar > :last-child { margin-right: 0; }
 .tb-cap {
-  width: 1.85rem;
-  height: 1.85rem;
+  width: 0.88em;
+  height: 0.88em;
   border-radius: 100vmax 0 0 100vmax;
   background-color: var(--textbar-cap);
 }
 .tb-cap.tb-end { border-radius: 0 100vmax 100vmax 0; }
 .tb-bar {
   flex: 1 1 auto;
-  height: 1.85rem;
+  height: 0.88em;
   background-color: var(--textbar-fill);
 }
 .text-bar > h3,
 .text-bar > h4 {
   color: var(--textbar-ink);
-  font-size: 2.1rem;
+  font-size: 1em;
   line-height: 0.75;
   white-space: nowrap;
 }

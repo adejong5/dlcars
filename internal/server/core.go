@@ -3,17 +3,15 @@ package server
 import (
 	"context"
 	"crypto/x509"
-	"errors"
 	"fmt"
-	"io/fs"
 	"net"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/adejong5/dlcars/internal/ha"
+	"github.com/adejong5/dlcars/internal/site"
 )
 
 // The Core is the server's own pages. LCARS (/), the top-left panel of
@@ -32,6 +30,7 @@ import (
 
 const (
 	tabLCARS      = "./"
+	tabStatus     = "_/status"
 	tabConsoles   = "_/consoles"
 	tabPages      = "_/pages"
 	tabComponents = "_/components"
@@ -57,14 +56,16 @@ func coreBlocks(here string, admin bool) []blockLink {
 	return ps
 }
 
-// coreFrame is the frame of a Core tab.
-func (s *Server) coreFrame(r *http.Request, ix *index, tab, title, banner string) frameData {
-	label := ix.site.Label
-	if label == "" {
-		label = "LCARS"
+// coreFrame is the frame of a Core tab. Its banner names the site of a
+// paired console, or the only site.
+func (s *Server) coreFrame(r *http.Request, tab, title, banner string) frameData {
+	label := "LCARS"
+	if sites := s.visibleSites(r); len(sites) == 1 && sites[0].ix.site.Label != "" {
+		label = sites[0].ix.site.Label
 	}
-	return frameData{Title: title, Banner: strings.ToUpper(label) + " • " + banner, Site: ix.site.Label,
-		Theme: s.cfg.Theme, Base: BasePath(r), Home: true, AtHome: tab == tabLCARS, Blocks: coreBlocks(tab, isAdmin(r))}
+	return frameData{Title: title, Banner: strings.ToUpper(label) + " • " + banner, Site: label,
+		Theme: s.cfg.Theme, Base: BasePath(r), Home: true, HomeHref: homeHref(r, ""), AtHome: tab == tabLCARS || (tab == tabStatus && !isAdmin(r)),
+		Blocks: coreBlocks(tab, isAdmin(r))}
 }
 
 type coreData struct {
@@ -72,12 +73,10 @@ type coreData struct {
 	Addon    bool
 	Mock     bool
 	HA       string // Home Assistant's connection: "connected", "not connected" or "" (mock)
-	Path     string // the site file as the server reads it
-	EditPath string // where the user finds it (app: under /addon_configs)
-	Missing  bool   // no site file
-	Pages    int
-	Errors   []string // the last change's problems; the previous good site serves
-	Warnings []string // entity mismatches with Home Assistant
+	Folder   bool   // SITE is a folder of site files
+	EditPath string // SITE where the user finds it (app: under /addon_configs)
+	Sites    []coreSite
+	Pages    int // in every site
 
 	ConsoleBase string // where consoles open pages; "" = no console port yet
 	Pairing     bool
@@ -85,37 +84,54 @@ type coreData struct {
 	Waiting     int
 }
 
+// coreSite is one site file's state on the Core.
+type coreSite struct {
+	Name     string
+	EditPath string // its file where the user finds it
+	Href     string // its first page; "" without pages
+	Pages    int
+	Errors   []string // the last change's problems; the previous good version serves
+	Warnings []string // entity mismatches with Home Assistant
+}
+
+// editPath is path where the user finds it: in the app, under
+// /addon_configs on the host.
+func editPath(info ha.AddonInfo, path string) string {
+	if info.Slug != "" && strings.HasPrefix(path, "/config/") {
+		return "/addon_configs/" + info.Slug + "/" + strings.TrimPrefix(path, "/config/")
+	}
+	return path
+}
+
 func (s *Server) handleCore(w http.ResponseWriter, r *http.Request) {
 	if !isAdmin(r) {
 		s.handleStatus(w, r)
 		return
 	}
-	ix := s.index()
-	s.mu.Lock()
-	st := s.status
-	s.mu.Unlock()
-
 	info := s.addon(r)
 	d := coreData{
-		frameData: s.coreFrame(r, ix, tabLCARS, "Duotronic Core", "DUOTRONIC CORE"),
+		frameData: s.coreFrame(r, tabLCARS, "Duotronic Core", "DUOTRONIC CORE"),
 		Addon:     s.cfg.Addon,
 		Mock:      s.cfg.Mock,
 		HA:        s.haState(),
-		Path:      st.Path,
-		EditPath:  st.Path,
-		Pages:     len(ix.site.Pages),
-		Errors:    st.Errors,
-		Warnings:  st.Warnings,
+		Folder:    site.IsFolder(s.cfg.SitePath),
+		EditPath:  editPath(info, s.cfg.SitePath),
 
 		ConsoleBase: s.consoleBase(r, info),
 		Pairing:     s.devices != nil,
 	}
 	d.Watch = true
-	if _, err := os.Stat(st.Path); errors.Is(err, fs.ErrNotExist) && len(ix.site.Pages) == 0 {
-		d.Missing = true
+	pages := map[string]*index{}
+	for _, si := range s.sitePages() {
+		pages[si.name] = si.ix
 	}
-	if info.Slug != "" && strings.HasPrefix(st.Path, "/config/") {
-		d.EditPath = "/addon_configs/" + info.Slug + "/" + strings.TrimPrefix(st.Path, "/config/")
+	for _, st := range s.siteList() {
+		cs := coreSite{Name: st.Name, EditPath: editPath(info, st.Path), Pages: st.Pages, Errors: st.Errors, Warnings: st.Warnings}
+		if ix := pages[st.Name]; ix != nil && len(ix.site.Pages) > 0 {
+			cs.Href = st.Name + "/" + ix.site.Pages[0].Slug
+		}
+		d.Sites = append(d.Sites, cs)
+		d.Pages += st.Pages
 	}
 	if s.devices != nil {
 		devs, _ := s.devices.Devices()
@@ -135,8 +151,10 @@ func (s *Server) handleCore(w http.ResponseWriter, r *http.Request) {
 type statusData struct {
 	frameData
 	HA       string // as coreData's
+	Site     string // the console's site; "" for a console that isn't paired
+	NoSite   bool   // a paired console with no site, or whose site is gone
 	Pages    int
-	Problem  bool   // the last change to the site file didn't load
+	Problem  bool   // the last change to its site file didn't load
 	Console  string // the paired console's name
 	Paired   string
 	HTTPS    bool
@@ -145,22 +163,26 @@ type statusData struct {
 }
 
 func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
-	ix := s.index()
-	s.mu.Lock()
-	st := s.status
-	s.mu.Unlock()
 	d := statusData{
-		frameData: s.coreFrame(r, ix, tabLCARS, "Status", "STATUS"),
+		frameData: s.coreFrame(r, tabStatus, "Status", "STATUS"),
 		HA:        s.haState(),
-		Pages:     len(ix.site.Pages),
-		Problem:   len(st.Errors) > 0,
-		Warnings:  len(st.Warnings),
 		HTTPS:     r.TLS != nil,
 		Time:      time.Now().Format("2 Jan 2006 15:04"),
 	}
 	d.Watch = true
-	if dev, ok := pairedDevice(r); ok {
-		d.Console, d.Paired = dev.Name, dev.Created.Local().Format("2 Jan 2006")
+	dev, paired := s.console(r)
+	if paired {
+		d.Console, d.Paired, d.Site = dev.Name, dev.Created.Local().Format("2 Jan 2006"), dev.Site
+		d.NoSite = true
+	}
+	for _, st := range s.siteList() {
+		if paired && st.Name != dev.Site {
+			continue
+		}
+		d.NoSite = false
+		d.Pages += st.Pages
+		d.Problem = d.Problem || len(st.Errors) > 0
+		d.Warnings += len(st.Warnings)
 	}
 	if err := s.render.Page(w, "status", d); err != nil {
 		s.log.Error("render status", "err", err)
@@ -169,11 +191,17 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 
 type pagesData struct {
 	frameData
-	Admin    bool
-	Addon    bool
+	Admin  bool
+	Addon  bool
+	Sites  []pageGroup
+	NoPort bool // the app has no console port yet
+}
+
+// pageGroup is a site's pages on the Pages tab.
+type pageGroup struct {
+	Name     string
 	Pages    []corePage
-	NoPort   bool // the app has no console port yet
-	Problems bool // the site file's last change didn't load
+	Problems bool // its file's last change didn't load
 }
 
 type corePage struct {
@@ -181,25 +209,29 @@ type corePage struct {
 }
 
 func (s *Server) handlePages(w http.ResponseWriter, r *http.Request) {
-	ix := s.index()
-	s.mu.Lock()
-	st := s.status
-	s.mu.Unlock()
 	base := s.consoleBase(r, s.addon(r))
 	d := pagesData{
-		frameData: s.coreFrame(r, ix, tabPages, "Pages", "PAGES"),
+		frameData: s.coreFrame(r, tabPages, "Pages", "PAGES"),
 		Admin:     isAdmin(r),
 		Addon:     s.cfg.Addon,
 		NoPort:    base == "",
-		Problems:  len(st.Errors) > 0,
 	}
 	d.Watch = true
-	for _, p := range ix.site.Pages {
-		sp := corePage{Slug: p.Slug, Title: p.Title, Href: p.Slug, Screen: p.Screen.String()}
-		if base != "" {
-			sp.ConsoleURL = base + "/" + p.Slug
+	problems := map[string]bool{}
+	for _, st := range s.siteList() {
+		problems[st.Name] = len(st.Errors) > 0
+	}
+	for _, si := range s.visibleSites(r) {
+		g := pageGroup{Name: si.name, Problems: problems[si.name]}
+		for _, p := range si.ix.site.Pages {
+			path := si.name + "/" + p.Slug
+			cp := corePage{Slug: path, Title: p.Title, Href: path, Screen: p.Screen.String()}
+			if base != "" {
+				cp.ConsoleURL = base + "/" + path
+			}
+			g.Pages = append(g.Pages, cp)
 		}
-		d.Pages = append(d.Pages, sp)
+		d.Sites = append(d.Sites, g)
 	}
 	if err := s.render.Page(w, "pages", d); err != nil {
 		s.log.Error("render pages", "err", err)

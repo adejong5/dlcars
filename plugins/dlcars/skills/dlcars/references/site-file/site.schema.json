@@ -11,18 +11,33 @@
           "description": "A page link or label's color; default the sidebar blocks' colors in turn."
         },
         "control": {
-          "description": "A control id: the button switches it and shows its label and state.",
+          "description": "A control id: the button presses it and shows its name and state.",
           "pattern": "^[a-z0-9_]+$",
           "type": "string"
         },
-        "label": {
-          "description": "The button's text; for a page link, default the page's title. A button with no control or page shows only its label, and shares the panel's spare height with the other labels.",
+        "name": {
+          "description": "The button's text; for a page link, default the page's title. A button with no control or page link shows only its name, and shares the panel's spare height with the other names.",
           "type": "string"
         },
-        "page": {
-          "description": "A page's slug: the button links to it, and is lit on it.",
-          "pattern": "^[a-z0-9][a-z0-9-]*$",
-          "type": "string"
+        "tap_action": {
+          "additionalProperties": false,
+          "description": "A link to a page, as Home Assistant's and LCARdS's: { action: navigate, navigation_path: /climate }. The button is lit on that page.",
+          "properties": {
+            "action": {
+              "enum": [
+                "navigate",
+                "none"
+              ]
+            },
+            "navigation_path": {
+              "pattern": "^/[a-z0-9][a-z0-9-]*$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "type": "object"
         }
       },
       "type": "object"
@@ -163,44 +178,47 @@
     "control": {
       "additionalProperties": false,
       "properties": {
-        "active_states": {
-          "description": "The control is on only in these states.",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "domain": {
-          "description": "The service domain; default the entity's (light for light.porch).",
-          "type": "string"
-        },
         "entity": {
-          "description": "The entity it acts on.",
+          "description": "The entity whose state lights it, and that a toggle acts on.",
           "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
           "type": "string"
         },
-        "inactive_states": {
-          "description": "The control is on except in these states (not with active_states).",
-          "items": {
-            "type": "string"
+        "name": {
+          "description": "The button text, as in Home Assistant and LCARdS.",
+          "type": "string"
+        },
+        "state_classification": {
+          "additionalProperties": false,
+          "description": "When it is lit, as LCARdS's: { active, inactive, else } (Lit or not).",
+          "properties": {
+            "active": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "else": {
+              "enum": [
+                "active",
+                "inactive"
+              ]
+            },
+            "inactive": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
           },
-          "type": "array"
+          "type": "object"
         },
-        "label": {
-          "description": "The button text.",
-          "type": "string"
-        },
-        "off": {
-          "description": "The service that turns it off; default turn_off.",
-          "type": "string"
-        },
-        "on": {
-          "description": "The service that turns it on; default turn_on.",
-          "type": "string"
+        "tap_action": {
+          "$ref": "#/definitions/tap_action",
+          "description": "What a press does, as Home Assistant's and LCARdS's tap_action: toggle (the default), perform-action or none (Pressing)."
         }
       },
       "required": [
-        "label",
+        "name",
         "entity"
       ],
       "type": "object"
@@ -212,24 +230,24 @@
           "$ref": "#/definitions/color",
           "description": "The bar's color."
         },
-        "decimals": {
-          "description": "Decimal places, 0–6. On cells, unset shows the raw state.",
-          "maximum": 6,
-          "minimum": 0,
-          "type": "integer"
-        },
         "entity": {
           "description": "The Home Assistant entity id, like sensor.outside_temp.",
           "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
           "type": "string"
         },
-        "label": {
-          "description": "The caption.",
-          "type": "string"
+        "float_precision": {
+          "description": "Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state.",
+          "maximum": 6,
+          "minimum": 0,
+          "type": "integer"
         },
         "max": {
           "description": "The top of the scale. Required (directly or from a preset) on bars, meters and readouts.",
           "type": "number"
+        },
+        "name": {
+          "description": "The caption, as in Home Assistant and LCARdS.",
+          "type": "string"
         },
         "preset": {
           "description": "One preset name, or a list applied in order.",
@@ -258,31 +276,30 @@
     "item_cascade": {
       "additionalProperties": false,
       "properties": {
-        "alert_at": {
-          "description": "Alert when the value is at or above this.",
-          "type": "number"
-        },
-        "alert_below": {
-          "description": "Alert when the value is below this.",
-          "type": "number"
-        },
-        "alert_states": {
-          "description": "States shown as an alert: [on].",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "decimals": {
-          "description": "Decimal places, 0–6. On cells, unset shows the raw state.",
-          "maximum": 6,
-          "minimum": 0,
-          "type": "integer"
+        "alert": {
+          "description": "Show the value as an alert when its state matches any of these, LCARdS's state keys: an exact state (on), above:N, below:N, at_least:N, at_most:N, between:A:B, between_exclusive:A:B, zero, non_zero, active, inactive or unavailable.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
         },
         "entity": {
           "description": "The Home Assistant entity id, like sensor.outside_temp.",
           "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
           "type": "string"
+        },
+        "float_precision": {
+          "description": "Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state.",
+          "maximum": 6,
+          "minimum": 0,
+          "type": "integer"
         },
         "preset": {
           "description": "One preset name, or a list applied in order.",
@@ -318,34 +335,33 @@
     "item_cells": {
       "additionalProperties": false,
       "properties": {
-        "alert_at": {
-          "description": "Alert when the value is at or above this.",
-          "type": "number"
-        },
-        "alert_below": {
-          "description": "Alert when the value is below this.",
-          "type": "number"
-        },
-        "alert_states": {
-          "description": "States shown as an alert: [on].",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "decimals": {
-          "description": "Decimal places, 0–6. On cells, unset shows the raw state.",
-          "maximum": 6,
-          "minimum": 0,
-          "type": "integer"
+        "alert": {
+          "description": "Show the value as an alert when its state matches any of these, LCARdS's state keys: an exact state (on), above:N, below:N, at_least:N, at_most:N, between:A:B, between_exclusive:A:B, zero, non_zero, active, inactive or unavailable.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
         },
         "entity": {
           "description": "The Home Assistant entity id, like sensor.outside_temp.",
           "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
           "type": "string"
         },
-        "label": {
-          "description": "The caption.",
+        "float_precision": {
+          "description": "Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state.",
+          "maximum": 6,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "description": "The caption, as in Home Assistant and LCARdS.",
           "type": "string"
         },
         "preset": {
@@ -382,20 +398,16 @@
     "item_meters": {
       "additionalProperties": false,
       "properties": {
-        "decimals": {
-          "description": "Decimal places, 0–6. On cells, unset shows the raw state.",
-          "maximum": 6,
-          "minimum": 0,
-          "type": "integer"
-        },
         "entity": {
           "description": "The Home Assistant entity id, like sensor.outside_temp.",
           "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
           "type": "string"
         },
-        "label": {
-          "description": "The caption.",
-          "type": "string"
+        "float_precision": {
+          "description": "Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state.",
+          "maximum": 6,
+          "minimum": 0,
+          "type": "integer"
         },
         "max": {
           "description": "The top of the scale. Required (directly or from a preset) on bars, meters and readouts.",
@@ -404,6 +416,10 @@
         "min": {
           "description": "The bottom of the scale; default 0.",
           "type": "number"
+        },
+        "name": {
+          "description": "The caption, as in Home Assistant and LCARdS.",
+          "type": "string"
         },
         "preset": {
           "description": "One preset name, or a list applied in order.",
@@ -419,16 +435,29 @@
             }
           ]
         },
-        "segments": {
+        "segment_count": {
           "description": "Meter segments, 2–64; default 16.",
           "maximum": 64,
           "minimum": 2,
           "type": "integer"
         },
-        "stops": {
-          "description": "Colors from low to high; default the theme's level colors.",
+        "segments": {
+          "description": "Colors by value, as Home Assistant's gauge card takes them: a list of { from, color }, each color from its value up to the next one's; default the theme's level colors, spread from min to max.",
           "items": {
-            "$ref": "#/definitions/color"
+            "additionalProperties": false,
+            "properties": {
+              "color": {
+                "$ref": "#/definitions/color"
+              },
+              "from": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "from",
+              "color"
+            ],
+            "type": "object"
           },
           "minItems": 1,
           "type": "array"
@@ -446,20 +475,16 @@
     "item_readouts": {
       "additionalProperties": false,
       "properties": {
-        "decimals": {
-          "description": "Decimal places, 0–6. On cells, unset shows the raw state.",
-          "maximum": 6,
-          "minimum": 0,
-          "type": "integer"
-        },
         "entity": {
           "description": "The Home Assistant entity id, like sensor.outside_temp.",
           "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
           "type": "string"
         },
-        "label": {
-          "description": "The caption.",
-          "type": "string"
+        "float_precision": {
+          "description": "Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state.",
+          "maximum": 6,
+          "minimum": 0,
+          "type": "integer"
         },
         "max": {
           "description": "The top of the scale. Required (directly or from a preset) on bars, meters and readouts.",
@@ -468,6 +493,10 @@
         "min": {
           "description": "The bottom of the scale; default 0.",
           "type": "number"
+        },
+        "name": {
+          "description": "The caption, as in Home Assistant and LCARdS.",
+          "type": "string"
         },
         "preset": {
           "description": "One preset name, or a list applied in order.",
@@ -483,10 +512,23 @@
             }
           ]
         },
-        "stops": {
-          "description": "Colors from low to high; default the theme's level colors.",
+        "segments": {
+          "description": "Colors by value, as Home Assistant's gauge card takes them: a list of { from, color }, each color from its value up to the next one's; default the theme's level colors, spread from min to max.",
           "items": {
-            "$ref": "#/definitions/color"
+            "additionalProperties": false,
+            "properties": {
+              "color": {
+                "$ref": "#/definitions/color"
+              },
+              "from": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "from",
+              "color"
+            ],
+            "type": "object"
           },
           "minItems": 1,
           "type": "array"
@@ -534,7 +576,7 @@
           "type": "string"
         },
         "slug": {
-          "description": "The page's URL path (/climate). Lower-case letters, digits and -; not healthz.",
+          "description": "The page's URL path in its site (/home/climate in the site home). Lower-case letters, digits and -; not healthz.",
           "not": {
             "enum": [
               "healthz"
@@ -588,34 +630,29 @@
       "additionalProperties": false,
       "description": "Item settings, applied wherever the preset is used; settings that don't apply to an item's section kind are ignored.",
       "properties": {
-        "alert_at": {
-          "description": "Alert when the value is at or above this.",
-          "type": "number"
-        },
-        "alert_below": {
-          "description": "Alert when the value is below this.",
-          "type": "number"
-        },
-        "alert_states": {
-          "description": "States shown as an alert: [on].",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
+        "alert": {
+          "description": "Show the value as an alert when its state matches any of these, LCARdS's state keys: an exact state (on), above:N, below:N, at_least:N, at_most:N, between:A:B, between_exclusive:A:B, zero, non_zero, active, inactive or unavailable.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
         },
         "color": {
           "$ref": "#/definitions/color",
           "description": "The bar's color."
         },
-        "decimals": {
-          "description": "Decimal places, 0–6. On cells, unset shows the raw state.",
+        "float_precision": {
+          "description": "Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state.",
           "maximum": 6,
           "minimum": 0,
           "type": "integer"
-        },
-        "label": {
-          "description": "The caption.",
-          "type": "string"
         },
         "max": {
           "description": "The top of the scale. Required (directly or from a preset) on bars, meters and readouts.",
@@ -625,11 +662,36 @@
           "description": "The bottom of the scale; default 0.",
           "type": "number"
         },
-        "segments": {
+        "name": {
+          "description": "The caption, as in Home Assistant and LCARdS.",
+          "type": "string"
+        },
+        "segment_count": {
           "description": "Meter segments, 2–64; default 16.",
           "maximum": 64,
           "minimum": 2,
           "type": "integer"
+        },
+        "segments": {
+          "description": "Colors by value, as Home Assistant's gauge card takes them: a list of { from, color }, each color from its value up to the next one's; default the theme's level colors, spread from min to max.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "color": {
+                "$ref": "#/definitions/color"
+              },
+              "from": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "from",
+              "color"
+            ],
+            "type": "object"
+          },
+          "minItems": 1,
+          "type": "array"
         },
         "states": {
           "additionalProperties": {
@@ -637,14 +699,6 @@
           },
           "description": "Display words for states: { on: OPEN, off: CLOSED }.",
           "type": "object"
-        },
-        "stops": {
-          "description": "Colors from low to high; default the theme's level colors.",
-          "items": {
-            "$ref": "#/definitions/color"
-          },
-          "minItems": 1,
-          "type": "array"
         },
         "unit": {
           "description": "Appended to the value; write \" ms\" for a space.",
@@ -659,12 +713,14 @@
         {
           "if": {
             "properties": {
-              "kind": {
-                "const": "cells"
+              "type": {
+                "enum": [
+                  "cells"
+                ]
               }
             },
             "required": [
-              "kind"
+              "type"
             ]
           },
           "then": {
@@ -676,8 +732,8 @@
                   "$ref": "#/definitions/item_cells"
                 }
               },
-              "kind": true,
-              "pill_cols": true
+              "pill_cols": true,
+              "type": true
             },
             "required": [
               "items"
@@ -687,12 +743,14 @@
         {
           "if": {
             "properties": {
-              "kind": {
-                "const": "bars"
+              "type": {
+                "enum": [
+                  "bars"
+                ]
               }
             },
             "required": [
-              "kind"
+              "type"
             ]
           },
           "then": {
@@ -704,7 +762,7 @@
                   "$ref": "#/definitions/item_bars"
                 }
               },
-              "kind": true
+              "type": true
             },
             "required": [
               "items"
@@ -714,12 +772,14 @@
         {
           "if": {
             "properties": {
-              "kind": {
-                "const": "meters"
+              "type": {
+                "enum": [
+                  "meters"
+                ]
               }
             },
             "required": [
-              "kind"
+              "type"
             ]
           },
           "then": {
@@ -731,7 +791,7 @@
                   "$ref": "#/definitions/item_meters"
                 }
               },
-              "kind": true
+              "type": true
             },
             "required": [
               "items"
@@ -741,12 +801,14 @@
         {
           "if": {
             "properties": {
-              "kind": {
-                "const": "readouts"
+              "type": {
+                "enum": [
+                  "readouts"
+                ]
               }
             },
             "required": [
-              "kind"
+              "type"
             ]
           },
           "then": {
@@ -759,7 +821,7 @@
                   "$ref": "#/definitions/item_readouts"
                 }
               },
-              "kind": true
+              "type": true
             },
             "required": [
               "items"
@@ -769,12 +831,14 @@
         {
           "if": {
             "properties": {
-              "kind": {
-                "const": "cascade"
+              "type": {
+                "enum": [
+                  "cascade"
+                ]
               }
             },
             "required": [
-              "kind"
+              "type"
             ]
           },
           "then": {
@@ -786,7 +850,7 @@
                   "$ref": "#/definitions/item_cascade"
                 }
               },
-              "kind": true
+              "type": true
             },
             "required": [
               "items"
@@ -796,12 +860,14 @@
         {
           "if": {
             "properties": {
-              "kind": {
-                "const": "controls"
+              "type": {
+                "enum": [
+                  "controls"
+                ]
               }
             },
             "required": [
-              "kind"
+              "type"
             ]
           },
           "then": {
@@ -810,8 +876,8 @@
               "color": true,
               "groups": true,
               "heading": true,
-              "kind": true,
-              "pill_cols": true
+              "pill_cols": true,
+              "type": true
             },
             "required": [
               "groups"
@@ -821,12 +887,15 @@
         {
           "if": {
             "properties": {
-              "kind": {
-                "const": "chart"
+              "type": {
+                "enum": [
+                  "chart",
+                  "custom:lcards-chart"
+                ]
               }
             },
             "required": [
-              "kind"
+              "type"
             ]
           },
           "then": {
@@ -836,12 +905,12 @@
               "graph_span": true,
               "heading": true,
               "height": true,
-              "kind": true,
               "sources": true,
               "state_bands": true,
               "style": {
                 "$ref": "#/definitions/chart_style"
               },
+              "type": true,
               "yaxis": true
             },
             "required": [
@@ -852,12 +921,15 @@
         {
           "if": {
             "properties": {
-              "kind": {
-                "const": "slider"
+              "type": {
+                "enum": [
+                  "slider",
+                  "custom:lcards-slider"
+                ]
               }
             },
             "required": [
-              "kind"
+              "type"
             ]
           },
           "then": {
@@ -868,14 +940,14 @@
               "entity": true,
               "heading": true,
               "height": true,
-              "kind": true,
               "preset": true,
               "ranges_attribute": true,
               "state_attribute": true,
               "style": {
                 "type": "object"
               },
-              "text": true
+              "text": true,
+              "type": true
             },
             "required": [
               "entity"
@@ -971,22 +1043,9 @@
           ]
         },
         "items": {
-          "description": "Every kind but controls and chart: the readouts, each naming an entity (Items).",
+          "description": "Every type but controls, chart and slider: the readouts, each naming an entity (Items).",
           "minItems": 1,
           "type": "array"
-        },
-        "kind": {
-          "description": "What the section shows: cells, bars, meters, readouts, cascade, controls, chart, slider.",
-          "enum": [
-            "cells",
-            "bars",
-            "meters",
-            "readouts",
-            "cascade",
-            "controls",
-            "chart",
-            "slider"
-          ]
         },
         "pill_cols": {
           "description": "cells and controls: the pill grid, 1 for wide rows or 3 for a dense array; default 2 across.",
@@ -1089,6 +1148,21 @@
           "description": "LCARdS's text fields: the name and value labels, where they go and how they look, and fields of your own.",
           "type": "object"
         },
+        "type": {
+          "description": "What the section shows: cells, bars, meters, readouts, cascade, controls, chart, slider. A card copied from LCARdS may keep its own: custom:lcards-chart is chart, custom:lcards-slider is slider.",
+          "enum": [
+            "cells",
+            "bars",
+            "meters",
+            "readouts",
+            "cascade",
+            "controls",
+            "chart",
+            "slider",
+            "custom:lcards-chart",
+            "custom:lcards-slider"
+          ]
+        },
         "yaxis": {
           "description": "The value axes, each { id, show, opposite, min, max, decimals }; sources pick one with yaxis_id, or use the first. One axis needs no id. opposite: true puts an axis on the right (Value axes).",
           "items": {
@@ -1121,7 +1195,7 @@
         }
       },
       "required": [
-        "kind"
+        "type"
       ],
       "type": "object"
     },
@@ -1255,7 +1329,7 @@
           "type": "array"
         },
         "preset": {
-          "description": "One preset name, or a list applied in order; a preset's label and decimals are a source's name and float_precision.",
+          "description": "One preset name, or a list applied in order; a preset's name, unit, float_precision, color and states apply.",
           "oneOf": [
             {
               "type": "string"
@@ -1347,6 +1421,113 @@
       },
       "required": [
         "entity"
+      ],
+      "type": "object"
+    },
+    "tap_action": {
+      "additionalProperties": false,
+      "description": "What pressing the control does.",
+      "properties": {
+        "action": {
+          "enum": [
+            "toggle",
+            "perform-action",
+            "call-service",
+            "none"
+          ]
+        },
+        "data": {
+          "description": "perform-action: the action's data",
+          "type": "object"
+        },
+        "perform_action": {
+          "description": "perform-action: the action, domain.action",
+          "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+          "type": "string"
+        },
+        "service": {
+          "description": "Home Assistant's older name for perform_action",
+          "type": "string"
+        },
+        "service_data": {
+          "description": "Home Assistant's older name for data",
+          "type": "object"
+        },
+        "target": {
+          "additionalProperties": false,
+          "description": "perform-action: what it acts on",
+          "properties": {
+            "area_id": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              ]
+            },
+            "device_id": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              ]
+            },
+            "entity_id": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              ]
+            },
+            "floor_id": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              ]
+            },
+            "label_id": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              ]
+            }
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "action"
       ],
       "type": "object"
     }

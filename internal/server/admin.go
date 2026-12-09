@@ -89,8 +89,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	ix := s.index()
-	d := loginData{frameData: s.coreFrame(r, ix, "", "Sign in", "SIGN IN"), Next: localPath(r.FormValue("next"))}
+	d := loginData{frameData: s.coreFrame(r, "", "Sign in", "SIGN IN"), Next: localPath(r.FormValue("next"))}
 	d.Blocks, d.Home = fillerBlocks(), false
 	status := http.StatusOK
 	if r.Method == http.MethodPost {

@@ -1,8 +1,10 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/adejong5/dlcars/main/docs/site-file/site.schema.json
 #
 # Your Duotronic LCARS site: the pages your consoles show. Saving this file updates
-# every open page within a few seconds; a mistake is listed, with its line,
-# on the Duotronic LCARS page in the Home Assistant sidebar.
+# its open pages within a few seconds; a mistake is listed, with its line,
+# on the Duotronic LCARS page in the Home Assistant sidebar. Each .yaml file
+# in this folder is a site, named after its file: add one for consoles that
+# show other pages.
 #
 # Every setting is described at
 # https://adejong5.github.io/dlcars/site-file/
@@ -19,7 +21,7 @@ pages:
     title: Home
     columns:
       - - heading: Status
-          kind: cells
+          type: cells
           pill_cols: 1
           items:
-            - { entity: sun.sun, label: Sun, states: { above_horizon: DAY, below_horizon: NIGHT } }
+            - { entity: sun.sun, name: Sun, states: { above_horizon: DAY, below_horizon: NIGHT } }

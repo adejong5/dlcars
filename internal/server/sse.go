@@ -22,17 +22,28 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 	// Long-lived stream: clear the server's WriteTimeout for this connection.
 	_ = rc.SetWriteDeadline(time.Time{})
 
-	// ?watch=site (the Core) wants only reloads, including when the site's
-	// problems change; a dashboard page wants its elements' updates too.
-	watchSite := r.URL.Query().Get("watch") == "site"
+	// A site's page (/<site>/_/sse) wants its elements' updates and its
+	// site's reloads; the Core and a console's status (/_/sse) want the
+	// reloads of every site, including when their problems change. A
+	// paired console's pages also go where the admin moves it.
+	var siteName string
 	var changes <-chan string // nil: never ready
-	if !watchSite {
+	if r.PathValue("site") != "" {
+		name, _, ok := s.requestSite(w, r)
+		if !ok {
+			return
+		}
+		siteName = name
 		ch, cancel := s.src.Subscribe()
 		defer cancel()
 		changes = ch
 	}
-	reload, cancelReload := s.subscribeReload(watchSite)
-	defer cancelReload()
+	st := stream{site: siteName}
+	if d, ok := pairedDevice(r); ok {
+		st.console = d.Hash
+	}
+	events, unsubscribe := s.subscribe(st)
+	defer unsubscribe()
 
 	keepalive := time.NewTicker(25 * time.Second)
 	defer keepalive.Stop()
@@ -55,14 +66,18 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 			if rc.Flush() != nil {
 				return
 			}
-		case <-reload:
-			// The site changed: element ids may have moved, so the page
-			// re-fetches itself whole (frame.html's sse:reload hook).
-			if !emit("reload", "site") {
+		case ev := <-events:
+			// reload: the site changed, and element ids may have moved, so
+			// the page fetches itself again whole; goto: the console was
+			// moved (frame.html's hooks).
+			if !emit(ev, ev) {
 				return
 			}
 		case id := <-changes:
-			ix := s.index()
+			ix, ok := s.siteIndex(siteName)
+			if !ok {
+				continue
+			}
 			for _, le := range ix.elemsByEntity[id] {
 				ev := s.renderElem(le)
 				frag, err := s.render.FragmentHTML(string(ev.Kind), ev.fragData())

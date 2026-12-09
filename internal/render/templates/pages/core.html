@@ -1,42 +1,57 @@
 {{define "content"}}
-  {{template "lcars-bar" "Site file"}}
-  {{if .Missing}}
-    <p>There is no site file yet. Create <span class="core-code">{{.EditPath}}</span>;
-       {{if .Addon}}restarting the app writes a starter there{{else}}start from
-       <span class="core-code">examples/site.yaml</span>{{end}}. This page updates
-       as soon as it loads.</p>
-  {{else if .Errors}}
-    <p class="font-red">The last change to <span class="core-code">{{.EditPath}}</span>
-       didn't load. {{if .Pages}}Consoles keep showing the last version that did.{{end}}
-       Fix these and save; this page updates by itself.</p>
-    <ul class="core-list">{{range .Errors}}<li class="font-red">{{.}}</li>{{end}}</ul>
-  {{else}}
-    <p><span class="core-code">{{.EditPath}}</span> is loaded: {{.Pages}} page{{if ne .Pages 1}}s{{end}}.
-       Saving a change updates this page and every console within a few seconds.</p>
+  {{template "lcars-bar" "Sites"}}
+  {{if not .Sites}}
+    {{if .Folder}}
+      <p>There are no site files yet. Each <span class="core-code">.yaml</span> file in
+         <span class="core-code">{{.EditPath}}</span> is a site, named after its file:
+         <span class="core-code">bridge.yaml</span> is <span class="core-code">bridge</span>,
+         its pages at <span class="core-code">/bridge/&lt;page&gt;</span>.
+         {{if .Addon}}Restarting the app writes a starter there{{else}}Start from
+         <span class="core-code">examples/site.yaml</span>{{end}}. This page updates
+         as soon as one loads.</p>
+    {{else}}
+      <p>There is no site file yet. Create <span class="core-code">{{.EditPath}}</span>;
+         start from <span class="core-code">examples/site.yaml</span>. This page updates
+         as soon as it loads.</p>
+    {{end}}
   {{end}}
-  {{if .Warnings}}
-    <p class="font-gold">These entities aren't in Home Assistant, or don't fit
-       where they're used; they show <span class="core-code">----</span>:</p>
-    <ul class="core-list">{{range .Warnings}}<li>{{.}}</li>{{end}}</ul>
+  {{range .Sites}}
+    {{if .Errors}}
+      <p class="font-red"><b>{{.Name}}</b>: the last change to <span class="core-code">{{.EditPath}}</span>
+         didn't load. {{if .Pages}}Its consoles keep showing the last version that did.{{end}}
+         Fix these and save; this page updates by itself.</p>
+      <ul class="core-list">{{range .Errors}}<li class="font-red">{{.}}</li>{{end}}</ul>
+    {{else}}
+      <p>{{if .Href}}<a href="{{.Href}}"><b>{{.Name}}</b></a>{{else}}<b>{{.Name}}</b>{{end}}:
+         <span class="core-code">{{.EditPath}}</span> is loaded, {{.Pages}} page{{if ne .Pages 1}}s{{end}}.</p>
+    {{end}}
+    {{if .Warnings}}
+      <p class="font-gold">These entities aren't in Home Assistant, or don't fit
+         where they're used; they show <span class="core-code">----</span>:</p>
+      <ul class="core-list">{{range .Warnings}}<li>{{.}}</li>{{end}}</ul>
+    {{end}}
   {{end}}
+  {{if .Sites}}<p>Saving a change updates this page and every console of that site within a few seconds.
+     {{if .Folder}}Each <span class="core-code">.yaml</span> file in <span class="core-code">{{.EditPath}}</span>
+     is a site, named after its file.{{end}}</p>{{end}}
 
   {{template "lcars-bar" "Systems"}}
   <table class="core-table">
     <tr><td>Home Assistant</td><td>{{if .Mock}}fabricated data (<span class="core-code">MOCK</span>): values aren't real and entity ids aren't checked{{else if eq .HA "connected"}}connected{{else}}<span class="font-red">not connected</span>{{end}}</td></tr>
     <tr><td><a href="_/consoles">Consoles</a></td><td>{{if .ConsoleBase}}<span class="core-code">{{.ConsoleBase}}</span>{{else}}<span class="font-gold">no console port yet</span>{{end}}
       · {{if .Pairing}}{{.Paired}} paired{{if .Waiting}}, <span class="font-gold">{{.Waiting}} waiting</span>{{end}}{{else}}pairing off{{end}}</td></tr>
-    <tr><td><a href="_/pages">Pages</a></td><td>{{.Pages}}</td></tr>
+    <tr><td><a href="_/pages">Pages</a></td><td>{{.Pages}} in {{len .Sites}} site{{if ne (len .Sites) 1}}s{{end}}</td></tr>
   </table>
 
   {{template "lcars-bar" "Editing"}}
   {{if .Addon}}
-    <p>Edit <span class="core-code">{{.EditPath}}</span> with the Studio Code Server or
+    <p>Edit the site files in <span class="core-code">{{.EditPath}}</span> with the Studio Code Server or
        Samba share app (the <span class="core-code">addon_configs</span> folder), or
-       over SSH. To build it with an AI agent, keep the file open over the Samba
+       over SSH. To build them with an AI agent, keep the folder open over the Samba
        share and point the agent at it.</p>
   {{else}}
-    <p>Edit <span class="core-code">{{.EditPath}}</span>. Check it with
-       <span class="core-code">dlcars check</span>.</p>
+    <p>Edit {{if .Folder}}the site files in {{end}}<span class="core-code">{{.EditPath}}</span>. Check
+       {{if .Folder}}them{{else}}it{{end}} with <span class="core-code">dlcars check</span>.</p>
   {{end}}
   <p><a href="https://adejong5.github.io/dlcars/">Documentation</a></p>
 {{end}}

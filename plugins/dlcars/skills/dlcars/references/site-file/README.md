@@ -7,36 +7,45 @@ their sections, the readouts in them, and the controls. Duotronic LCARS reads th
 file, checks it, and renders it.
 
 - [Pages](pages.md): slugs, titles, banners, columns
-- [Sections](sections.md): the seven section kinds
+- [Sections](sections.md): the section types
 - [Items](items.md): the readouts in a section and their settings
 - [Charts](charts.md): LCARdS's chart card: history, timelines, pies, gauges, sankeys and more
 - [Sliders](sliders.md): LCARdS's slider card: set a brightness, a position, a volume
 - [Controls](controls.md): buttons bound to entities
 - [Presets](presets.md): named bundles of item settings
-- [Colors](colors.md): palette names, theme variables, hex
+- [Colors](colors.md): palette names, HA-LCARS and LCARdS colors, CSS colors
+- [Converting a dashboard](converting.md): from Home Assistant, HA-LCARS and LCARdS
 
 [`examples/site.yaml`](../examples/site.yaml) uses every feature; copy it to
 start a site.
 
 ## Where it lives
 
-The server reads the file named by `SITE`:
+A site file is one site. The server reads every `.yaml` file in the folder
+named by `SITE`, each a site named after its file: `home.yaml` is the site
+`home`, its pages at `/home/<page>`. Name the files with lower-case letters,
+digits and `-`. `SITE` can also name one file, for one site. The file's
+name is the site's address; its `site:` setting is the name its pages show.
 
 | Running as | Default |
 |---|---|
-| `go run` or the container | `site/site.yaml` under the working directory (ignored by git) |
-| Home Assistant app | `/addon_configs/<repository>_dlcars/site.yaml` on the Home Assistant host: the app's own folder, not Home Assistant's configuration ([Your site](https://github.com/adejong5/dlcars/blob/main/docs/getting-started/app.md#your-site)) |
+| `go run` or the container | `site/` under the working directory (ignored by git) |
+| Home Assistant app | `/addon_configs/<repository>_dlcars/sites/` on the Home Assistant host: in the app's own folder, not Home Assistant's configuration ([Your sites](https://github.com/adejong5/dlcars/blob/main/docs/getting-started/app.md#your-sites)) |
 
-The page at `/`, the Core's **LCARS** tab, shows which file is loaded and
-any problems in it; its **Pages** tab has each page's address for consoles.
+The page at `/`, the Core's **LCARS** tab, shows which files are loaded and
+any problems in them; its **Pages** tab has each page's address for
+consoles. [More than one site](../getting-started/running.md#more-than-one-site)
+covers serving several.
 
 ## Live reload
 
-The server checks the file every two seconds. **Save a change and every open
-page refreshes itself.** A change with mistakes is rejected: every problem is
+The server checks each file every two seconds, and the folder for files
+added or removed. **Save a change and every open page of that site
+refreshes itself.** A change with mistakes is rejected: every problem is
 listed with its line number in the Core (`/`), in the log and under
-`site.errors` in `/healthz`, and the last good version keeps serving. Fix the
-file and it loads on the next check.
+its site's `errors` in `/healthz`, and the site's last good version keeps
+serving; other sites aren't affected. Fix the file and it loads on the next
+check.
 
 ## Checking
 
@@ -44,15 +53,15 @@ Problems are reported as `file:line: message`, all at once, with a suggestion
 for a misspelled name:
 
 ```
-site.yaml:14: control "hvc" is not defined under controls (did you mean "hvac"?)
-site.yaml:22: unknown preset "openned" (did you mean "opened"?)
-site.yaml:31: "segments" does not apply to a bars item (it uses: label, max, unit, decimals, color)
+home.yaml:14: control "hvc" is not defined under controls (did you mean "hvac"?)
+home.yaml:22: unknown preset "openned" (did you mean "opened"?)
+home.yaml:31: "segments" does not apply to a bars item (it uses: name, max, unit, float_precision, color)
 ```
 
 To check a file without the server, run:
 
 ```sh
-go run ./cmd/dlcars check site/site.yaml
+go run ./cmd/dlcars check site/home.yaml    # or site/, every file in it
 ```
 
 When Home Assistant is configured (`HA_HOST` and `HA_TOKEN`), `check` also
@@ -63,12 +72,12 @@ compares the file with Home Assistant's entities and warns about:
 - a control on an entity that can't be switched, such as a sensor.
 
 ```
-site.yaml:41: warning: entity sensor.kitchn_temp is not in Home Assistant (did you mean sensor.kitchen_temp?)
+home.yaml:41: warning: entity sensor.kitchn_temp is not in Home Assistant (did you mean sensor.kitchen_temp?)
 ```
 
 Warnings don't stop the file loading. The server connected to Home
 Assistant checks the same things on every change and lists them under
-`site.warnings` in `/healthz`. `check` exits with status 0 when the file
+its site's `warnings` in `/healthz`. `check` exits with status 0 when the file
 loads (`-strict` makes warnings count), 1 when it has problems, and 2 when it
 can't run; `-offline` skips Home Assistant.
 
@@ -87,7 +96,7 @@ type:
 # yaml-language-server: $schema=../docs/site-file/site.schema.json
 ```
 
-The path is relative to the site file; the line above suits `site/site.yaml`.
+The path is relative to the site file; the line above suits `site/home.yaml`.
 `dlcars schema` prints the same schema. It catches the shape of the file;
 `check` catches the rest (control ids that don't exist, missing `max`, and
 so on).
@@ -110,7 +119,7 @@ so on).
 site: EXAMPLE
 
 controls:
-  hvac: { label: HVAC, entity: climate.house }
+  hvac: { name: HVAC, entity: climate.house }
 
 pages:
   - slug: climate
@@ -118,16 +127,16 @@ pages:
     controls: [hvac]                      # ctl-nav: this page's quick action
     columns:
       - - heading: Temperatures
-          kind: meters
+          type: meters
           items:
-            - { entity: sensor.living_room_temp, label: Living, preset: room_temp_f }
-            - { entity: sensor.kitchen_temp, label: Kitchen, preset: room_temp_f }
+            - { entity: sensor.living_room_temp, name: Living, preset: room_temp_f }
+            - { entity: sensor.kitchen_temp, name: Kitchen, preset: room_temp_f }
       - - heading: Status
-          kind: cells
+          type: cells
           pill_cols: 1
           items:
-            - { entity: climate.house, label: HVAC }
-            - { entity: binary_sensor.window, label: Window, preset: [opened, alert_on] }
+            - { entity: climate.house, name: HVAC }
+            - { entity: binary_sensor.window, name: Window, preset: [opened, alert_on] }
 ```
 
 For which component suits which entity, see

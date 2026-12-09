@@ -16,17 +16,23 @@ an error, and there is no templating, scripting or `!include`.
 
 ## Where things are
 
-- **The site file:** the path in `SITE` (in `.env` or the environment), by
-  default `site/site.yaml` in the repository clone. `site/` is ignored by git.
-  The Home Assistant app reads `/addon_configs/<repository>_dlcars/site.yaml`
-  on the Home Assistant host; with that folder open over the Samba share,
-  `SITE` in the clone's `.env` can point at it.
+- **The site files:** `SITE` (in `.env` or the environment) names a folder,
+  by default `site/` in the repository clone, ignored by git. Each `.yaml`
+  file in it is one site, named after the file (`site/home.yaml` is the
+  site `home`; names are lower-case letters, digits and `-`), its pages at
+  `/<site>/<page>`. `SITE` may instead name one file, a single site named
+  after it. The Home Assistant app reads
+  `/addon_configs/<repository>_dlcars/sites/` on the Home Assistant host;
+  with that folder open over the Samba share, `SITE` in the clone's `.env`
+  can point at it. Each set of consoles that shows its own pages (a bridge
+  display, a kitchen tablet) gets its own file; a paired console opens only
+  its site's pages.
 - **The tools:** from the root of a clone, `go run ./cmd/dlcars <command>`;
   or `dlcars <command>` when the binary is on PATH. Both read `.env` from
   the working directory.
-  - `check [file]`: problems as `file:line: message` (exit 1), and with Home
-    Assistant configured, warnings for entity ids it doesn't have. Exit 0 =
-    the file loads.
+  - `check [file or folder]`: problems as `file:line: message` (exit 1),
+    and with Home Assistant configured, warnings for entity ids it doesn't
+    have. Exit 0 = every file loads.
   - `entities [-json] [-domain d,…] [-area name] [search]`: the user's
     entities with state, name, unit, device class and area.
   - `serve` (the default): the server, on `PORT` (8080).
@@ -60,14 +66,14 @@ everything needed; then use sensible defaults and say what you chose.
    whole site, "Layout strategies" in `references/design/lcars.md`. Offer one
    or two plans: the pages (at most 7, each answering one question), and per
    page its columns and sections as a small text sketch, naming each
-   section's kind and its entities, plus the page's one or two quick
+   section's type and its entities, plus the page's one or two quick
    controls. Say which you recommend and why.
 4. **Write the site file.** Start from the user's file if there is one (keep
-   their entities, labels and pages unless asked), otherwise from
+   their entities, names and pages unless asked), otherwise from
    `references/examples/site.yaml` with every example entity replaced. Keep
    the schema line at the top:
    `# yaml-language-server: $schema=../docs/site-file/site.schema.json`
-   (the path is relative to the site file; that one suits `site/site.yaml`
+   (the path is relative to the site file; that one suits `site/home.yaml`
    in a clone). Follow the rules below.
 5. **Check it:** run `dlcars check` (or `go run ./cmd/dlcars check`) and
    fix every problem. Fix every warning too, or tell the user why one stays:
@@ -76,12 +82,12 @@ everything needed; then use sensible defaults and say what you chose.
 6. **Look at it.** If the server isn't running, start it (`go run
    ./cmd/dlcars` from the clone; `MOCK=true` shows fabricated data,
    `MOCK=false` with Home Assistant configured shows real values) and open
-   `http://localhost:8080/<slug>`. Pages refresh on each save. With a browser
+   `http://localhost:8080/<site>/<slug>`. Pages refresh on each save. With a browser
    tool, take a screenshot of each page at its `screen` size and look for crowding,
    scrolling and `----`. The Core at `/` (in the app: Duotronic Core in Home Assistant's sidebar)
    lists the problems and warnings with their lines, and its Pages tab
    (`/_/pages`) the pages' addresses; `/healthz` has them as
-   JSON (`site.errors`, `site.warnings`).
+   JSON (each of `sites` with its `errors` and `warnings`).
 7. **Hand it over:** which pages exist and their URLs, any placeholder
    entities to replace, and two or three ideas for later.
 
@@ -90,14 +96,24 @@ everything needed; then use sensible defaults and say what you chose.
 - **Read-only vs. actionable comes from the domain.** Sensors, binary
   sensors, weather, persons, trackers and updates are items in a section,
   never controls. Controls are for `light`, `switch`, `fan`, `input_boolean`,
-  `climate` (on/off) and `lock`. A lock needs `on: unlock`, `off: lock`,
-  `inactive_states: [locked]`. A value people set (a light's brightness, a
-  cover's or valve's position, a fan's speed, a thermostat's temperature, a
-  media player's volume, a humidifier's humidity, an `input_number` or
-  `number`) is a `slider` section, not a control. Scripts, scenes and buttons
-  have no control type yet: show their state read-only and say so.
-- **Pick the section kind from the data** (`references/design/dashboards.md`):
-  - `cells` for states and short values, `pill_cols: 1` for long labels.
+  `climate` (on/off), `lock`, `cover` and `valve`: a press toggles them as
+  Home Assistant does (a lock unlocks and locks). A script, scene or button
+  is a control with `tap_action: { action: perform-action, perform_action:
+  script.turn_on, target: { entity_id: script.x } }`. A control is lit for
+  LCARdS's active states (`locked` among them); `state_classification: {
+  inactive: [locked], else: active }` lights a lock while it's open. A value
+  people set (a light's brightness, a cover's or valve's position, a fan's
+  speed, a thermostat's temperature, a media player's volume, a humidifier's
+  humidity, an `input_number` or `number`) is a `slider` section, not a
+  control.
+- **Settings use Home Assistant's, HA-LCARS's and LCARdS's names**
+  (`name`, `float_precision`, `tap_action`, `state_classification`,
+  `segments`, `var(--lcars-…)`), so a card the user already has mostly
+  carries over: `references/site-file/converting.md`. An older name
+  (`label`, `decimals`, `kind`, `alert_at` …) is an error that names the
+  current one: rename it.
+- **Pick the section type from the data** (`references/design/dashboards.md`):
+  - `cells` for states and short values, `pill_cols: 1` for long names.
   - `meters` and `readouts` for one number against a range (`max` required).
   - `bars` for a few values against a maximum.
   - `cascade` for many numbers, in threes per column, without labels.
@@ -105,7 +121,7 @@ everything needed; then use sensible defaults and say what you chose.
   - `chart` (`references/site-file/charts.md`) is LCARdS's chart card:
     `chart_type`, `graph_span`, `yaxis`, a `style` block and `sources`
     (`entity`, `name`, `unit`, `float_precision`, ...), in LCARdS's words,
-    not `items`/`label`/`decimals`. A `line` or `area` for how a number
+    not `items`. A `line` or `area` for how a number
     moved, `column` with `statistics` for use per day, `rangeBar` for when
     things were on; `pie` or `donut` for how a total is shared right now
     (several sources), `radialBar` rings or a `gauge` dial for values
@@ -119,9 +135,11 @@ everything needed; then use sensible defaults and say what you chose.
     `picard-gauge-column` ...), and `control`, `style` and `text` in
     LCARdS's words. A sensor's slider only shows. Presets hide the name and
     value: `text: { state: { show: true } }`. No `tap_action` or `rules`.
-- **Settings depend on the kind.** `references/site-file/items.md` has the
-  table (a chart's sources are in `charts.md`): `segments` only on meters, `color` on bar items, `states`/`alert_*`
-  only on cells and cascades. A setting on the wrong kind is an error.
+- **Settings depend on the type.** `references/site-file/items.md` has the
+  table (a chart's sources are in `charts.md`): `segment_count` only on
+  meters, `segments` (colors) on meters and readouts, `color` on bar items,
+  `states`/`alert` only on cells and cascades. A setting on the wrong type is
+  an error.
 - **Use presets** for repeated settings: the built-ins (`room_temp_f`,
   `room_temp_c`, `percent`, `battery`, `opened`, `motion`, `update`,
   `alert_on`), or the site's own under `presets:`.
@@ -130,8 +148,9 @@ everything needed; then use sensible defaults and say what you chose.
   value really moves in (room temperatures 50 to 90 °F, not 0 to 120), so
   the fill means something.
 - **Colors** are palette names (`references/site-file/colors.md`),
-  `var(--name)` or `#hex`. Give each category one color and keep it across
-  pages.
+  HA-LCARS's `var(--lcars-…)`, LCARdS's `var(--lcards-…)`, a theme's
+  `var(--name)`, or CSS colors. Give each category one color and keep it
+  across pages.
 - **Page slugs** are lower-case letters, digits and `-`, and can't be
   `healthz`. Order pages by how often they're used; the first is the home
   screen.
@@ -140,8 +159,9 @@ everything needed; then use sensible defaults and say what you chose.
   it doesn't fit, split the page. Each of the site's `panels` (the Ultra
   layout, `references/site-file/pages.md#panels`) takes a column's width
   from every page.
-- **Alerts sparingly.** `alert_states` / `alert_at` / `alert_below` make the
-  value blink red; a page that always blinks alerts no one.
+- **Alerts sparingly.** `alert`, a list of LCARdS's state keys (`[on]`,
+  `["at_least:80"]`, `["below:15"]`), makes the value blink red; a page that
+  always blinks alerts no one.
 
 ## Privacy
 

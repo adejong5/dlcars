@@ -101,9 +101,9 @@ func (m *MockSource) CallService(domain, service string, data, target map[string
 			st.State = "locked"
 		case "unlock":
 			st.State = "unlocked"
-		case "open_cover":
+		case "open_cover", "open_valve":
 			st.State = "open"
-		case "close_cover":
+		case "close_cover", "close_valve":
 			st.State = "closed"
 		default:
 			continue

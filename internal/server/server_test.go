@@ -173,7 +173,7 @@ func demoControlServer(t *testing.T) http.Handler {
 		t.Fatal(err)
 	}
 	srv := New(config.Config{Mock: true}, log, ha.NewMock(), rnd)
-	srv.SetSite(&site.Site{Label: "TEST", Controls: []site.Control{{ID: "demo", Label: "Demo", Domain: "switch", Entity: "switch.demo"}}})
+	srv.SetSite("ex", "site.yaml", &site.Site{Label: "TEST", Controls: []site.Control{{ID: "demo", Label: "Demo", Domain: "switch", Entity: "switch.demo"}}})
 	return srv.Handler()
 }
 
@@ -181,13 +181,13 @@ func TestActionAcceptsHtmx(t *testing.T) {
 	h := demoControlServer(t)
 
 	rr := httptest.NewRecorder()
-	h.ServeHTTP(rr, htmxPost("/_/action/demo"))
+	h.ServeHTTP(rr, htmxPost("/ex/_/action/demo"))
 	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), `hx-post="_/action/demo"`) {
 		t.Fatalf("htmx action: %d %s", rr.Code, rr.Body.String())
 	}
 
 	// a same-origin browser request (modern headers) is also accepted
-	req := htmxPost("/_/action/demo")
+	req := htmxPost("/ex/_/action/demo")
 	req.Header.Set("Sec-Fetch-Site", "same-origin")
 	rr = httptest.NewRecorder()
 	h.ServeHTTP(rr, req)
@@ -209,7 +209,7 @@ func TestActionRejectsCSRF(t *testing.T) {
 		"foreign Origin":          func(r *http.Request) { r.Header.Set("Origin", "https://evil.example") },
 	}
 	for name, mutate := range cases {
-		req := htmxPost("/_/action/demo")
+		req := htmxPost("/ex/_/action/demo")
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		mutate(req)
 		rr := httptest.NewRecorder()
@@ -246,7 +246,7 @@ func exampleServer(t *testing.T) *Server {
 		t.Fatal(err)
 	}
 	srv := New(config.Config{Mock: true, SitePath: "examples/site.yaml"}, log, ha.NewMock(), rnd)
-	srv.SetSite(st)
+	srv.SetSite("ex", "site.yaml", st)
 	return srv
 }
 
@@ -254,19 +254,19 @@ func TestSitePagesRender(t *testing.T) {
 	h := exampleServer(t).Handler()
 	for _, slug := range []string{"ops", "thermal", "systems", "history"} {
 		rr := httptest.NewRecorder()
-		h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/"+slug, nil))
+		h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/ex/"+slug, nil))
 		if rr.Code != http.StatusOK {
 			t.Fatalf("GET /%s: %d", slug, rr.Code)
 		}
 		body := rr.Body.String()
-		for _, s := range []string{`class="banner">EXAMPLE • `, `sse-connect="_/sse"`, `hx-trigger="sse:reload"`, `href="` + slug + `"`, `<a class="home" href="./">LCARS</a>`} {
+		for _, s := range []string{`class="banner">EXAMPLE • `, `sse-connect="_/sse"`, `hx-trigger="sse:reload"`, `href="` + slug + `"`, `<a class="home" href="../">LCARS</a>`} {
 			if !strings.Contains(body, s) {
 				t.Errorf("/%s missing %q", slug, s)
 			}
 		}
 	}
 	rr := httptest.NewRecorder()
-	h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/nope", nil))
+	h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/ex/nope", nil))
 	if rr.Code != http.StatusNotFound {
 		t.Fatalf("unknown page: %d", rr.Code)
 	}
@@ -285,7 +285,7 @@ func TestDashboardScreen(t *testing.T) {
 		}
 		return rr.Body.String()
 	}
-	dash := get("/ops")
+	dash := get("/ex/ops")
 	for _, want := range []string{`href="_/static/1920x1080/lcars.compat.css"`, `href="_/static/1920x1080/components.compat.css"`,
 		"html { width: 1920px; height: 1080px;", `<html lang="en" class="sized">`} {
 		if !strings.Contains(dash, want) {
@@ -323,7 +323,7 @@ func TestDashboardScreen(t *testing.T) {
 
 func TestSiteCellsAndActions(t *testing.T) {
 	h := exampleServer(t).Handler()
-	for _, path := range []string{"/_/cells/ops-0", "/_/cells/thermal-0", "/_/cells/systems-casc0"} {
+	for _, path := range []string{"/ex/_/cells/ops-0", "/ex/_/cells/thermal-0", "/ex/_/cells/systems-casc0"} {
 		rr := httptest.NewRecorder()
 		h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, path, nil))
 		if rr.Code != http.StatusOK || rr.Body.Len() == 0 {
@@ -331,12 +331,12 @@ func TestSiteCellsAndActions(t *testing.T) {
 		}
 	}
 	rr := httptest.NewRecorder()
-	h.ServeHTTP(rr, htmxPost("/_/action/bridge?s=pill"))
+	h.ServeHTTP(rr, htmxPost("/ex/_/action/bridge?s=pill"))
 	if body := rr.Body.String(); rr.Code != http.StatusOK || !strings.Contains(body, `class="pill pill-toggle`) || !strings.Contains(body, "Bridge") {
 		t.Fatalf("pill action: %d %s", rr.Code, body)
 	}
 	rr = httptest.NewRecorder()
-	h.ServeHTTP(rr, htmxPost("/_/action/nope"))
+	h.ServeHTTP(rr, htmxPost("/ex/_/action/nope"))
 	if rr.Code != http.StatusNotFound {
 		t.Fatalf("unknown action: %d", rr.Code)
 	}
@@ -360,7 +360,7 @@ func TestSiteReload(t *testing.T) {
 	rd := bufio.NewReader(resp.Body)
 	rd.ReadString('\n') // ": connected"
 
-	srv.SetSite(&site.Site{Label: "NEW", Pages: []site.Page{{Slug: "fresh", Title: "Fresh", Banner: "NEW • FRESH"}}})
+	srv.SetSite("ex", "site.yaml", &site.Site{Label: "NEW", Pages: []site.Page{{Slug: "fresh", Title: "Fresh", Banner: "NEW • FRESH"}}})
 	for {
 		line, err := rd.ReadString('\n')
 		if err != nil {
@@ -371,10 +371,10 @@ func TestSiteReload(t *testing.T) {
 		}
 	}
 
-	if r, _ := http.Get(ts.URL + "/fresh"); r.StatusCode != http.StatusOK {
+	if r, _ := http.Get(ts.URL + "/ex/fresh"); r.StatusCode != http.StatusOK {
 		t.Fatalf("new page: %d", r.StatusCode)
 	}
-	if r, _ := http.Get(ts.URL + "/ops"); r.StatusCode != http.StatusNotFound {
+	if r, _ := http.Get(ts.URL + "/ex/ops"); r.StatusCode != http.StatusNotFound {
 		t.Fatalf("old page still served: %d", r.StatusCode)
 	}
 	r, _ := http.Get(ts.URL + "/_/reload")
@@ -385,7 +385,7 @@ func TestSiteReload(t *testing.T) {
 
 func TestHealthzReportsSiteErrors(t *testing.T) {
 	srv := exampleServer(t)
-	srv.SetSiteError(errors.New("site.yaml:4: unknown setting \"titel\"\nsite.yaml:9: bad"))
+	srv.SetSiteError("ex", "site.yaml", errors.New("site.yaml:4: unknown setting \"titel\"\nsite.yaml:9: bad"))
 	rr := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/healthz", nil))
 	body := rr.Body.String()
@@ -396,7 +396,7 @@ func TestHealthzReportsSiteErrors(t *testing.T) {
 
 func TestHealthzReportsSiteWarnings(t *testing.T) {
 	srv := exampleServer(t)
-	srv.SetSiteWarnings([]string{"site.yaml:12: entity sensor.x is not in Home Assistant"})
+	srv.SetSiteWarnings("ex", []string{"site.yaml:12: entity sensor.x is not in Home Assistant"})
 	rr := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/healthz", nil))
 	if body := rr.Body.String(); !strings.Contains(body, `"warnings":["site.yaml:12: entity sensor.x is not in Home Assistant"]`) {
@@ -412,7 +412,7 @@ func TestTwoStateCell(t *testing.T) {
 	// ops-1 is Airlock 2: binary_sensor.airlock_2 with [opened, alert_on]
 	srv.src.CallService("binary_sensor", "turn_on", nil, map[string]any{"entity_id": "binary_sensor.airlock_2"})
 	rr := httptest.NewRecorder()
-	h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/_/cells/ops-1", nil))
+	h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/ex/_/cells/ops-1", nil))
 	body := rr.Body.String()
 	for _, s := range []string{`class="cell-lit lit-on"`, `class="val font-red blink">OPEN`} {
 		if !strings.Contains(body, s) {
@@ -421,7 +421,7 @@ func TestTwoStateCell(t *testing.T) {
 	}
 	srv.src.CallService("binary_sensor", "turn_off", nil, map[string]any{"entity_id": "binary_sensor.airlock_2"})
 	rr = httptest.NewRecorder()
-	h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/_/cells/ops-1", nil))
+	h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/ex/_/cells/ops-1", nil))
 	if body := rr.Body.String(); !strings.Contains(body, "lit-off") || strings.Contains(body, "font-red") {
 		t.Fatalf("closed airlock: %s", body)
 	}
@@ -440,7 +440,7 @@ func TestCascadePhase(t *testing.T) {
 func TestCascadeCellsJoinTheCycle(t *testing.T) {
 	h := exampleServer(t).Handler()
 	rr := httptest.NewRecorder()
-	h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/systems", nil))
+	h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/ex/systems", nil))
 	body := rr.Body.String()
 	if n := strings.Count(body, `style="animation-delay:`); n != 6 {
 		t.Fatalf("%d cascade cells with an animation-delay, want 6", n)
@@ -454,29 +454,29 @@ func TestCascadeCellsJoinTheCycle(t *testing.T) {
 func TestSiteCharts(t *testing.T) {
 	srv := exampleServer(t)
 	h := srv.Handler()
-	page := get(t, h, "/history", nil)
+	page := get(t, h, "/ex/history", nil)
 	mustContain(t, page,
 		`<div class="chart" id="history-chart0" hx-get="_/cells/history-chart0" hx-trigger="load, resized, every 288s">`,
 		`id="history-chart3"`, `style="height:10rem"`)
-	svg := get(t, h, "/_/cells/history-chart0?w=640&h=240", nil)
+	svg := get(t, h, "/ex/_/cells/history-chart0?w=640&h=240", nil)
 	mustContain(t, svg, `<svg width="640" height="240"`, ">Deck 1<", ">Warm<", "url(history#history-chart0-")
 	if strings.Contains(svg, "url(#") || strings.Contains(svg, `id="zr`) {
 		t.Error("a chart's ids must be its own, and its references go through its page")
 	}
-	mustContain(t, get(t, h, "/_/cells/history-chart3?w=640&h=240", nil), ">Environment<")
-	if _, ok := srv.index().elemsByEntity["sensor.warp_core_output"]; ok {
+	mustContain(t, get(t, h, "/ex/_/cells/history-chart3?w=640&h=240", nil), ">Environment<")
+	if _, ok := exIndex(srv).elemsByEntity["sensor.warp_core_output"]; ok {
 		t.Error("a chart series is not an SSE swap target")
 	}
-	if _, ok := srv.index().chartsByEnt["sensor.deck_1_temperature"]; ok {
+	if _, ok := exIndex(srv).chartsByEnt["sensor.deck_1_temperature"]; ok {
 		t.Error("a time chart is redrawn by its poll, not with each state change")
 	}
 
 	// A gauge and a donut show current states, and redraw with them.
-	page = get(t, h, "/systems", nil)
+	page = get(t, h, "/ex/systems", nil)
 	mustContain(t, page, `hx-trigger="load, resized, every 60s, sse:systems-chart0 delay:200ms"`)
-	mustContain(t, get(t, h, "/_/cells/systems-chart0?w=400&h=240", nil), "Core 1: ", "Core 2: ")
-	mustContain(t, get(t, h, "/_/cells/systems-chart1", nil), `<svg width="600" height="200"`, ">Life support<")
-	if ids := srv.index().chartsByEnt["sensor.shield_power"]; len(ids) != 1 || ids[0] != "systems-chart1" {
+	mustContain(t, get(t, h, "/ex/_/cells/systems-chart0?w=400&h=240", nil), "Core 1: ", "Core 2: ")
+	mustContain(t, get(t, h, "/ex/_/cells/systems-chart1", nil), `<svg width="600" height="200"`, ">Life support<")
+	if ids := exIndex(srv).chartsByEnt["sensor.shield_power"]; len(ids) != 1 || ids[0] != "systems-chart1" {
 		t.Errorf("donut SSE targets %v", ids)
 	}
 
@@ -491,34 +491,34 @@ func TestSiteCharts(t *testing.T) {
 func TestSitePanels(t *testing.T) {
 	st, err := site.Parse("site.yaml", []byte(`
 controls:
-  shields: { label: Shields, entity: switch.shields }
+  shields: { name: Shields, entity: switch.shields }
 panels:
-  - - kind: cells
+  - - type: cells
       items:
-        - { entity: sensor.crew, label: Crew }
+        - { entity: sensor.crew, name: Crew }
   - buttons:
-      - { label: 11-1524 }
-      - { page: b }
+      - { name: 11-1524 }
+      - { tap_action: { action: navigate, navigation_path: /b } }
       - { control: shields }
 pages:
   - slug: a
     title: A
     columns:
-      - - kind: cells
+      - - type: cells
           items:
-            - { entity: sensor.x, label: X }
+            - { entity: sensor.x, name: X }
   - slug: b
     title: Bee
     columns:
-      - - kind: cells
+      - - type: cells
           items:
-            - { entity: sensor.y, label: Y }
+            - { entity: sensor.y, name: Y }
 `))
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv := exampleServer(t)
-	srv.SetSite(st)
+	srv.SetSite("ex", "site.yaml", st)
 	h := srv.Handler()
 	get := func(path string) string {
 		rr := httptest.NewRecorder()
@@ -528,7 +528,7 @@ pages:
 		}
 		return rr.Body.String()
 	}
-	a := get("/a")
+	a := get("/ex/a")
 	mustContain(t, a,
 		`<body hx-ext="sse" sse-connect="_/sse">`,
 		`<section class="site-panel dash-live">`,
@@ -543,13 +543,19 @@ pages:
 	if !strings.Contains(a, "Crew") || strings.Index(a, "site-panel") > strings.Index(a, `class="frame`) {
 		t.Fatal("the panels are not drawn before the frame")
 	}
-	mustContain(t, get("/b"), `<a class="side-button here" href="b"`)
+	mustContain(t, get("/ex/b"), `<a class="side-button here" href="b"`)
 	if strings.Contains(get("/"), "site-panel") {
 		t.Fatal("the Core draws the site's panels")
 	}
 	rr := httptest.NewRecorder()
-	h.ServeHTTP(rr, htmxPost("/_/action/shields?s=side"))
+	h.ServeHTTP(rr, htmxPost("/ex/_/action/shields?s=side"))
 	if body := rr.Body.String(); rr.Code != http.StatusOK || !strings.Contains(body, `class="side-button side-toggle toggle-`) {
 		t.Fatalf("side action: %d %s", rr.Code, body)
 	}
+}
+
+// exIndex is the test site's index.
+func exIndex(srv *Server) *index {
+	ix, _ := srv.siteIndex("ex")
+	return ix
 }

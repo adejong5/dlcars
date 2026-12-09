@@ -4,7 +4,7 @@ import "testing"
 
 func TestRenderReadout(t *testing.T) {
 	sp := ReadoutSpec{Label: "Deck 2", Min: 50, Max: 90, Unit: "°F", Decimals: 0,
-		Stops: []string{"var(--ice)", "var(--gold)", "var(--mars)"}}
+		Colors: EvenColors([]string{"var(--ice)", "var(--gold)", "var(--mars)"}, 50, 90)}
 
 	mid := RenderReadout(sp, "70", true)
 	if !mid.OK || mid.Frac != 0.5 {
@@ -28,7 +28,7 @@ func TestRenderReadout(t *testing.T) {
 
 func TestRenderReadoutUnavailable(t *testing.T) {
 	sp := ReadoutSpec{Label: "X", Min: 0, Max: 100, Unit: "%",
-		Stops: []string{"var(--ice)", "var(--mars)"}}
+		Colors: EvenColors([]string{"var(--ice)", "var(--mars)"}, 0, 100)}
 	for _, raw := range []string{"", "unknown", "unavailable", "abc"} {
 		ro := RenderReadout(sp, raw, true)
 		if ro.OK || ro.Value != Placeholder {
@@ -40,5 +40,25 @@ func TestRenderReadoutUnavailable(t *testing.T) {
 	}
 	if ro := RenderReadout(sp, "50", false); ro.OK {
 		t.Fatalf("unknown entity should not be OK: %+v", ro)
+	}
+}
+
+func TestColorSteps(t *testing.T) {
+	// Home Assistant's gauge segments: each color from its value up.
+	steps := []ColorStep{{From: 0, Color: "green"}, {From: 45, Color: "yellow"}, {From: 85, Color: "red"}}
+	for v, want := range map[float64]string{-5: "green", 0: "green", 44.9: "green", 45: "yellow", 84: "yellow", 85: "red", 200: "red"} {
+		if got := ColorAt(steps, v); got != want {
+			t.Errorf("ColorAt(%v) = %q, want %q", v, got, want)
+		}
+	}
+	if ColorAt(nil, 1) != "" {
+		t.Error("no steps should give no color")
+	}
+	// Even colors switch at the midpoints: 0–25 a, 25–75 b, 75–100 c.
+	even := EvenColors([]string{"a", "b", "c"}, 0, 100)
+	for v, want := range map[float64]string{0: "a", 24.9: "a", 25: "b", 74.9: "b", 75: "c", 100: "c"} {
+		if got := ColorAt(even, v); got != want {
+			t.Errorf("even ColorAt(%v) = %q, want %q", v, got, want)
+		}
 	}
 }

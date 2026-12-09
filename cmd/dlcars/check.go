@@ -22,9 +22,10 @@ func check(cfg config.Config, args []string) int {
 	strict := fs.Bool("strict", false, "treat warnings as problems (exit status 1)")
 	hook := fs.Bool("hook", false, "read a Claude Code PostToolUse event on stdin and check the file it wrote, if it is a site file")
 	fs.Usage = func() {
-		fmt.Fprintf(fs.Output(), "usage: dlcars check [-offline] [-strict] [file]\n\n"+
-			"Checks a site file (default: SITE, %s) and, when HA_HOST and HA_TOKEN\n"+
-			"are set, warns about entities Home Assistant doesn't have.\n\n", cfg.SitePath)
+		fmt.Fprintf(fs.Output(), "usage: dlcars check [-offline] [-strict] [file or folder]\n\n"+
+			"Checks a site file, or each in a folder (default: SITE, %s), and, when\n"+
+			"HA_HOST and HA_TOKEN are set, warns about entities Home Assistant\n"+
+			"doesn't have.\n\n", cfg.SitePath)
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -37,7 +38,33 @@ func check(cfg config.Config, args []string) int {
 	if fs.NArg() > 0 {
 		path = fs.Arg(0)
 	}
+	if !site.IsFolder(path) {
+		return checkFile(cfg, path, *offline, *strict)
+	}
+	files, err := site.Files(path)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "dlcars check: %v\n", err)
+		return 2
+	}
+	if len(files) == 0 {
+		fmt.Fprintf(os.Stderr, "%s: no site files (*%s)\n", path, site.Ext)
+		return 1
+	}
+	status := 0
+	for _, f := range files {
+		code := 0
+		if _, err := site.Name(f); err != nil {
+			fmt.Println(err)
+			code = 1
+		}
+		code = max(code, checkFile(cfg, f, *offline, *strict))
+		status = max(status, code)
+	}
+	return status
+}
 
+// checkFile checks one site file.
+func checkFile(cfg config.Config, path string, offline, strict bool) int {
 	st, err := site.LoadFile(path)
 	var errs *site.Errors
 	switch {
@@ -53,11 +80,20 @@ func check(cfg config.Config, args []string) int {
 	}
 
 	summary := fmt.Sprintf("%s: ok (%d pages, %d controls)", path, len(st.Pages), len(st.Controls))
-	if *offline || !haConfigured(cfg) {
-		if !*offline {
+	for _, line := range site.Format(path, "warning: ", st.Warnings) {
+		fmt.Println(line)
+	}
+	if n := len(st.Warnings); n > 0 {
+		summary += fmt.Sprintf("; %d warning(s) in the file", n)
+	}
+	if offline || !haConfigured(cfg) {
+		if !offline {
 			summary += "; entities not checked (set HA_HOST and HA_TOKEN to check them)"
 		}
 		fmt.Fprintln(os.Stderr, summary)
+		if strict && len(st.Warnings) > 0 {
+			return 1
+		}
 		return 0
 	}
 
@@ -77,7 +113,7 @@ func check(cfg config.Config, args []string) int {
 		fmt.Println(line)
 	}
 	fmt.Fprintf(os.Stderr, "%s; %d warning(s) against %d Home Assistant entities\n", summary, len(warnings), len(states))
-	if *strict && len(warnings) > 0 {
+	if strict && len(warnings)+len(st.Warnings) > 0 {
 		return 1
 	}
 	return 0

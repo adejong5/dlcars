@@ -42,7 +42,7 @@ type Config struct {
 	Dev      bool   // development mode (verbose logging)
 	DebugAPI bool   // expose the JSON debug API (/api/*); off in production
 	Theme    string // color overlay: static/theme-<name>.css ("" = the classic base)
-	SitePath string // the site file (pages and controls); reloaded when it changes
+	SitePath string // the site files: a folder of them, or one file; each reloaded when it changes
 }
 
 // OptionsPath is where the Supervisor writes an app's options.
@@ -151,14 +151,19 @@ func (c Config) Port() int {
 	return 8080
 }
 
-// defaultSite is where the site file lives unless SITE says otherwise: the
-// app's own config folder, or site/site.yaml under the working directory.
+// defaultSite is where the site files are unless SITE says otherwise: the
+// sites folder in the app's own config folder, or site/ under the working
+// directory. Each .yaml file there is a site (decisions/0020).
 func defaultSite(addon bool) string {
 	if addon {
-		return "/config/site.yaml"
+		return "/config/sites"
 	}
-	return "site/site.yaml"
+	return "site"
 }
+
+// AddonOldSite is the app's one site file from before sites had a folder:
+// on start, the app moves it into the folder.
+const AddonOldSite = "/config/site.yaml"
 
 // defaultDevices is where paired consoles are kept unless DEVICES says
 // otherwise: the app's private data folder, or data/ under the working

@@ -7,18 +7,18 @@ How Duotronic LCARS is built. The reasons behind each choice are in the
 
 | Package | Role |
 |---|---|
-| `cmd/dlcars` | The commands: `serve` (configuration, the data source, the site file watcher, the HTTP server) and the site tools `check`, `entities` and `schema`. |
+| `cmd/dlcars` | The commands: `serve` (configuration, the data source, the site folder watcher, the HTTP server) and the site tools `check`, `entities` and `schema`. |
 | `internal/config` | Settings from the environment (and `.env`). |
 | `internal/ha` | Home Assistant state: the store, the live WebSocket client, the mock source, `Fetch` (a one-off read for the commands) and `SelfInfo` (the app's Supervisor info). |
-| `internal/site` | The [site file](../site-file/README.md): its model, the YAML loader and checks, entity checks, built-in presets, the file watcher, and the reference (schema and docs tables). |
+| `internal/site` | The [site file](../site-file/README.md): its model, the YAML loader and checks, entity checks, built-in presets, site names and the folder and file watchers (`sites.go`), and the reference (schema and docs tables). |
 | `internal/view` | Pure functions turning raw state strings into display values (formatting, thresholds, gauge geometry). |
 | `internal/chart` | A chart section's spec, and its LCARdS chart card config ([Charts](../site-file/charts.md)). |
 | `internal/echarts` | Draws charts: Apache ECharts and LCARdS's chart code (`charts.js`, generated) in a pool of QuickJS engines, returning SVG ([0013](../../decisions/0013-echarts-in-quickjs.md)). |
 | `internal/slider` | Draws sliders and works out their service calls: LCARdS's slider card (`slider.js`, generated) in a pool of QuickJS engines ([0017](../../decisions/0017-lcards-sliders-in-quickjs.md)). |
 | `internal/jsvm` | The pool of QuickJS engines both run in: each call has a time limit, and an engine that fails is replaced. |
 | `internal/render` | The embedded templates (frame, component library, pages), static assets, the theme list (one stylesheet per theme; [Themes](../design/themes.md)), and the stylesheets resolved for a page's screen size, served under `/_/static/WxH/` (`sized.go`, [decision 0016](../../decisions/0016-fixed-size-dashboards.md)). |
-| `internal/server` | Routes and handlers: pages, the SSE stream and fallback poll, control actions, `/healthz`, and pairing: the guard on the consoles' port and the Consoles page ([0014](../../decisions/0014-console-pairing-and-https.md)). |
-| `internal/devices` | The paired consoles: their tokens' hashes in a file, and the codes waiting for approval. |
+| `internal/server` | Routes and handlers: the sites and each request's site (`sites.go`, [0020](../../decisions/0020-several-sites-and-console-places.md)), pages, the SSE stream and fallback poll, control actions, `/healthz`, and pairing: the guard on the consoles' port and the Consoles page ([0014](../../decisions/0014-console-pairing-and-https.md)). |
+| `internal/devices` | The paired consoles: their tokens' hashes, sites and pages in a file, and the codes waiting for approval. |
 | `tools/` | `cssgen` (the stylesheet linter), `oldcheck` (layouts in an old Chrome against a current one), `sitedocs` (generates the site file reference), `lcardscharts` (builds `internal/echarts/charts.js` with Node, from the ECharts and LCARdS releases it pins), `lcardsslider` (builds `internal/slider/slider.js` from the LCARdS release it pins), `halcars` (generates the HA-LCARS themes' color files), `showcase` (builds the README's animated tour, `docs/img/showcase.gif`, from its own site file). |
 | `plugins/dlcars` | The agent skill and Claude Code plugin; `.claude-plugin/marketplace.json` lists it. Its `references/` is generated. |
 | `docs/` | This documentation, and its website ([VitePress](releasing.md#the-documentation-website), `docs/.vitepress/`). |
@@ -26,12 +26,17 @@ How Duotronic LCARS is built. The reasons behind each choice are in the
 
 ## Request flow
 
-1. The browser asks for a page (`/ops`). With pairing on, the consoles'
-   port first checks its device cookie, and shows a browser without one a
-   code to approve instead (`internal/server/pairing.go`). The server looks
-   the page up in the current site and renders it server-side through
-   `frame.html` and `dash.html`. The browser receives plain HTML.
-2. The page opens one Server-Sent Events stream (`/_/sse`). When an entity
+1. The browser asks for a page (`/home/ops`: site, then page). With
+   pairing on, the consoles' port first checks its device cookie, and shows
+   a browser without one a code to approve instead
+   (`internal/server/pairing.go`). A paired console opens only its own
+   site's pages (`requestSite` in `internal/server/sites.go`), and the
+   page it opens is recorded as its place. The server looks the page up in
+   that site's index and renders it server-side through `frame.html` and
+   `dash.html`, with `<base href="/home/">`, so every relative address
+   below is under the site. The browser receives plain HTML.
+2. The page opens one Server-Sent Events stream (`_/sse`, so
+   `/home/_/sse`). When an entity
    changes, the server renders each element that shows it and sends the
    fragment; htmx swaps it in place. Each element also polls
    `_/cells/{id}` every 60 s as a fallback. A chart is an empty box that asks
@@ -51,17 +56,22 @@ How Duotronic LCARS is built. The reasons behind each choice are in the
    it and answers with the drawing. While a slider is held, the page drops
    redraws its stream prompts.
 4. The Core's tabs (`/`, `/_/pages`) open `/_/sse?watch=site`, which
-   carries no entity updates, only a `reload` event whenever the site, its
-   problems or its warnings change. Dashboard pages reload only when the
-   site itself changes. The Core (`internal/server/core.go`) is the
-   admin's: `/` and `/_/consoles` show the site file and the pairing page to
-   the app's sidebar, or standalone to whoever signed in with
-   `ADMIN_KEY` (`internal/server/admin.go`; everyone, without pairing); a
-   console gets its status at `/` instead, and no Consoles tab.
+   carries no entity updates, only a `reload` event whenever a site, its
+   problems or its warnings change. Dashboard pages reload only when their
+   own site changes. A page on a paired console also gets a `goto` event
+   when the admin moves the console, and asks `_/goto` where to go. The
+   Core (`internal/server/core.go`) is the admin's: `/` and `/_/consoles`
+   show the site files and the pairing page to the app's sidebar, or
+   standalone to whoever signed in with `ADMIN_KEY`
+   (`internal/server/admin.go`; everyone, without pairing); a paired
+   console's `/` sends it to its place instead, its status is at
+   `/_/status`, and it has no Consoles tab.
 
-Pages are `/<slug>`. Every other route but `/` and `/healthz` is under
-`/_/`, which a slug can't start with, so the server's routes never take a
-page's name ([ADR 0015](../../decisions/0015-server-routes-under-underscore.md)).
+Pages are `/<site>/<page>`, and each site's parts are under
+`/<site>/_/`. The server's own routes are under `/_/`, which neither a site
+nor a page can be named, so they never take a site's or page's name
+([ADR 0015](../../decisions/0015-server-routes-under-underscore.md),
+[ADR 0020](../../decisions/0020-several-sites-and-console-places.md)).
 
 ## Home Assistant data
 
@@ -91,11 +101,14 @@ render as `----` (`view.Placeholder`).
 
 ## The site
 
-`site.Watch` polls the site file and hands each successfully loaded `Site` to
-`Server.SetSite`, which builds an immutable index (elements by id and by
-entity, controls, pages) and swaps it in atomically. Open pages receive an SSE
-`reload` event and refresh. A file that fails to load is reported through
-`Server.SetSiteError` and the previous site keeps serving.
+`site.WatchAll` polls the folder in `SITE` and each site file in it, and
+hands each successfully loaded `Site` to `Server.SetSite` under the file's
+name, which builds an immutable index (elements by id and by entity,
+controls, pages) and swaps that site's in atomically. That site's open
+pages receive an SSE `reload` event and refresh. A file that fails to load
+is reported through `Server.SetSiteError` and that site's previous version
+keeps serving; a file removed is `Server.RemoveSite`. Paired consoles'
+sites and pages are kept with their pairing in `internal/devices`.
 
 With live data, `site.CheckEntities` compares the site with Home Assistant's
 states each time a site loads or the client (re)fills its store, and the

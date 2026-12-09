@@ -1,6 +1,6 @@
 # Building a site with an AI agent
 
-An AI coding agent can design and write your site file with you: it lists
+An AI coding agent can design and write your site files with you: it lists
 your Home Assistant entities, proposes pages, writes the YAML, checks it, and
 looks at the result. Duotronic LCARS ships a skill for this.
 
@@ -9,9 +9,12 @@ looks at the result. Duotronic LCARS ships a skill for this.
 Clone the repository, set up `.env` ([Running Duotronic LCARS](running.md)), and
 start your agent in the clone. [`AGENTS.md`](../../AGENTS.md) tells any agent
 (Claude Code, Codex, Cursor, Gemini CLI and others that read it) where the
-site file goes and to follow the skill. Then ask, for example:
+site files go and to follow the skill. Then ask, for example:
 
 > Build me a security page and a climate page for the hallway tablet.
+
+With several sets of consoles, ask for a site each: the agent writes one
+file per site in the folder `SITE` names.
 
 The agent uses:
 
@@ -26,20 +29,20 @@ and areas through it instead.
 
 ## With the app
 
-The app's site file is in its config folder on the Home Assistant host.
-To let an agent work on it:
+The app's site files are in its config folder on the Home Assistant host.
+To let an agent work on them:
 
 1. Open the **Samba share** app's `addon_configs` share on the computer
    that runs the agent (for example, mounted at `/mnt/ha/addon_configs`).
 2. Clone the repository there and set, in its `.env`:
 
    ```sh
-   SITE=/mnt/ha/addon_configs/<repository>_dlcars/site.yaml
+   SITE=/mnt/ha/addon_configs/<repository>_dlcars/sites
    HA_HOST=homeassistant.local:8123
    HA_TOKEN=…
    ```
 
-3. Start the agent in the clone. It edits the app's file over the share;
+3. Start the agent in the clone. It edits the app's files over the share;
    the app picks each change up within a few seconds and the Core in the
    sidebar shows the result.
 
@@ -63,7 +66,7 @@ The hook needs the `dlcars` command: a clone with Go (it runs
 
 ## Your data
 
-Your site file, entity ids and token stay on your machine: `site/` and
+Your site files, entity ids and token stay on your machine: `site/` and
 `.env` are ignored by git, and the skill tells agents never to copy them into
 the repository. What you share with the agent's provider is governed by that
 agent's own settings.

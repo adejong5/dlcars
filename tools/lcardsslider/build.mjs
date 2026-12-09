@@ -1,7 +1,8 @@
 // Builds internal/slider/slider.js: LCARdS's slider card, at the LCARdS
 // release below, with entry.js as Duotronic LCARS's glue and linkedom for the page
 // it draws into, in one script for QuickJS. Also writes the bundled code's
-// licenses to internal/slider/NOTICE.txt.
+// licenses to internal/slider/NOTICE.txt, and LCARdS's --lcards-* color
+// palette to internal/site/lcards-colors.json for the site file's colors.
 //
 //   npm ci && npm run build                 # clones LCARdS at LCARDS_TAG
 //   LCARDS_DIR=~/src/lcards npm run build   # or uses a checkout of it
@@ -109,5 +110,15 @@ writeFileSync(join(out, 'NOTICE.txt'), [
     return section(`${p} ${pkg.version} (${pkg.license})`, license(dir, 'LICENSE', 'LICENSE.txt', 'LICENSE.md', 'LICENSE'));
   })
 ].join('\n'));
+
+// LCARdS's palette, its normal (green alert) colors: --lcards-<name> → hex.
+const injector = readFileSync(join(lcards, 'src', 'core', 'themes', 'paletteInjector.js'), 'utf8');
+const block = injector.match(/export const GREEN_ALERT_PALETTE = \{([^}]*)\}/);
+if (!block) throw new Error('GREEN_ALERT_PALETTE not found in paletteInjector.js');
+const palette = {};
+for (const m of block[1].matchAll(/'([a-z0-9-]+)':\s*'(#[0-9a-fA-F]{6})'/g)) palette[m[1]] = m[2].toLowerCase();
+if (Object.keys(palette).length < 50) throw new Error('GREEN_ALERT_PALETTE: too few colors read');
+const sorted = Object.fromEntries(Object.keys(palette).sort().map((k) => [k, palette[k]]));
+writeFileSync(join(here, '..', '..', 'internal', 'site', 'lcards-colors.json'), JSON.stringify(sorted, null, '\t') + '\n');
 
 console.log(`slider.js: LCARdS ${lcardsVersion} (${commit.slice(0, 7)}), ${bundled.length} packages, ${(result.outputFiles[0].text.length / 1024).toFixed(0)} KiB`);

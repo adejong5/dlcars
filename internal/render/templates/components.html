@@ -150,7 +150,8 @@
 {{define "chart"}}<div class="chart" id="{{.ID}}" hx-get="_/cells/{{.ID}}" hx-trigger="load, resized, every {{.Every}}s{{if .Live}}, sse:{{.ID}} delay:200ms{{end}}"{{if .Height}} style="{{css (printf "height:%s" .Height)}}"{{end}}></div>{{end}}
 
 {{/* consoles-body: the Consoles admin page (internal/server/pairing.go):
-     approve a waiting console's code with a name, and revoke paired ones.
+     approve a waiting console's code with a name and its site, move a
+     paired console to another page, and revoke paired ones.
      Also the answer to approving or revoking, which replaces it. Data:
      consolesData. */}}
 {{define "consoles-body"}}
@@ -164,10 +165,15 @@
     {{if .Message}}<p class="font-gold">{{.Message}}</p>{{end}}
     {{if .Problem}}<p class="font-red">{{.Problem}}</p>{{end}}
     <p>A console that isn't paired shows a four-letter code. Enter it with a
-       name for the console.</p>
+       name for the console{{if gt (len .Sites) 1}}, and the site it shows: it
+       can open only that site's pages{{end}}.</p>
     <form class="consoles-form" hx-post="_/consoles/approve" hx-target="#consoles">
       <label>Code <input name="code" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
       <label>Name <input name="name" maxlength="40" autocomplete="off" required></label>
+      {{if gt (len .Sites) 1}}<label>Site <select name="site" required>
+        <option value="">choose…</option>
+        {{range .Sites}}<option>{{.}}</option>{{end}}
+      </select></label>{{end}}
       <button type="submit" class="consoles-button">Approve</button>
     </form>
     <div hx-get="_/consoles/waiting" hx-trigger="every 3s">{{template "consoles-waiting" .}}</div>
@@ -175,9 +181,15 @@
     {{template "lcars-bar" "Paired consoles"}}
     {{if .Devices}}
       <table class="core-table">
-        <tr><th>Console</th><th>Paired</th><th>Last seen</th><th>From</th><th></th></tr>
+        <tr><th>Console</th><th>Shows</th><th>Paired</th><th>Last seen</th><th>From</th><th></th></tr>
         {{range .Devices}}<tr>
-          <td>{{.Name}}</td><td>{{.Created}}</td><td>{{if .Seen}}{{.Seen}}{{else}}not since the server started{{end}}</td><td>{{.Addr}}</td>
+          <td>{{.Name}}</td>
+          <td>{{if .Places}}<select class="consoles-place" name="place" hx-post="_/consoles/place" hx-trigger="change"
+               hx-vals='{"hash": "{{.Hash}}"}' hx-target="#consoles">
+            {{if .Lost}}<option value="" selected>{{if .Places}}choose a page…{{end}}</option>{{end}}
+            {{range .Places}}<option value="{{.Value}}"{{if .Here}} selected{{end}}>{{.Label}}</option>{{end}}
+          </select>{{else}}<span class="font-gold">no pages</span>{{end}}</td>
+          <td>{{.Created}}</td><td>{{if .Seen}}{{.Seen}}{{else}}not since the server started{{end}}</td><td>{{.Addr}}</td>
           <td><button class="consoles-button consoles-revoke" hx-post="_/consoles/revoke" hx-vals='{"hash": "{{.Hash}}"}'
                hx-target="#consoles" hx-confirm="Unpair {{.Name}}? It will need a new code.">Revoke</button></td>
         </tr>{{end}}

@@ -9,7 +9,9 @@
 Duotronic LCARS draws everything on a small Go server (self-hosted or the included Home Assistant app) and uses htmx 1.x to send pre-2017 HTML and CSS to the browser.
 
 - **Live** readouts, charts, and buttons that control your home.
-- **One YAML file** for all your pages; save it and every console updates.
+- **One YAML file per site**, each with its own pages; save one and its
+  consoles update. One server serves every site in a folder, each console
+  paired to one, and the Core can move any console to another page.
 - **Themes** of its own, and ones matching
   [HA-LCARS](https://github.com/th3jesta/ha-lcars) and
   [LCARdS](https://github.com/snootched/LCARdS).
@@ -31,7 +33,7 @@ Duotronic LCARS draws everything on a small Go server (self-hosted or the includ
      [`compose.yaml`](compose.yaml) ([how](docs/getting-started/running.md));
    - or, just to try it with mock data,
      `SITE=examples/site.yaml go run ./cmd/dlcars` and open
-     <http://localhost:8080/ops>.
+     <http://localhost:8080/site/ops>.
 2. **Describe your pages** in the site file:
    [your first site](docs/getting-started/first-site.md).
 3. **Open a page on each console**:

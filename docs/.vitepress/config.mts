@@ -94,6 +94,7 @@ export default defineConfig({
           { text: 'Controls', link: '/site-file/controls' },
           { text: 'Presets', link: '/site-file/presets' },
           { text: 'Colors', link: '/site-file/colors' },
+          { text: 'Converting a dashboard', link: '/site-file/converting' },
         ],
       },
       {

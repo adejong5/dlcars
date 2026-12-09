@@ -3,7 +3,8 @@
 # Your first site
 
 A site is one YAML file: your pages, what each shows, and the buttons on
-them. This walks through starting one by hand; an AI agent can also
+them. One server can serve several, each a file of its own. This walks
+through starting one by hand; an AI agent can also
 [build it with you](https://github.com/adejong5/dlcars/blob/main/docs/getting-started/with-an-agent.md). The full format is in the
 [site file reference](../site-file/README.md).
 
@@ -11,16 +12,18 @@ them. This walks through starting one by hand; an AI agent can also
 
 ```sh
 mkdir -p site
-cp examples/site.yaml site/site.yaml
+cp examples/site.yaml site/home.yaml
 go run ./cmd/dlcars          # mock mode: fabricated data
 ```
 
-Open `http://localhost:8080/ops`. `site/` is ignored by git, so your file
-stays yours. To keep it somewhere else, set `SITE` to its path.
+Open `http://localhost:8080/home/ops`: the site is named after its file,
+`home`, and `ops` is a page. `site/` is ignored by git, so your files stay
+yours. To keep them somewhere else, set `SITE` to their folder.
 
 ## 2. Name it and plan the pages
 
-Set `site:` to your installation's name. Decide on a few pages (up to seven),
+Set `site:` to the name the pages show, such as your installation's; the
+file's name stays the site's address. Decide on a few pages (up to seven),
 each answering one question: security, climate, network, maintenance.
 [Designing dashboards](../design/dashboards.md) covers how to group things;
 [layout strategies](../design/lcars.md#4-layout-strategies) compares
@@ -56,11 +59,12 @@ seconds. If a change has a mistake, the page keeps showing the last good
 version and the server logs each problem with its line number:
 
 ```
-site.yaml:22: unknown preset "openned" (did you mean "opened"?)
+home.yaml:22: unknown preset "openned" (did you mean "opened"?)
 ```
 
-The same list is in `http://localhost:8080/healthz` under `site.errors`.
-`go run ./cmd/dlcars check site/site.yaml` prints it too, and with Home
+The same list is in `http://localhost:8080/healthz`, under the site's
+`errors` in `sites`.
+`go run ./cmd/dlcars check site/home.yaml` prints it too, and with Home
 Assistant configured also warns about entity ids it doesn't have.
 
 ## 5. Connect to Home Assistant
@@ -68,3 +72,11 @@ Assistant configured also warns about entity ids it doesn't have.
 When the layout looks right with mock data, [connect to Home
 Assistant](running.md#connecting-to-home-assistant) to see your real values,
 then point your consoles at the server.
+
+## 6. Add more sites
+
+For consoles that show other pages, a kitchen tablet beside a hallway
+display, say, add a file for each to `site/`: `site/kitchen.yaml` is the
+site `kitchen`, at `http://localhost:8080/kitchen/<page>`. With pairing,
+each console is paired for one site
+([Which site and page](https://github.com/adejong5/dlcars/blob/main/docs/getting-started/consoles.md#which-site-and-page)).

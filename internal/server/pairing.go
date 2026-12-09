@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/x509"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/url"
@@ -127,27 +128,51 @@ func (s *Server) guard(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		case s.signedIn(r):
-			next.ServeHTTP(w, r.WithContext(withRole(r.Context(), roleAdmin)))
+			// The admin's browser can be a paired console too: its pages
+			// are then the console's, followed and moved like any other's.
+			if r.Method == http.MethodGet && r.Header.Get("HX-Request") == "" && s.collect(w, r) {
+				return
+			}
+			ctx := withRole(r.Context(), roleAdmin)
+			if d, ok := s.cookieDevice(w, r); ok {
+				var done func()
+				ctx, done = s.devices.Track(ctx, d.Hash)
+				defer done()
+				ctx = context.WithValue(ctx, deviceKey, d)
+			}
+			next.ServeHTTP(w, r.WithContext(ctx))
 			return
 		case p == "/_/consoles" || strings.HasPrefix(p, "/_/consoles/"):
 			s.signIn(w, r)
 			return
 		}
-		if c, err := r.Cookie(deviceCookie); err == nil {
-			if d, ok := s.devices.Device(c.Value); ok {
-				s.devices.Saw(d.Hash, clientAddr(r), r.UserAgent())
-				if s.devices.Reissue(d.Hash) {
-					setCookie(w, r, deviceCookie, c.Value, deviceCookieAge)
-				}
-				ctx, done := s.devices.Track(r.Context(), d.Hash)
-				defer done()
-				ctx = context.WithValue(withRole(ctx, roleDevice), deviceKey, d)
-				next.ServeHTTP(w, r.WithContext(ctx))
-				return
-			}
+		if d, ok := s.cookieDevice(w, r); ok {
+			ctx, done := s.devices.Track(r.Context(), d.Hash)
+			defer done()
+			ctx = context.WithValue(withRole(ctx, roleDevice), deviceKey, d)
+			next.ServeHTTP(w, r.WithContext(ctx))
+			return
 		}
 		s.pair(w, r)
 	})
+}
+
+// cookieDevice is the paired console a request's cookie names, noted as
+// seen, with its cookie renewed when due.
+func (s *Server) cookieDevice(w http.ResponseWriter, r *http.Request) (devices.Device, bool) {
+	c, err := r.Cookie(deviceCookie)
+	if err != nil {
+		return devices.Device{}, false
+	}
+	d, ok := s.devices.Device(c.Value)
+	if !ok {
+		return devices.Device{}, false
+	}
+	s.devices.Saw(d.Hash, clientAddr(r), r.UserAgent())
+	if s.devices.Reissue(d.Hash) {
+		setCookie(w, r, deviceCookie, c.Value, deviceCookieAge)
+	}
+	return d, true
 }
 
 // crossSite reports whether a request comes from another site's page: its
@@ -175,17 +200,12 @@ func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "pair this console first", http.StatusUnauthorized)
 		return
 	}
+	if s.collect(w, r) {
+		return
+	}
 	var id string
 	if c, err := r.Cookie(pairCookie); err == nil {
 		id = c.Value
-	}
-	if token, name, ok := s.devices.Collect(id); ok {
-		s.devices.Reissue(devices.Hash(token))
-		setCookie(w, r, deviceCookie, token, deviceCookieAge)
-		setCookie(w, r, pairCookie, "", -1)
-		s.log.Info("console paired", "name", name, "addr", clientAddr(r))
-		http.Redirect(w, r, r.URL.RequestURI(), http.StatusSeeOther)
-		return
 	}
 	newID, req := s.devices.Ask(id, clientAddr(r), r.UserAgent())
 	if newID != id {
@@ -200,6 +220,25 @@ func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
 	if err := s.render.Page(w, "pair", d); err != nil {
 		s.log.Error("render pairing", "err", err)
 	}
+}
+
+// collect gives a browser whose code was approved its token, and sends it
+// back to the address it asked for: false if its code wasn't approved.
+func (s *Server) collect(w http.ResponseWriter, r *http.Request) bool {
+	c, err := r.Cookie(pairCookie)
+	if err != nil {
+		return false
+	}
+	token, name, ok := s.devices.Collect(c.Value)
+	if !ok {
+		return false
+	}
+	s.devices.Reissue(devices.Hash(token))
+	setCookie(w, r, deviceCookie, token, deviceCookieAge)
+	setCookie(w, r, pairCookie, "", -1)
+	s.log.Info("console paired", "name", name, "addr", clientAddr(r))
+	http.Redirect(w, r, r.URL.RequestURI(), http.StatusSeeOther)
+	return true
 }
 
 type pairData struct {
@@ -239,8 +278,9 @@ type consolesData struct {
 	Pairing bool
 	Waiting []waitingView
 	Devices []deviceView
-	Message string // the last action's result
-	Problem string // or what went wrong
+	Message string   // the last action's result
+	Problem string   // or what went wrong
+	Sites   []string // the sites a console can be paired for, by name
 
 	// The setup, on the full page only.
 	Addon       bool
@@ -277,15 +317,41 @@ type waitingView struct {
 
 type deviceView struct {
 	Name, Hash, Created, Seen, Addr string
+	Places                          []placeView // the pages it can be moved to
+	Lost                            bool        // its site or page is gone
+}
+
+// placeView is one page a console can show, as <site>/<page>.
+type placeView struct {
+	Value, Label string
+	Here         bool // the page it shows
+}
+
+// places are the pages console d can be moved to: every site's, since the
+// admin may move it to another site. The one it shows is marked; a console
+// with no page yet shows its site's first.
+func places(sites []namedIndex, d devices.Device) []placeView {
+	var out []placeView
+	for _, si := range sites {
+		for i, p := range si.ix.site.Pages {
+			here := si.name == d.Site && (p.Slug == d.Page || (i == 0 && si.ix.pageBySlug[d.Page].Slug == ""))
+			out = append(out, placeView{Value: si.name + "/" + p.Slug, Label: si.name + " · " + p.Title, Here: here})
+		}
+	}
+	return out
 }
 
 func (s *Server) consolesView(r *http.Request) consolesData {
 	d := consolesData{
-		frameData: s.coreFrame(r, s.index(), tabConsoles, "Consoles", "CONSOLES"),
+		frameData: s.coreFrame(r, tabConsoles, "Consoles", "CONSOLES"),
 		Pairing:   s.devices != nil,
 	}
 	if s.devices == nil {
 		return d
+	}
+	sites := s.sitePages()
+	for _, si := range sites {
+		d.Sites = append(d.Sites, si.name)
 	}
 	now := time.Now()
 	for _, q := range s.devices.Requests() {
@@ -296,7 +362,11 @@ func (s *Server) consolesView(r *http.Request) consolesData {
 	}
 	devs, seen := s.devices.Devices()
 	for _, x := range devs {
-		v := deviceView{Name: x.Name, Hash: x.Hash, Created: x.Created.Local().Format("2 Jan 2006")}
+		v := deviceView{Name: x.Name, Hash: x.Hash, Created: x.Created.Local().Format("2 Jan 2006"), Places: places(sites, x)}
+		v.Lost = true
+		for _, p := range v.Places {
+			v.Lost = v.Lost && !p.Here
+		}
 		if sn, ok := seen[x.Hash]; ok {
 			v.Seen, v.Addr = ago(now.Sub(sn.At)), sn.Addr
 		}
@@ -336,11 +406,46 @@ func (s *Server) handleConsolesWaiting(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleConsolesApprove(w http.ResponseWriter, r *http.Request) {
 	s.consolesAction(w, r, func(d *consolesData) error {
 		name := devices.CleanName(r.FormValue("name"))
-		if err := s.devices.Approve(r.FormValue("code"), name); err != nil {
+		site := r.FormValue("site")
+		if _, ok := s.siteIndex(site); !ok {
+			sites := s.siteList()
+			if len(sites) != 1 {
+				return errors.New("choose the site it shows")
+			}
+			site = sites[0].Name
+		}
+		if err := s.devices.Approve(r.FormValue("code"), name, site); err != nil {
 			return err
 		}
-		s.log.Info("console approved", "name", name)
-		d.Message = name + " is paired: it shows its page in a few seconds."
+		s.log.Info("console approved", "name", name, "site", site)
+		d.Message = name + " is paired: it shows " + site + " in a few seconds."
+		return nil
+	})
+}
+
+// handleConsolesPlace moves a console to a page, given as <site>/<page>:
+// its open pages go there at once.
+func (s *Server) handleConsolesPlace(w http.ResponseWriter, r *http.Request) {
+	s.consolesAction(w, r, func(d *consolesData) error {
+		hash := r.FormValue("hash")
+		dev, ok := s.devices.Lookup(hash)
+		if !ok {
+			return errors.New("no such console")
+		}
+		siteName, page, _ := strings.Cut(r.FormValue("place"), "/")
+		ix, ok := s.siteIndex(siteName)
+		if !ok {
+			return fmt.Errorf("there is no site %q", siteName)
+		}
+		p, ok := ix.pageBySlug[page]
+		if !ok {
+			return fmt.Errorf("site %s has no page %q", siteName, page)
+		}
+		if err := s.place(hash, siteName, page); err != nil {
+			return err
+		}
+		s.log.Info("console moved", "name", dev.Name, "site", siteName, "page", page)
+		d.Message = dev.Name + " shows " + siteName + " · " + p.Title + "."
 		return nil
 	})
 }

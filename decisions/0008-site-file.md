@@ -1,6 +1,7 @@
 # 0008 — Dashboards are a site file, not code
 
-- **Status:** Accepted
+- **Status:** Accepted; one site per server superseded by
+  [0020](0020-several-sites-and-console-places.md)
 - **Date:** 2026-12-03
 - **Driven by:** [0002](0002-server-side-rendering.md), [0005](0005-server-side-ha-and-deployment.md)
 

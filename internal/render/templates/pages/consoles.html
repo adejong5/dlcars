@@ -1,8 +1,8 @@
 {{define "content"}}
   {{template "lcars-bar" "Setup"}}
   <table class="core-table">
-    <tr><td>Address</td><td>{{if .ConsoleBase}}<span class="core-code">{{.ConsoleBase}}/&lt;page&gt;</span>;
-      each page's is on <a href="_/pages">Pages</a>{{else}}<span class="font-gold">no console port yet</span>{{end}}</td></tr>
+    <tr><td>Address</td><td>{{if .ConsoleBase}}<span class="core-code">{{.ConsoleBase}}/</span>:
+      a paired console goes on to its page; each page's own is on <a href="_/pages">Pages</a>{{else}}<span class="font-gold">no console port yet</span>{{end}}</td></tr>
     <tr><td>HTTPS</td><td>{{if .HTTPS}}on{{with .Cert}}: certificate for <span class="core-code">{{.Names}}</span>
       from {{.Issuer}}, {{if .Expired}}<span class="font-red">expired {{.Expires}}</span>{{else if .Soon}}<span class="font-gold">expires {{.Expires}}</span>{{else}}valid until {{.Expires}}{{end}}{{end}}{{else}}off{{end}}</td></tr>
     <tr><td>Pairing</td><td>{{if .Pairing}}on{{else}}<span class="font-gold">off</span>{{end}}</td></tr>

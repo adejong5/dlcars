@@ -17,19 +17,39 @@ func TestStarterLoads(t *testing.T) {
 }
 
 func TestSeed(t *testing.T) {
-	dir := t.TempDir()
-	p := filepath.Join(dir, "site.yaml")
-	if ok, err := Seed(p); !ok || err != nil {
-		t.Fatalf("first seed: %v %v", ok, err)
+	root := t.TempDir()
+	dir := filepath.Join(root, "sites")
+	if wrote, moved, err := Seed(dir, filepath.Join(root, "site.yaml")); !wrote || moved || err != nil {
+		t.Fatalf("first seed: %v %v %v", wrote, moved, err)
+	}
+	p := filepath.Join(dir, StarterName)
+	if b, _ := os.ReadFile(p); string(b) != string(Starter) {
+		t.Fatal("no starter written")
 	}
 	os.WriteFile(p, []byte("site: MINE\n"), 0o644)
-	if ok, err := Seed(p); ok || err != nil {
-		t.Fatalf("seed over an existing file: %v %v", ok, err)
+	if wrote, moved, err := Seed(dir, ""); wrote || moved || err != nil {
+		t.Fatalf("seed over a site: %v %v %v", wrote, moved, err)
 	}
 	if b, _ := os.ReadFile(p); string(b) != "site: MINE\n" {
-		t.Fatal("existing file overwritten")
+		t.Fatal("existing site overwritten")
 	}
-	if ok, err := Seed(filepath.Join(dir, "missing", "site.yaml")); ok || err != nil {
-		t.Fatalf("seed into a missing folder: %v %v", ok, err)
+	if wrote, _, err := Seed(filepath.Join(root, "missing", "sites"), ""); wrote || err != nil {
+		t.Fatalf("seed into a missing folder: %v %v", wrote, err)
+	}
+}
+
+// The one site file from before sites had a folder moves into it.
+func TestSeedMovesTheSiteFile(t *testing.T) {
+	root := t.TempDir()
+	old := filepath.Join(root, "site.yaml")
+	os.WriteFile(old, []byte("site: MINE\n"), 0o644)
+	if wrote, moved, err := Seed(filepath.Join(root, "sites"), old); wrote || !moved || err != nil {
+		t.Fatalf("seed: %v %v %v", wrote, moved, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(root, "sites", StarterName)); string(b) != "site: MINE\n" {
+		t.Fatal("site file not moved")
+	}
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Fatal("old site file still there")
 	}
 }

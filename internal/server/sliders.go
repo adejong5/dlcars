@@ -94,8 +94,12 @@ func (s *Server) handleSlider(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
+	_, ix, ok := s.requestSite(w, r)
+	if !ok {
+		return
+	}
 	id := r.PathValue("id")
-	sl, ok := s.index().sliderByID[id]
+	sl, ok := ix.sliderByID[id]
 	if !ok {
 		http.NotFound(w, r)
 		return

@@ -33,8 +33,9 @@ ports:
 ports_description:
   8080/tcp: Console port for wall consoles (leave empty to turn off)
 
-# The site file: /addon_configs/<repository>_dlcars/site.yaml on the host,
-# /config/site.yaml in the container. A starter is written on first start.
+# The site files: /addon_configs/<repository>_dlcars/sites/*.yaml on the
+# host, /config/sites in the container, each a site named after its file.
+# A starter is written on first start (or the site.yaml from before moved in).
 map:
   - type: app_config
     read_only: false

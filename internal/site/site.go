@@ -16,6 +16,9 @@ type Site struct {
 	Label    string // installation name in the frame's 01 panel
 	Pages    []Page
 	Controls []Control // in file order
+	// Warnings are what loading the file set aside: Home Assistant's
+	// layout settings.
+	Warnings []Problem
 }
 
 // Page is one dashboard: columns of sections under a banner, with its
@@ -141,48 +144,60 @@ type Elem struct {
 	keys    map[string]int // the item's own settings, by line
 }
 
-// Control is a stateful button bound to an actionable entity.
+// Control is a stateful button bound to an entity: lit while its entity is
+// active, and pressing it does its tap_action.
 type Control struct {
 	Line   int    // where the control is in the site file
 	ID     string // action id (URL) and element identity
 	Label  string
-	Domain string
 	Entity string
-	SvcOn  string // "" = turn_on
-	SvcOff string // "" = turn_off
-	// ActiveWhen decides whether a state counts as on; nil = IsActive.
+	Press  Press
+	// Domain is the service's domain; Service a perform-action's service.
+	Domain, Service string
+	Data, Target    map[string]any // a perform-action's
+	// ActiveWhen decides whether a state counts as on; nil = LCARdS's
+	// active states.
 	ActiveWhen func(state string) bool
 }
 
-// Services returns the control's on/off services, defaulted.
-func (c Control) Services() (on, off string) {
-	on, off = c.SvcOn, c.SvcOff
-	if on == "" {
-		on = "turn_on"
-	}
-	if off == "" {
-		off = "turn_off"
-	}
-	return
+// Press is what pressing a control does.
+type Press int
+
+const (
+	PressToggle Press = iota // toggle the entity, as Home Assistant does
+	PressAction              // a perform-action: always the same service
+	PressNone                // nothing: the control only shows its state
+)
+
+// Call is a service call a press makes, and whether the control shows on
+// once it is made, until the entity's change arrives.
+type Call struct {
+	Domain, Service string
+	Data, Target    map[string]any
+	On              bool
 }
 
-// Active applies the control's state predicate (defaulted to IsActive).
+// Pressed is the call pressing the control makes with its entity in state;
+// false for a control that does nothing.
+func (c Control) Pressed(state string) (Call, bool) {
+	target := map[string]any{"entity_id": c.Entity}
+	switch c.Press {
+	case PressNone:
+		return Call{}, false
+	case PressAction:
+		return Call{Domain: c.Domain, Service: c.Service, Data: c.Data, Target: c.Target, On: c.Active(state)}, true
+	}
+	d, svc := toggleService(c.Domain, toggleOff[state])
+	return Call{Domain: d, Service: svc, Target: target, On: !c.Active(state)}, true
+}
+
+// Active applies the control's state predicate (defaulted to LCARdS's
+// active states).
 func (c Control) Active(state string) bool {
 	if c.ActiveWhen != nil {
 		return c.ActiveWhen(state)
 	}
-	return IsActive(state)
-}
-
-// IsActive reports whether a toggleable entity is on. Switches and lights are
-// literally "on"; climate reports its mode (heat_cool, off, …), so anything
-// but off/unknown counts as running.
-func IsActive(state string) bool {
-	switch state {
-	case "off", "unknown", "unavailable", "":
-		return false
-	}
-	return true
+	return Classification{}.IsActive(state)
 }
 
 // Palette is the theme's color vocabulary: each name is a --<name> variable

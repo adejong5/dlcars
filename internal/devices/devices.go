@@ -25,11 +25,14 @@ import (
 	"time"
 )
 
-// Device is a paired console, as the store file keeps it.
+// Device is a paired console, as the store file keeps it: its site, the
+// only one it may open, and the page of it it shows (decisions/0020).
 type Device struct {
 	Name    string    `json:"name"`
 	Hash    string    `json:"hash"` // hex SHA-256 of its token
 	Created time.Time `json:"created"`
+	Site    string    `json:"site,omitempty"` // "": none chosen yet
+	Page    string    `json:"page,omitempty"` // its page's slug; "": the site's first
 }
 
 // Seen is what the server last saw of a device, since it started.
@@ -306,9 +309,10 @@ func CleanName(name string) string {
 	return name
 }
 
-// Approve pairs the console showing code under name: it gets a new token,
-// whose hash the store keeps, and collects the token with its next request.
-func (s *Store) Approve(code, name string) error {
+// Approve pairs the console showing code under name, for site: it gets a
+// new token, whose hash the store keeps, and collects the token with its
+// next request.
+func (s *Store) Approve(code, name, site string) error {
 	code, name = NormalCode(code), CleanName(name)
 	if name == "" {
 		return errors.New("give the console a name")
@@ -331,7 +335,7 @@ func (s *Store) Approve(code, name string) error {
 		}
 	}
 	token := random(32)
-	s.devices = append(s.devices, Device{Name: name, Hash: Hash(token), Created: s.now().UTC()})
+	s.devices = append(s.devices, Device{Name: name, Hash: Hash(token), Created: s.now().UTC(), Site: site})
 	if err := s.save(); err != nil {
 		s.devices = s.devices[:len(s.devices)-1]
 		return fmt.Errorf("save the devices: %w", err)
@@ -370,6 +374,40 @@ func (s *Store) Devices() ([]Device, map[string]Seen) {
 		}
 	}
 	return out, seen
+}
+
+// Place records the site and page a device shows, if they changed. It
+// reports whether they did.
+func (s *Store) Place(hash, site, page string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i, ok := s.byHash[hash]
+	if !ok {
+		return false, errors.New("no such console")
+	}
+	d := s.devices[i]
+	if d.Site == site && d.Page == page {
+		return false, nil
+	}
+	old := d
+	d.Site, d.Page = site, page
+	s.devices[i] = d
+	if err := s.save(); err != nil {
+		s.devices[i] = old
+		return false, fmt.Errorf("save the devices: %w", err)
+	}
+	return true, nil
+}
+
+// Lookup returns a device by its hash, as the store has it now.
+func (s *Store) Lookup(hash string) (Device, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i, ok := s.byHash[hash]
+	if !ok {
+		return Device{}, false
+	}
+	return s.devices[i], true
 }
 
 // Revoke unpairs a device: its token stops working at once, and its open

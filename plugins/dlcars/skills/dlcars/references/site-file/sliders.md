@@ -16,16 +16,16 @@ lists what Duotronic LCARS leaves out.
 
 ```yaml
 - heading: Bridge lights
-  kind: slider
+  type: slider
   entity: light.bridge
   preset: pills-left-border
   text: { state: { show: true } }
 - heading: Ready room
-  kind: slider
+  type: slider
   entity: light.ready_room
   preset: ring
 - heading: Shuttle bay
-  kind: slider
+  type: slider
   entity: cover.shuttle_bay
   preset: gauge-left-border-rounded
   style:

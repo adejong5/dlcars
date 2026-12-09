@@ -66,7 +66,7 @@ var topSettings = []setting{
 }
 
 var pageSettings = []setting{
-	{"slug", true, "The page's URL path (`/climate`). Lower-case letters, digits and `-`; not " + reservedList() + ".",
+	{"slug", true, "The page's URL path in its site (`/home/climate` in the site `home`). Lower-case letters, digits and `-`; not " + reservedList() + ".",
 		map[string]any{"type": "string", "pattern": slugRe.String(), "not": map[string]any{"enum": reservedSlugs()}}},
 	{"title", true, "Shown on the page's sidebar block and as the page heading.", tStr},
 	{"banner", false, "The large banner text. Default: the site name and title in capitals, `EXAMPLE • CLIMATE`.", tStr},
@@ -81,10 +81,12 @@ var pageSettings = []setting{
 
 // buttonSettings are a sidebar panel's buttons' settings.
 var buttonSettings = []setting{
-	{"control", false, "A [control](controls.md) id: the button switches it and shows its label and state.", tCtlRef},
-	{"page", false, "A page's slug: the button links to it, and is lit on it.",
-		map[string]any{"type": "string", "pattern": slugRe.String()}},
-	{"label", false, "The button's text; for a page link, default the page's title. A button with no control or page shows only its label, and shares the panel's spare height with the other labels.", tStr},
+	{"control", false, "A [control](controls.md) id: the button presses it and shows its name and state.", tCtlRef},
+	{"tap_action", false, "A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page.",
+		map[string]any{"type": "object", "additionalProperties": false, "required": []string{"action"}, "properties": map[string]any{
+			"action":          tEnum([]string{"navigate", "none"}),
+			"navigation_path": map[string]any{"type": "string", "pattern": `^/[a-z0-9][a-z0-9-]*$`}}}},
+	{"name", false, "The button's text; for a page link, default the page's title. A button with no control or page link shows only its name, and shares the panel's spare height with the other names.", tStr},
 	{"color", false, "A page link or label's [color](colors.md); default the sidebar blocks' colors in turn.", tColor},
 }
 
@@ -101,10 +103,10 @@ var sectionKindDocs = map[string]string{
 }
 
 var sectionSettings = []setting{
-	{"kind", true, "What the section shows: " + strings.Join(quoteAll(SectionKinds), ", ") + ".",
-		map[string]any{"enum": SectionKinds}},
+	{"type", true, "What the section shows: " + strings.Join(quoteAll(SectionKinds), ", ") + ". A card copied from LCARdS may keep its own: `custom:lcards-chart` is `chart`, `custom:lcards-slider` is `slider`.",
+		map[string]any{"enum": append(append([]string{}, SectionKinds...), "custom:lcards-chart", "custom:lcards-slider")}},
 	{"heading", false, "The section's title: a text bar, or for `controls` the bezel's top piece.", tStr},
-	{"items", false, "Every kind but `controls` and `chart`: the readouts, each naming an entity ([Items](items.md)).",
+	{"items", false, "Every type but `controls`, `chart` and `slider`: the readouts, each naming an entity ([Items](items.md)).",
 		map[string]any{"type": "array", "minItems": 1}},
 	{"groups", false, "`controls`: lists of control ids, one list per bezel piece (below).",
 		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"type": "array", "minItems": 1, "items": tCtlRef}}},
@@ -186,7 +188,7 @@ var styleSettings = []setting{
 var sourceSettings = []setting{
 	{"entity", true, "The Home Assistant entity id, like `sensor.outside_temp`.",
 		map[string]any{"type": "string", "pattern": entityRe.String()}},
-	{"preset", false, "One [preset](presets.md) name, or a list applied in order; a preset's `label` and `decimals` are a source's `name` and `float_precision`.",
+	{"preset", false, "One [preset](presets.md) name, or a list applied in order; a preset's `name`, `unit`, `float_precision`, `color` and `states` apply.",
 		map[string]any{"oneOf": []any{tStr, tStrList}}},
 	{"name", false, "Its name in the legend and labels; default the entity's friendly name.", tStr},
 	{"unit", false, "Its unit; default the entity's.", tStr},
@@ -219,32 +221,32 @@ var itemSettings = []setting{
 		map[string]any{"type": "string", "pattern": entityRe.String()}},
 	{"preset", false, "One [preset](presets.md) name, or a list applied in order.",
 		map[string]any{"oneOf": []any{tStr, tStrList}}},
-	{"label", false, "The caption.", tStr},
+	{"name", false, "The caption, as in Home Assistant and LCARdS.", tStr},
 	{"unit", false, "Appended to the value; write `\" ms\"` for a space.", tStr},
-	{"decimals", false, "Decimal places, 0–6. On cells, unset shows the raw state.",
+	{"float_precision", false, "Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state.",
 		map[string]any{"type": "integer", "minimum": 0, "maximum": 6}},
 	{"min", false, "The bottom of the scale; default 0.", tNumber},
 	{"max", false, "The top of the scale. Required (directly or from a preset) on bars, meters and readouts.", tNumber},
-	{"segments", false, "Meter segments, 2–64; default 16.",
+	{"segment_count", false, "Meter segments, 2–64; default 16.",
 		map[string]any{"type": "integer", "minimum": 2, "maximum": 64}},
+	{"segments", false, "Colors by value, as Home Assistant's gauge card takes them: a list of `{ from, color }`, each [color](colors.md) from its value up to the next one's; default the theme's level colors, spread from `min` to `max`.",
+		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"type": "object", "required": []string{"from", "color"}, "additionalProperties": false,
+			"properties": map[string]any{"from": tNumber, "color": tColor}}}},
 	{"color", false, "The bar's [color](colors.md).", tColor},
-	{"stops", false, "[Colors](colors.md) from low to high; default the theme's level colors.",
-		map[string]any{"type": "array", "minItems": 1, "items": tColor}},
 	{"states", false, "Display words for states: `{ on: OPEN, off: CLOSED }`.",
 		map[string]any{"type": "object", "additionalProperties": tStr}},
-	{"alert_states", false, "States shown as an alert: `[on]`.", tStrList},
-	{"alert_at", false, "Alert when the value is at or above this.", tNumber},
-	{"alert_below", false, "Alert when the value is below this.", tNumber},
+	{"alert", false, "Show the value as an alert when its state matches any of these, LCARdS's state keys: an exact state (`on`), `above:N`, `below:N`, `at_least:N`, `at_most:N`, `between:A:B`, `between_exclusive:A:B`, `zero`, `non_zero`, `active`, `inactive` or `unavailable`.",
+		map[string]any{"oneOf": []any{tStr, tStrList}}},
 }
 
 var controlSettings = []setting{
-	{"label", true, "The button text.", tStr},
-	{"entity", true, "The entity it acts on.", map[string]any{"type": "string", "pattern": entityRe.String()}},
-	{"domain", false, "The service domain; default the entity's (`light` for `light.porch`).", tStr},
-	{"on", false, "The service that turns it on; default `turn_on`.", tStr},
-	{"off", false, "The service that turns it off; default `turn_off`.", tStr},
-	{"active_states", false, "The control is on only in these states.", tStrList},
-	{"inactive_states", false, "The control is on except in these states (not with `active_states`).", tStrList},
+	{"name", true, "The button text, as in Home Assistant and LCARdS.", tStr},
+	{"entity", true, "The entity whose state lights it, and that a toggle acts on.", map[string]any{"type": "string", "pattern": entityRe.String()}},
+	{"tap_action", false, "What a press does, as Home Assistant's and LCARdS's `tap_action`: `toggle` (the default), `perform-action` or `none` ([Pressing](#pressing)).",
+		map[string]any{"$ref": "#/definitions/tap_action"}},
+	{"state_classification", false, "When it is lit, as LCARdS's: `{ active, inactive, else }` ([Lit or not](#lit-or-not)).",
+		map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{
+			"active": tStrList, "inactive": tStrList, "else": tEnum([]string{"active", "inactive"})}}},
 }
 
 // SchemaJSON returns the site file's JSON Schema (draft-07, which YAML editor
@@ -268,7 +270,20 @@ func SchemaJSON() []byte {
 	defs := map[string]any{
 		"page":    object(pageSettings),
 		"control": object(controlSettings),
-		"button":  object(buttonSettings),
+		"tap_action": map[string]any{
+			"description": "What pressing the control does.",
+			"type":        "object", "additionalProperties": false, "required": []string{"action"},
+			"properties": map[string]any{
+				"action":         tEnum([]string{"toggle", "perform-action", "call-service", "none"}),
+				"perform_action": map[string]any{"type": "string", "pattern": `^[a-z0-9_]+\.[a-z0-9_]+$`, "description": "perform-action: the action, domain.action"},
+				"service":        map[string]any{"type": "string", "description": "Home Assistant's older name for perform_action"},
+				"data":           map[string]any{"type": "object", "description": "perform-action: the action's data"},
+				"service_data":   map[string]any{"type": "object", "description": "Home Assistant's older name for data"},
+				"target": map[string]any{"type": "object", "additionalProperties": false, "description": "perform-action: what it acts on",
+					"properties": map[string]any{"entity_id": map[string]any{"oneOf": []any{tStr, tStrList}}, "device_id": map[string]any{"oneOf": []any{tStr, tStrList}},
+						"area_id": map[string]any{"oneOf": []any{tStr, tStrList}}, "floor_id": map[string]any{"oneOf": []any{tStr, tStrList}}, "label_id": map[string]any{"oneOf": []any{tStr, tStrList}}}},
+			}},
+		"button": object(buttonSettings),
 		"panel": map[string]any{
 			"description": "A list of sections, or a sidebar: a mapping with buttons.",
 			"oneOf": []any{
@@ -300,7 +315,7 @@ func SchemaJSON() []byte {
 	defs["slider_control"] = object(sliderControlSettings)
 	var perKind []any
 	for _, k := range SectionKinds {
-		allowed := map[string]any{"kind": true}
+		allowed := map[string]any{"type": true}
 		for _, f := range sectionFields[k] {
 			allowed[f] = true
 		}
@@ -320,7 +335,7 @@ func SchemaJSON() []byte {
 			then["required"] = []string{"items"}
 		}
 		perKind = append(perKind, map[string]any{
-			"if":   map[string]any{"properties": map[string]any{"kind": map[string]any{"const": k}}, "required": []string{"kind"}},
+			"if":   map[string]any{"properties": map[string]any{"type": map[string]any{"enum": sectionTypeNames(k)}}, "required": []string{"type"}},
 			"then": then,
 		})
 	}
@@ -341,6 +356,18 @@ func SchemaJSON() []byte {
 		panic(err) // static data
 	}
 	return buf.Bytes()
+}
+
+// sectionTypeNames are the types that make a section of a kind: its own,
+// and the LCARdS card's.
+func sectionTypeNames(kind string) []string {
+	names := []string{kind}
+	for card, k := range lcardsTypes {
+		if k == kind {
+			names = append(names, card)
+		}
+	}
+	return names
 }
 
 func object(ss []setting) map[string]any {
@@ -407,7 +434,7 @@ func Reference() map[string]string {
 	}
 
 	var b strings.Builder
-	b.WriteString("| `kind` | Shows | Settings |\n|---|---|---|\n")
+	b.WriteString("| `type` | Shows | Settings |\n|---|---|---|\n")
 	for _, k := range SectionKinds {
 		fmt.Fprintf(&b, "| `%s` | %s | %s |\n", k, sectionKindDocs[k], strings.Join(quoteAll(sectionFields[k]), ", "))
 	}
@@ -481,11 +508,11 @@ func presetSummary(it itemYAML) string {
 	if it.Unit != nil {
 		add("unit", fmt.Sprintf("%q", *it.Unit))
 	}
-	if it.Decimals != nil {
-		add("decimals", fmt.Sprint(*it.Decimals))
+	if it.FloatPrecision != nil {
+		add("float_precision", fmt.Sprint(*it.FloatPrecision))
 	}
-	if it.Segments != nil {
-		add("segments", fmt.Sprint(*it.Segments))
+	if it.SegmentCount != nil {
+		add("segment_count", fmt.Sprint(*it.SegmentCount))
 	}
 	if it.Color != nil {
 		add("color", *it.Color)
@@ -502,14 +529,8 @@ func presetSummary(it itemYAML) string {
 		}
 		add("states", "{ "+strings.Join(kv, ", ")+" }")
 	}
-	if len(it.AlertStates) > 0 {
-		add("alert_states", "["+strings.Join(it.AlertStates, ", ")+"]")
-	}
-	if it.AlertAt != nil {
-		add("alert_at", num(*it.AlertAt))
-	}
-	if it.AlertBelow != nil {
-		add("alert_below", num(*it.AlertBelow))
+	if len(it.Alert) > 0 {
+		add("alert", "["+strings.Join(it.Alert, ", ")+"]")
 	}
 	return strings.Join(parts, ", ")
 }

@@ -48,7 +48,7 @@ func TestExampleSite(t *testing.T) {
 	}
 
 	deck := s.Pages[1].Cols[0][0].Elems[0]
-	want := view.MeterSpec{Label: "Deck 1", Min: 50, Max: 90, Unit: "°F", Decimals: 1, Segments: 16, Stops: LevelStops}
+	want := view.MeterSpec{Label: "Deck 1", Min: 50, Max: 90, Unit: "°F", Decimals: 1, Segments: 16, Colors: view.EvenColors(LevelStops, 50, 90)}
 	if deck.Kind != ElemMeter || !reflect.DeepEqual(deck.Meter, want) {
 		t.Errorf("room_temp_f meter = %+v", deck.Meter)
 	}
@@ -62,7 +62,7 @@ func TestExampleSite(t *testing.T) {
 }
 
 func TestScreen(t *testing.T) {
-	s, err := Parse("site.yaml", []byte("pages:\n  - slug: a\n    title: A\n    screen: 1280x800\n    columns:\n      - - kind: cells\n          items: [{ entity: sensor.x }]\n"))
+	s, err := Parse("site.yaml", []byte("pages:\n  - slug: a\n    title: A\n    screen: 1280x800\n    columns:\n      - - type: cells\n          items: [{ entity: sensor.x }]\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,22 +71,98 @@ func TestScreen(t *testing.T) {
 	}
 }
 
-func TestControlsActiveStates(t *testing.T) {
+func TestControls(t *testing.T) {
 	s := loadExample(t)
-	var lock Control
+	ctl := map[string]Control{}
 	for _, c := range s.Controls {
-		if c.ID == "airlock" {
-			lock = c
+		ctl[c.ID] = c
+	}
+	press := func(c Control, state string) Call {
+		t.Helper()
+		call, ok := c.Pressed(state)
+		if !ok {
+			t.Fatalf("%s: pressing in %q does nothing", c.ID, state)
+		}
+		return call
+	}
+
+	// A switch toggles, lit for LCARdS's active states.
+	sw := ctl["shields"]
+	if c := press(sw, "off"); c.Domain != "switch" || c.Service != "turn_on" || !c.On || c.Target["entity_id"] != "switch.shields" {
+		t.Errorf("switch off pressed: %+v", c)
+	}
+	if c := press(sw, "on"); c.Service != "turn_off" || c.On {
+		t.Errorf("switch on pressed: %+v", c)
+	}
+
+	// A lock toggles as Home Assistant's does; state_classification lights
+	// it while it's open.
+	lock := ctl["airlock"]
+	if c := press(lock, "locked"); c.Domain != "lock" || c.Service != "unlock" || !c.On {
+		t.Errorf("locked airlock pressed: %+v", c)
+	}
+	if c := press(lock, "unlocked"); c.Service != "lock" || c.On {
+		t.Errorf("unlocked airlock pressed: %+v", c)
+	}
+	if c := press(lock, "unknown"); c.Service != "lock" {
+		t.Errorf("unknown airlock pressed: %+v (Home Assistant locks it)", c)
+	}
+	if lock.Active("locked") || !lock.Active("unlocked") || !lock.Active("jammed") || lock.Active("unavailable") {
+		t.Error("state_classification { inactive: [locked], else: active }")
+	}
+
+	// A perform-action calls its action whatever the state.
+	st := ctl["stations"]
+	for _, state := range []string{"on", "off"} {
+		c := press(st, state)
+		if c.Domain != "script" || c.Service != "turn_on" || !reflect.DeepEqual(c.Target, map[string]any{"entity_id": []string{"script.battle_stations"}}) {
+			t.Errorf("perform-action pressed in %s: %+v", state, c)
+		}
+		if c.On != (state == "on") {
+			t.Errorf("perform-action in %s shows on = %v; it should stay as it is", state, c.On)
 		}
 	}
-	if on, off := lock.Services(); on != "unlock" || off != "lock" {
-		t.Errorf("lock services %s/%s", on, off)
+}
+
+func TestToggleServices(t *testing.T) {
+	for _, tc := range []struct{ entity, state, domain, service string }{
+		{"light.a", "off", "light", "turn_on"},
+		{"light.a", "on", "light", "turn_off"},
+		{"climate.a", "heat", "climate", "turn_off"},
+		{"cover.a", "closed", "cover", "open_cover"},
+		{"cover.a", "open", "cover", "close_cover"},
+		{"valve.a", "closed", "valve", "open_valve"},
+		{"lock.a", "locked", "lock", "unlock"},
+		{"button.a", "unknown", "button", "press"},
+		{"input_button.a", "2026-01-01", "input_button", "press"},
+		{"scene.a", "unknown", "scene", "turn_on"},
+		{"group.a", "on", "homeassistant", "turn_off"},
+	} {
+		s := mustParse(t, "controls:\n  a: { name: A, entity: "+tc.entity+" }\n")
+		c, _ := s.Controls[0].Pressed(tc.state)
+		if c.Domain != tc.domain || c.Service != tc.service {
+			t.Errorf("%s in %s: %s.%s, want %s.%s", tc.entity, tc.state, c.Domain, c.Service, tc.domain, tc.service)
+		}
 	}
-	if lock.Active("locked") || !lock.Active("unlocked") || !lock.Active("unknown") {
-		t.Error("inactive_states: only locked should be inactive")
+}
+
+func TestControlActions(t *testing.T) {
+	s := mustParse(t, `
+controls:
+  scene: { name: Scene, entity: light.a, tap_action: { action: call-service, service: scene.turn_on, service_data: { transition: 2 }, target: { entity_id: scene.evening } } }
+  show:  { name: Show, entity: sensor.a, tap_action: { action: none } }
+  lit:   { name: Lit, entity: input_select.mode, state_classification: { active: [alpha] } }
+`)
+	c, _ := s.Controls[0].Pressed("on")
+	if c.Domain != "scene" || c.Service != "turn_on" || c.Data["transition"] != 2 || !reflect.DeepEqual(c.Target["entity_id"], []string{"scene.evening"}) {
+		t.Errorf("call-service with Home Assistant's older names: %+v", c)
 	}
-	if on, off := s.Controls[0].Services(); on != "turn_on" || off != "turn_off" {
-		t.Errorf("default services %s/%s", on, off)
+	if _, ok := s.Controls[1].Pressed("12"); ok {
+		t.Error("action none should do nothing")
+	}
+	lit := s.Controls[2]
+	if !lit.Active("alpha") || lit.Active("beta") || !lit.Active("on") {
+		t.Error("state_classification active adds to LCARdS's active states")
 	}
 }
 
@@ -98,7 +174,7 @@ func TestTileFormatting(t *testing.T) {
 	}
 	grid := s.Pages[0].Cols[0][0].Elems[0].Tile
 	if grid.Format("12.345") != "12.3" {
-		t.Errorf("decimals: %q", grid.Format("12.345"))
+		t.Errorf("float_precision: %q", grid.Format("12.345"))
 	}
 	core := s.Pages[2].Cols[0][0].Elems[1].Tile
 	if core.Label != "" || core.Class("170") != view.AlertClass || core.Class("150") != "" {
@@ -112,9 +188,9 @@ pages:
   - slug: a
     title: A
     columns:
-      - - kind: cells
+      - - type: cells
           items:
-            - { entity: sensor.x, decimals: 1, states: { unavailable: OFFLINE } }
+            - { entity: sensor.x, float_precision: 1, states: { unavailable: OFFLINE } }
 `)
 	f := s.Pages[0].Cols[0][0].Elems[0].Tile.Format
 	if f("unavailable") != "OFFLINE" || f("2.25") != "2.2" && f("2.25") != "2.3" {
@@ -125,21 +201,20 @@ pages:
 // Unquoted on/off are plain strings (YAML 1.2), as Home Assistant users write.
 func TestUnquotedOnOff(t *testing.T) {
 	s := mustParse(t, `
-controls:
-  door: { label: Door, entity: lock.door, on: unlock, off: lock }
 pages:
   - slug: a
     title: A
     columns:
-      - - kind: cells
+      - - type: cells
           items:
-            - { entity: binary_sensor.x, states: { on: YES, off: NO } }
+            - { entity: binary_sensor.x, states: { on: YES, off: NO }, alert: [on] }
 `)
-	if on, off := s.Controls[0].Services(); on != "unlock" || off != "lock" {
-		t.Errorf("control on/off = %s/%s", on, off)
-	}
-	if got := s.Pages[0].Cols[0][0].Elems[0].Tile.Format("on"); got != "YES" {
+	tile := s.Pages[0].Cols[0][0].Elems[0].Tile
+	if got := tile.Format("on"); got != "YES" {
 		t.Errorf("states on = %q", got)
+	}
+	if tile.Class("on") != view.AlertClass || tile.Class("off") != "" {
+		t.Error("alert: [on]")
 	}
 }
 
@@ -164,7 +239,7 @@ pages:
   - slug: a
     title: A
     columns:
-      - - kind: cells
+      - - type: cells
           items:
             - { entity: sensor.x }
 `
@@ -176,24 +251,24 @@ func TestProblems(t *testing.T) {
 		line            int
 	}{
 		{"unknown setting with suggestion", "site: X\npages:\n  - slug: a\n    titel: A\n", `unknown setting "titel" in a page (did you mean "title"?)`, 4},
-		{"unknown kind", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: tiles\n          items: [{ entity: sensor.x }]\n", `section kind "tiles"`, 5},
-		{"undefined control", "controls:\n  hvac: { label: H, entity: climate.h }\npages:\n  - slug: a\n    title: A\n    controls: [hvc]\n    columns:\n      - - kind: cells\n          items: [{ entity: sensor.x }]\n", `control "hvc" is not defined under controls (did you mean "hvac"?)`, 6},
-		{"unknown preset", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: meters\n          items:\n            - { entity: sensor.x, preset: room_temp }\n", `unknown preset "room_temp"`, 7},
-		{"setting not for kind", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: bars\n          items:\n            - { entity: sensor.x, max: 10, segments: 8 }\n", `"segments" does not apply to a bars item`, 7},
-		{"meter needs max", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: meters\n          items:\n            - { entity: sensor.x }\n", "needs max", 7},
-		{"bad entity", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: cells\n          items:\n            - { entity: Sensor X }\n", "needs an entity id", 7},
+		{"unknown kind", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: tiles\n          items: [{ entity: sensor.x }]\n", `section type "tiles"`, 5},
+		{"undefined control", "controls:\n  hvac: { name: H, entity: climate.h }\npages:\n  - slug: a\n    title: A\n    controls: [hvc]\n    columns:\n      - - type: cells\n          items: [{ entity: sensor.x }]\n", `control "hvc" is not defined under controls (did you mean "hvac"?)`, 6},
+		{"unknown preset", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: meters\n          items:\n            - { entity: sensor.x, preset: room_temp }\n", `unknown preset "room_temp"`, 7},
+		{"setting not for kind", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: bars\n          items:\n            - { entity: sensor.x, max: 10, segment_count: 8 }\n", `"segment_count" does not apply to a bars item`, 7},
+		{"meter needs max", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: meters\n          items:\n            - { entity: sensor.x }\n", "needs max", 7},
+		{"bad entity", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: cells\n          items:\n            - { entity: Sensor X }\n", "needs an entity id", 7},
 		{"reserved slug", strings.Replace(page, "slug: a", "slug: healthz", 1), `"healthz" is reserved`, 3},
 		{"bad screen", strings.Replace(page, "title: A", "title: A\n    screen: 1280*800", 1), `screen "1280*800": give the width and height`, 5},
 		{"screen too small", strings.Replace(page, "title: A", "title: A\n    screen: 200x100", 1), "from 320x240 to 7680x4320", 5},
-		{"duplicate slug", page + "  - slug: a\n    title: B\n    columns:\n      - - kind: cells\n          items: [{ entity: sensor.y }]\n", `"a" is used twice`, 9},
-		{"duplicate control", "controls:\n  a: { label: A, entity: light.a }\n  a: { label: B, entity: light.b }\n", `"a" is defined twice (first at line 2)`, 3},
-		{"bad color", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: controls\n          color: goldd\n          groups: [[x]]\ncontrols:\n  x: { label: X, entity: light.x }\n", `color "goldd"`, 6},
-		{"pill_cols", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: cells\n          pill_cols: 2\n          items: [{ entity: sensor.x }]\n", "pill_cols must be 1 or 3", 6},
-		{"wrong type", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: bars\n          items:\n            - { entity: sensor.x, max: lots }\n", "into a number", 7},
+		{"duplicate slug", page + "  - slug: a\n    title: B\n    columns:\n      - - type: cells\n          items: [{ entity: sensor.y }]\n", `"a" is used twice`, 9},
+		{"duplicate control", "controls:\n  a: { name: A, entity: light.a }\n  a: { name: B, entity: light.b }\n", `"a" is defined twice (first at line 2)`, 3},
+		{"bad color", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: controls\n          color: goldd\n          groups: [[x]]\ncontrols:\n  x: { name: X, entity: light.x }\n", `color "goldd"`, 6},
+		{"pill_cols", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: cells\n          pill_cols: 2\n          items: [{ entity: sensor.x }]\n", "pill_cols must be 1 or 3", 6},
+		{"wrong type", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: bars\n          items:\n            - { entity: sensor.x, max: lots }\n", "into a number", 7},
 		{"include", "pages: !include pages.yaml\n", "!include is not available yet", 1},
-		{"both state lists", "controls:\n  a: { label: A, entity: lock.a, active_states: [x], inactive_states: [y] }\n", "not both", 2},
-		{"builtin preset name", "presets:\n  motion: { decimals: 1 }\n", "already a built-in preset", 2},
-		{"too many pages", "pages:\n" + strings.Repeat("  - { slug: p, title: P, columns: [[{ kind: cells, items: [{ entity: sensor.x }] }]] }\n", 8), "too many pages", 9},
+		{"older state list", "controls:\n  a: { name: A, entity: lock.a, active_states: [x] }\n", "active_states is state_classification", 2},
+		{"builtin preset name", "presets:\n  motion: { float_precision: 1 }\n", "already a built-in preset", 2},
+		{"too many pages", "pages:\n" + strings.Repeat("  - { slug: p, title: P, columns: [[{ type: cells, items: [{ entity: sensor.x }] }]] }\n", 8), "too many pages", 9},
 	}
 	for _, c := range cases {
 		_, err := Parse("test.yaml", []byte(c.src))
@@ -226,7 +301,7 @@ pages:
     title: A
     controls: [nope]
     columns:
-      - - kind: meters
+      - - type: meters
           items:
             - { entity: sensor.x }
             - { entity: sensor.y, preset: missing }
@@ -318,19 +393,19 @@ func TestWatch(t *testing.T) {
 func TestCheckEntities(t *testing.T) {
 	s := mustParse(t, `
 controls:
-  hall: { label: Hall, entity: light.hall }
-  door: { label: Door, entity: binary_sensor.door }
-  gone: { label: Gone, entity: switch.gone }
+  hall: { name: Hall, entity: light.hall }
+  door: { name: Door, entity: binary_sensor.door }
+  gone: { name: Gone, entity: switch.gone }
 pages:
   - slug: a
     title: A
     columns:
-      - - kind: meters
+      - - type: meters
           items:
             - { entity: sensor.kitchn_temp, max: 90 }
             - { entity: binary_sensor.door, max: 1 }
             - { entity: sensor.offline, max: 9 }
-        - kind: cells
+        - type: cells
           items:
             - { entity: binary_sensor.door }
 `)
@@ -369,9 +444,9 @@ func TestNearest(t *testing.T) {
 }
 
 // chartPage is a page holding one chart section, its settings and items
-// indented to sit under "kind: chart".
+// indented to sit under "type: chart".
 func chartPage(settings, sources string) string {
-	return "pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: chart\n" + settings + "          sources:\n" + sources
+	return "pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: chart\n" + settings + "          sources:\n" + sources
 }
 
 // A chart section is LCARdS's chart card: sources and a style.
@@ -433,7 +508,7 @@ func TestChartSection(t *testing.T) {
 	}
 
 	// a preset's label and decimals are a source's name and float_precision
-	src = "presets:\n  temp: { label: Preset, decimals: 2, unit: \"°C\" }\n" +
+	src = "presets:\n  temp: { name: Preset, float_precision: 2, unit: \"°C\" }\n" +
 		chartPage("", "            - { entity: sensor.a, preset: temp }\n            - { entity: sensor.b, preset: temp, name: Own, float_precision: 0 }\n")
 	if s, err = Parse("test.yaml", []byte(src)); err != nil {
 		t.Fatal(err)
@@ -642,12 +717,12 @@ func TestChartProblems(t *testing.T) {
 		}
 	}
 	// a chart written with items
-	_, err := Parse("test.yaml", []byte("pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: chart\n          items:\n            - { entity: sensor.x, curve: straight }\n"))
+	_, err := Parse("test.yaml", []byte("pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: chart\n          items:\n            - { entity: sensor.x, curve: straight }\n"))
 	if err == nil || !strings.Contains(err.Error(), `test.yaml:7: unknown setting "curve": it is a chart source's`) {
 		t.Errorf("chart items: %v", err)
 	}
 	// chart settings on another kind
-	_, err = Parse("test.yaml", []byte("pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: cells\n          graph_span: 2h\n          items: [{ entity: sensor.x }]\n"))
+	_, err = Parse("test.yaml", []byte("pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: cells\n          graph_span: 2h\n          items: [{ entity: sensor.x }]\n"))
 	if err == nil || !strings.Contains(err.Error(), `"graph_span" does not apply to a cells section`) {
 		t.Errorf("graph_span on cells: %v", err)
 	}
@@ -655,27 +730,27 @@ func TestChartProblems(t *testing.T) {
 
 const panelSite = `
 controls:
-  shields: { label: Shields, entity: switch.shields }
+  shields: { name: Shields, entity: switch.shields }
 panels:
-  - - kind: cells
+  - - type: cells
       items:
         - { entity: sensor.crew }
   - buttons:
-      - { label: 11-1524 }
-      - { page: a }
-      - { page: b, label: Two, color: gold }
+      - { name: 11-1524 }
+      - { tap_action: { action: navigate, navigation_path: /a } }
+      - { tap_action: { action: navigate, navigation_path: /b }, name: Two, color: gold }
       - { control: shields }
 pages:
   - slug: a
     title: A
     columns:
-      - - kind: cells
+      - - type: cells
           items:
             - { entity: sensor.x }
   - slug: b
     title: B
     columns:
-      - - kind: cells
+      - - type: cells
           items:
             - { entity: sensor.y }
 `
@@ -712,19 +787,19 @@ func TestPanelProblems(t *testing.T) {
 		{"empty panel", "panels:\n  - []\n", "a panel needs at least one section", 2},
 		{"no buttons", "panels:\n  - buttons: []\n", "a sidebar panel needs buttons", 2},
 		{"scalar", "panels:\n  - sidebar\n", "a panel is a list of sections, or a mapping with buttons", 2},
-		{"panel key", "panels:\n  - buttns: [{ label: X }]\n", `unknown setting "buttns" in a panel (did you mean "buttons"?)`, 2},
+		{"panel key", "panels:\n  - buttns: [{ name: X }]\n", `unknown setting "buttns" in a panel (did you mean "buttons"?)`, 2},
 		{"button key", "panels:\n  - buttons:\n      - { lable: X }\n", `unknown setting "lable" in a button`, 3},
-		{"bad section", "panels:\n  - - kind: tiles\n", `section kind "tiles"`, 2},
+		{"bad section", "panels:\n  - - type: tiles\n", `section type "tiles"`, 2},
 		{"unknown control", "panels:\n  - buttons:\n      - { control: shield }\n", `control "shield" is not defined under controls (did you mean "shields"?)`, 3},
-		{"unknown page", "panels:\n  - buttons:\n      - { page: c }\n", `page "c" is not one of the pages`, 3},
-		{"control and page", "panels:\n  - buttons:\n      - { control: shields, page: a }\n", "a control or a page link, not both", 3},
-		{"control label", "panels:\n  - buttons:\n      - control: shields\n        label: S\n", "shows its control's label", 4},
+		{"unknown page", "panels:\n  - buttons:\n      - { tap_action: { action: navigate, navigation_path: /c } }\n", "navigation_path /c is not one of the pages", 3},
+		{"control and page", "panels:\n  - buttons:\n      - { control: shields, tap_action: { action: navigate, navigation_path: /a } }\n", "a control or a page link, not both", 3},
+		{"control label", "panels:\n  - buttons:\n      - control: shields\n        name: S\n", "shows its control's name", 4},
 		{"control color", "panels:\n  - buttons:\n      - control: shields\n        color: gold\n", "shows its state's color", 4},
-		{"bad color", "panels:\n  - buttons:\n      - { label: X, color: goldd }\n", `color "goldd"`, 3},
+		{"bad color", "panels:\n  - buttons:\n      - { name: X, color: goldd }\n", `color "goldd"`, 3},
 	}
 	for _, c := range cases {
 		// line counts from the panels: two lines of controls come first.
-		src := "controls:\n  shields: { label: Shields, entity: switch.shields }\n" + c.panels + page
+		src := "controls:\n  shields: { name: Shields, entity: switch.shields }\n" + c.panels + page
 		_, err := Parse("test.yaml", []byte(src))
 		var errs *Errors
 		if !errors.As(err, &errs) {
@@ -747,7 +822,7 @@ func TestPanelProblems(t *testing.T) {
 }
 
 func sliderPage(settings string) string {
-	return "pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: slider\n" + settings
+	return "pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: slider\n" + settings
 }
 
 // A slider section is LCARdS's slider card config, passed on whole.

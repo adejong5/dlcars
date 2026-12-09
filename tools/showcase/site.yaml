@@ -6,36 +6,34 @@
 site: ENTERPRISE
 
 presets:
-  busy:     { alert_at: 90 }
-  hot_core: { alert_at: 92 }
+  busy:     { alert: ["at_least:90"] }
+  hot_core: { alert: ["at_least:92"] }
 
 controls:
-  red_alert:   { label: Red Alert, entity: input_boolean.red_alert }
-  shields:     { label: Shields, entity: switch.shields }
-  climate:     { label: Climate, entity: climate.main_deck }
-  scrubbers:   { label: Scrubbers, entity: fan.co2_scrubbers }
+  red_alert:   { name: Red Alert, entity: input_boolean.red_alert }
+  shields:     { name: Shields, entity: switch.shields }
+  climate:     { name: Climate, entity: climate.main_deck }
+  scrubbers:   { name: Scrubbers, entity: fan.co2_scrubbers }
   airlock:
-    label: Airlock
+    name: Airlock
     entity: lock.airlock_2
-    on: unlock
-    off: lock
-    inactive_states: [locked]
-  deflector:   { label: Deflector, entity: switch.deflector }
-  tractor:     { label: Tractor, entity: switch.tractor_beam }
-  transporter: { label: Transporter, entity: switch.transporter }
-  replicators: { label: Replicators, entity: switch.replicators }
-  cloak:       { label: Cloak, entity: switch.cloak }
-  bridge:      { label: Bridge, entity: light.bridge }
-  ready_room:  { label: Ready Room, entity: light.ready_room }
-  mess_hall:   { label: Mess Hall, entity: light.mess_hall }
-  sickbay:     { label: Sickbay, entity: light.sickbay }
-  engineering: { label: Engineering, entity: light.engineering }
-  quarters:    { label: Quarters, entity: light.quarters }
-  holodeck:    { label: Holodeck, entity: light.holodeck }
-  arboretum:   { label: Arboretum, entity: light.arboretum }
-  running:     { label: Running, entity: light.running_lights }
-  docking:     { label: Docking, entity: light.docking_lights }
-  beacon:      { label: Beacon, entity: light.beacon }
+    state_classification: { inactive: [locked], else: active }
+  deflector:   { name: Deflector, entity: switch.deflector }
+  tractor:     { name: Tractor, entity: switch.tractor_beam }
+  transporter: { name: Transporter, entity: switch.transporter }
+  replicators: { name: Replicators, entity: switch.replicators }
+  cloak:       { name: Cloak, entity: switch.cloak }
+  bridge:      { name: Bridge, entity: light.bridge }
+  ready_room:  { name: Ready Room, entity: light.ready_room }
+  mess_hall:   { name: Mess Hall, entity: light.mess_hall }
+  sickbay:     { name: Sickbay, entity: light.sickbay }
+  engineering: { name: Engineering, entity: light.engineering }
+  quarters:    { name: Quarters, entity: light.quarters }
+  holodeck:    { name: Holodeck, entity: light.holodeck }
+  arboretum:   { name: Arboretum, entity: light.arboretum }
+  running:     { name: Running, entity: light.running_lights }
+  docking:     { name: Docking, entity: light.docking_lights }
+  beacon:      { name: Beacon, entity: light.beacon }
 
 pages:
   - slug: bridge
@@ -43,34 +41,34 @@ pages:
     controls: [red_alert, shields]
     columns:
       - - heading: Security
-          kind: cells
+          type: cells
           pill_cols: 1
           items:
-            - { entity: binary_sensor.hull_breach, label: Hull, states: { on: BREACH, off: NOMINAL }, alert_states: [on] }
-            - { entity: binary_sensor.airlock_1, label: Airlock 1, preset: [opened, alert_on] }
-            - { entity: binary_sensor.airlock_2, label: Airlock 2, preset: [opened, alert_on] }
-            - { entity: binary_sensor.shuttle_bay, label: Shuttle Bay, preset: opened }
-            - { entity: binary_sensor.cargo_bay, label: Cargo Bay, preset: opened }
+            - { entity: binary_sensor.hull_breach, name: Hull, states: { on: BREACH, off: NOMINAL }, alert: [on] }
+            - { entity: binary_sensor.airlock_1, name: Airlock 1, preset: [opened, alert_on] }
+            - { entity: binary_sensor.airlock_2, name: Airlock 2, preset: [opened, alert_on] }
+            - { entity: binary_sensor.shuttle_bay, name: Shuttle Bay, preset: opened }
+            - { entity: binary_sensor.cargo_bay, name: Cargo Bay, preset: opened }
         - heading: Crew
-          kind: cells
+          type: cells
           items:
-            - { entity: sensor.crew_aboard, label: Aboard, decimals: 0 }
-            - { entity: sensor.crew_on_duty, label: On Duty, decimals: 0 }
-            - { entity: sensor.away_teams, label: Away, decimals: 0 }
-            - { entity: sensor.sickbay_patients, label: Sickbay, decimals: 0 }
+            - { entity: sensor.crew_aboard, name: Aboard, float_precision: 0 }
+            - { entity: sensor.crew_on_duty, name: On Duty, float_precision: 0 }
+            - { entity: sensor.away_teams, name: Away, float_precision: 0 }
+            - { entity: sensor.sickbay_patients, name: Sickbay, float_precision: 0 }
       - - heading: Motion
-          kind: cells
+          type: cells
           items:
-            - { entity: binary_sensor.deck_1_motion, label: Deck 1, preset: motion }
-            - { entity: binary_sensor.deck_2_motion, label: Deck 2, preset: motion }
-            - { entity: binary_sensor.deck_3_motion, label: Deck 3, preset: motion }
-            - { entity: binary_sensor.deck_4_motion, label: Deck 4, preset: motion }
-            - { entity: binary_sensor.deck_5_motion, label: Deck 5, preset: motion }
-            - { entity: binary_sensor.deck_6_motion, label: Deck 6, preset: motion }
-            - { entity: binary_sensor.cargo_1_motion, label: Cargo 1, preset: motion }
-            - { entity: binary_sensor.cargo_2_motion, label: Cargo 2, preset: motion }
+            - { entity: binary_sensor.deck_1_motion, name: Deck 1, preset: motion }
+            - { entity: binary_sensor.deck_2_motion, name: Deck 2, preset: motion }
+            - { entity: binary_sensor.deck_3_motion, name: Deck 3, preset: motion }
+            - { entity: binary_sensor.deck_4_motion, name: Deck 4, preset: motion }
+            - { entity: binary_sensor.deck_5_motion, name: Deck 5, preset: motion }
+            - { entity: binary_sensor.deck_6_motion, name: Deck 6, preset: motion }
+            - { entity: binary_sensor.cargo_1_motion, name: Cargo 1, preset: motion }
+            - { entity: binary_sensor.cargo_2_motion, name: Cargo 2, preset: motion }
       - - heading: Lighting
-          kind: controls
+          type: controls
           pill_cols: 3
           color: gold
           groups:
@@ -82,16 +80,16 @@ pages:
     controls: [climate]
     columns:
       - - heading: Decks
-          kind: meters
+          type: meters
           items:
-            - { entity: sensor.deck_1_temperature, label: Deck 1, preset: room_temp_f }
-            - { entity: sensor.deck_2_temperature, label: Deck 2, preset: room_temp_f }
-            - { entity: sensor.deck_3_temperature, label: Deck 3, preset: room_temp_f }
-            - { entity: sensor.deck_4_temperature, label: Deck 4, preset: room_temp_f }
-            - { entity: sensor.deck_5_temperature, label: Deck 5, preset: room_temp_f }
-            - { entity: sensor.deck_6_temperature, label: Deck 6, preset: room_temp_f }
+            - { entity: sensor.deck_1_temperature, name: Deck 1, preset: room_temp_f }
+            - { entity: sensor.deck_2_temperature, name: Deck 2, preset: room_temp_f }
+            - { entity: sensor.deck_3_temperature, name: Deck 3, preset: room_temp_f }
+            - { entity: sensor.deck_4_temperature, name: Deck 4, preset: room_temp_f }
+            - { entity: sensor.deck_5_temperature, name: Deck 5, preset: room_temp_f }
+            - { entity: sensor.deck_6_temperature, name: Deck 6, preset: room_temp_f }
         - heading: Deck Temperatures
-          kind: chart
+          type: chart
           graph_span: 12h
           height: 11rem
           state_bands:
@@ -103,15 +101,15 @@ pages:
             - { entity: sensor.deck_1_temperature, name: Deck 1, unit: "°F", float_precision: 0 }
             - { entity: sensor.deck_2_temperature, name: Deck 2, unit: "°F", float_precision: 0 }
       - - heading: Life Support
-          kind: readouts
+          type: readouts
           color: butterscotch
           items:
-            - { entity: sensor.oxygen_level, label: Oxygen, min: 15, max: 25, unit: "%", decimals: 1 }
-            - { entity: sensor.co2_level, label: CO2, min: 200, max: 900, unit: " ppm", decimals: 0 }
-            - { entity: sensor.cabin_pressure, label: Pressure, min: 90, max: 110, unit: " kPa", decimals: 0 }
-            - { entity: sensor.gravity_plating, label: Gravity, min: 0, max: 100, unit: "%", decimals: 0 }
+            - { entity: sensor.oxygen_level, name: Oxygen, min: 15, max: 25, unit: "%", float_precision: 1 }
+            - { entity: sensor.co2_level, name: CO2, min: 200, max: 900, unit: " ppm", float_precision: 0 }
+            - { entity: sensor.cabin_pressure, name: Pressure, min: 90, max: 110, unit: " kPa", float_precision: 0 }
+            - { entity: sensor.gravity_plating, name: Gravity, min: 0, max: 100, unit: "%", float_precision: 0 }
         - heading: Environment
-          kind: controls
+          type: controls
           pill_cols: 1
           color: ice
           groups: [[climate, scrubbers, airlock]]
@@ -120,74 +118,74 @@ pages:
     title: Systems
     columns:
       - - heading: Telemetry
-          kind: cascade
+          type: cascade
           items:
-            - { entity: sensor.core_1_usage, unit: "%", decimals: 0, preset: busy }
-            - { entity: sensor.core_1_temperature, unit: "°", decimals: 0, preset: hot_core }
-            - { entity: sensor.core_1_load, decimals: 2 }
-            - { entity: sensor.core_2_usage, unit: "%", decimals: 0, preset: busy }
-            - { entity: sensor.core_2_temperature, unit: "°", decimals: 0, preset: hot_core }
-            - { entity: sensor.core_2_load, decimals: 2 }
-            - { entity: sensor.core_3_usage, unit: "%", decimals: 0, preset: busy }
-            - { entity: sensor.core_3_temperature, unit: "°", decimals: 0, preset: hot_core }
-            - { entity: sensor.core_3_load, decimals: 2 }
-            - { entity: sensor.core_4_usage, unit: "%", decimals: 0, preset: busy }
-            - { entity: sensor.core_4_temperature, unit: "°", decimals: 0, preset: hot_core }
-            - { entity: sensor.core_4_load, decimals: 2 }
-            - { entity: sensor.core_5_usage, unit: "%", decimals: 0, preset: busy }
-            - { entity: sensor.core_5_temperature, unit: "°", decimals: 0, preset: hot_core }
-            - { entity: sensor.core_5_load, decimals: 2 }
-            - { entity: sensor.core_6_usage, unit: "%", decimals: 0, preset: busy }
-            - { entity: sensor.core_6_temperature, unit: "°", decimals: 0, preset: hot_core }
-            - { entity: sensor.core_6_load, decimals: 2 }
-            - { entity: sensor.core_7_usage, unit: "%", decimals: 0, preset: busy }
-            - { entity: sensor.core_7_temperature, unit: "°", decimals: 0, preset: hot_core }
-            - { entity: sensor.core_7_load, decimals: 2 }
-            - { entity: sensor.core_8_usage, unit: "%", decimals: 0, preset: busy }
-            - { entity: sensor.core_8_temperature, unit: "°", decimals: 0, preset: hot_core }
-            - { entity: sensor.core_8_load, decimals: 2 }
-            - { entity: sensor.core_9_usage, unit: "%", decimals: 0, preset: busy }
-            - { entity: sensor.core_9_temperature, unit: "°", decimals: 0, preset: hot_core }
-            - { entity: sensor.core_9_load, decimals: 2 }
-            - { entity: sensor.core_10_usage, unit: "%", decimals: 0, preset: busy }
-            - { entity: sensor.core_10_temperature, unit: "°", decimals: 0, preset: hot_core }
-            - { entity: sensor.core_10_load, decimals: 2 }
+            - { entity: sensor.core_1_usage, unit: "%", float_precision: 0, preset: busy }
+            - { entity: sensor.core_1_temperature, unit: "°", float_precision: 0, preset: hot_core }
+            - { entity: sensor.core_1_load, float_precision: 2 }
+            - { entity: sensor.core_2_usage, unit: "%", float_precision: 0, preset: busy }
+            - { entity: sensor.core_2_temperature, unit: "°", float_precision: 0, preset: hot_core }
+            - { entity: sensor.core_2_load, float_precision: 2 }
+            - { entity: sensor.core_3_usage, unit: "%", float_precision: 0, preset: busy }
+            - { entity: sensor.core_3_temperature, unit: "°", float_precision: 0, preset: hot_core }
+            - { entity: sensor.core_3_load, float_precision: 2 }
+            - { entity: sensor.core_4_usage, unit: "%", float_precision: 0, preset: busy }
+            - { entity: sensor.core_4_temperature, unit: "°", float_precision: 0, preset: hot_core }
+            - { entity: sensor.core_4_load, float_precision: 2 }
+            - { entity: sensor.core_5_usage, unit: "%", float_precision: 0, preset: busy }
+            - { entity: sensor.core_5_temperature, unit: "°", float_precision: 0, preset: hot_core }
+            - { entity: sensor.core_5_load, float_precision: 2 }
+            - { entity: sensor.core_6_usage, unit: "%", float_precision: 0, preset: busy }
+            - { entity: sensor.core_6_temperature, unit: "°", float_precision: 0, preset: hot_core }
+            - { entity: sensor.core_6_load, float_precision: 2 }
+            - { entity: sensor.core_7_usage, unit: "%", float_precision: 0, preset: busy }
+            - { entity: sensor.core_7_temperature, unit: "°", float_precision: 0, preset: hot_core }
+            - { entity: sensor.core_7_load, float_precision: 2 }
+            - { entity: sensor.core_8_usage, unit: "%", float_precision: 0, preset: busy }
+            - { entity: sensor.core_8_temperature, unit: "°", float_precision: 0, preset: hot_core }
+            - { entity: sensor.core_8_load, float_precision: 2 }
+            - { entity: sensor.core_9_usage, unit: "%", float_precision: 0, preset: busy }
+            - { entity: sensor.core_9_temperature, unit: "°", float_precision: 0, preset: hot_core }
+            - { entity: sensor.core_9_load, float_precision: 2 }
+            - { entity: sensor.core_10_usage, unit: "%", float_precision: 0, preset: busy }
+            - { entity: sensor.core_10_temperature, unit: "°", float_precision: 0, preset: hot_core }
+            - { entity: sensor.core_10_load, float_precision: 2 }
         - heading: Reserves
-          kind: bars
+          type: bars
           items:
-            - { entity: sensor.shuttle_1_battery, label: Shuttle 1, preset: battery }
-            - { entity: sensor.shuttle_2_battery, label: Shuttle 2, preset: battery }
-            - { entity: sensor.emergency_cells, label: Emergency, preset: battery }
-            - { entity: sensor.uplink_download, label: Uplink, max: 100, unit: " Gb/s", decimals: 1, color: african-violet }
+            - { entity: sensor.shuttle_1_battery, name: Shuttle 1, preset: battery }
+            - { entity: sensor.shuttle_2_battery, name: Shuttle 2, preset: battery }
+            - { entity: sensor.emergency_cells, name: Emergency, preset: battery }
+            - { entity: sensor.uplink_download, name: Uplink, max: 100, unit: " Gb/s", float_precision: 1, color: african-violet }
       - - heading: Maintenance
-          kind: cells
+          type: cells
           pill_cols: 1
           items:
-            - { entity: update.computer_core, label: Computer Core, preset: update }
-            - { entity: update.replicator_patterns, label: Replicator Patterns, preset: update }
-            - { entity: update.navigation_charts, label: Navigation Charts, preset: update }
-            - { entity: sensor.fan_speed, label: Coolant Pump, unit: "%", decimals: 0 }
-            - { entity: sensor.diagnostic_level, label: Diagnostics, unit: "%", decimals: 0 }
+            - { entity: update.computer_core, name: Computer Core, preset: update }
+            - { entity: update.replicator_patterns, name: Replicator Patterns, preset: update }
+            - { entity: update.navigation_charts, name: Navigation Charts, preset: update }
+            - { entity: sensor.fan_speed, name: Coolant Pump, unit: "%", float_precision: 0 }
+            - { entity: sensor.diagnostic_level, name: Diagnostics, unit: "%", float_precision: 0 }
         - heading: Subspace
-          kind: readouts
+          type: readouts
           color: ice
           items:
-            - { entity: sensor.subspace_signal, label: Signal, preset: percent }
-            - { entity: sensor.subspace_latency, label: Latency, min: 0, max: 400, unit: " ms", decimals: 0 }
-            - { entity: sensor.relay_load, label: Relays, preset: percent }
+            - { entity: sensor.subspace_signal, name: Signal, preset: percent }
+            - { entity: sensor.subspace_latency, name: Latency, min: 0, max: 400, unit: " ms", float_precision: 0 }
+            - { entity: sensor.relay_load, name: Relays, preset: percent }
 
   - slug: engineering
     title: Engineering
     controls: [deflector, tractor]
     columns:
       - - heading: Output
-          kind: meters
+          type: meters
           items:
-            - { entity: sensor.warp_output, label: Warp, preset: percent }
-            - { entity: sensor.impulse_output, label: Impulse, preset: percent }
-            - { entity: sensor.eps_output, label: EPS, preset: percent }
+            - { entity: sensor.warp_output, name: Warp, preset: percent }
+            - { entity: sensor.impulse_output, name: Impulse, preset: percent }
+            - { entity: sensor.eps_output, name: EPS, preset: percent }
         - heading: Output History
-          kind: chart
+          type: chart
           chart_type: area
           graph_span: 6h
           height: 10rem
@@ -195,29 +193,29 @@ pages:
             - { entity: sensor.warp_output, name: Warp, unit: "%", float_precision: 0 }
             - { entity: sensor.impulse_output, name: Impulse, unit: "%", float_precision: 0 }
         - heading: Status
-          kind: cells
+          type: cells
           pill_cols: 1
           items:
-            - { entity: binary_sensor.warp_core_breach, label: Core Breach, states: { on: WARNING, off: STABLE }, alert_states: [on] }
-            - { entity: binary_sensor.plasma_leak, label: Plasma Leak, states: { on: DETECTED, off: NONE }, alert_states: [on] }
-            - { entity: binary_sensor.antimatter_containment, label: Containment, states: { on: HOLDING, off: FAILING } }
-            - { entity: update.engine_firmware, label: Firmware, preset: update }
+            - { entity: binary_sensor.warp_core_breach, name: Core Breach, states: { on: WARNING, off: STABLE }, alert: [on] }
+            - { entity: binary_sensor.plasma_leak, name: Plasma Leak, states: { on: DETECTED, off: NONE }, alert: [on] }
+            - { entity: binary_sensor.antimatter_containment, name: Containment, states: { on: HOLDING, off: FAILING } }
+            - { entity: update.engine_firmware, name: Firmware, preset: update }
       - - heading: Warp Core
-          kind: readouts
+          type: readouts
           color: lilac
           items:
-            - { entity: sensor.warp_core_temperature, label: Core, min: 0, max: 200, unit: "°C", decimals: 0 }
-            - { entity: sensor.plasma_flow, label: Plasma, preset: percent }
-            - { entity: sensor.dilithium_matrix, label: Dilithium, preset: percent }
+            - { entity: sensor.warp_core_temperature, name: Core, min: 0, max: 200, unit: "°C", float_precision: 0 }
+            - { entity: sensor.plasma_flow, name: Plasma, preset: percent }
+            - { entity: sensor.dilithium_matrix, name: Dilithium, preset: percent }
         - heading: Power
-          kind: bars
+          type: bars
           items:
-            - { entity: sensor.shield_power, label: Shields, preset: percent, color: ice }
-            - { entity: sensor.phaser_power, label: Phasers, preset: percent, color: mars }
-            - { entity: sensor.sensor_power, label: Sensors, preset: percent, color: lilac }
-            - { entity: sensor.life_support_power, label: Life Support, preset: percent, color: gold }
+            - { entity: sensor.shield_power, name: Shields, preset: percent, color: ice }
+            - { entity: sensor.phaser_power, name: Phasers, preset: percent, color: mars }
+            - { entity: sensor.sensor_power, name: Sensors, preset: percent, color: lilac }
+            - { entity: sensor.life_support_power, name: Life Support, preset: percent, color: gold }
       - - heading: Systems
-          kind: controls
+          type: controls
           color: mars
           groups:
             - [deflector, tractor, transporter, replicators]

@@ -17,14 +17,14 @@ pages:
   - slug: bridge
     title: Bridge
     columns:
-      - - kind: slider
+      - - type: slider
           heading: Lights
           entity: light.bridge
           preset: pills-basic
-        - kind: slider
+        - type: slider
           entity: light.bridge
           preset: ring
-        - kind: slider
+        - type: slider
           entity: sensor.deck_1
           preset: gauge-basic
 `))
@@ -32,12 +32,12 @@ pages:
 		t.Fatal(err)
 	}
 	srv := exampleServer(t)
-	srv.SetSite(st)
+	srv.SetSite("ex", "site.yaml", st)
 	return srv
 }
 
 func sliderPost(id string, form url.Values) *http.Request {
-	req := httptest.NewRequest(http.MethodPost, "/_/slider/"+id, strings.NewReader(form.Encode()))
+	req := httptest.NewRequest(http.MethodPost, "/ex/_/slider/"+id, strings.NewReader(form.Encode()))
 	req.Header.Set("HX-Request", "true")
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	return req
@@ -48,23 +48,23 @@ func sliderPost(id string, form url.Values) *http.Request {
 func TestSliderDrawing(t *testing.T) {
 	srv := sliderServer(t)
 	h := srv.Handler()
-	mustContain(t, get(t, h, "/bridge", nil),
+	mustContain(t, get(t, h, "/ex/bridge", nil),
 		`<div class="slider" id="bridge-slider0" hx-get="_/cells/bridge-slider0" hx-trigger="load, resized, sse:bridge-slider0" style="height:5rem">`,
 		`id="bridge-slider1"`, `style="height:14rem"`)
-	if ids := srv.index().slidersByEnt["light.bridge"]; len(ids) != 2 {
+	if ids := exIndex(srv).slidersByEnt["light.bridge"]; len(ids) != 2 {
 		t.Errorf("light.bridge's sliders: %v", ids)
 	}
 
-	part := get(t, h, "/_/cells/bridge-slider0?w=400&h=60", nil)
+	part := get(t, h, "/ex/_/cells/bridge-slider0?w=400&h=60", nil)
 	mustContain(t, part, `<div class="slider-draw" id="bridge-slider0-draw">`, `width="400" height="60"`,
 		`<input type="range" class="slider-range" name="v" min="0" max="100" step="1"`,
 		`hx-post="_/slider/bridge-slider0" hx-trigger="slide, slideend" hx-target="#bridge-slider0-draw"`,
 		`id="bridge-slider0-track-zone"`)
-	mustContain(t, get(t, h, "/_/cells/bridge-slider1?w=220&h=220", nil),
+	mustContain(t, get(t, h, "/ex/_/cells/bridge-slider1?w=220&h=220", nil),
 		`<div class="slider-touch slider-ring" data-slider="bridge-slider1"`, `hx-trigger="slide, slideend"`)
 
 	// a sensor's slider only shows its value
-	part = get(t, h, "/_/cells/bridge-slider2?w=400&h=90", nil)
+	part = get(t, h, "/ex/_/cells/bridge-slider2?w=400&h=90", nil)
 	if strings.Contains(part, "slider-range") || strings.Contains(part, "slider-touch") {
 		t.Error("a sensor's slider has a control")
 	}

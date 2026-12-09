@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -58,6 +59,12 @@ func checkHook(cfg config.Config, in io.Reader, out io.Writer) int {
 		json.NewEncoder(out).Encode(r)
 		return 0
 	}
+	// A file in the folder of sites is a site named after it.
+	if inFolder(path, cfg.SitePath) {
+		if _, err := site.Name(path); err != nil {
+			return reply(hookResult{Decision: "block", Reason: "dlcars check: " + err.Error() + ". The server doesn't load it until it is renamed."})
+		}
+	}
 	st, err := site.Parse(path, data)
 	var errs *site.Errors
 	if errors.As(err, &errs) {
@@ -65,26 +72,46 @@ func checkHook(cfg config.Config, in io.Reader, out io.Writer) int {
 			"dlcars check on %s:\n%s\nFix every problem; the server keeps serving the last good version until the file loads.",
 			path, strings.Join(site.Format(path, "", errs.Problems), "\n"))})
 	}
-	if err != nil || !haConfigured(cfg) {
-		return 0
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-	defer cancel()
-	snap, err := ha.Fetch(ctx, haURL(cfg), cfg.HAToken, false)
 	if err != nil {
 		return 0
 	}
-	states := map[string]string{}
-	for _, s := range snap.States {
-		states[s.EntityID] = s.State
+	warnings := append([]site.Problem(nil), st.Warnings...)
+	if haConfigured(cfg) {
+		warnings = append(warnings, entityWarnings(cfg, st)...)
 	}
-	warnings := site.CheckEntities(st, states)
 	if len(warnings) == 0 {
 		return 0
 	}
 	return reply(hookResult{Specific: &hookSpecificOut{
 		HookEventName: "PostToolUse",
-		AdditionalContext: fmt.Sprintf("dlcars check on %s (loads; warnings against Home Assistant):\n%s\nA missing entity shows ----: use the suggested id, or ask the user.",
+		AdditionalContext: fmt.Sprintf("dlcars check on %s (loads, with warnings):\n%s\nA missing entity shows ----: use the suggested id, or ask the user.",
 			path, strings.Join(site.Format(path, "warning: ", warnings), "\n")),
 	}})
+}
+
+// entityWarnings checks a site's entities against Home Assistant's, if it
+// answers in time.
+func entityWarnings(cfg config.Config, st *site.Site) []site.Problem {
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	snap, err := ha.Fetch(ctx, haURL(cfg), cfg.HAToken, false)
+	if err != nil {
+		return nil
+	}
+	states := map[string]string{}
+	for _, s := range snap.States {
+		states[s.EntityID] = s.State
+	}
+	return site.CheckEntities(st, states)
+}
+
+// inFolder reports whether file is directly in the folder of site files
+// sites names.
+func inFolder(file, sites string) bool {
+	if !site.IsFolder(sites) {
+		return false
+	}
+	f, err1 := filepath.Abs(filepath.Dir(file))
+	d, err2 := filepath.Abs(sites)
+	return err1 == nil && err2 == nil && f == d
 }
