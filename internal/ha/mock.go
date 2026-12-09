@@ -214,7 +214,7 @@ func targetEntities(target map[string]any) []string {
 }
 
 // Run drifts a random subset (~35%) of known entities on each interval until
-// the context is cancelled.
+// the context is canceled.
 func (m *MockSource) Run(ctx context.Context, interval time.Duration) {
 	t := time.NewTicker(interval)
 	defer t.Stop()

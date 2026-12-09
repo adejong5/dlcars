@@ -14,7 +14,7 @@ func TestRenderReadout(t *testing.T) {
 		t.Fatalf("value/unit = %q %q, want 70 °F", mid.Value, mid.Unit)
 	}
 	if mid.Color != "var(--gold)" {
-		t.Fatalf("mid colour = %q, want the middle stop", mid.Color)
+		t.Fatalf("mid color = %q, want the middle stop", mid.Color)
 	}
 
 	// clamped ends pick the outer stops
@@ -35,7 +35,7 @@ func TestRenderReadoutUnavailable(t *testing.T) {
 			t.Fatalf("RenderReadout(%q) = %+v, want placeholder", raw, ro)
 		}
 		if ro.Color != "var(--ice)" {
-			t.Fatalf("unavailable colour = %q, want the first stop", ro.Color)
+			t.Fatalf("unavailable color = %q, want the first stop", ro.Color)
 		}
 	}
 	if ro := RenderReadout(sp, "50", false); ro.OK {

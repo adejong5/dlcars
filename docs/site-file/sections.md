@@ -6,7 +6,7 @@ cluster of controls. Its `kind` sets how it looks.
 <!-- generated: section-kinds -->
 | `kind` | Shows | Settings |
 |---|---|---|
-| `cells` | labelled state pills | `heading`, `items`, `pill_cols` |
+| `cells` | labeled state pills | `heading`, `items`, `pill_cols` |
 | `bars` | horizontal bar rows | `heading`, `items` |
 | `meters` | segmented vertical meters | `heading`, `items` |
 | `readouts` | a stacked readout panel | `heading`, `items`, `color` |
@@ -26,7 +26,7 @@ cluster of controls. Its `kind` sets how it looks.
 | `items` |  | Every kind but `controls` and `chart`: the readouts, each naming an entity ([Items](items.md)). |
 | `groups` |  | `controls`: lists of control ids, one list per bezel piece (below). |
 | `pill_cols` |  | `cells` and `controls`: the pill grid, `1` for wide rows or `3` for a dense array; default 2 across. |
-| `color` |  | `controls`: the bezel [colour](colours.md); `readouts`: the readout shell colour. |
+| `color` |  | `controls`: the bezel [color](colors.md); `readouts`: the readout shell color. |
 <!-- end generated -->
 
 A setting that a section's kind doesn't take is an error.

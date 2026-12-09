@@ -26,7 +26,7 @@ func TestModernLeftovers(t *testing.T) {
 		{"@media (min-aspect-ratio: 16/9) { .a { color: red; } }", ""},
 		{".a { width: fit-content; }", "fit-content without -moz-fit-content in .a"},
 		{".a { width: -moz-fit-content; width: fit-content; }", ""},
-		{".a { color: #ff000080; }", "colour with alpha in hex in .a"},
+		{".a { color: #ff000080; }", "color with alpha in hex in .a"},
 		{"#face .a { color: #fff; }", ""},
 		{":is(.a, .b) { color: red; }", ":is("},
 	} {

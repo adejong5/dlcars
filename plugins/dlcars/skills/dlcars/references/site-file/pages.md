@@ -73,7 +73,7 @@ panels:
       pill_cols: 1
       items:
         - { entity: sensor.crew_aboard, label: Aboard }
-    - heading: Defence
+    - heading: Defense
       kind: controls
       groups: [[shields, cloak]]
   - buttons:                       # a second sidebar
@@ -92,7 +92,7 @@ pages:
 | `control` |  | A [control](controls.md) id: the button switches it and shows its label and state. |
 | `page` |  | A page's slug: the button links to it, and is lit on it. |
 | `label` |  | The button's text; for a page link, default the page's title. A button with no control or page shows only its label, and shares the panel's spare height with the other labels. |
-| `color` |  | A page link or label's [colour](colours.md); default the sidebar blocks' colours in turn. |
+| `color` |  | A page link or label's [color](colors.md); default the sidebar blocks' colors in turn. |
 <!-- end generated -->
 
 Every page shows the same panels, and they take their width from every

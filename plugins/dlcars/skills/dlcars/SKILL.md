@@ -129,8 +129,8 @@ everything needed; then use sensible defaults and say what you chose.
   entities whose state is a number, and set `min`/`max` to the range the
   value really moves in (room temperatures 50 to 90 °F, not 0 to 120), so
   the fill means something.
-- **Colours** are palette names (`references/site-file/colours.md`),
-  `var(--name)` or `#hex`. Give each category one colour and keep it across
+- **Colors** are palette names (`references/site-file/colors.md`),
+  `var(--name)` or `#hex`. Give each category one color and keep it across
   pages.
 - **Page slugs** are lower-case letters, digits and `-`, and can't be
   `healthz`. Order pages by how often they're used; the first is the home

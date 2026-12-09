@@ -32,7 +32,7 @@ var (
 	tStr     = map[string]any{"type": "string"}
 	tStrList = map[string]any{"type": "array", "items": tStr}
 	tNumber  = map[string]any{"type": "number"}
-	tColour  = map[string]any{"$ref": "#/definitions/colour"}
+	tColor   = map[string]any{"$ref": "#/definitions/color"}
 	tCtlRef  = map[string]any{"type": "string", "pattern": idRe.String()}
 	tBool    = map[string]any{"type": "boolean"}
 	tDur     = map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?\s*[a-zA-Z]+$`}
@@ -85,12 +85,12 @@ var buttonSettings = []setting{
 	{"page", false, "A page's slug: the button links to it, and is lit on it.",
 		map[string]any{"type": "string", "pattern": slugRe.String()}},
 	{"label", false, "The button's text; for a page link, default the page's title. A button with no control or page shows only its label, and shares the panel's spare height with the other labels.", tStr},
-	{"color", false, "A page link or label's [colour](colours.md); default the sidebar blocks' colours in turn.", tColour},
+	{"color", false, "A page link or label's [color](colors.md); default the sidebar blocks' colors in turn.", tColor},
 }
 
 // sectionKindDocs say what each section kind shows.
 var sectionKindDocs = map[string]string{
-	KindCells:    "labelled state pills",
+	KindCells:    "labeled state pills",
 	KindBars:     "horizontal bar rows",
 	KindMeters:   "segmented vertical meters",
 	KindReadouts: "a stacked readout panel",
@@ -110,7 +110,7 @@ var sectionSettings = []setting{
 		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"type": "array", "minItems": 1, "items": tCtlRef}}},
 	{"pill_cols", false, "`cells` and `controls`: the pill grid, `1` for wide rows or `3` for a dense array; default 2 across.",
 		map[string]any{"enum": []int{1, 3}}},
-	{"color", false, "`controls`: the bezel [colour](colours.md); `readouts`: the readout shell colour.", tColour},
+	{"color", false, "`controls`: the bezel [color](colors.md); `readouts`: the readout shell color.", tColor},
 }
 
 // chartSettings are a chart section's own settings ([Charts](charts.md)),
@@ -129,7 +129,7 @@ var chartSettings = []setting{
 			"properties": map[string]any{"entity": tStr, "attribute": tStr,
 				"states":       map[string]any{"oneOf": []any{tStr, tStrList}},
 				"min_duration": tDur,
-				"color":        map[string]any{"oneOf": []any{tColour, map[string]any{"type": "object", "additionalProperties": tColour}}},
+				"color":        map[string]any{"oneOf": []any{tColor, map[string]any{"type": "object", "additionalProperties": tColor}}},
 				"opacity":      map[string]any{"type": "number", "minimum": 0, "maximum": 1},
 				"label":        tBool}}}},
 	{"style", false, "How it looks: [below](#style).", map[string]any{"$ref": "#/definitions/chart_style"}},
@@ -146,10 +146,10 @@ var sliderSettings = []setting{
 	{"height", false, "The slider's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `5rem`, or `14rem` for a ring and `18rem` for an upright slider. It fills its column's width.",
 		map[string]any{"oneOf": []any{map[string]any{"type": "number", "exclusiveMinimum": 0}, map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?(px|rem|em|vh)$`}}}},
 	{"control", false, "What it sets and how: [below](#control).", map[string]any{"$ref": "#/definitions/slider_control"}},
-	{"style", false, "LCARdS's slider style, as its card takes it: the track, pills, gauge, ring, borders, colours, ranges and markers. Duotronic LCARS passes it to LCARdS, which checks it.", map[string]any{"type": "object"}},
+	{"style", false, "LCARdS's slider style, as its card takes it: the track, pills, gauge, ring, borders, colors, ranges and markers. Duotronic LCARS passes it to LCARdS, which checks it.", map[string]any{"type": "object"}},
 	{"text", false, "LCARdS's text fields: the name and value labels, where they go and how they look, and fields of your own.", map[string]any{"type": "object"}},
 	{"ranges_attribute", false, "The attribute LCARdS compares with a style's `above`, `below` and `between` ranges; default the state. `brightness_pct` is a light's brightness, 0–100.", tStr},
-	{"state_attribute", false, "The attribute whose value picks a style's state colour, before the state.", tStr},
+	{"state_attribute", false, "The attribute whose value picks a style's state color, before the state.", tStr},
 }
 
 // sliderControlSettings are a slider's control settings, LCARdS's.
@@ -165,11 +165,11 @@ var sliderControlSettings = []setting{
 
 // styleSettings are the part of LCARdS's chart style Duotronic LCARS takes.
 var styleSettings = []setting{
-	{"thresholds", false, "Lines across the chart at values, each `{ value, label, color, dash }`; default colour the alert red.",
+	{"thresholds", false, "Lines across the chart at values, each `{ value, label, color, dash }`; default color the alert red.",
 		map[string]any{"type": "array", "items": map[string]any{"type": "object", "required": []string{"value"}, "additionalProperties": false,
-			"properties": map[string]any{"value": tNumber, "label": tStr, "color": tColour, "dash": tBool}}}},
+			"properties": map[string]any{"value": tNumber, "label": tStr, "color": tColor, "dash": tBool}}}},
 	{"zero_line", false, "`true` draws a dashed line at 0.", tBool},
-	{"legend", false, "`{ show }`: each series' name, colour and latest value; default shown when there are two or more, and on a pie, donut or polar area.",
+	{"legend", false, "`{ show }`: each series' name, color and latest value; default shown when there are two or more, and on a pie, donut or polar area.",
 		map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{"show": tBool}}},
 	{"gauge", false, "`gauge` and `radialBar`: `{ start_angle, end_angle, min, max }`, and for `radialBar` `{ hollow, total, percent }`. The arc runs clockwise from `start_angle` to `end_angle`, degrees from the top, -360–360; default `-135` to `135` on a gauge, `-90` to `90` on a radial bar. The range runs `min` to `max`; default 0 to 100. `hollow` is a radial bar's empty middle, percent of the radius, 0–95; default `65`. `total: true` shows the sum of the rings in the middle; `percent: true` shows each value as a percentage of the range, rounded ([Gauges](charts.md#gauges)).",
 		map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{
@@ -191,7 +191,7 @@ var sourceSettings = []setting{
 	{"name", false, "Its name in the legend and labels; default the entity's friendly name.", tStr},
 	{"unit", false, "Its unit; default the entity's.", tStr},
 	{"float_precision", false, "Decimal places, 0–6.", map[string]any{"type": "integer", "minimum": 0, "maximum": 6}},
-	{"color", false, "Its [colour](colours.md); default the next chart colour; on a `rangeBar`, every active state's.", tColour},
+	{"color", false, "Its [color](colors.md); default the next chart color; on a `rangeBar`, every active state's.", tColor},
 	{"type", false, "Draw it as " + strings.Join(quoteAll(chart.SeriesTypes), ", ") + "; default the chart's `chart_type`.", tEnum(chart.SeriesTypes)},
 	{"curve", false, "The line: " + strings.Join(quoteAll(chart.Curves), ", ") + "; default `smooth`.", tEnum(chart.Curves)},
 	{"stroke_width", false, "Line width, 0–20; default 2.", map[string]any{"type": "number", "minimum": 0, "maximum": 20}},
@@ -227,9 +227,9 @@ var itemSettings = []setting{
 	{"max", false, "The top of the scale. Required (directly or from a preset) on bars, meters and readouts.", tNumber},
 	{"segments", false, "Meter segments, 2–64; default 16.",
 		map[string]any{"type": "integer", "minimum": 2, "maximum": 64}},
-	{"color", false, "The bar's [colour](colours.md).", tColour},
-	{"stops", false, "[Colours](colours.md) from low to high; default the theme's level colours.",
-		map[string]any{"type": "array", "minItems": 1, "items": tColour}},
+	{"color", false, "The bar's [color](colors.md).", tColor},
+	{"stops", false, "[Colors](colors.md) from low to high; default the theme's level colors.",
+		map[string]any{"type": "array", "minItems": 1, "items": tColor}},
 	{"states", false, "Display words for states: `{ on: OPEN, off: CLOSED }`.",
 		map[string]any{"type": "object", "additionalProperties": tStr}},
 	{"alert_states", false, "States shown as an alert: `[on]`.", tStrList},
@@ -280,7 +280,7 @@ func SchemaJSON() []byte {
 			}},
 		"preset": map[string]any{"type": "object", "properties": presetProps, "additionalProperties": false,
 			"description": "Item settings, applied wherever the preset is used; settings that don't apply to an item's section kind are ignored."},
-		"colour": map[string]any{
+		"color": map[string]any{
 			"description": "A palette name, var(--name) or #hex.",
 			"anyOf": []any{
 				map[string]any{"enum": Palette},
@@ -581,7 +581,7 @@ const SchemaPath = "docs/site-file/site.schema.json"
 // referenceDocs are the Markdown files with generated regions.
 var referenceDocs = []string{
 	"docs/site-file/README.md", "docs/site-file/pages.md", "docs/site-file/sections.md", "docs/site-file/items.md",
-	"docs/site-file/controls.md", "docs/site-file/presets.md", "docs/site-file/colours.md", "docs/site-file/charts.md", "docs/site-file/sliders.md",
+	"docs/site-file/controls.md", "docs/site-file/presets.md", "docs/site-file/colors.md", "docs/site-file/charts.md", "docs/site-file/sliders.md",
 }
 
 // WriteReference regenerates the schema and the docs' generated regions under

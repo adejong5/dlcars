@@ -20,7 +20,7 @@ new one took a page name away from the site file.
 Standalone, the admin page used HTTP Basic. The browser resends the password
 only to paths it guesses are in the same protection space, and nothing on
 the screen shows whether you're signed in, so whether `/` was the admin's
-Core or a console's page depended on browser behaviour.
+Core or a console's page depended on browser behavior.
 
 ## Decision
 

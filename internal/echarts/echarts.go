@@ -34,7 +34,7 @@ type Request struct {
 	Height   int                          `json:"height"`
 	TimeZone string                       `json:"time_zone"`
 	Language string                       `json:"language"`
-	Vars     map[string]string            `json:"vars"`   // CSS variables, for colours
+	Vars     map[string]string            `json:"vars"`   // CSS variables, for colors
 	Tokens   map[string]any               `json:"tokens"` // LCARdS theme tokens the chart's defaults read
 }
 

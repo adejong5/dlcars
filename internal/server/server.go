@@ -38,7 +38,7 @@ type Server struct {
 	charts  *echarts.Engine
 	sliders *slider.Engine
 
-	chartVars map[string]string // the theme's CSS variables, for chart and slider colours
+	chartVars map[string]string // the theme's CSS variables, for chart and slider colors
 	chartMu   sync.Mutex
 	drawn     map[string]drawnChart // chart id|width|height → its last drawing
 	devices   *devices.Store        // nil: pairing off
@@ -167,7 +167,7 @@ func (s *Server) SetSiteError(err error) {
 	s.signal(true)
 }
 
-// subscribeReload returns a channel signalled on each SetSite and, with
+// subscribeReload returns a channel signaled on each SetSite and, with
 // status, also on each change to the site's errors or warnings.
 func (s *Server) subscribeReload(status bool) (<-chan struct{}, func()) {
 	ch := make(chan struct{}, 1)

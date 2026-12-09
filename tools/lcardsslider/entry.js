@@ -31,7 +31,7 @@ import { GREEN_ALERT_PALETTE } from '@lcards/core/themes/paletteInjector.js';
  * @property {{state: string, attributes: Record<string, any>}|null} state - the entity's state
  * @property {number} width - px
  * @property {number} height - px
- * @property {Record<string, string>} vars - CSS variables, for colours
+ * @property {Record<string, string>} vars - CSS variables, for colors
  * @property {string} id - the slider's id: its drawing's element ids start with it
  * @property {string} page - the page's address, for references to those ids
  * @property {number} [value] - draw at this value: one being set
@@ -143,7 +143,7 @@ async function draw(req) {
   if (req.send) await card._sendEntityValue(card._sliderValue);
 
   // A drawing is a still: it shows the value itself, not the start of the
-  // tween LCARdS would run towards it.
+  // tween LCARdS would run toward it.
   card._valueTween?.cancel?.();
   card._valueTween = null;
   card._pendingTween = false;

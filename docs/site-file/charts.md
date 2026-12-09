@@ -54,7 +54,7 @@ Duotronic LCARS can't draw them.
 | `line` | Values over time as lines (the default). |
 | `area` | Lines with the area below them filled. |
 | `column` | Vertical bars, one per reading: group the source, or plot statistics, for one per hour or day. |
-| `bar` | Horizontal bars, one per reading, labelled with its time: group it so there are only a few. |
+| `bar` | Horizontal bars, one per reading, labeled with its time: group it so there are only a few. |
 | `scatter` | Each reading as a point. |
 | `heatmap` | A row per source, each bucket shaded from that row's lowest value to its highest: group the sources. |
 | `rangeBar` | A timeline: a row per entity, a bar for each stretch of one state, such as a thermostat heating, a light on, a door open ([Timelines](#timelines)). |
@@ -177,22 +177,22 @@ window open behind the humidity.
 | `attribute` | Shade this attribute's values instead of the state, such as `hvac_action`. |
 | `states` | The states to shade: exact states, and `active`, `inactive`, `unavailable`; default `[active]`. |
 | `min_duration` | A state shorter than this joins the one before. |
-| `color` | One [colour](colours.md), or a colour per state or class: `{ heating: orange, inactive: gray, default: blue }`. |
+| `color` | One [color](colors.md), or a color per state or class: `{ heating: orange, inactive: gray, default: blue }`. |
 | `opacity` | How strongly the bands are shaded, 0–1; default `0.2`. |
 | `label` | `true` writes the state at the top of each band wide enough for it. |
 
-Without `color`, bands take Home Assistant's state colours, as its history
+Without `color`, bands take Home Assistant's state colors, as its history
 timeline does: heating (and `heat`) orange, cooling (and `cool`) blue,
-other states the chart colours in turn, and inactive states the inactive
-colour. The last band runs to now.
+other states the chart colors in turn, and inactive states the inactive
+color. The last band runs to now.
 
 ## Timelines
 
-A `rangeBar` chart draws one row per source, coloured as Home Assistant's
-history timeline colours states: `heat` orange, `cool` blue, other active
-states the chart colours in turn (the same state the same colour on every
+A `rangeBar` chart draws one row per source, colored as Home Assistant's
+history timeline colors states: `heat` orange, `cool` blue, other active
+states the chart colors in turn (the same state the same color on every
 row), inactive states (`off`, `closed`, `locked`, `idle`) the inactive
-colour. Which states count as active follows Home Assistant: a lock is
+color. Which states count as active follows Home Assistant: a lock is
 active when unlocked, a cover when not closed, a thermostat in every mode
 but `off`.
 
@@ -208,7 +208,7 @@ but `off`.
 
 `min_duration` folds a state shorter than it into the one before, so a
 thermostat flickering for seconds doesn't fill the row. `states` draws only
-the states it lists, and leaves gaps for the rest. Bars are labelled with
+the states it lists, and leaves gaps for the rest. Bars are labeled with
 the state as Home Assistant stores it (`on`, `heat`); write `states` as a
 mapping to give them words.
 
@@ -243,7 +243,7 @@ A current-value chart shows each source's value now, not its history: the
 entity's current state, redrawn as soon as it changes. A source with
 `statistics` shows the latest period instead (`type: change` with
 `period: day` is today's use so far), and one with `group_by` the latest
-bucket. The legend names each source in its colour; `style.legend.show`
+bucket. The legend names each source in its color; `style.legend.show`
 turns it on or off.
 
 ```yaml
@@ -288,7 +288,7 @@ unless it says otherwise.
 |---|---|
 | `start_angle`, `end_angle` | Where the arc starts and ends, in degrees clockwise from the top (−360 to 360). A radial bar's default, `-90` to `90`, is a half circle; `-135` to `135` (a gauge's) leaves a gap at the bottom; `0` to `360` is a full ring. |
 | `min`, `max` | The range; default 0 to 100. |
-| `hollow` | `radialBar`: the empty middle, as a percentage of the radius (0 to 95); default `65`. Lower makes thicker rings; `0` fills to the centre. |
+| `hollow` | `radialBar`: the empty middle, as a percentage of the radius (0 to 95); default `65`. Lower makes thicker rings; `0` fills to the center. |
 | `total` | `radialBar`: `true` shows the sum of several rings in the middle. |
 | `percent` | `radialBar`: `true` shows each value as a percentage of its range, rounded: 300 of a 0–400 tank reads 75%. |
 
@@ -354,9 +354,9 @@ by side under a Total box, and a supply with `feeds: Total` feeds them all.
 <!-- generated: chart-style -->
 | Setting | Required | Meaning |
 |---|---|---|
-| `thresholds` |  | Lines across the chart at values, each `{ value, label, color, dash }`; default colour the alert red. |
+| `thresholds` |  | Lines across the chart at values, each `{ value, label, color, dash }`; default color the alert red. |
 | `zero_line` |  | `true` draws a dashed line at 0. |
-| `legend` |  | `{ show }`: each series' name, colour and latest value; default shown when there are two or more, and on a pie, donut or polar area. |
+| `legend` |  | `{ show }`: each series' name, color and latest value; default shown when there are two or more, and on a pie, donut or polar area. |
 | `gauge` |  | `gauge` and `radialBar`: `{ start_angle, end_angle, min, max }`, and for `radialBar` `{ hollow, total, percent }`. The arc runs clockwise from `start_angle` to `end_angle`, degrees from the top, -360–360; default `-135` to `135` on a gauge, `-90` to `90` on a radial bar. The range runs `min` to `max`; default 0 to 100. `hollow` is a radial bar's empty middle, percent of the radius, 0–95; default `65`. `total: true` shows the sum of the rings in the middle; `percent: true` shows each value as a percentage of the range, rounded ([Gauges](charts.md#gauges)). |
 | `radar` |  | `radar`: `{ min, max }`, the scale every spoke shares; default 0 to just above the highest value. |
 <!-- end generated -->
@@ -373,7 +373,7 @@ Each source is one series:
 | `name` |  | Its name in the legend and labels; default the entity's friendly name. |
 | `unit` |  | Its unit; default the entity's. |
 | `float_precision` |  | Decimal places, 0–6. |
-| `color` |  | Its [colour](colours.md); default the next chart colour; on a `rangeBar`, every active state's. |
+| `color` |  | Its [color](colors.md); default the next chart color; on a `rangeBar`, every active state's. |
 | `type` |  | Draw it as `line`, `area`, `column`, `bar`, `scatter`; default the chart's `chart_type`. |
 | `curve` |  | The line: `smooth`, `straight`, `stepline`, `monotoneCubic`; default `smooth`. |
 | `stroke_width` |  | Line width, 0–20; default 2. |
@@ -389,24 +389,24 @@ Each source is one series:
 | `part_of` |  | `sankey`: the box it is part of, like `Kitchen`. |
 <!-- end generated -->
 
-Sources take the chart colours in order unless they set `color`: orange,
-blue, yellow, green, light orange and light blue, the colours LCARdS uses. A
+Sources take the chart colors in order unless they set `color`: orange,
+blue, yellow, green, light orange and light blue, the colors LCARdS uses. A
 theme may change them ([Themes](../design/themes.md#writing-a-theme)).
 
 ## How charts compare with LCARdS
 
 LCARdS's own chart code draws Duotronic LCARS's charts, at the release
 `tools/lcardscharts` pins, so the types, settings, data sources, defaults,
-colours and drawing are LCARdS's. A chart section takes the part of the
+colors and drawing are LCARdS's. A chart section takes the part of the
 LCARdS chart card that suits a wall console:
 
 - **No tooltip, zoom or animation.** The chart is a still drawing; a
   sunburst can't be clicked into.
 - **Time charts update with each redraw**, not with every state change. A
   current-value chart does redraw with every change.
-- **Colours are the theme's.** The colour names LCARdS reads (HA-LCARS's
-  `--lcars-*` and Home Assistant's state colours) are the theme's chart
-  colours ([Themes](../design/themes.md#writing-a-theme)).
+- **Colors are the theme's.** The color names LCARdS reads (HA-LCARS's
+  `--lcars-*` and Home Assistant's state colors) are the theme's chart
+  colors ([Themes](../design/themes.md#writing-a-theme)).
 - **No 3D charts**: they need WebGL.
 - **Home Assistant's floors and areas aren't read**, so a sunburst's rings
   come from `path`, and a sankey's boxes from `part_of` and `feeds`.
@@ -414,5 +414,5 @@ LCARdS chart card that suits a wall console:
   shows Home Assistant's translation; a `states` mapping gives the words.
 
 Not yet: `span` alignment to the calendar, plotting a source from an
-attribute, sources from a `target` or an LCARdS data source, colours by
+attribute, sources from a `target` or an LCARdS data source, colors by
 value, and LCARdS's other `style` settings.

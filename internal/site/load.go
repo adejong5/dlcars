@@ -144,7 +144,7 @@ type sectionYAML struct {
 }
 
 // sliderYAML is a slider section: LCARdS's slider card config, the part a
-// slider drawn on the server can honour, with the section's heading and
+// slider drawn on the server can honor, with the section's heading and
 // height.
 type sliderYAML struct {
 	Heading         string         `yaml:"heading"`
@@ -176,7 +176,7 @@ type controlYAML struct {
 }
 
 // sliderKeys are LCARdS slider card settings a slider drawn on the server
-// can't honour, and the site file's own that a slider doesn't take.
+// can't honor, and the site file's own that a slider doesn't take.
 var sliderKeys = map[string]string{
 	"type":       "a slider section is LCARdS's slider card: leave out type",
 	"items":      "a slider names one entity, as LCARdS's slider card does: entity: light.bridge",
@@ -385,7 +385,7 @@ type bandYAML struct {
 	keys        map[string]int
 }
 
-// bandColor is one colour, or a colour per state or class of states.
+// bandColor is one color, or a color per state or class of states.
 type bandColor struct {
 	one  string
 	per  orderedMap[string]
@@ -399,7 +399,7 @@ func (c *bandColor) UnmarshalYAML(n *yaml.Node) error {
 		return nil
 	}
 	if n.Kind != yaml.MappingNode {
-		return lineErr{n.Line, "a band's color is one colour, or a mapping of states to colours"}
+		return lineErr{n.Line, "a band's color is one color, or a mapping of states to colors"}
 	}
 	return n.Decode(&c.per)
 }
@@ -1067,7 +1067,7 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 	}
 	if line, ok := by.keys["color"]; ok {
 		if by.Control != "" {
-			b.add(line, "a control button shows its state's colour; color applies to a page link or a label")
+			b.add(line, "a control button shows its state's color; color applies to a page link or a label")
 		} else {
 			bt.Color = b.color(line, by.Color)
 		}
@@ -1907,7 +1907,7 @@ func (b *builder) color(line int, c string) string {
 	case cssVarRe.MatchString(c), hexRe.MatchString(c):
 		return c
 	}
-	b.add(line, "colour %q: use a palette name (e.g. gold), var(--name) or #hex", c)
+	b.add(line, "color %q: use a palette name (e.g. gold), var(--name) or #hex", c)
 	return ""
 }
 

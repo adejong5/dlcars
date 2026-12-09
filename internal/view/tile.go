@@ -2,12 +2,12 @@ package view
 
 import "strings"
 
-// Tile is a single labelled readout — a data-cascade cell or a status pill.
+// Tile is a single labeled readout — a data-cascade cell or a status pill.
 type Tile struct {
 	Label string // static label text
 	Value string // formatted value (+unit), or Placeholder when unavailable
 	Class string // extra CSS classes for the value (e.g. alert styling)
-	Lit   string // "on" or "off" for a two-state entity (coloured like a toggle); "" otherwise
+	Lit   string // "on" or "off" for a two-state entity (colored like a toggle); "" otherwise
 	OK    bool   // false when the state is missing/unavailable
 }
 

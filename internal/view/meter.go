@@ -3,7 +3,7 @@ package view
 import "strconv"
 
 // Meter is the precomputed geometry for a level meter: a vertical stack of
-// pill segments that light from the bottom up, each coloured by its height in
+// pill segments that light from the bottom up, each colored by its height in
 // the scale. Geometry is computed here so the template just draws it.
 type Meter struct {
 	VW, VH float64
@@ -11,8 +11,8 @@ type Meter struct {
 	Segs   []MeterSeg
 }
 
-// MeterSeg is one pill segment. Lit segments carry their own solid colour (the
-// nearest colour stop for their position): an SVG gradient would need a
+// MeterSeg is one pill segment. Lit segments carry their own solid color (the
+// nearest color stop for their position): an SVG gradient would need a
 // url(#id) reference, which <base href> re-roots and breaks on every page
 // that isn't the base.
 type MeterSeg struct {
@@ -21,14 +21,14 @@ type MeterSeg struct {
 	Color   string
 }
 
-// MeterSpec describes how to present one entity as a labelled segmented meter.
+// MeterSpec describes how to present one entity as a labeled segmented meter.
 type MeterSpec struct {
 	Label    string
 	Min, Max float64
 	Unit     string
 	Decimals int
 	Segments int
-	Stops    []string // colours bottom→top
+	Stops    []string // colors bottom→top
 }
 
 // MeterBlock is a Meter plus its readout — the model for the meter-block
@@ -51,7 +51,7 @@ func RenderMeterBlock(sp MeterSpec, raw string, known bool) MeterBlock {
 }
 
 // RenderMeter computes a Meter for value within [min,max], with the given
-// segment count, inter-segment gap, and colour stops (CSS colours, bottom→top).
+// segment count, inter-segment gap, and color stops (CSS colors, bottom→top).
 func RenderMeter(value, min, max float64, segments, gap int, stops []string) Meter {
 	const vw, vh = 40.0, 280.0
 

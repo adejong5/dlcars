@@ -26,8 +26,8 @@ doesn't use is an error. A chart has `sources` instead, in LCARdS's words
 | `min` | | | | ✓ | ✓ | The bottom of the scale; default 0. |
 | `max` | | | ✓ | ✓ | ✓ | The top of the scale. Required (directly or from a preset) on bars, meters and readouts. |
 | `segments` | | | | ✓ | | Meter segments, 2–64; default 16. |
-| `color` | | | ✓ | | | The bar's [colour](colours.md). |
-| `stops` | | | | ✓ | ✓ | [Colours](colours.md) from low to high; default the theme's level colours. |
+| `color` | | | ✓ | | | The bar's [color](colors.md). |
+| `stops` | | | | ✓ | ✓ | [Colors](colors.md) from low to high; default the theme's level colors. |
 | `states` | ✓ | ✓ | | | | Display words for states: `{ on: OPEN, off: CLOSED }`. |
 | `alert_states` | ✓ | ✓ | | | | States shown as an alert: `[on]`. |
 | `alert_at` | ✓ | ✓ | | | | Alert when the value is at or above this. |
@@ -39,8 +39,8 @@ doesn't use is an error. A chart has `sources` instead, in LCARdS's words
 - **Words for states.** `states` maps raw states to display text. With
   `decimals` as well, a mapped state shows its word and any other value is
   formatted as a number.
-- **On/off cells** (motion, doors, a switch shown read-only) are coloured
-  like a toggle, gold when on and grey when off, rather than by their
+- **On/off cells** (motion, doors, a switch shown read-only) are colored
+  like a toggle, gold when on and gray when off, rather than by their
   position in the pillbox.
 - **Alerts** show the value in blinking red. Use them sparingly: a dashboard
   that always blinks alerts no one.

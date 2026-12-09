@@ -1,13 +1,13 @@
 # Themes
 
-A theme recolours every page; the layout, the site file and the meaning of
-each colour stay the same. Choose one with `THEME` (or the add-on's **Theme**
+A theme recolors every page; the layout, the site file and the meaning of
+each color stay the same. Choose one with `THEME` (or the add-on's **Theme**
 option):
 
 ![Every theme on the same page](../img/themes.png)
 
 Duotronic LCARS's own themes are `classic` (the default), `lower-decks`,
-`lower-decks-padd` and `nemesis-blue`. The others take their colours from
+`lower-decks-padd` and `nemesis-blue`. The others take their colors from
 elsewhere, and the name's prefix says where:
 
 - **`ha-lcars-*`:** one for each theme of
@@ -41,14 +41,14 @@ elsewhere, and the name's prefix says where:
 | `lcards-picard-blue-accent` | LCARS Picard [LCARdS Blue Accent] |
 | `lcards-picard-red-accent` | LCARS Picard [LCARdS Red Accent] |
 
-The HA-LCARS and LCARdS themes use their dark-mode colours: dashboards are always dark.
+The HA-LCARS and LCARdS themes use their dark-mode colors: dashboards are always dark.
 HA-LCARS's alert variants (*LCARS 25C (Red Alert)* and the like) are states
 of another theme and aren't offered.
 
-## How HA-LCARS colours map onto Duotronic LCARS
+## How HA-LCARS colors map onto Duotronic LCARS
 
 HA-LCARS gives each theme a handful of **roles** (`--lcars-ui-primary`,
-`--lcars-card-top-color`, …), each with a text colour for writing on it.
+`--lcars-card-top-color`, …), each with a text color for writing on it.
 Home Assistant's screens and [LCARdS](https://github.com/snootched/LCARdS)
 cards use those roles for particular jobs, and Duotronic LCARS gives each role the
 same job:
@@ -57,7 +57,7 @@ same job:
 |---|---|---|---|
 | `ui-primary` | The header bar and the sidebar background | The elbows of the shell | The frame: both elbows, the sidebar and the bars leaving the elbows |
 | `ui-secondary` | Sidebar items | | Page panels in the sidebar; body text; the data cascade |
-| `ui-tertiary` | Home Assistant's primary colour: switches that are on, sliders, links; the selected sidebar item; the header clock | A button that is on; lines | Lit controls and two-state cells that are on; the current page's panel; the banner; links; one header accent |
+| `ui-tertiary` | Home Assistant's primary color: switches that are on, sliders, links; the selected sidebar item; the header clock | A button that is on; lines | Lit controls and two-state cells that are on; the current page's panel; the banner; links; one header accent |
 | `ui-quaternary` | The secondary background, tooltips | The shell's second elbow segment | Controls and two-state cells that are off (dimmed); unused sidebar positions; header segments |
 | `card-top-color` | The header elbow above a group of cards | An elbow's header | The top bezel piece of a control cluster; section heading bars; cells |
 | `card-mid-color` | The side bars beside a group of cards | | Middle bezel pieces; the caps of section heading bars; cells |
@@ -65,34 +65,34 @@ same job:
 | `card-button-color` | Buttons and entity rows | A button at rest; a slider's filled track | Status cells; bar fills |
 | `ui-text-heading` | Heading card titles | | Section titles and other headings |
 
-Each fill takes the role's own text colour. Where HA-LCARS's text colour
+Each fill takes the role's own text color. Where HA-LCARS's text color
 doesn't reach a contrast of 4.5:1 on its fill, black or white is used,
 whichever reads better.
 
-[Charts](../site-file/charts.md) take the colours LCARdS draws them in over
+[Charts](../site-file/charts.md) take the colors LCARdS draws them in over
 HA-LCARS: HA-LCARS's orange and blue, then LCARdS's yellow, green, light
-orange and light blue for the series, HA-LCARS's grey for the grid, its
-light grey for the labels and its orange for a gauge's value. HA-LCARS keeps
+orange and light blue for the series, HA-LCARS's gray for the grid, its
+light gray for the labels and its orange for a gauge's value. HA-LCARS keeps
 these in its shared palette, so they are the same in every theme.
 
-Three things don't change with the theme, because their colour carries a
-meaning: the **level colours** of meters and readouts (cool, warm, alert),
-the **alert red**, and any colour the **site file** sets. HA-LCARS's own
-status colours don't fit the first two: its error colour is a near-black red
+Three things don't change with the theme, because their color carries a
+meaning: the **level colors** of meters and readouts (cool, warm, alert),
+the **alert red**, and any color the **site file** sets. HA-LCARS's own
+status colors don't fit the first two: its error color is a near-black red
 in most themes.
 
 ## Writing a theme
 
 A theme is a stylesheet, `internal/render/static/theme-<name>.css`, loaded
-after the base and component sheets; it re-declares colour variables and
+after the base and component sheets; it re-declares color variables and
 nothing else, and every served stylesheet follows the
 [old-browser CSS rules](../development/css.md).
 
-- **Duotronic LCARS's themes** point the base's colour slots (`--elbow-upper`,
+- **Duotronic LCARS's themes** point the base's color slots (`--elbow-upper`,
   `--block-4-fill`, `--upper-seg-1`, `--textbar-fill`, …, listed at the top of
-  `lcars.compat.css`) and the component roles below at colours.
+  `lcars.compat.css`) and the component roles below at colors.
 - **HA-LCARS and LCARdS themes** are generated: `go run ./tools/halcars` reads
-  HA-LCARS's `themes/lcars.yaml` and writes one file of role colours per
+  HA-LCARS's `themes/lcars.yaml` and writes one file of role colors per
   theme, and `static/ha-lcars.css` (hand-written) maps the roles onto the
   slots. Rerun the tool when HA-LCARS changes; edit the mapping to change
   where a role is used. [Decision 0011](../../decisions/0011-ha-lcars-themes.md)
@@ -100,19 +100,19 @@ nothing else, and every served stylesheet follows the
 
 The component roles, with their defaults in `components.compat.css`:
 
-| Role | Colours |
+| Role | Colors |
 |---|---|
-| `--active-color`, `--active-text` | Controls and two-state cells that are on; the readout shell when the site file sets no colour |
+| `--active-color`, `--active-text` | Controls and two-state cells that are on; the readout shell when the site file sets no color |
 | `--inactive-color`, `--inactive-text` | Controls and two-state cells that are off (drawn dimmed) |
 | `--here-color`, `--here-text` | The current page's sidebar block |
 | `--nav-text` | Text on the sidebar blocks |
 | `--highlight-color` | Values and labels on black |
-| `--bar-fill-color` | Bar fills when the site file sets no colour |
-| `--bezel-top-color`, `--bezel-mid-color`, `--bezel-bottom-color` | The pieces of a control cluster's bezel when the site file sets no colour |
+| `--bar-fill-color` | Bar fills when the site file sets no color |
+| `--bezel-top-color`, `--bezel-mid-color`, `--bezel-bottom-color` | The pieces of a control cluster's bezel when the site file sets no color |
 | `--pill-1-color` … `--pill-6-color`, `--pill-1-text` … | Status cells, by position |
-| `--level-low`, `--level-mid`, `--level-high` | The default meter and readout colours |
-| `--chart-1-color` … `--chart-6-color` | [Chart](../site-file/charts.md) series, in order, when the site file sets no colour |
+| `--level-low`, `--level-mid`, `--level-high` | The default meter and readout colors |
+| `--chart-1-color` … `--chart-6-color` | [Chart](../site-file/charts.md) series, in order, when the site file sets no color |
 | `--chart-grid-color`, `--chart-axis-color` | A chart's grid lines and its axis labels |
-| `--chart-threshold-color` | Threshold lines that set no colour |
+| `--chart-threshold-color` | Threshold lines that set no color |
 | `--chart-value-color` | The value in the middle of a gauge |
 | `--chart-inactive-color`, `--chart-inactive-text` | Inactive states on a timeline |

@@ -10,14 +10,14 @@
 
 Duotronic LCARS's charts follow [LCARdS](https://github.com/snootched/LCARdS)'s
 chart card ([0012](0012-history-charts.md)): its options, defaults and
-colours, so a chart carries between a wall console and Home Assistant's own
+colors, so a chart carries between a wall console and Home Assistant's own
 screens. LCARdS draws with [Apache ECharts](https://echarts.apache.org), and
 turns its card config into ECharts options in plain functions
 (`buildChartOptions` and the history, statistics and span helpers around
 it).
 
 A drawing of Duotronic LCARS's own can match LCARdS only by copying each of its
-choices by hand: axis ticks, gauge geometry, label placement, the colours of
+choices by hand: axis ticks, gauge geometry, label placement, the colors of
 timeline states. Every LCARdS release can move one of them.
 
 ECharts renders on a server: with `ssr: true` and the SVG renderer it
@@ -41,9 +41,9 @@ engine can't need cgo or a second process to install.
   with Node and esbuild). The bundle, `internal/echarts/charts.js`, is
   committed and embedded in the binary; CI builds it again and fails if it
   differs. Moving to a new LCARdS release is a change of one pin.
-- **Colours are the theme's**: LCARdS reads CSS variables, which the server
+- **Colors are the theme's**: LCARdS reads CSS variables, which the server
   answers from the theme's stylesheets (`render.ThemeVars`); Duotronic LCARS's
-  stylesheet maps LCARdS's and Home Assistant's colour names onto its chart
+  stylesheet maps LCARdS's and Home Assistant's color names onto its chart
   roles.
 - **The browser gives the size.** A chart's box asks for its drawing when the
   page loads, with its width and height, and again on its refresh; a pie,

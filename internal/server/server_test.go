@@ -76,7 +76,7 @@ func TestComponentDemoRenders(t *testing.T) {
 	}
 }
 
-// TestThemeOverlay: THEME adds the colour overlay stylesheet after the base
+// TestThemeOverlay: THEME adds the color overlay stylesheet after the base
 // pair; unset serves the classic base only.
 func TestThemeOverlay(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -404,7 +404,7 @@ func TestHealthzReportsSiteWarnings(t *testing.T) {
 	}
 }
 
-// TestTwoStateCell: an on/off cell carries the toggle-colour layer, and an
+// TestTwoStateCell: an on/off cell carries the toggle-color layer, and an
 // alert (alert_on) marks its value.
 func TestTwoStateCell(t *testing.T) {
 	srv := exampleServer(t)
@@ -436,7 +436,7 @@ func TestCascadePhase(t *testing.T) {
 }
 
 // Live cascade cells carry the clock's phase, so a re-render continues the
-// colour cycle instead of restarting it dark.
+// color cycle instead of restarting it dark.
 func TestCascadeCellsJoinTheCycle(t *testing.T) {
 	h := exampleServer(t).Handler()
 	rr := httptest.NewRecorder()

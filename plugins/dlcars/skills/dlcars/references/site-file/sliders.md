@@ -58,7 +58,7 @@ upright slider `18rem`; `height` changes it: a number is pixels, as in LCARdS
 
 | `preset` | Looks like |
 |---|---|
-| `pills-basic` | A row of pills, lit up to the value, coloured along a gradient. |
+| `pills-basic` | A row of pills, lit up to the value, colored along a gradient. |
 | `pills-left-border` | The pills behind an LCARS left border, which holds the text. |
 | `pills-left-border-rounded` | The same, its free end rounded. |
 | `gauge-basic` | A ruler: ticks and labels, filled up to the value. |
@@ -87,10 +87,10 @@ LCARdS's presets hide the entity's name and value: show them with
 | `component` |  | The drawing, when no preset sets it: `default`, `picard`, `demo`, `shaped`, `ring`; default `default`. |
 | `height` |  | The slider's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `5rem`, or `14rem` for a ring and `18rem` for an upright slider. It fills its column's width. |
 | `control` |  | What it sets and how: [below](#control). |
-| `style` |  | LCARdS's slider style, as its card takes it: the track, pills, gauge, ring, borders, colours, ranges and markers. Duotronic LCARS passes it to LCARdS, which checks it. |
+| `style` |  | LCARdS's slider style, as its card takes it: the track, pills, gauge, ring, borders, colors, ranges and markers. Duotronic LCARS passes it to LCARdS, which checks it. |
 | `text` |  | LCARdS's text fields: the name and value labels, where they go and how they look, and fields of your own. |
 | `ranges_attribute` |  | The attribute LCARdS compares with a style's `above`, `below` and `between` ranges; default the state. `brightness_pct` is a light's brightness, 0–100. |
-| `state_attribute` |  | The attribute whose value picks a style's state colour, before the state. |
+| `state_attribute` |  | The attribute whose value picks a style's state color, before the state. |
 <!-- end generated -->
 
 ### Control
@@ -110,7 +110,7 @@ LCARdS's presets hide the entity's name and value: show them with
 ## How sliders compare with LCARdS
 
 LCARdS's own slider code draws Duotronic LCARS's sliders, at the release
-`tools/lcardsslider` pins, so the presets, settings, defaults, colours,
+`tools/lcardsslider` pins, so the presets, settings, defaults, colors,
 drawing and service calls are LCARdS's. A slider section takes the part of
 the LCARdS slider card that suits a wall console:
 
@@ -121,7 +121,7 @@ the LCARdS slider card that suits a wall console:
   Assistant reports it back, a moment later. LCARdS does the same.
 - **Templates run on the server.** A `[[[ … ]]]` template in `text` or
   `style` sees the slider's own entity, not every entity in Home Assistant.
-- **Colours are the theme's.** The colour names LCARdS reads are the theme's
+- **Colors are the theme's.** The color names LCARdS reads are the theme's
   ([Themes](https://github.com/adejong5/dlcars/blob/main/docs/design/themes.md#writing-a-theme)).
 - **No actions, rules or data sources**: `tap_action`, `hold_action`,
   `rules`, `data_sources`, `animations` and `sounds` need LCARdS running in

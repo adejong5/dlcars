@@ -27,7 +27,7 @@ under `/_/`, so any page slug but `healthz` is free for your site.
 
 - **Site file** names the file and how many pages it has. When a change
   doesn't load, it turns red and lists each problem with its line, here an
-  `entity` setting misspelt. Consoles keep showing the last version that
+  `entity` setting misspelled. Consoles keep showing the last version that
   loaded until you fix it and save.
 - Below that, in gold, are the entities Home Assistant doesn't have or that
   don't fit where they're used, which show `----` on the consoles. With

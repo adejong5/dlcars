@@ -17,11 +17,11 @@
   --here-color: var(--highlight-color); /* the current page's sidebar block */
   --here-text: black;
   --nav-text: black;                  /* text on the sidebar blocks */
-  --bar-fill-color: var(--active-color); /* bar chart fill when no colour is set */
+  --bar-fill-color: var(--active-color); /* bar chart fill when no color is set */
   --level-low: var(--ice);            /* gauge gradient: low → */
   --level-mid: var(--gold);           /*                  mid → */
   --level-high: var(--mars);          /*                  high/danger */
-  /* History charts: the series colours in order (LCARdS's: orange, blue,
+  /* History charts: the series colors in order (LCARdS's: orange, blue,
      yellow, green, light orange, light blue), the grid, the axis labels,
      threshold lines, and inactive states on a timeline. */
   --chart-1-color: var(--orange);
@@ -36,7 +36,7 @@
   --chart-value-color: var(--orange); /* a gauge's value, in its middle */
   --chart-inactive-color: var(--inactive-color);
   --chart-inactive-text: var(--inactive-text);
-  /* The HA-LCARS colour names LCARdS's chart code reads (internal/echarts
+  /* The HA-LCARS color names LCARdS's chart code reads (internal/echarts
      draws the charts with it), on the chart roles. */
   --lcars-orange: var(--chart-value-color);
   --lcars-blue: var(--chart-2-color);
@@ -46,7 +46,7 @@
   --lcars-gray: var(--chart-grid-color);
   --lcars-text-light: var(--chart-axis-color);
   --lcars-text-dark: black;
-  /* Home Assistant's colours a timeline reads: graph colours for states in
+  /* Home Assistant's colors a timeline reads: graph colors for states in
      turn, and its inactive states. */
   --graph-color-1: var(--chart-1-color);
   --graph-color-2: var(--chart-2-color);
@@ -142,12 +142,12 @@
 
 /* ── Readout ───────────────────────────────────────────────── */
 /* One instrument line: left cap · label · the state as large text on the black
-   cutout (the text-bar treatment) · colour-coded chip · pill end cap with the
+   cutout (the text-bar treatment) · color-coded chip · pill end cap with the
    unit. Readouts live in a .readout-stack, which owns the section widths
-   (--ro-label-w / --ro-value-w / --ro-unit-w) and the shell colour
-   (--ro-color, default the active colour; --ro-text, the label and unit text
+   (--ro-label-w / --ro-value-w / --ro-unit-w) and the shell color
+   (--ro-color, default the active color; --ro-text, the label and unit text
    on it) so every row lines up. The value text and chip
-   carry the coded colour inline. Black gaps separate the pieces. */
+   carry the coded color inline. Black gaps separate the pieces. */
 .readout-stack {
   --ro-label-w: 7rem;
   --ro-value-w: 3rem;
@@ -194,7 +194,7 @@
   box-sizing: border-box;
   width: var(--ro-value-w, 3rem);
   padding-left: 0.35rem; padding-right: 0.35rem;
-  padding-bottom: 0.07em; /* optical centre: glyphs sit low in the line box */
+  padding-bottom: 0.07em; /* optical center: glyphs sit low in the line box */
   font-size: 1.55rem;
   line-height: 1;
   font-weight: bold;
@@ -222,8 +222,8 @@
   width: 100%;
   background: var(--bezel-color, var(--lower-seg-1, #c66));
 }
-/* A theme may colour the pieces apart (--bezel-top/-mid/-bottom-color); a
-   group's own colour (--bezel-color) still paints the whole frame. */
+/* A theme may color the pieces apart (--bezel-top/-mid/-bottom-color); a
+   group's own color (--bezel-color) still paints the whole frame. */
 .top-bezel { background: var(--bezel-color, var(--bezel-top-color, var(--lower-seg-1, #c66))); }
 .bezel.middle { background: var(--bezel-color, var(--bezel-mid-color, var(--lower-seg-1, #c66))); }
 .bottom-bezel { background: var(--bezel-color, var(--bezel-bottom-color, var(--lower-seg-1, #c66))); }
@@ -282,8 +282,8 @@
   .demo { grid-template-columns: 1fr; }
 }
 
-/* Palette + animation swatches (the Colours / Animations demo sections).
-   Colour comes from the look's background-* utilities; this is layout only. */
+/* Palette + animation swatches (the Colors / Animations demo sections).
+   Color comes from the look's background-* utilities; this is layout only. */
 .swatch-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -314,7 +314,7 @@
    first tab. */
 
 /* Functional button array under the banner: the look's buttons, right-
-   aligned, wrapping. Our toggles keep their state colours (on = active, off
+   aligned, wrapping. Our toggles keep their state colors (on = active, off
    = inactive). Slots are the swap targets. */
 /* Wrapped rows are 0.5rem apart (the negative margin keeps the first row
    where it was). */
@@ -382,8 +382,8 @@
 .dash-live .pill-toggle:hover { filter: brightness(112%); }
 .dash-live .pill-toggle:active { filter: brightness(85%); }
 
-/* The look colours only pills 1-6; long arrays (all lights) cycle the same
-   palette so every pill is visible. But toggles carry their own on/off colour,
+/* The look colors only pills 1-6; long arrays (all lights) cycle the same
+   palette so every pill is visible. But toggles carry their own on/off color,
    so exclude them from the positional palette. */
 .dash-live .pill:nth-child(6n+1) { background-color: var(--pill-1-color); color: var(--pill-1-text, black); border-radius: 100vmax 0 0 100vmax; }
 .dash-live .pill:nth-child(6n+2) { background-color: var(--pill-2-color); color: var(--pill-2-text, black); }
@@ -392,11 +392,11 @@
 .dash-live .pill:nth-child(6n+5) { background-color: var(--pill-5-color); color: var(--pill-5-text, black); border-radius: 100vmax 0 0 100vmax; }
 .dash-live .pill:nth-child(6n+6) { background-color: var(--pill-6-color); color: var(--pill-6-text, black); }
 
-/* Two-state cells (binary sensors: motion, doors, …) take the toggle colours
+/* Two-state cells (binary sensors: motion, doors, …) take the toggle colors
    instead of the positional palette: on = active, off = inactive, dimmed. The
    cell-lit layer fills the pill beneath its text (z-index -1 inside the
    pill's stacking context), so the pill keeps its shape and swap target. The
-   off colour sits at 0.7 over black, matching .pill-toggle.pill-off. */
+   off color sits at 0.7 over black, matching .pill-toggle.pill-off. */
 .dash-live .pill { position: relative; z-index: 0; }
 .dash-live .cell-lit {
   position: absolute; top: 0; right: 0; bottom: 0; left: 0;
@@ -416,7 +416,7 @@
 }
 .dash-live .bar-chart { font-size: 0.75rem; }
 
-/* Segmented meters: a row of labelled level-meters. */
+/* Segmented meters: a row of labeled level-meters. */
 .meter-row { display: flex; justify-content: space-around; margin-top: 0.5rem; }
 .meter-block { display: flex; flex-direction: column; align-items: center; width: 4rem; }
 .meter-block .level-meter { width: 36px; height: 150px; }

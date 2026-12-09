@@ -1,5 +1,5 @@
 // Command halcars writes the HA-LCARS themes: one static/theme-<name>.css per
-// theme in HA-LCARS's themes/lcars.yaml, declaring that theme's colour tokens
+// theme in HA-LCARS's themes/lcars.yaml, declaring that theme's color tokens
 // (dark mode). HA-LCARS's own themes are named ha-lcars-*, and its accent
 // themes for LCARdS ("LCARS Picard [LCARdS Red Accent]") lcards-*. The shared static/ha-lcars.css maps the tokens onto the
 // components; decisions/0011 explains the split.
@@ -25,7 +25,7 @@ import (
 const outDir = "internal/render/static"
 
 // tokens are the HA-LCARS role tokens a theme file declares, each fill with
-// its text colour.
+// its text color.
 var tokens = []struct{ fill, text string }{
 	{"lcars-ui-primary", "lcars-ui-primary-text"},
 	{"lcars-ui-secondary", "lcars-ui-secondary-text"},
@@ -139,7 +139,7 @@ func parse(src string) (palette map[string]string, themes map[string]theme) {
 
 var varRef = regexp.MustCompile(`^var\(--([a-z0-9-]+)(?:,\s*(.+))?\)$`)
 
-// resolve follows var() references through env to a colour.
+// resolve follows var() references through env to a color.
 func resolve(v string, env map[string]string) (string, error) {
 	for i := 0; i < 32; i++ {
 		m := varRef.FindStringSubmatch(strings.TrimSpace(v))
@@ -159,9 +159,9 @@ func resolve(v string, env map[string]string) (string, error) {
 	return "", fmt.Errorf("%s: var() references go round in a loop", v)
 }
 
-var hexColour = regexp.MustCompile(`^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
+var hexColor = regexp.MustCompile(`^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
 
-// hex normalises a colour to lowercase #rrggbb: old browsers don't read the
+// hex normalizes a color to lowercase #rrggbb: old browsers don't read the
 // 8-digit form, and HA-LCARS only writes it with an opaque alpha.
 func hex(v string) (string, error) {
 	switch strings.ToLower(v) {
@@ -170,9 +170,9 @@ func hex(v string) (string, error) {
 	case "white":
 		return "#ffffff", nil
 	}
-	m := hexColour.FindStringSubmatch(v)
+	m := hexColor.FindStringSubmatch(v)
 	if m == nil {
-		return "", fmt.Errorf("%q is not a colour this tool reads", v)
+		return "", fmt.Errorf("%q is not a color this tool reads", v)
 	}
 	h := strings.ToLower(m[1])
 	switch len(h) {
@@ -196,7 +196,7 @@ func themeCSS(name, source string, palette map[string]string, t theme) (string, 
 		}
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "/* Duotronic LCARS theme %s: the colour tokens of the HA-LCARS\n", Slug(name))
+	fmt.Fprintf(&b, "/* Duotronic LCARS theme %s: the color tokens of the HA-LCARS\n", Slug(name))
 	fmt.Fprintf(&b, "   theme %q (dark mode), from %s.\n", name, source)
 	b.WriteString("   HA-LCARS: MIT, Copyright (c) 2024 Jesse Wisener; see LICENSE.md.\n")
 	b.WriteString("   static/ha-lcars.css maps the tokens onto the components.\n")
@@ -220,7 +220,7 @@ func themeCSS(name, source string, palette map[string]string, t theme) (string, 
 	return b.String(), nil
 }
 
-// TextOn keeps the theme's text colour for a fill when it reads (WCAG 4.5:1),
+// TextOn keeps the theme's text color for a fill when it reads (WCAG 4.5:1),
 // and otherwise takes black or white, whichever contrasts more.
 func TextOn(fill, text string) string {
 	if Contrast(fill, text) >= 4.5 {
@@ -232,7 +232,7 @@ func TextOn(fill, text string) string {
 	return "#ffffff"
 }
 
-// Contrast is the WCAG contrast ratio of two #rrggbb colours.
+// Contrast is the WCAG contrast ratio of two #rrggbb colors.
 func Contrast(a, b string) float64 {
 	la, lb := luminance(a), luminance(b)
 	if la < lb {

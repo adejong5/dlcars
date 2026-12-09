@@ -16,7 +16,7 @@ import (
 	"github.com/adejong5/dlcars/internal/site"
 )
 
-// siteFileRe recognises a site file: the schema line, or top-level pages with
+// siteFileRe recognizes a site file: the schema line, or top-level pages with
 // columns.
 var siteFileRe = regexp.MustCompile(`(?m)(site\.schema\.json|^pages:[\s\S]*\bcolumns:)`)
 

@@ -18,7 +18,7 @@
      clipped to the value's position. Best for percentages, temperatures, and
      speeds where one number matters. Build with
      <span class="code">view.RenderGauge</span>; its <span class="code">Frac</span>
-     (0–1) drives the fill and the colour reflects the level.</p>
+     (0–1) drives the fill and the color reflects the level.</p>
   <div class="demo">
     <div class="demo-render">{{range .Gauges}}{{template "pill-gauge" .}}{{end}}</div>
     <pre class="demo-code">{{`{{range .Gauges}}{{template "pill-gauge" .}}{{end}}
@@ -29,7 +29,7 @@ view.RenderGauge(spec, rawState, known)`}}</pre>
 
   {{template "lcars-bar" "Bar chart"}}
   <p>A handful of comparable values as horizontal bars, each with its own max,
-     unit, and colour. Good for a compact at-a-glance comparison (throughput,
+     unit, and color. Good for a compact at-a-glance comparison (throughput,
      resource usage). Pass a list of <span class="code">view.Bar</span>.</p>
   <div class="demo">
     <div class="demo-render">{{template "bar-chart" .Bars}}</div>
@@ -42,11 +42,11 @@ view.RenderBar(spec, rawState, known)`}}</pre>
   {{template "lcars-bar" "Readout stack"}}
   <p>A vertical stack of instrument lines. Each row: a capped LCARS bar carrying
      the entity label, the state as large text on the black cutout (the text-bar
-     treatment), a colour-coded chip, and a pill end cap with the unit. The value
-     text and chip share the coded colour (nearest stop), so a hot reading reads
+     treatment), a color-coded chip, and a pill end cap with the unit. The value
+     text and chip share the coded color (nearest stop), so a hot reading reads
      red. The stack owns the section widths —
      <span class="code">--ro-label-w / --ro-value-w / --ro-unit-w</span> — and the
-     shell colour <span class="code">--ro-color</span>, so every row lines up.
+     shell color <span class="code">--ro-color</span>, so every row lines up.
      Build rows with <span class="code">view.RenderReadout</span>.</p>
   <div class="demo">
     <div class="demo-render">{{template "readout-stack" .Readouts}}</div>
@@ -55,13 +55,13 @@ view.RenderBar(spec, rawState, known)`}}</pre>
 []view.Readout{Label, Value, Unit, Frac, Color, OK}
 view.RenderReadout(spec, rawState, known)
 // spec: {Label, Min, Max, Unit, Decimals, Stops}
-// widths/colour: style="--ro-label-w:7rem;--ro-color:var(--ice)"`}}</pre>
+// widths/color: style="--ro-label-w:7rem;--ro-color:var(--ice)"`}}</pre>
   </div>
 
   {{template "lcars-bar" "Level meter"}}
   <p>A single value as a segmented vertical gauge (VU-meter style): pill segments
-     light from the bottom up, each coloured by its height in the scale, so the
-     colour tracks the level. Inline SVG, scales to any box. Build with
+     light from the bottom up, each colored by its height in the scale, so the
+     color tracks the level. Inline SVG, scales to any box. Build with
      <span class="code">view.RenderMeter(value, min, max, segments, gap, stops)</span>.</p>
   <div class="demo">
     <div class="demo-render" style="display:flex;gap:1.5rem;align-items:flex-end">
@@ -96,7 +96,7 @@ view.RenderMeter(72, 55, 85, 16, 3,
   {{template "lcars-bar" "Data cascade"}}
   <p>The animated number grid — the workhorse for showing lots of telemetry at
      once. Cells carry <span class="code">cg-N</span> classes that
-     the look colour-cycles. Pass columns of cells; mix live entity values with decorative
+     the look color-cycles. Pass columns of cells; mix live entity values with decorative
      filler.</p>
   <div class="demo">
     <div class="demo-render">{{template "data-cascade" .Cascade}}</div>
@@ -106,7 +106,7 @@ view.RenderMeter(72, 55, 85, 16, 3,
   </div>
 
   {{template "lcars-bar" "Status pillbox"}}
-  <p>A grid of pills for compact status readouts or quick links. The theme colours
+  <p>A grid of pills for compact status readouts or quick links. The theme colors
      pills by position. Each pill is a label with a <span class="code">.val</span>
      suffix for its value.</p>
   <div class="demo">
@@ -123,8 +123,8 @@ view.RenderMeter(72, 55, 85, 16, 3,
 </div>`}}</pre>
   </div>
 
-  {{template "lcars-bar" "Colours"}}
-  <p>The theme's colour vocabulary. Every name is a CSS variable
+  {{template "lcars-bar" "Colors"}}
+  <p>The theme's color vocabulary. Every name is a CSS variable
      (<span class="code">var(--gold)</span>) and a family of utility classes —
      <span class="code">font-*</span> (text), <span class="code">background-*</span>,
      <span class="code">button-*</span>, and <span class="code">bullet-*</span>
@@ -199,10 +199,10 @@ view.RenderMeter(72, 55, 85, 16, 3,
   </div>
 
   {{template "lcars-bar" "Bezel (elbow frame)"}}
-  <p>The signature elbow frames. A coloured bar runs along the top or bottom and
+  <p>The signature elbow frames. A colored bar runs along the top or bottom and
      bends into one or both side bars, wrapping content. Stack a top + bottom (or
      add a middle) to box a group. Pick sides with
-     <span class="code">bezel--left|right|both</span>; set the colour with
+     <span class="code">bezel--left|right|both</span>; set the color with
      <span class="code">--bezel-color</span>.</p>
   <div class="demo">
     <div class="demo-render">
@@ -212,7 +212,7 @@ view.RenderMeter(72, 55, 85, 16, 3,
     <pre class="demo-code">{{`<div class="bezel top-bezel bezel--left">
   <div class="bezel-content">...</div>
 </div>
-<!-- colour: style="--bezel-color: var(--mars)" -->`}}</pre>
+<!-- color: style="--bezel-color: var(--mars)" -->`}}</pre>
   </div>
 
   {{template "lcars-bar" "Image frame"}}
@@ -248,7 +248,7 @@ view.RenderMeter(72, 55, 85, 16, 3,
   </div>
 
   {{template "lcars-bar" "Side panels"}}
-  <p>The coloured panel stack down the left frame — the dashboard's page-to-page
+  <p>The colored panel stack down the left frame — the dashboard's page-to-page
      navigation. It's structural (part of the page frame), so it's shown here as
      markup rather than rendered in the content column.</p>
   <div class="demo">

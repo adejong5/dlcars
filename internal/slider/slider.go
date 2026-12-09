@@ -25,7 +25,7 @@ type Request struct {
 	State  *State            `json:"state"`  // nil when unknown
 	Width  int               `json:"width"`  // px
 	Height int               `json:"height"` // px
-	Vars   map[string]string `json:"vars"`   // CSS variables, for colours
+	Vars   map[string]string `json:"vars"`   // CSS variables, for colors
 	ID     string            `json:"id"`     // the drawing's element ids start with it
 	Page   string            `json:"page"`   // the page's address, for references to them
 	Value  *float64          `json:"value,omitempty"`

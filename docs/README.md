@@ -27,7 +27,7 @@ Your dashboards, written as one YAML file.
 - [Sliders](site-file/sliders.md): set a light's brightness, a cover's position, a volume
 - [Controls](site-file/controls.md)
 - [Presets](site-file/presets.md)
-- [Colours](site-file/colours.md)
+- [Colors](site-file/colors.md)
 
 ## Design
 
@@ -35,7 +35,7 @@ Your dashboards, written as one YAML file.
   component suits which entity
 - [Components](design/components.md): what each part looks like and how to get
   it
-- [Themes](design/themes.md): the colour themes, and writing your own
+- [Themes](design/themes.md): the color themes, and writing your own
 - [The LCARS design language](design/lcars.md): layouts, components and layout
   strategies, independent of any implementation
 

@@ -41,7 +41,7 @@ type Config struct {
 	Frozen   bool   // with Mock: fabricated values never drift
 	Dev      bool   // development mode (verbose logging)
 	DebugAPI bool   // expose the JSON debug API (/api/*); off in production
-	Theme    string // colour overlay: static/theme-<name>.css ("" = the classic base)
+	Theme    string // color overlay: static/theme-<name>.css ("" = the classic base)
 	SitePath string // the site file (pages and controls); reloaded when it changes
 }
 
@@ -242,7 +242,7 @@ func loadDotEnv(path string) {
 	}
 }
 
-// theme normalises a theme name: classic is the base stylesheet
+// theme normalizes a theme name: classic is the base stylesheet
 // alone, "".
 func theme(name string) string {
 	if name == "classic" {

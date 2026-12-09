@@ -6,12 +6,12 @@ import (
 )
 
 // Bar is one horizontal bar in a bar chart: a value as a fraction of a max, with
-// a formatted readout and a fill colour.
+// a formatted readout and a fill color.
 type Bar struct {
 	Label   string
 	Display string  // formatted value + unit, or Placeholder
 	Frac    float64 // value / max, clamped to 0..1
-	Color   string  // CSS colour for the fill
+	Color   string  // CSS color for the fill
 }
 
 // BarSpec describes how to present one entity as a Bar.

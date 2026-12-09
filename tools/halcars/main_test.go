@@ -51,7 +51,7 @@ func TestParseAndResolve(t *testing.T) {
 		t.Error("an undefined token resolved")
 	}
 	if _, err := hex("#11223380"); err == nil {
-		t.Error("a translucent colour was accepted")
+		t.Error("a translucent color was accepted")
 	}
 }
 

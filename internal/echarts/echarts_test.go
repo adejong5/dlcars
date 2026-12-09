@@ -42,7 +42,7 @@ func day(f func(i int) float64) []Row {
 func current(s string) []Row { return []Row{{S: s, LU: float64(now.Unix())}} }
 
 // The bundle draws LCARdS's charts: a day of two series as areas, gauges
-// with their total, a donut; their colours come from the CSS variables.
+// with their total, a donut; their colors come from the CSS variables.
 func TestRender(t *testing.T) {
 	e := New(1)
 	defer e.Close()

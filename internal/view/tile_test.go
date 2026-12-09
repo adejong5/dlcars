@@ -37,7 +37,7 @@ func TestRenderTileUnavailable(t *testing.T) {
 }
 
 // Two-state entities (binary sensors, switches shown read-only) report on/off
-// so the cell is coloured like a toggle; other states don't.
+// so the cell is colored like a toggle; other states don't.
 func TestRenderTileLit(t *testing.T) {
 	motion := TileSpec{Label: "Hall", Format: Map(map[string]string{"on": "MOTION", "off": "CLEAR"})}
 	if tl := RenderTile(motion, "on", true); tl.Lit != "on" || tl.Value != "MOTION" {

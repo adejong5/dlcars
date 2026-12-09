@@ -140,13 +140,13 @@ func IsSeries(typ string) bool {
 	return false
 }
 
-// The words a state band's states and colours take for a class of states,
+// The words a state band's states and colors take for a class of states,
 // as well as exact states.
 const (
 	StatesActive      = "active"
 	StatesInactive    = "inactive"
 	StatesUnavailable = "unavailable"
-	StatesDefault     = "default" // colour only: every state without its own
+	StatesDefault     = "default" // color only: every state without its own
 )
 
 // Spec is one chart: a chart section of the site file.
@@ -167,7 +167,7 @@ type Spec struct {
 	GaugeStart, GaugeEnd float64
 	GaugeMin, GaugeMax   *float64
 	GaugeHollow          float64 // the empty middle, percent of the radius (0–95)
-	GaugeTotal           bool    // the sum of the rings in the centre
+	GaugeTotal           bool    // the sum of the rings in the center
 	GaugePercent         bool    // values as a percentage of the range
 
 	RadarMin, RadarMax *float64 // style.radar: every spoke's scale; nil = LCARdS's
@@ -177,7 +177,7 @@ type Spec struct {
 type Axis struct {
 	ID       string
 	Hidden   bool     // scales its series but shows no labels
-	Opposite bool     // labelled on the right
+	Opposite bool     // labeled on the right
 	Min, Max *float64 // nil = fitted to the data
 	Decimals *int     // nil = as many as the step needs
 }
@@ -189,7 +189,7 @@ type Band struct {
 	Attribute   string            // "" = the state
 	States      []string          // exact states, or active, inactive, unavailable
 	MinDuration time.Duration     // shorter states join the one before
-	Color       string            // "" = a colour per state
+	Color       string            // "" = a color per state
 	Colors      map[string]string // per state, or per class: active, inactive, unavailable, default
 	Opacity     *float64
 	Label       bool // write the state at the top of each band
@@ -208,7 +208,7 @@ type Threshold struct {
 type Series struct {
 	Entity      string
 	Label       string // "" = the entity's friendly name
-	Color       string // "" = the next chart colour
+	Color       string // "" = the next chart color
 	Unit        string // "" = the entity's unit
 	Decimals    *int   // nil = LCARdS's default
 	Type        string // line, area, column, bar or scatter; "" = the chart's

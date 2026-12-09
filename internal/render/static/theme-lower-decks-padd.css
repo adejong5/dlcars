@@ -1,8 +1,8 @@
 /* Duotronic LCARS theme lower-decks-padd: the look in the blues of a Lower Decks
    PADD.
 
-   A colour overlay, loaded after lcars.compat.css and components.compat.css:
-   it restates colour slots and component roles, nothing else. */
+   A color overlay, loaded after lcars.compat.css and components.compat.css:
+   it restates color slots and component roles, nothing else. */
 
 :root {
   /* the frame */

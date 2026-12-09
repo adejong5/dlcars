@@ -60,7 +60,7 @@ as a **Home Assistant add-on**, serving identical content:
 ## Alternatives considered
 
 - **Add-on only.** Simplest auth story, but excludes HA Container/Core installs
-  and makes local development depend on a Supervisor. Rejected in favour of
+  and makes local development depend on a Supervisor. Rejected in favor of
   one binary that serves both.
 - **Client-side HA WebSocket.** Rejected: it leaks the token into the browser
   and requires a modern browser — the opposite of the project goal.

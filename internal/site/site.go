@@ -38,7 +38,7 @@ type Panel struct {
 
 // Button is one block of a sidebar panel: a control (Control, a control id),
 // a link to a page (Page, its slug), or a block that only shows its Label.
-// Label and Color are set ("" = the page's title, the theme's panel colours
+// Label and Color are set ("" = the page's title, the theme's panel colors
 // in turn) for a link or a label; a control shows its own label and state.
 type Button struct {
 	Line    int
@@ -90,7 +90,7 @@ type Section struct {
 	Heading  string
 	Kind     string
 	PillCols int    // pill grid: 1 = wide rows, 3 = dense, 0 = default
-	Color    string // bezel / readout colour ("" = theme default)
+	Color    string // bezel / readout color ("" = theme default)
 	Elems    []Elem
 	Groups   [][]string
 	Chart    *chart.Spec // chart sections: the chart, its series one per elem
@@ -185,10 +185,10 @@ func IsActive(state string) bool {
 	return true
 }
 
-// Palette is the theme's colour vocabulary: each name is a --<name> variable
+// Palette is the theme's color vocabulary: each name is a --<name> variable
 // and a font-/background-/button-/bullet- utility class family in
 // lcars.compat.css. Other themes may restyle them; the names are the API.
-// A site file may write a palette name wherever it takes a colour.
+// A site file may write a palette name wherever it takes a color.
 var Palette = []string{
 	"african-violet", "almond", "almond-creme", "blue", "bluey", "butterscotch",
 	"gold", "golden-orange", "gray", "green", "ice", "lilac", "lima-bean",
@@ -196,5 +196,5 @@ var Palette = []string{
 	"space-white", "sunflower", "tomato", "violet-creme",
 }
 
-// LevelStops are the default meter/readout colours, low to high (theme roles).
+// LevelStops are the default meter/readout colors, low to high (theme roles).
 var LevelStops = []string{"var(--level-low)", "var(--level-mid)", "var(--level-high)"}

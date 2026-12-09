@@ -1,7 +1,7 @@
 configuration:
   theme:
     name: Theme
-    description: The colour theme for every page: classic, lower-decks, lower-decks-padd or nemesis-blue; the ha-lcars-* themes match the HA-LCARS theme of the same name, and the lcards-* themes are its accent themes for LCARdS.
+    description: The color theme for every page: classic, lower-decks, lower-decks-padd or nemesis-blue; the ha-lcars-* themes match the HA-LCARS theme of the same name, and the lcards-* themes are its accent themes for LCARdS.
   pairing:
     name: Pair consoles
     description: Each console shows a code the first time it opens a page; approve it on the Consoles tab of Duotronic Core in the sidebar. Off, anyone who reaches the console port sees the pages and presses their buttons.

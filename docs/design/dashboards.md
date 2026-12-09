@@ -54,7 +54,7 @@ The emphasis a frame carries comes from restraint. Prefer a handful of
 well-chosen bezels per page over boxing every stray readout, and let bars
 carry the rhythm between them.
 
-**Colour carries meaning.** Give each category one colour (`mars` for
+**Color carries meaning.** Give each category one color (`mars` for
 security and warnings, `ice` for network) and use it for that category's
 bezels on every page. The inner area stays black.
 
@@ -102,8 +102,8 @@ not offer yet: show their state read-only in the meantime.
 ### Patterns
 
 - **Reflect state in the control.** A toggle looks different when its
-  entity is on vs off (gold vs grey), and keeps up with changes made
-  elsewhere. Two-state sensors use the same colours, so lit always means on.
+  entity is on vs off (gold vs gray), and keeps up with changes made
+  elsewhere. Two-state sensors use the same colors, so lit always means on.
 - **Mixed cluster.** A subsystem often has both: read-only cells for its
   sensors and toggles for its switches. Put them side by side on the same
   page, the toggles in a `controls` section.
@@ -113,5 +113,5 @@ not offer yet: show their state read-only in the meantime.
   [`screen`](../site-file/pages.md#screen-size)) without scrolling. If it
   doesn't fit, split it.
 
-For organising a whole home onto pages (by area or by function), see
+For organizing a whole home onto pages (by area or by function), see
 [layout strategies](lcars.md#4-layout-strategies).

@@ -9,7 +9,7 @@ import (
 
 // ThemeVars returns the CSS custom properties a page under theme has on its
 // root element, each with its var() references worked out: what charts,
-// which draw outside the page's stylesheets, use for the page's colours.
+// which draw outside the page's stylesheets, use for the page's colors.
 // Only :root declarations outside @-rules count.
 func ThemeVars(theme string) map[string]string {
 	themeVarsMu.Lock()

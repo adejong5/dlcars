@@ -18,7 +18,7 @@ const out = join(root, 'docs', 'img', 'showcase.gif');
 // Each frame: a theme, a page, how long it shows (seconds, a still each
 // second), and how many of panels.yaml's panels its site has (every frame of
 // a theme the same; the bridge's three columns leave no room for one). A frame with a viewport other than 1920×1080 shows its
-// page laid out for that screen size, centred on black.
+// page laid out for that screen size, centered on black.
 const frames = [
   { theme: 'classic', page: 'bridge', secs: 3, panels: 0 },
   { theme: 'classic', page: 'environment', secs: 3, panels: 0 },
@@ -86,8 +86,8 @@ try {
     const page = await browser.newPage({ viewport: vp });
     await page.goto(servers.get(f.theme).base + f.page);
     // Stills: hold blinking and pulsing alerts on, and start while the data
-    // cascade's colour cycle (6 s, set by the clock) has every row lit. Then
-    // a still each second, the live values moving on and the colour cycle
+    // cascade's color cycle (6 s, set by the clock) has every row lit. Then
+    // a still each second, the live values moving on and the color cycle
     // held where it was: each animation, new ones too, set to the first
     // still's time.
     await page.addStyleTag({ content: '.blink, .blink-slow, .blink-fast, .pulse, .pulse-rate-high, .pulse-rate-low { animation: none !important; }' });
@@ -117,9 +117,9 @@ try {
   }
   await browser.close();
 
-  // ffmpeg: fit each still into 1920×1080 (portrait ones centred on black),
+  // ffmpeg: fit each still into 1920×1080 (portrait ones centered on black),
   // scale to the GIF width, and give each frame its own palette so every
-  // theme keeps its colours.
+  // theme keeps its colors.
   const list = join(work, 'frames.txt');
   writeFileSync(list, shots.map((s) => `file '${s.file}'\nduration ${s.secs}\n`).join('') + `file '${shots.at(-1).file}'\n`);
   const fit = 'scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:black';

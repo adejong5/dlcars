@@ -7,8 +7,8 @@
       "additionalProperties": false,
       "properties": {
         "color": {
-          "$ref": "#/definitions/colour",
-          "description": "A page link or label's colour; default the sidebar blocks' colours in turn."
+          "$ref": "#/definitions/color",
+          "description": "A page link or label's color; default the sidebar blocks' colors in turn."
         },
         "control": {
           "description": "A control id: the button switches it and shows its label and state.",
@@ -66,7 +66,7 @@
         },
         "legend": {
           "additionalProperties": false,
-          "description": "{ show }: each series' name, colour and latest value; default shown when there are two or more, and on a pie, donut or polar area.",
+          "description": "{ show }: each series' name, color and latest value; default shown when there are two or more, and on a pie, donut or polar area.",
           "properties": {
             "show": {
               "type": "boolean"
@@ -88,12 +88,12 @@
           "type": "object"
         },
         "thresholds": {
-          "description": "Lines across the chart at values, each { value, label, color, dash }; default colour the alert red.",
+          "description": "Lines across the chart at values, each { value, label, color, dash }; default color the alert red.",
           "items": {
             "additionalProperties": false,
             "properties": {
               "color": {
-                "$ref": "#/definitions/colour"
+                "$ref": "#/definitions/color"
               },
               "dash": {
                 "type": "boolean"
@@ -119,7 +119,7 @@
       },
       "type": "object"
     },
-    "colour": {
+    "color": {
       "anyOf": [
         {
           "enum": [
@@ -209,8 +209,8 @@
       "additionalProperties": false,
       "properties": {
         "color": {
-          "$ref": "#/definitions/colour",
-          "description": "The bar's colour."
+          "$ref": "#/definitions/color",
+          "description": "The bar's color."
         },
         "decimals": {
           "description": "Decimal places, 0–6. On cells, unset shows the raw state.",
@@ -426,9 +426,9 @@
           "type": "integer"
         },
         "stops": {
-          "description": "Colours from low to high; default the theme's level colours.",
+          "description": "Colors from low to high; default the theme's level colors.",
           "items": {
-            "$ref": "#/definitions/colour"
+            "$ref": "#/definitions/color"
           },
           "minItems": 1,
           "type": "array"
@@ -484,9 +484,9 @@
           ]
         },
         "stops": {
-          "description": "Colours from low to high; default the theme's level colours.",
+          "description": "Colors from low to high; default the theme's level colors.",
           "items": {
-            "$ref": "#/definitions/colour"
+            "$ref": "#/definitions/color"
           },
           "minItems": 1,
           "type": "array"
@@ -604,8 +604,8 @@
           "type": "array"
         },
         "color": {
-          "$ref": "#/definitions/colour",
-          "description": "The bar's colour."
+          "$ref": "#/definitions/color",
+          "description": "The bar's color."
         },
         "decimals": {
           "description": "Decimal places, 0–6. On cells, unset shows the raw state.",
@@ -639,9 +639,9 @@
           "type": "object"
         },
         "stops": {
-          "description": "Colours from low to high; default the theme's level colours.",
+          "description": "Colors from low to high; default the theme's level colors.",
           "items": {
-            "$ref": "#/definitions/colour"
+            "$ref": "#/definitions/color"
           },
           "minItems": 1,
           "type": "array"
@@ -913,8 +913,8 @@
           ]
         },
         "color": {
-          "$ref": "#/definitions/colour",
-          "description": "controls: the bezel colour; readouts: the readout shell colour."
+          "$ref": "#/definitions/color",
+          "description": "controls: the bezel color; readouts: the readout shell color."
         },
         "component": {
           "description": "The drawing, when no preset sets it: default, picard, demo, shaped, ring; default default.",
@@ -1025,7 +1025,7 @@
           "type": "array"
         },
         "state_attribute": {
-          "description": "The attribute whose value picks a style's state colour, before the state.",
+          "description": "The attribute whose value picks a style's state color, before the state.",
           "type": "string"
         },
         "state_bands": {
@@ -1039,11 +1039,11 @@
               "color": {
                 "oneOf": [
                   {
-                    "$ref": "#/definitions/colour"
+                    "$ref": "#/definitions/color"
                   },
                   {
                     "additionalProperties": {
-                      "$ref": "#/definitions/colour"
+                      "$ref": "#/definitions/color"
                     },
                     "type": "object"
                   }
@@ -1164,8 +1164,8 @@
       "additionalProperties": false,
       "properties": {
         "color": {
-          "$ref": "#/definitions/colour",
-          "description": "Its colour; default the next chart colour; on a rangeBar, every active state's."
+          "$ref": "#/definitions/color",
+          "description": "Its color; default the next chart color; on a rangeBar, every active state's."
         },
         "curve": {
           "description": "The line: smooth, straight, stepline, monotoneCubic; default smooth.",

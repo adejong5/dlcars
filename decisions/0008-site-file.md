@@ -14,7 +14,7 @@ writes that layout shapes everything around it:
   any dashboard defined in code is out of their reach.
 - **People working with an AI agent** iterate fastest against a strict format
   and a checker that names the line that's wrong, rather than code that fails
-  to compile or silently drops a misspelt reference.
+  to compile or silently drops a misspelled reference.
 - **Personal data** (entity ids, room names, the layout of a home) must never
   enter this repository. Anything that has to live in the source tree to work
   is one mistake away from being committed.
@@ -28,9 +28,9 @@ writes that layout shapes everything around it:
   in [the site file reference](../docs/site-file/README.md); [`examples/site.yaml`](../examples/site.yaml)
   uses all of it and is what the tests load.
 - **Strictly checked.** Unknown settings, settings that don't apply to a
-  section's kind, references to undefined controls or presets, bad colours
+  section's kind, references to undefined controls or presets, bad colors
   and the like are all errors, reported together as `file:line: message` with
-  a suggestion for a misspelt name.
+  a suggestion for a misspelled name.
 - **Reloaded live.** The server checks the file every two seconds. A change
   that loads replaces the whole site at once and refreshes open pages
   ([0006](0006-live-updates.md)); one that doesn't is logged and shown in
@@ -48,7 +48,7 @@ writes that layout shapes everything around it:
 - Building a site needs no Go toolchain and no rebuild: an add-on user drops
   a file in place, and an agent edits, checks and sees the result in seconds.
 - A site can only use what Duotronic LCARS provides. A new kind of console or
-  behaviour is a change to Duotronic LCARS, made in Go and then available to every
+  behavior is a change to Duotronic LCARS, made in Go and then available to every
   site's file. Site files stay pure data.
 - No personal data is needed to build or test Duotronic LCARS; the repository
   carries only the example site.

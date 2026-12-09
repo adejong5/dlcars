@@ -75,7 +75,7 @@ var (
 	// fit-content needs its -moz- spelling before it for Firefox before 94.
 	fitContent    = regexp.MustCompile(`:[ \t]*fit-content\b`)
 	mozFitContent = regexp.MustCompile(`:[ \t]*-moz-fit-content\b`)
-	// #rgba and #rrggbbaa colours (Chrome 62): rgba() says the same.
+	// #rgba and #rrggbbaa colors (Chrome 62): rgba() says the same.
 	hexAlpha = regexp.MustCompile(`#([0-9a-fA-F]{8}|[0-9a-fA-F]{4})\b`)
 )
 
@@ -116,7 +116,7 @@ func modernLeftovers(css string) []string {
 			fitted = true
 		}
 		if !alpha && hexAlpha.MatchString(m[2]) {
-			found = append(found, "colour with alpha in hex in "+sel)
+			found = append(found, "color with alpha in hex in "+sel)
 			alpha = true
 		}
 	}

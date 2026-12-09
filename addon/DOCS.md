@@ -91,7 +91,7 @@ console doesn't connect.
 
 ## Options
 
-- **Theme:** the colour theme for every page: `classic` (the
+- **Theme:** the color theme for every page: `classic` (the
   default), `lower-decks`, `lower-decks-padd` or `nemesis-blue`, an
   `ha-lcars-*` theme, matching the HA-LCARS theme of that name (pick the one
   Home Assistant uses and the consoles match it), or an `lcards-*` theme,

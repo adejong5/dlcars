@@ -187,7 +187,7 @@ func TestProblems(t *testing.T) {
 		{"screen too small", strings.Replace(page, "title: A", "title: A\n    screen: 200x100", 1), "from 320x240 to 7680x4320", 5},
 		{"duplicate slug", page + "  - slug: a\n    title: B\n    columns:\n      - - kind: cells\n          items: [{ entity: sensor.y }]\n", `"a" is used twice`, 9},
 		{"duplicate control", "controls:\n  a: { label: A, entity: light.a }\n  a: { label: B, entity: light.b }\n", `"a" is defined twice (first at line 2)`, 3},
-		{"bad colour", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: controls\n          color: goldd\n          groups: [[x]]\ncontrols:\n  x: { label: X, entity: light.x }\n", `colour "goldd"`, 6},
+		{"bad color", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: controls\n          color: goldd\n          groups: [[x]]\ncontrols:\n  x: { label: X, entity: light.x }\n", `color "goldd"`, 6},
 		{"pill_cols", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: cells\n          pill_cols: 2\n          items: [{ entity: sensor.x }]\n", "pill_cols must be 1 or 3", 6},
 		{"wrong type", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - kind: bars\n          items:\n            - { entity: sensor.x, max: lots }\n", "into a number", 7},
 		{"include", "pages: !include pages.yaml\n", "!include is not available yet", 1},
@@ -719,8 +719,8 @@ func TestPanelProblems(t *testing.T) {
 		{"unknown page", "panels:\n  - buttons:\n      - { page: c }\n", `page "c" is not one of the pages`, 3},
 		{"control and page", "panels:\n  - buttons:\n      - { control: shields, page: a }\n", "a control or a page link, not both", 3},
 		{"control label", "panels:\n  - buttons:\n      - control: shields\n        label: S\n", "shows its control's label", 4},
-		{"control colour", "panels:\n  - buttons:\n      - control: shields\n        color: gold\n", "shows its state's colour", 4},
-		{"bad colour", "panels:\n  - buttons:\n      - { label: X, color: goldd }\n", `colour "goldd"`, 3},
+		{"control color", "panels:\n  - buttons:\n      - control: shields\n        color: gold\n", "shows its state's color", 4},
+		{"bad color", "panels:\n  - buttons:\n      - { label: X, color: goldd }\n", `color "goldd"`, 3},
 	}
 	for _, c := range cases {
 		// line counts from the panels: two lines of controls come first.

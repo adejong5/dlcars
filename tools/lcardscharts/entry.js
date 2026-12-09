@@ -40,7 +40,7 @@ import { deepMerge } from '@lcards/utils/deepMerge.js';
  * @property {number} height - px
  * @property {string} time_zone - Home Assistant's
  * @property {string} language
- * @property {Record<string, string>} vars - CSS variables, for colours
+ * @property {Record<string, string>} vars - CSS variables, for colors
  * @property {Record<string, any>} tokens - LCARdS theme tokens the chart's defaults read
  */
 
@@ -123,7 +123,7 @@ function seriesDisplay(series, states) {
   return { name, unit };
 }
 
-/** The timeline's states, colours and words (lcards-chart.js _timelineContext()). */
+/** The timeline's states, colors and words (lcards-chart.js _timelineContext()). */
 function timelineContext(req) {
   const stateObjFor = (id) => {
     const st = req.states?.[id];

@@ -21,7 +21,7 @@ type frameData struct {
 	Title   string
 	Banner  string
 	Site    string // installation name in the 01 panel (the site label)
-	Theme   string // colour overlay stylesheet name ("" = the classic base)
+	Theme   string // color overlay stylesheet name ("" = the classic base)
 	Base    string // ingress path prefix ("" when standalone)
 	Live    bool   // open the SSE stream (dashboard pages)
 	Watch   bool   // reload when the site or its problems change (the Core)
@@ -45,7 +45,7 @@ type panelView struct {
 }
 
 // buttonView is one sidebar button: a control (Toggle), a page link (Href),
-// or a label. Color is the CSS colour of a link or label.
+// or a label. Color is the CSS color of a link or label.
 type buttonView struct {
 	Label  string
 	Color  string
@@ -54,7 +54,7 @@ type buttonView struct {
 	Toggle *serverToggle
 }
 
-// blockLink is one sidebar block. N is its number (3-9), which picks its colour;
+// blockLink is one sidebar block. N is its number (3-9), which picks its color;
 // filler blocks have no Href and render inert.
 type blockLink struct {
 	N    int
@@ -224,7 +224,7 @@ func (ev elemView) fragData() any {
 }
 
 // renderCascade formats a cascade section's entities into data-cascade columns
-// (cascadeRows cells per column, colour row classes cycled diagonally).
+// (cascadeRows cells per column, color row classes cycled diagonally).
 func (s *Server) renderCascade(elems []site.Elem) [][]cascadeCell {
 	phase := cascadePhase(time.Now())
 	var cols [][]cascadeCell
@@ -240,12 +240,12 @@ func (s *Server) renderCascade(elems []site.Elem) [][]cascadeCell {
 	return cols
 }
 
-// The theme's data cascade colour cycle: 6000ms, starting 200ms after a cell
+// The theme's data cascade color cycle: 6000ms, starting 200ms after a cell
 // appears, and dark at its start.
 const cascadeCycleMs, cascadeStartMs = 6000, 200
 
 // cascadePhase is the animation-delay that joins a newly rendered cascade cell
-// to the colour cycle where the clock has it. A live cascade re-renders whole
+// to the color cycle where the clock has it. A live cascade re-renders whole
 // whenever one of its entities changes; without this every re-render would
 // restart the cycle from its dark start, and a busy cascade would stay mostly
 // dark.
@@ -341,7 +341,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 }
 
 // panelButtons builds a panel's sidebar of buttons for page p. A link or label
-// without a colour takes the sidebar blocks' colours in turn.
+// without a color takes the sidebar blocks' colors in turn.
 func (s *Server) panelButtons(ix *index, p site.Page, pn site.Panel) []buttonView {
 	var bs []buttonView
 	for i, b := range pn.Buttons {
@@ -515,7 +515,7 @@ type accordionData struct {
 
 type indexData struct {
 	frameData
-	Palette   []string // theme colour names (--<name> vars + utility classes)
+	Palette   []string // theme color names (--<name> vars + utility classes)
 	Gauges    []view.Gauge
 	Bars      []view.Bar
 	Readouts  []view.Readout

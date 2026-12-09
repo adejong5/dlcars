@@ -22,7 +22,7 @@ built and published to GitHub Pages by `.github/workflows/docs.yml`.
   a link rule points links at it), headings get GitHub's anchors
   (`github-slugger`), and links to files outside `docs/` or that aren't
   Markdown go to the file on GitHub.
-- **The default theme**, recoloured with the classic LCARS palette and the
+- **The default theme**, recolored with the classic LCARS palette and the
   dashboards' Antonio font, with its local search. No custom components.
 - **CI builds the site** on every change, so a link to a missing page fails
   the build.

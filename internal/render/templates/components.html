@@ -8,7 +8,7 @@
 
 {{/* cell: one live readout's inner fragment (label + value). Data: view.Tile.
      A two-state entity (Lit on/off) gets a cell-lit layer that fills the pill
-     with the toggle colours; it lives inside the fragment because live updates
+     with the toggle colors; it lives inside the fragment because live updates
      replace only the pill's contents. Alert classes go on the value.
      Single line — also used as SSE event data. */}}
 {{define "cell"}}{{if .Lit}}<span class="cell-lit lit-{{.Lit}}"></span>{{end}}<span>{{.Label}}</span><span class="val{{if .Class}} {{.Class}}{{end}}">{{.Value}}</span>{{end}}
@@ -26,14 +26,14 @@
 {{define "bar-row"}}<span class="bar-label">{{.Label}}</span><div class="bar-track"><div class="bar-fill" style="{{widthpct .Frac}};background:{{css .Color}}"></div></div><span class="bar-value">{{.Display}}</span>{{end}}
 
 {{/* readout: one instrument line's inner fragment — left cap, label, the state
-     as large text on the black cutout (text-bar style), a colour-coded chip,
+     as large text on the black cutout (text-bar style), a color-coded chip,
      and a pill end cap with the unit. Data: view.Readout. Single line — also
      used as SSE event data, swapped into its .readout wrapper. */}}
 {{define "readout"}}<span class="ro-cap"></span><span class="ro-label">{{.Label}}</span><span class="ro-value"{{if .Color}} style="{{css (printf "color:%s" .Color)}}"{{end}}>{{.Value}}</span><span class="ro-chip"{{if .Color}} style="{{css (printf "background:%s" .Color)}}"{{end}}></span><span class="ro-unit">{{.Unit}}</span>{{end}}
 
 {{/* readout-stack: a vertical stack of readouts sharing section widths. The
      stack owns the layout: per-section widths come from --ro-label-w /
-     --ro-value-w / --ro-unit-w (and the shell colour from --ro-color), set on
+     --ro-value-w / --ro-unit-w (and the shell color from --ro-color), set on
      the stack so every row lines up. Data: []view.Readout. */}}
 {{define "readout-stack"}}<div class="readout-stack">
   {{range .}}<div class="readout">{{template "readout" .}}</div>{{end}}
@@ -65,13 +65,13 @@
     hx-post="_/action/{{.ID}}?s=side" hx-swap="outerHTML">{{.Label}} &middot; {{.State}}</button>{{end}}
 
 {{/* level-meter: segmented vertical gauge (inline SVG, geometry precomputed).
-     Lit segments use solid per-segment colours: a gradient's url(#id) breaks
+     Lit segments use solid per-segment colors: a gradient's url(#id) breaks
      under <base href> on any non-base page. Data: view.Meter. */}}
 {{define "level-meter"}}<svg class="level-meter" viewBox="0 0 {{.VW}} {{.VH}}" preserveAspectRatio="none" role="meter">
   {{$w := .RectW}}{{range .Segs}}<rect x="2" y="{{.Y}}" width="{{$w}}" height="{{.H}}" rx="{{.R}}" ry="{{.R}}" {{if .Lit}}style="{{css (printf "fill:%s" .Color)}}"{{else}}fill="rgba(255,255,255,0.06)"{{end}}/>{{end}}
 </svg>{{end}}
 
-{{/* meter-block: a labelled segmented gauge's inner fragment (level-meter +
+{{/* meter-block: a labeled segmented gauge's inner fragment (level-meter +
      value + label). Data: view.MeterBlock. Also used as SSE event data,
      swapped into its .meter-block wrapper. */}}
 {{define "meter-block"}}{{template "level-meter" .Meter}}<span class="meter-value">{{.Display}}</span><span class="meter-label">{{.Label}}</span>{{end}}
@@ -83,7 +83,7 @@
   </div>{{end}}{{end}}
 
 {{/* data-cascade: the animated number grid. Data: [][]cascadeCell{Row, Text};
-     the look's cg-N classes (the row's group) drive the colour cycling. */}}
+     the look's cg-N classes (the row's group) drive the color cycling. */}}
 {{define "data-cascade"}}<div class="cascade" id="default">
   {{template "cascade-cols" .}}
 </div>{{end}}
@@ -109,7 +109,7 @@
 </ul>{{end}}
 
 {{/* nav-buttons: a button row. Data: a list of {Label, Href}. The look
-     styles a .btn-row's links and buttons alike, coloured by position, so
+     styles a .btn-row's links and buttons alike, colored by position, so
      use a bare <a> per item (no nested button). */}}
 {{define "nav-buttons"}}<nav class="btn-row">{{range .}}<a href="{{.Href}}">{{.Label}}</a>{{end}}</nav>{{end}}
 

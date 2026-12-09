@@ -13,7 +13,7 @@ file, checks it, and renders it.
 - [Sliders](sliders.md): LCARdS's slider card: set a brightness, a position, a volume
 - [Controls](controls.md): buttons bound to entities
 - [Presets](presets.md): named bundles of item settings
-- [Colours](colours.md): palette names, theme variables, hex
+- [Colors](colors.md): palette names, theme variables, hex
 
 [`examples/site.yaml`](../examples/site.yaml) uses every feature; copy it to
 start a site.
@@ -41,7 +41,7 @@ file and it loads on the next check.
 ## Checking
 
 Problems are reported as `file:line: message`, all at once, with a suggestion
-for a misspelt name:
+for a misspelled name:
 
 ```
 site.yaml:14: control "hvc" is not defined under controls (did you mean "hvac"?)

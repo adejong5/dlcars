@@ -19,7 +19,7 @@ How Duotronic LCARS is built. The reasons behind each choice are in the
 | `internal/render` | The embedded templates (frame, component library, pages), static assets, the theme list (one stylesheet per theme; [Themes](../design/themes.md)), and the stylesheets resolved for a page's screen size, served under `/_/static/WxH/` (`sized.go`, [decision 0016](../../decisions/0016-fixed-size-dashboards.md)). |
 | `internal/server` | Routes and handlers: pages, the SSE stream and fallback poll, control actions, `/healthz`, and pairing: the guard on the consoles' port and the Consoles page ([0014](../../decisions/0014-console-pairing-and-https.md)). |
 | `internal/devices` | The paired consoles: their tokens' hashes in a file, and the codes waiting for approval. |
-| `tools/` | `cssgen` (the stylesheet linter), `oldcheck` (layouts in an old Chrome against a current one), `sitedocs` (generates the site file reference), `lcardscharts` (builds `internal/echarts/charts.js` with Node, from the ECharts and LCARdS releases it pins), `lcardsslider` (builds `internal/slider/slider.js` from the LCARdS release it pins), `halcars` (generates the HA-LCARS themes' colour files), `showcase` (builds the README's animated tour, `docs/img/showcase.gif`, from its own site file). |
+| `tools/` | `cssgen` (the stylesheet linter), `oldcheck` (layouts in an old Chrome against a current one), `sitedocs` (generates the site file reference), `lcardscharts` (builds `internal/echarts/charts.js` with Node, from the ECharts and LCARdS releases it pins), `lcardsslider` (builds `internal/slider/slider.js` from the LCARdS release it pins), `halcars` (generates the HA-LCARS themes' color files), `showcase` (builds the README's animated tour, `docs/img/showcase.gif`, from its own site file). |
 | `plugins/dlcars` | The agent skill and Claude Code plugin; `.claude-plugin/marketplace.json` lists it. Its `references/` is generated. |
 | `docs/` | This documentation, and its website ([VitePress](releasing.md#the-documentation-website), `docs/.vitepress/`). |
 | `addon/`, `Dockerfile`, `compose.yaml` | The Home Assistant add-on manifest, the image (standalone and add-on targets), and Compose for the standalone image ([Releasing](releasing.md)). |
@@ -133,7 +133,7 @@ accepts has no description.
   fragment templates free of significant whitespace (`<pre>` etc.).
 - **Fragments carry their own state.** Live updates replace an element's
   contents, not the element, so anything that changes with state (such as a
-  cell's on/off colour layer) must be inside the fragment.
+  cell's on/off color layer) must be inside the fragment.
 - **Never reference `url(#id)` in SVG.** `<base href>` re-roots fragment URLs
   and breaks gradients and filters on every page but the first. Precompute
   solid values server-side instead (see the level meter).

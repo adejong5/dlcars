@@ -36,7 +36,7 @@ included, and should fit the window.
   single `(min|max)-(width|height)` conditions in px, and fails on any other,
   so a new form can't be misread.
 - **The frame draws the page at its size and scales it to the window**,
-  centred, with a few lines of ES5 and a prefixed `transform`.
+  centered, with a few lines of ES5 and a prefixed `transform`.
 - **Height queries in the component layer compact the frame** on screens
   under 1080px tall, in three steps (under 1080, 800 and 600px), since the
   theme sizes its frame by width alone: the banner, the controls under it,
@@ -67,7 +67,7 @@ included, and should fit the window.
   wouldn't match the console.
 - **The page's width in the viewport meta tag.** Mobile browsers would then
   lay out at that width, but desktop browsers ignore the tag, heights aren't
-  covered, and it depends on each kiosk browser honouring it.
+  covered, and it depends on each kiosk browser honoring it.
 - **Width breakpoints copied to classes the server sets.** Every theme rule
   in a media query would need a second, class-scoped copy with a higher
   specificity than the original, changing which rules win.

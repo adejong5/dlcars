@@ -127,7 +127,7 @@ func localPath(next string) string {
 	return next
 }
 
-// fillerBlocks is a sidebar of unlabelled blocks, for a page shown before
+// fillerBlocks is a sidebar of unlabeled blocks, for a page shown before
 // signing in.
 func fillerBlocks() []blockLink {
 	var ps []blockLink

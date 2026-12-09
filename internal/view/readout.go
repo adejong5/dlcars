@@ -3,14 +3,14 @@ package view
 import "strconv"
 
 // Readout is one horizontal instrument line: a left cap, the entity label on
-// the bar colour, the state as large text on a black cutout (the text-bar
-// treatment), a colour-coded fill bar, and a pill end cap carrying the unit.
+// the bar color, the state as large text on a black cutout (the text-bar
+// treatment), a color-coded fill bar, and a pill end cap carrying the unit.
 type Readout struct {
 	Label string
 	Value string // formatted number (the unit lives in the end cap)
 	Unit  string
 	Frac  float64 // value position in [Min,Max], clamped 0..1
-	Color string  // coded colour for the value + fill (nearest stop)
+	Color string  // coded color for the value + fill (nearest stop)
 	OK    bool
 }
 
@@ -20,7 +20,7 @@ type ReadoutSpec struct {
 	Min, Max float64
 	Unit     string
 	Decimals int
-	Stops    []string // coded colours low→high (like a meter's gradient stops)
+	Stops    []string // coded colors low→high (like a meter's gradient stops)
 }
 
 // RenderReadout builds a Readout from a raw state string. Pure.

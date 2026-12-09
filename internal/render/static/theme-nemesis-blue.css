@@ -1,7 +1,7 @@
 /* Duotronic LCARS theme nemesis-blue: the look in the deep blues of Nemesis.
 
-   A colour overlay, loaded after lcars.compat.css and components.compat.css:
-   it restates colour slots and component roles, nothing else. */
+   A color overlay, loaded after lcars.compat.css and components.compat.css:
+   it restates color slots and component roles, nothing else. */
 
 :root {
   /* the frame */

@@ -3,7 +3,7 @@
    The base look, which is also the "classic" theme: the fonts, the page,
    the frame (templates/frame.html), text, the generic components, the
    palette and its utility classes, and the animations. Theme overlays
-   (theme-<name>.css) load after it and change colour slots only;
+   (theme-<name>.css) load after it and change color slots only;
    components.compat.css (Duotronic LCARS's own components) loads between the two.
 
    Hand-written for ~2017 browsers (docs/development/css.md): no clamp(),
@@ -29,7 +29,7 @@
   src: url('Antonio-Bold.woff2') format('woff2'), url('Antonio-Bold.woff') format('woff');
 }
 
-/* ── Palette and colour slots ──────────────────────────────── */
+/* ── Palette and color slots ──────────────────────────────── */
 :root {
   /* The palette: public names (the font-, background-, button- and bullet-
      utilities below). A theme never changes them; it may add its own. */
@@ -58,7 +58,7 @@
   --tomato: #ff5555;
   --violet-creme: #ddbbff;
 
-  /* Colour slots: what each part of the look is painted with. A theme
+  /* Color slots: what each part of the look is painted with. A theme
      overlay restates the ones it changes. */
   /* the frame */
   --elbow-upper: var(--bluey);        /* upper elbow: the sidebar's top, the site block */
@@ -361,7 +361,7 @@ button:active { filter: brightness(85%); }
 .seg-row-body .seg-5 { background-color: var(--lower-seg-5); }
 
 /* The inside corners: where a bar row meets the sidebar, a square of the
-   elbow's colour under a black square rounded on that corner. */
+   elbow's color under a black square rounded on that corner. */
 .seg-row:before,
 .seg-row:after {
   content: "";
@@ -549,7 +549,7 @@ main > :first-child { margin-top: 0; }
 .btn:hover { filter: brightness(115%); }
 .btn:active { filter: brightness(85%); }
 
-/* A button row: links or buttons two to a row, coloured in turn. */
+/* A button row: links or buttons two to a row, colored in turn. */
 .btn-row {
   display: grid;
   grid-template-columns: auto auto;
@@ -705,7 +705,7 @@ main > :first-child { margin-top: 0; }
 @keyframes cg-7 { 0%, 20% { color: #000; } 21%, 59%, 61%, 76%, 78%, 100% { color: var(--cascade-ink); } 60%, 77% { color: var(--cascade-flash); } }
 
 /* ── Image frame ───────────────────────────────────────────── */
-/* A picture boxed by an LCARS bar: the left bar (upper colour, then the
+/* A picture boxed by an LCARS bar: the left bar (upper color, then the
    lower), a title label along the top, the image on black in a thin rounded
    border, and a strip of blocks along the bottom. */
 .picture-frame {
@@ -715,7 +715,7 @@ main > :first-child { margin-top: 0; }
   padding-left: 45px;
   vertical-align: top;
 }
-/* the left bar: upper colour for its top 56%, then a lower block and the
+/* the left bar: upper color for its top 56%, then a lower block and the
    lower elbow, parted by black cuts */
 .picture-frame:before,
 .picture-frame:after {

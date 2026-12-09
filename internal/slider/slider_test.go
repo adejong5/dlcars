@@ -16,7 +16,7 @@ func request(preset string, w, h int) Request {
 }
 
 // Every LCARdS slider preset draws, with its control where LCARdS puts it,
-// its ids its own and its colours resolved.
+// its ids its own and its colors resolved.
 func TestPresets(t *testing.T) {
 	e := New(1)
 	defer e.Close()

@@ -2,8 +2,8 @@ package render
 
 import "testing"
 
-// A theme's colours come through its sheets' :root rules, with var()
-// references followed: the chart colours of the base theme and of an
+// A theme's colors come through its sheets' :root rules, with var()
+// references followed: the chart colors of the base theme and of an
 // HA-LCARS theme.
 func TestThemeVars(t *testing.T) {
 	base := ThemeVars("")

@@ -32,7 +32,7 @@ from them at build time, or write the served CSS compatibly by hand.
 - **`tools/cssgen` is a validator**: it scans every served stylesheet for
   those features and fails on a hit. `tools/oldcheck` compares every page's
   layout in Chrome 103 with a current Chromium.
-- The theme's colour vocabulary (`--<name>` variables and the
+- The theme's color vocabulary (`--<name>` variables and the
   `font-/background-/button-/bullet-*` utility families) is treated as API; themes restyle it, and the demo page documents it.
 - The dashboards carry no credit line, so every pixel of a console goes to
   the dashboard; credits for third-party code live in LICENSE.md and the

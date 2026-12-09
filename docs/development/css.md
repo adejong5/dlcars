@@ -76,7 +76,7 @@ metrics its own way. More old browsers go in `tools/oldcheck/browsers.mjs`.
   such as `--active-color`, `--inactive-color` and `--level-low|mid|high`,
   listed in [Themes](../design/themes.md#writing-a-theme)) at palette names.
   In components, use roles for anything with meaning and palette names only
-  for deliberate decoration. A role that colours a fill with text on it has a
+  for deliberate decoration. A role that colors a fill with text on it has a
   text role beside it (`--active-text`), since some themes' fills are dark.
 - **Dashboards are laid out for a fixed size.** A page's `screen` is served
   with the stylesheets resolved for it (`internal/render/sized.go`): each

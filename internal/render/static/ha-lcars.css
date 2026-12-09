@@ -1,8 +1,8 @@
-/* The HA-LCARS themes: HA-LCARS's colour roles mapped onto Duotronic LCARS.
+/* The HA-LCARS themes: HA-LCARS's color roles mapped onto Duotronic LCARS.
 
    Each theme-ha-lcars-<name>.css declares one HA-LCARS theme's role tokens
-   (--lcars-ui-*, --lcars-card-*, each with its text colour); this sheet,
-   loaded before it, gives every Duotronic LCARS colour slot the role that plays the
+   (--lcars-ui-*, --lcars-card-*, each with its text color); this sheet,
+   loaded before it, gives every Duotronic LCARS color slot the role that plays the
    same part in HA-LCARS (Home Assistant's own screens) and LCARdS (its LCARS
    cards). Load AFTER lcars.compat.css and components.compat.css. The
    mapping, with what each role does in HA-LCARS and LCARdS, is documented in
@@ -13,7 +13,7 @@
 	/* Frame — ui-primary: HA's header bar and sidebar background, and the
 	   elbows of the LCARdS shell. Its accents: ui-tertiary (HA's header clock),
 	   ui-secondary, ui-quaternary (the LCARdS shell's second elbow segment)
-	   and the card colours. */
+	   and the card colors. */
 	--elbow-upper: var(--lcars-ui-primary);
 	--elbow-lower: var(--lcars-ui-primary);
 	--upper-seg-1: var(--lcars-ui-primary);
@@ -41,15 +41,15 @@
 	--here-color: var(--lcars-ui-tertiary);
 	--here-text: var(--lcars-ui-tertiary-text);
 
-	/* Controls — ui-tertiary is HA's primary colour (switches that are on,
-	   sliders, links) and an LCARdS button's "on" colour. Off takes
+	/* Controls — ui-tertiary is HA's primary color (switches that are on,
+	   sliders, links) and an LCARdS button's "on" color. Off takes
 	   ui-quaternary, HA's secondary background: dim, as LCARdS dims off. */
 	--active-color: var(--lcars-ui-tertiary);
 	--active-text: var(--lcars-ui-tertiary-text);
 	--inactive-color: var(--lcars-ui-quaternary);
 	--inactive-text: var(--lcars-ui-quaternary-text);
 
-	/* Card colours — HA-LCARS frames a group of cards with a header elbow
+	/* Card colors — HA-LCARS frames a group of cards with a header elbow
 	   (card-top), side bars (card-mid) and a footer elbow (card-bottom); LCARdS
 	   elbows take the same three. Here: the bezel pieces round a control
 	   cluster, and the section heading bars. */
@@ -61,7 +61,7 @@
 
 	/* card-button: HA-LCARS's buttons and entity rows, an LCARdS button at
 	   rest and the filled track of an LCARdS slider. Here: status cells (by
-	   position, with the other card colours for rhythm) and bar fills. */
+	   position, with the other card colors for rhythm) and bar fills. */
 	--pill-1-color: var(--lcars-card-button-color);
 	--pill-1-text: var(--lcars-card-button-text);
 	--pill-2-color: var(--lcars-card-mid-color);
@@ -81,7 +81,7 @@
 	--btn-row-3: var(--lcars-card-button-color);
 	--btn-row-4: var(--lcars-card-bottom-color);
 
-	/* Text on black — ui-text-heading is HA's heading-card title colour; the
+	/* Text on black — ui-text-heading is HA's heading-card title color; the
 	   banner takes ui-tertiary, like the current page it names. */
 	--banner-ink: var(--lcars-ui-tertiary);
 	--textbar-ink: var(--lcars-ui-text-heading);
@@ -108,17 +108,17 @@
 	--chart-threshold-color: #dd4444;
 	--chart-value-color: #ff7700;
 
-	/* Kept from the base: the meter and readout level colours (cool, warm,
-	   alert) and the alert red. HA-LCARS's status colours don't suit them:
-	   its error colour is a near-black red in most themes. */
+	/* Kept from the base: the meter and readout level colors (cool, warm,
+	   alert) and the alert red. HA-LCARS's status colors don't suit them:
+	   its error color is a near-black red in most themes. */
 }
 
 /* Page blocks take ui-secondary wherever they sit in the sidebar (the base
-   colours blocks by position); the current page's rule outranks this one. */
+   colors blocks by position); the current page's rule outranks this one. */
 .sidebar a.block { background-color: var(--lcars-ui-secondary); }
 
-/* Text on the frame's own fills takes the role's text colour: some themes'
-   frame colours are too dark for the base's black. */
+/* Text on the frame's own fills takes the role's text color: some themes'
+   frame colors are too dark for the base's black. */
 .sidebar-head { color: var(--lcars-ui-primary-text); }
 .home { color: var(--lcars-ui-secondary-text); }
 .block-10 { color: var(--lcars-ui-quaternary-text); }

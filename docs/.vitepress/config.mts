@@ -93,7 +93,7 @@ export default defineConfig({
           { text: 'Sliders', link: '/site-file/sliders' },
           { text: 'Controls', link: '/site-file/controls' },
           { text: 'Presets', link: '/site-file/presets' },
-          { text: 'Colours', link: '/site-file/colours' },
+          { text: 'Colors', link: '/site-file/colors' },
         ],
       },
       {

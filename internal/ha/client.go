@@ -143,7 +143,7 @@ func (c *LiveClient) request(ctx context.Context, cmd map[string]any) (json.RawM
 	}
 }
 
-// Run maintains the connection until ctx is cancelled, reconnecting with
+// Run maintains the connection until ctx is canceled, reconnecting with
 // exponential backoff (3s..60s). A bad token stops the loop — retrying it is
 // pointless and noisy.
 func (c *LiveClient) Run(ctx context.Context) {
