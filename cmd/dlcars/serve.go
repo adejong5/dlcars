@@ -31,6 +31,16 @@ func serve(cfg config.Config) {
 	}
 	log := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: level}))
 
+	// Pairing and HTTPS on the consoles' port (decisions/0014).
+	if err := ensureAdminKey(&cfg, log); err != nil {
+		log.Error(err.Error())
+		os.Exit(1)
+	}
+	if err := checkConsoleSecurity(cfg); err != nil {
+		log.Error(err.Error())
+		os.Exit(1)
+	}
+
 	// Data source: mock fabricated data, or a live HA WebSocket connection.
 	// Both satisfy ha.Source, so the HTTP layer is identical either way.
 	var src ha.Source
@@ -137,11 +147,6 @@ func serve(cfg config.Config) {
 		srv.SetAddonInfo(cachedAddonInfo(cfg.SupervisorToken, cfg.Port()))
 	}
 
-	// Pairing and HTTPS on the consoles' port (decisions/0014).
-	if err := checkConsoleSecurity(cfg); err != nil {
-		log.Error(err.Error())
-		os.Exit(1)
-	}
 	if cfg.Pairing {
 		store, err := devices.Open(cfg.DevicesPath)
 		if err != nil {

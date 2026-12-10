@@ -5,6 +5,16 @@ phone, a smart display, a Raspberry Pi. It connects to Duotronic LCARS directly,
 not through Home Assistant, so three choices are made here: the address it
 opens, whether that address is HTTP or HTTPS, and whether it pairs first.
 
+| | The app | A container or from source |
+|---|---|---|
+| The consoles' port | The **console port**, off until set under **Network** | `PORT` (default 8080) |
+| Pairing | **Pair consoles**, on by default | On unless `PAIRING=false` |
+| Approving a console | The **Consoles** tab of the Core in the sidebar | `/_/consoles`, signed in with the admin key |
+| HTTPS | **HTTPS**, with a certificate in `/ssl` | `TLS_CERT` and `TLS_KEY` |
+
+In short: pick the address (below), set up HTTPS if anyone else uses your
+network, open the address on the console, and approve the code it shows.
+
 ## The address
 
 A page's address is `<scheme>://<host>:<port>/<site>/<page>`, where
@@ -75,19 +85,25 @@ another authority.
 
 ## Pairing
 
-With pairing on (the app's **Pair consoles** option, on by default; or
-`PAIRING=true` with an `ADMIN_KEY`), a browser that isn't paired sees a
+With pairing on (the default; the app's **Pair consoles** option, or
+`PAIRING`), a browser that isn't paired sees a
 four-character code instead of the page. Approve the code, with a name for
 the console and, with more than one site, the site it shows:
 
 - **App:** open **Duotronic Core** in Home Assistant's sidebar, then the
   **Consoles** tab.
 - **Running it yourself:** open `/_/consoles` on the console port and sign
-  in with `ADMIN_KEY`.
+  in with the admin key: `ADMIN_KEY`, or the key the server made on its
+  first start, logged then and kept in `admin-key` beside the paired
+  consoles (`data/admin-key`). Your browser stays signed in for 30 days, or until
+  you sign out on that page; changing `ADMIN_KEY` signs everyone out.
 
 The console opens its site's first page within a few seconds and keeps a
 cookie that lets it in from then on. **Consoles** lists the paired
-consoles; revoking one makes it show a new code.
+consoles; revoking one makes it show a new code. The server keeps them in
+`DEVICES`; in a container, that is the `data/` folder
+([Running it in a container](running.md#1-make-its-folder)), so they
+survive updates.
 
 With [LCARdS](https://github.com/snootched/LCARdS) in Home Assistant, each
 paired console is also an LCARdS device under its name, and you can choose
@@ -120,12 +136,14 @@ within a second, and one without goes there the next time it opens `/`.
 The list has every site's pages, so this also moves a console to another
 site.
 
-A browser signed in with `ADMIN_KEY` that is also a paired console is
+A browser signed in with the admin key that is also a paired console is
 both: it opens every site's pages, and the page it opens, of any site,
 becomes its place, so it can be moved like any other console.
 
 Without pairing, any browser opens any site's pages, and nothing is
-remembered: point each console at its page's whole address.
+remembered: point each console at its page's whole address. Anyone who
+reaches the port can then open the pages and press their buttons, so leave
+pairing off only on a network you trust.
 
 ## With a browser
 

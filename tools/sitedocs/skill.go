@@ -36,7 +36,8 @@ var skillFiles = map[string]string{
 	"docs/design/components.md":          "design/components.md",
 	"docs/design/lcars.md":               "design/lcars.md",
 	"docs/getting-started/first-site.md": "getting-started/first-site.md",
-	"docs/getting-started/running.md":    "getting-started/running.md",
+	"docs/getting-started/source.md":     "getting-started/source.md",
+	"docs/getting-started/settings.md":   "getting-started/settings.md",
 	"examples/site.yaml":                 "examples/site.yaml",
 }
 

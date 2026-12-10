@@ -6,7 +6,7 @@ looks at the result. Duotronic LCARS ships a skill for this.
 
 ## In a clone of the repository
 
-Clone the repository, set up `.env` ([Running Duotronic LCARS](running.md)), and
+Clone the repository, set up `.env` ([Running it from source](source.md)), and
 start your agent in the clone. [`AGENTS.md`](../../AGENTS.md) tells any agent
 (Claude Code, Codex, Cursor, Gemini CLI and others that read it) where the
 site files go and to follow the skill. Then ask, for example:

@@ -106,7 +106,7 @@ func load(optionsPath string) Config {
 		cert = filepath.Join(SSLDir, getstr(opts.Certfile, "fullchain.pem"))
 		key = filepath.Join(SSLDir, getstr(opts.Keyfile, "privkey.pem"))
 	}
-	pairing := addon // the app pairs consoles unless told not to
+	pairing := true // consoles pair unless told not to (decisions/0014)
 	if opts.Pairing != nil {
 		pairing = *opts.Pairing
 	}

@@ -8,14 +8,14 @@ Core shows the result within a few seconds, without being reloaded.
 
 ## Opening it
 
-- **The Home Assistant app:** open **LCARS** in Home Assistant's
+- **The Home Assistant app:** open **Duotronic Core** in Home Assistant's
   sidebar. It sits behind Home Assistant's login, and it isn't on the
   console port: there, `/` takes a paired console to its page, and
   `/_/status` is its own [status](#what-a-console-sees).
 - **Running it yourself:** open `/` on the server, for example
-  `http://localhost:8080/`. Without `PAIRING`, anyone who can reach the port
-  can open it. With `PAIRING`, open `/_/consoles` and sign in with
-  `ADMIN_KEY`. The browser stays signed in for 30 days, or until you sign
+  `http://localhost:8080/`, and sign in with the admin key (`ADMIN_KEY`, or
+  the key the server made, in `data/admin-key`). With `PAIRING=false`,
+  anyone who can reach the port can open it. The browser stays signed in for 30 days, or until you sign
   out on the **Consoles** tab; changing `ADMIN_KEY` signs everyone out.
 
 **LCARS**, the top-left panel, opens the first tab. **Consoles**, **Pages**
@@ -39,7 +39,7 @@ under `/_/`, and every site's pages under `/<site>/`, so any site name but
   use with how many are paired or waiting, and the number of pages and sites.
 - **Editing** says where the files are and how to edit them.
 
-`/healthz` gives the same state as JSON, for monitoring. With `PAIRING`,
+`/healthz` gives the same state as JSON, for monitoring. With pairing,
 the consoles' port answers it with only `ok`.
 
 ## Consoles
@@ -86,7 +86,7 @@ server's theme. Use it to see what a part looks like before you use it;
 
 ![A paired console's status: Home Assistant, the site, the console's name, the connection and the time](../img/core-status.png)
 
-On the console port of the app, or on a server with `PAIRING`, a console's
+On the console port of the app, or on a server that pairs consoles, a console's
 LCARS panel opens its own status (`/_/status`) instead of the Core: Home
 Assistant's connection, its site, the console's name and when it was
 paired, HTTP or HTTPS, and the time. Open it on a console that misbehaves. A console has the

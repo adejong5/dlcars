@@ -289,3 +289,37 @@
   }
 }
 
+
+/* Info blocks: a GitHub note (> [!NOTE]), its bold first line its heading
+   (config.mts), drawn as an LCARS readout: a gray block behind a cyan bar. */
+.vp-doc .custom-block.note {
+  position: relative;
+  margin: 16px 0 16px 24px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 0;
+  background-color: #9ea5ba;
+  color: #000;
+}
+.vp-doc .custom-block.note::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -24px;
+  width: 12px;
+  background-color: #37a6d1;
+}
+.vp-doc .custom-block.note .custom-block-title {
+  margin: 0 0 4px;
+  font-family: 'Antonio', 'Arial Narrow', sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #000;
+}
+.vp-doc .custom-block.note p,
+.vp-doc .custom-block.note li { color: #000; }
+.vp-doc .custom-block.note a { color: #000; text-decoration: underline; }
+.vp-doc .custom-block.note code { background-color: rgba(0, 0, 0, 0.12); color: #000; }

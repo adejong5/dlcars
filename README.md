@@ -25,15 +25,17 @@ Duotronic LCARS draws everything on a small Go server (self-hosted or the includ
 
 ## Get started
 
-1. **Run the server**, in whichever of these ways suits you:
+1. **Run the server**, in whichever of these ways suits you
+   ([which?](docs/getting-started/README.md)):
    - as a **Home Assistant app**: add `https://github.com/adejong5/dlcars`
      as an app repository and install Duotronic Core
      ([how](docs/getting-started/app.md));
-   - in a **container**: `docker compose up -d` with
-     [`compose.yaml`](compose.yaml) ([how](docs/getting-started/running.md));
-   - or, just to try it with mock data,
-     `SITE=examples/site.yaml go run ./cmd/dlcars` and open
-     <http://localhost:8080/site/ops>.
+   - in a **container**, with [`compose.yaml`](compose.yaml)
+     ([how](docs/getting-started/running.md));
+   - or **from source**, to try it with mock data:
+     `SITE=examples/site.yaml go run ./cmd/dlcars`, sign in at
+     <http://localhost:8080/> with the admin key it logs, and open
+     <http://localhost:8080/site/ops> ([how](docs/getting-started/source.md)).
 2. **Describe your pages** in the site file:
    [your first site](docs/getting-started/first-site.md).
 3. **Open a page on each console**:

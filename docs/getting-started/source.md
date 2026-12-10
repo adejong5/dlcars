@@ -1,0 +1,102 @@
+# Running it from source
+
+Run Duotronic LCARS from a clone of the repository to build sites on your
+own computer: with mock data before you connect anything, with an
+[AI agent](with-an-agent.md), or to work on Duotronic LCARS itself. To
+serve consoles day to day, the [app](app.md) or a [container](running.md)
+is less to look after.
+
+## What you need
+
+- [Go](https://go.dev/dl/), the version in `go.mod` or newer.
+- Git.
+
+## 1. Clone it
+
+```sh
+git clone https://github.com/adejong5/dlcars
+cd dlcars
+cp .env.example .env
+```
+
+`.env` holds your settings, and `site/` your site files. Git ignores
+both, so they stay yours.
+
+## 2. Try it with mock data
+
+```sh
+SITE=examples/site.yaml go run ./cmd/dlcars
+```
+
+Open `http://localhost:8080/`: the server pairs consoles, so it asks you
+to sign in first, with the admin key it made and logged on its first start
+(`made an admin key … key=…`), kept in `data/admin-key`. Signed in, open
+`http://localhost:8080/site/ops`: the example site, every kind of section,
+with fabricated values. `.env` starts with `MOCK=true`, so nothing
+connects to Home Assistant. Mock data is all you need to lay out pages;
+`MOCK_FROZEN=true` keeps its values still, for screenshots.
+
+## 3. Add your site
+
+```sh
+mkdir -p site
+cp examples/site.yaml site/home.yaml
+go run ./cmd/dlcars
+```
+
+With no `SITE` set, the server serves every `.yaml` file in `site/`, each a
+site named after its file: `home.yaml` is at
+`http://localhost:8080/home/ops`. The Core, at `http://localhost:8080/`,
+shows each site loaded and any problem with its line
+([The Duotronic Core](core.md)). Pages reload within a few seconds of each
+save.
+
+## 4. Connect to Home Assistant
+
+In Home Assistant, open your profile, then **Security**, and under
+**Long-lived access tokens** create one. In `.env`, set:
+
+```sh
+HA_HOST=192.168.1.100:8123
+HA_TOKEN=…
+MOCK=false
+```
+
+If Home Assistant is served over HTTPS, add `HA_SSL=true`. Restart the
+server, and the pages show your real values.
+
+> [!NOTE]
+> **Use an administrator's token for aimed alerts**
+>
+> Any user's token serves the pages. Home Assistant passes LCARdS's events,
+> and lists its users, only to an administrator, so alerts LCARdS aims at
+> single consoles need one
+> ([Alerts](../site-file/alerts.md#alerts-aimed-at-consoles)).
+
+## Commands
+
+With Home Assistant connected, the other commands help write site files:
+
+```sh
+go run ./cmd/dlcars entities -domain light   # Home Assistant's lights
+go run ./cmd/dlcars check                    # check the site files, and their entities
+```
+
+[Settings](settings.md#commands) lists them all.
+
+## Serving consoles from a clone
+
+Consoles can open the server's pages on your network,
+`http://<computer>:8080/home/ops`. Each pairs first: it shows a code,
+which you approve on the Core's **Consoles** tab.
+[Connecting consoles](consoles.md) has the rest. To choose the admin key
+yourself, set `ADMIN_KEY` in `.env` (`openssl rand -hex 16` makes one).
+
+`go build -o dlcars ./cmd/dlcars` builds the server as one file, to run as a
+service on another machine; it reads `.env` from the folder it runs in.
+
+## Next
+
+- [Your first site](first-site.md): put your entities on a page.
+- [Building a site with an AI agent](with-an-agent.md).
+- [Settings](settings.md): every setting.

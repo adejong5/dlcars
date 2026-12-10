@@ -215,12 +215,17 @@ console that can't reach Home Assistant still plays them. A sound picked
 from Home Assistant's media library plays only in browsers running
 LCARdS; a console stays silent for it.
 
-**Most browsers play sound only after a tap on the page.** A console that
-blocks the sound says so on the Consoles tab: *sound blocked*. Tap its
-screen once after it loads, or let it play sound unprompted: in Chrome and
-on a Chromebook, `chrome://settings/content/sound` and the site's
-**Sound** and **Autoplay** permissions, or the kiosk's command line flag
-`--autoplay-policy=no-user-gesture-required`. A browser that can't play
-the file (no MP3, or no audio at all) shows *no sound*.
+> [!NOTE]
+> **Tap the console once**
+>
+> Most browsers play sound only after a tap on the page. A console that
+> blocks the sound says so on the Consoles tab: *sound blocked*. Tap its
+> screen once after it loads, or let it play sound unprompted: in Chrome and
+> on a Chromebook, `chrome://settings/content/sound` and the site's
+> **Sound** and **Autoplay** permissions, or the kiosk's command line flag
+> `--autoplay-policy=no-user-gesture-required`.
+
+A browser that can't play the file (no MP3, or no audio at all) shows *no
+sound* on the Consoles tab.
 
 Screen transitions of LCARdS's aren't part of this.

@@ -19,7 +19,7 @@ Commands:
   entities       list Home Assistant's entities, to choose from for a site
   schema         print the site file's JSON Schema
 
-Settings come from the environment and .env (see docs/getting-started/running.md).
+Settings come from the environment and .env (see docs/getting-started/settings.md).
 Run "dlcars <command> -h" for a command's options.
 `
 

@@ -1,58 +1,122 @@
 # The Home Assistant app
 
-Duotronic LCARS runs as a Home Assistant app (Home Assistant OS or Supervised).
-It connects to Home Assistant through the Supervisor, so there is no host or
-token to enter.
+The app, **Duotronic Core**, runs Duotronic LCARS inside Home Assistant (Home
+Assistant OS or Supervised). It connects to Home Assistant on its own, keeps
+its site files in its own folder, and puts the Core in Home Assistant's
+sidebar.
 
-## Install
+## What you need
 
-1. **Settings → Apps → Install app → ⋮ → Repositories**, and add
+- Home Assistant OS or Home Assistant Supervised, on an aarch64, amd64 or
+  armv7 machine. With Home Assistant Container or Core, which have no apps,
+  run [a container](running.md) instead.
+- A way to edit files on Home Assistant: the **Studio Code Server**,
+  **Samba share** or **Terminal & SSH** app.
+
+## 1. Install the app
+
+1. In Home Assistant, go to **Settings → Apps → Install app**, open the
+   **⋮** menu, choose **Repositories**, and add
    `https://github.com/adejong5/dlcars`.
-2. Install **Duotronic Core** from the new repository entry and start it.
-3. Open **Duotronic Core** in Home Assistant's sidebar. It shows your site files'
-   state and problems, sets up and pairs consoles, and lists your pages
-   with their addresses for consoles ([The Core](core.md)).
+2. Find **Duotronic Core** in the list, install it, and start it.
+3. Turn on **Show in sidebar** on its **Info** tab, if it isn't on.
 
-## Your sites
+The app connects to Home Assistant through the Supervisor: there is no
+host or token to enter.
 
-Your sites are the `.yaml` files in `/addon_configs/<repository>_dlcars/sites/`
-(the Core shows the exact path), each named after its file: `home.yaml` is
-the site `home`, its pages at `/home/<page>`. The app writes a starter,
-`home.yaml`, on first start, or moves the `site.yaml` it used before into
-the folder as `home.yaml`. Add a file for each further site. Edit them with
-the Studio Code Server, Samba share or SSH app; each save updates the Core
-and that site's consoles within a few seconds, and any problem is listed in
-the Core with its line.
+## 2. Open the Core
 
-To build them with an AI agent, see
-[Building a site with an AI agent](with-an-agent.md#with-the-app).
+Open **Duotronic Core** in Home Assistant's sidebar. On first start the
+app writes a starter site, `home.yaml`, and the Core's first tab shows it
+loaded, with its pages. [The Duotronic Core](core.md) shows each tab.
 
-## Consoles
+## 3. Your sites
 
-Pages in the sidebar sit behind Home Assistant's login, which old console
-browsers can't run. Consoles use the app's **console port** instead:
-set one under **Settings → Apps → Duotronic Core → Configuration → Network**
-and restart the app. The Core's **Pages** tab then lists each page's
-address. On the console port, `/` takes a paired console to its page.
+Your sites are the `.yaml` files in the app's folder,
+`/addon_configs/<repository>_dlcars/sites/` on the Home Assistant host (the
+Core's first tab shows the exact path). Each is named after its file:
+`home.yaml` is the site `home`, its pages at `/home/<page>`. Add a file for
+each further site, such as `kitchen.yaml`.
 
-Each console pairs once: the first time it opens the console port it shows
-a four-character code, which you approve on the Core's **Consoles** tab,
-with a name for the console and the site it shows. The server remembers
-the page each console is on, and the **Consoles** tab can move a console to
-another page or site ([Which site and page](consoles.md#which-site-and-page)).
+Open them with any of:
 
-Turn on the **HTTPS** option too, with a certificate in Home Assistant's `/ssl` folder (from the Let's Encrypt
-app, say), or the console's cookie crosses your network in the clear.
-[Connecting consoles](consoles.md) has the steps, setting up a browser or
-Kiosk Satellite, and what to do when a console doesn't connect.
+- the **Studio Code Server** app, which completes and checks settings as
+  you type (the starter's first line points it at the schema);
+- the **Samba share** app, in its `addon_configs` share;
+- the **Terminal & SSH** app, under `/addon_configs`.
+
+Each save updates the Core and that site's consoles within a few seconds.
+A change with a mistake doesn't load: the Core lists each problem with its
+line, and the consoles keep the last version that loaded.
+
+If the app's folder has a `site.yaml` from before there were several sites,
+and `sites/` has no site files, the app moves it to `sites/home.yaml`.
+
+## 4. Turn on the console port
+
+The Core in the sidebar sits behind Home Assistant's login, which old
+console browsers can't run. Consoles open the same pages on the app's
+**console port** instead, which is off until you set it:
+
+1. Go to **Settings → Apps → Duotronic Core → Configuration**, and under
+   **Network** enter a port, such as `8080`. Save.
+2. Restart the app.
+3. The Core's **Pages** tab now lists each page's address on that port,
+   such as `http://homeassistant.local:8080/home/security`.
+
+**Pair consoles** is on by default: the first time a console opens the
+port, it shows a four-character code, which you approve on the Core's
+**Consoles** tab. After that, the port's `/` takes the console to its page.
+
+> [!NOTE]
+> **Turn on HTTPS too**
+>
+> Over plain HTTP, anyone who can watch your network can read a console's
+> cookie and use it as that console. With a certificate in Home Assistant's
+> `/ssl` folder (from the **Let's Encrypt** app, say), turn on the
+> **HTTPS** option.
+> [Setting up HTTPS](consoles.md#setting-up-https) has the steps.
+
+[Connecting consoles](consoles.md) covers the rest: browsers, Kiosk
+Satellite, moving consoles between pages, and what to do when one doesn't
+connect.
 
 ## Options
 
-**Theme** on the Configuration tab: `classic` (the default),
-`lower-decks`, `lower-decks-padd` or `nemesis-blue`, one of the
-`ha-lcars-*` themes, which match the
-[HA-LCARS](https://github.com/th3jesta/ha-lcars) theme of the same name, or
-HA-LCARS's `lcards-*` accent themes. See [Themes](../design/themes.md).
+On the app's **Configuration** tab:
 
-The app's own documentation is [`addon/DOCS.md`](../../addon/DOCS.md);
-releasing it is in [Releasing](../development/releasing.md).
+| Option | Does |
+|---|---|
+| **Theme** | The color theme for every page: `classic` (the default), `lower-decks`, `lower-decks-padd` or `nemesis-blue`; an `ha-lcars-*` theme, matching the [HA-LCARS](https://github.com/th3jesta/ha-lcars) theme of that name; or an `lcards-*` accent theme. See [Themes](../design/themes.md). |
+| **Pair consoles** | On (the default): each console is approved once. Off: anyone who reaches the console port sees the pages and presses their buttons. |
+| **HTTPS**, **Certificate file**, **Key file** | Serve the console port over HTTPS, with this certificate chain and key from `/ssl` (default `fullchain.pem` and `privkey.pem`). |
+| **Home Assistant token** | Optional: see below. |
+
+### Home Assistant token
+
+The app's own access to Home Assistant, through the Supervisor, is nearly
+an administrator's. To narrow it, create a Home Assistant user without
+administrator rights, make a long-lived access token on that user's
+profile page, and enter it as the **Home Assistant token**. The app then
+reads states and presses buttons as that user. Either way, consoles can
+press only the buttons your site files define, and never see the token.
+
+> [!NOTE]
+> **LCARdS alerts aimed at single consoles**
+>
+> Home Assistant passes LCARdS's events, and lists its users, only to an
+> administrator. If the app's log says *LCARdS actions aimed at consoles
+> need a Home Assistant admin token*, enter an administrator's token as the
+> **Home Assistant token**. Without it,
+> consoles still follow alerts raised for everyone
+> ([Alerts](../site-file/alerts.md#alerts-aimed-at-consoles)).
+
+## Updating
+
+Home Assistant offers each new version under **Settings → Updates**. Your
+site files and paired consoles are kept.
+
+## Next
+
+- [Your first site](first-site.md): put your entities on a page.
+- [Connecting consoles](consoles.md): set up each console.

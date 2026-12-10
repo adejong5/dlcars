@@ -1,173 +1,149 @@
-# Running Duotronic LCARS
+# Running it in a container
 
-Duotronic LCARS is one small server. Run it from source while you build a site, or
-as a container on the machine that serves your consoles. To run it inside
-Home Assistant instead, see [the app](app.md).
+The image `ghcr.io/adejong5/dlcars` holds only the server, about 10 MB, and
+runs on amd64, arm64 and 32-bit ARM (v7 and v6, so an old Raspberry Pi can
+host it). Use it with Home Assistant Container or Core, which have no apps,
+or to serve the consoles from another machine. Your site files and paired
+consoles live in folders beside it, never in the image.
 
-## From source
+## What you need
 
-Needs Go (the version in `go.mod`).
+- A machine on the consoles' network with Docker and Docker Compose.
+- Home Assistant reachable from that machine, and a user to make a token
+  for.
+
+## 1. Make its folder
 
 ```sh
-git clone https://github.com/adejong5/dlcars
-cd dlcars
-cp .env.example .env
-go run ./cmd/dlcars        # serves on :8080
+mkdir dlcars && cd dlcars
+curl -fsSLO https://raw.githubusercontent.com/adejong5/dlcars/main/compose.yaml
+curl -fsSL https://raw.githubusercontent.com/adejong5/dlcars/main/.env.example -o .env
+mkdir -p site data
+sudo chown 65534:65534 data
 ```
 
-With no changes to `.env`, it runs in **mock mode**: no Home Assistant, just
-fabricated data, which is all you need to lay out pages. To see the example
-site:
+| In the folder | Holds |
+|---|---|
+| `compose.yaml` | How the container runs: its port, and the folders below mounted in |
+| `.env` | Your settings, the token among them |
+| `site/` | Your site files, read only by the server |
+| `data/` | The paired consoles and the admin key, kept across updates. The server runs as the unprivileged user 65534, which must own it. |
+
+## 2. Connect to Home Assistant
+
+In Home Assistant, open your profile, then **Security**, and under
+**Long-lived access tokens** create one. In `.env`, set:
 
 ```sh
-SITE=examples/site.yaml go run ./cmd/dlcars    # then open http://localhost:8080/site/ops
-```
-
-## Connecting to Home Assistant
-
-Create a long-lived access token in Home Assistant (your profile →
-**Security** → **Long-lived access tokens**) and set, in `.env`:
-the token of an administrator lets LCARdS's alerts aim at single consoles
-([Alerts](../site-file/alerts.md#alerts-aimed-at-consoles)); any user's
-token serves the pages.
-
-```sh
-# your Home Assistant host:port, and the token
 HA_HOST=192.168.1.100:8123
 HA_TOKEN=…
 MOCK=false
-# if Home Assistant is served over https:
-# HA_SSL=true
 ```
 
-Put comments on their own lines: Docker's `--env-file` reads anything after
-the `=` as the value.
+`HA_HOST` is Home Assistant's address and port as this machine reaches it.
+If Home Assistant is served over HTTPS, add `HA_SSL=true`. Keep the token
+in `.env` and nowhere else.
 
-`.env` is ignored by git; keep the token there and nowhere else.
+> [!NOTE]
+> **Use an administrator's token for aimed alerts**
+>
+> Any user's token serves the pages. Home Assistant passes LCARdS's events,
+> and lists its users, only to an administrator, so alerts LCARdS aims at
+> single consoles need one
+> ([Alerts](../site-file/alerts.md#alerts-aimed-at-consoles)).
 
-## As a container
+## 3. Add a site
 
-The image `ghcr.io/adejong5/dlcars` holds only the server (a `scratch`
-image of about 10 MB) and runs on amd64, arm64 and 32-bit ARM (v7 and v6, so
-an old Raspberry Pi can host it). Your site files are mounted in at run
-time, never built into the image.
+Start from the example, which shows every kind of section:
 
-In a folder with your `.env` (see [Connecting to Home
-Assistant](#connecting-to-home-assistant)) and your site files in `site/`
-(`site/home.yaml`, say), take [`compose.yaml`](../../compose.yaml) from the
-repository and start it:
+```sh
+curl -fsSL https://raw.githubusercontent.com/adejong5/dlcars/main/examples/site.yaml -o site/home.yaml
+chmod o+r site/*.yaml
+```
+
+The file is the site `home`, its pages at `/home/<page>`. Each file you add
+to `site/` is another site. The server reads the files as user 65534, so
+keep them readable by others.
+
+## 4. Start it
 
 ```sh
 docker compose up -d
+docker compose logs
 ```
 
-Or without Compose:
+The log shows each site loaded (`site loaded site=home`), the server
+listening on 8080, and, on the first start, the admin key it made:
+
+```
+level=WARN msg="pairing consoles: made an admin key; …" key=3f9c… file=/data/admin-key
+```
+
+Open `http://<machine>:8080/`, sign in with the key, and the Core shows
+your site, its pages and their addresses ([The Duotronic Core](core.md)).
+The key is kept in `data/admin-key` (`sudo cat data/admin-key` shows it
+again); to choose your own, set `ADMIN_KEY` in `.env`, at least 16
+characters.
+
+Consoles pair before they see a page: each shows a code the first time,
+which you approve on the Core's **Consoles** tab. `PAIRING=false` turns
+that off, and lets anyone who reaches the port open the pages and press
+their buttons.
+
+Edit the files in `site/` and the Core and the consoles update within a few
+seconds. A change with a mistake doesn't load: the Core lists each problem
+with its line, and the consoles keep the last version that loaded.
+
+> [!NOTE]
+> **Serve HTTPS before you pair consoles**
+>
+> Over plain HTTP, the admin key as you sign in, and each console's
+> cookie, cross your network readable by anyone watching it. Put a
+> certificate chain and key in `certs/` (readable by user 65534), and
+> uncomment `TLS_CERT`, `TLS_KEY` and the `certs` volume in
+> `compose.yaml`. [Setting up HTTPS](consoles.md#setting-up-https) covers
+> getting a certificate.
+
+## Commands
+
+The image's other commands help write the site files. Run them with the same
+settings:
+
+```sh
+docker compose run --rm dlcars check            # check every site file, and its entities
+docker compose run --rm dlcars entities light   # list Home Assistant's entities
+```
+
+[Settings](settings.md#commands) lists them all.
+
+## Updating
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+Your site files, settings and paired consoles stay in the folder. Each
+release's notes say what changed, and what to change in your site files
+if anything.
+
+## Without Compose
+
+The same, with `docker run`:
 
 ```sh
 docker run -d --name dlcars --restart unless-stopped -p 8080:8080 \
   --env-file .env \
-  -e SITE=/site \
-  -v "$PWD/site:/site:ro" \
+  -e SITE=/site -e DEVICES=/data/devices.json \
+  -v "$PWD/site:/site:ro" -v "$PWD/data:/data" \
   ghcr.io/adejong5/dlcars
 ```
 
-The server runs as an unprivileged user, so the site files must be readable
-by others (`chmod o+r site/*.yaml`). Edits reload live, just as they do from
-source, and a file added to the folder is a new site. The `site` folder is
-mounted rather than the files themselves, so editors that save by replacing
-a file still reload.
+To build the image from a clone of the repository instead:
+`docker compose up -d --build`.
 
-To build the image from a clone instead: `docker compose up -d --build`, or
-`docker build -t dlcars .`.
+## Next
 
-## Settings
-
-| Variable | Meaning |
-|---|---|
-| `SITE` | The [site files](../site-file/README.md): a folder, each `.yaml` file in it a site named after the file, or one file (default the folder `site/`; in the app, `sites/` in its own folder, `/addon_configs/<repository>_dlcars/sites` on the host) |
-| `HA_HOST`, `HA_TOKEN` | Home Assistant host:port and long-lived access token |
-| `HA_SSL` | Connect to Home Assistant over `wss://` (default false) |
-| `MOCK` | Serve fabricated data instead of connecting (default true, except in the app) |
-| `MOCK_FROZEN` | With `MOCK`, keep the fabricated values still: every run shows the same dashboard, for screenshots and visual tests |
-| `MOCK_SOUNDS` | With `MOCK`, a folder of LCARdS's sound files (`src/assets/sounds` in its repository), so [alert sounds](../site-file/alerts.md#sound) play without Home Assistant |
-| `PORT` | HTTP port (default 8080) |
-| `TLS_CERT`, `TLS_KEY` | Serve HTTPS with this certificate chain and key (PEM files), read again when they change |
-| `PAIRING` | Consoles [pair](#pairing-consoles) before they see a page (default false; the app's **Pair consoles** option, default on) |
-| `ADMIN_KEY` | The admin key: sign in with it to approve consoles and see the Core (at least 16 characters; `openssl rand -hex 16` makes one). Required with `PAIRING`, except in the app, where the sidebar is the admin's |
-| `DEVICES` | Where paired consoles are kept (default `data/devices.json`; app `/data/devices.json`) |
-| `THEME` | `classic` (the default), `lower-decks`, `lower-decks-padd`, `nemesis-blue`, or an HA-LCARS theme such as `ha-lcars-nemesis-blue` or `lcards-picard-red-accent`: see [Themes](../design/themes.md) |
-| `DEV` | Verbose logging |
-| `DEBUG_API` | Expose the JSON debug API (`/_/api/*`); defaults to `DEV`. Leave it off on any instance others can reach. |
-| `ADDON` | Reach Home Assistant through the Supervisor; detected automatically in the app |
-
-In the app, its Configuration tab's options (the theme) apply wherever
-these aren't set.
-
-## Pairing consoles
-
-With `PAIRING=true`, a browser that isn't paired sees only a
-four-character code. Open `/_/consoles` on the server and sign in with
-`ADMIN_KEY`, then enter the code, a name for the console and, with more
-than one site, the site it shows, and approve it: the console opens its
-site's first page within a few seconds and keeps a cookie that lets it in
-from then on. The same page lists the paired consoles with the page each
-shows, and moves a console to another page; revoking one makes it show a
-new code. A browser you sign in on can be a paired console too. Your browser stays signed in for 30 days, or
-until you sign out on that page; changing `ADMIN_KEY` signs everyone out. Paired consoles are
-kept in `DEVICES`: in a container, mount a folder there
-(`- ./data:/data` with `DEVICES=/data/devices.json`) so they survive
-updates.
-
-Serve HTTPS as well (`TLS_CERT`, `TLS_KEY`), or the cookies, and the admin
-key as you sign in, cross the network in the clear
-([ADR 0014](../../decisions/0014-console-pairing-and-https.md)).
-
-The **Core**, at `/`, is the server's own pages: each site file's
-problems, each page's address, and the consoles. With `PAIRING`, it is the
-admin's: sign in as above. A paired console's `/` takes it to its page
-instead. [The Core](core.md) shows each tab.
-
-## Commands
-
-`dlcars` with no command runs the server. The other commands help write a
-site file; they use the same settings.
-
-| Command | Does |
-|---|---|
-| `dlcars check [file or folder]` | [Checks the site files](../site-file/README.md#checking), and their entities against Home Assistant |
-| `dlcars entities [search]` | Lists Home Assistant's entities: id, state, name, area. `-domain`, `-area` and a search narrow it; `-json` for agents |
-| `dlcars schema` | Prints the site file's [JSON Schema](../site-file/README.md#editor-support) |
-
-From source, run them as `go run ./cmd/dlcars check`; in the container,
-`docker compose run --rm dlcars check`, or
-`docker run --rm --env-file .env -v "$PWD/site:/site:ro" ghcr.io/adejong5/dlcars check /site`.
-
-## More than one site
-
-One server serves every site file in its folder: `site/bridge.yaml` is the
-site `bridge`, its pages at `/bridge/<page>`, and `site/kitchen.yaml` is
-`kitchen`. Each has its own pages, panels and controls, and loads on its
-own, so a mistake in one leaves the others serving. A file added to the
-folder is a new site, without a restart. Name the files with lower-case
-letters, digits and `-`: the name is part of every page's address.
-
-With `PAIRING`, each console is paired for one site and opens only its
-pages; the server remembers the page each console is on, and the Consoles
-page can move it to another
-([Connecting consoles](consoles.md#which-site-and-page)).
-
-Sites share the server's settings: its theme, its Home Assistant
-connection and its paired consoles. For a different theme, run a second
-server with its own `SITE`, `PORT` and `DEVICES`.
-
-## Consoles
-
-Point each console's browser at a page, for example `http://<server>:8080/bridge/ops`,
-or once it is paired, at the server alone: `/` takes it to its page.
-Each page is laid out for its console's size, its
-[`screen`](../site-file/pages.md#screen-size) (default 1920×1080), and scaled
-to fit any other window. Without
-`PAIRING`, anyone who reaches the port can open the pages and press their
-buttons, so serve it only on a network you trust.
-[Connecting consoles](consoles.md) covers HTTP or HTTPS, pairing, browsers
-and Kiosk Satellite.
+- [Your first site](first-site.md): put your entities on a page.
+- [Connecting consoles](consoles.md): set up each console.
+- [Settings](settings.md): every setting, such as the theme.

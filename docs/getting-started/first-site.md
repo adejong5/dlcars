@@ -2,21 +2,25 @@
 
 A site is one YAML file: your pages, what each shows, and the buttons on
 them. One server can serve several, each a file of its own. This walks
-through starting one by hand; an AI agent can also
-[build it with you](with-an-agent.md). The full format is in the
+through writing one by hand, however you run Duotronic LCARS; an AI agent
+can also [build it with you](with-an-agent.md). The full format is in the
 [site file reference](../site-file/README.md).
 
-## 1. Start from the example
+## 1. Find your site file
 
-```sh
-mkdir -p site
-cp examples/site.yaml site/home.yaml
-go run ./cmd/dlcars          # mock mode: fabricated data
-```
+| Running it | Your site file | Its first page |
+|---|---|---|
+| [The app](app.md) | `sites/home.yaml` in the app's folder, a starter written on first start. Open it with the Studio Code Server, Samba share or SSH app. | The Core's **Pages** tab lists it |
+| [A container](running.md) | `site/home.yaml`, copied from the example as you set it up | `http://<machine>:8080/home/ops` |
+| [From source](source.md) | `site/home.yaml` in the clone: `cp examples/site.yaml site/home.yaml` | `http://localhost:8080/home/ops` |
 
-Open `http://localhost:8080/home/ops`: the site is named after its file,
-`home`, and `ops` is a page. `site/` is ignored by git, so your files stay
-yours. To keep them somewhere else, set `SITE` to their folder.
+The site is named after its file, `home`, and each page after its `slug`,
+so a page's address is `/home/<slug>`. Open the page beside your editor:
+it reloads within a few seconds of each save.
+
+The example has every kind of section to copy from; the app's starter has
+one small page to replace. [`examples/site.yaml`](../../examples/site.yaml)
+is the example, for the app too.
 
 ## 2. Name it and plan the pages
 
@@ -30,51 +34,63 @@ grouping by area and by function.
 ## 3. Put in your entities
 
 Every item and control names a Home Assistant entity id, such as
-`binary_sensor.front_door`. With Home Assistant configured in `.env`
-([connecting](running.md#connecting-to-home-assistant)), list them:
+`binary_sensor.front_door`. Home Assistant lists them under **Settings →
+Devices & services → Entities**. Running it from source or in a container,
+the `entities` command lists them too:
 
 ```sh
-go run ./cmd/dlcars entities                  # everything: id, state, name, area
-go run ./cmd/dlcars entities -domain light    # just the lights
-go run ./cmd/dlcars entities -area kitchen    # one area
-go run ./cmd/dlcars entities temp             # ids or names containing "temp"
+dlcars entities                  # everything: id, state, name, area
+dlcars entities -domain light    # just the lights
+dlcars entities -area kitchen    # one area
+dlcars entities temp             # ids or names containing "temp"
 ```
 
-`-json` prints the same list as JSON, for an AI agent to read. In Home
-Assistant itself, they're under **Settings → Devices & services →
-Entities**. Use the real ids: a wrong id shows `----`.
+(From source, `dlcars` is `go run ./cmd/dlcars`; in a container,
+`docker compose run --rm dlcars`.) Use the real ids: a wrong id shows
+`----`, and the Core lists every entity Home Assistant doesn't have.
 
 - Sensors and anything you only read go in a section's `items`.
 - Lights, switches and locks you want to press become `controls`.
 
-For completion and checking as you type, add the
-[schema line](../site-file/README.md#editor-support) to the top of the file.
+For completion and checking as you type, keep the
+[schema line](../site-file/README.md#editor-support) at the top of the
+file (the app's starter has it).
 
 ## 4. Save and look
 
-Keep the page open while you edit. Each save reloads it within a couple of
-seconds. If a change has a mistake, the page keeps showing the last good
-version and the server logs each problem with its line number:
+Each save reloads the page. If a change has a mistake, the page keeps
+showing the last version that loaded, and the Core's first tab lists each
+problem with its line:
 
 ```
 home.yaml:22: unknown preset "openned" (did you mean "opened"?)
 ```
 
-The same list is in `http://localhost:8080/healthz`, under the site's
-`errors` in `sites`.
-`go run ./cmd/dlcars check site/home.yaml` prints it too, and with Home
-Assistant configured also warns about entity ids it doesn't have.
+`dlcars check` prints the same list, and with Home Assistant connected also
+warns about entity ids it doesn't have. `/healthz` has it as JSON, under
+the site's `errors` in `sites`.
 
-## 5. Connect to Home Assistant
+> [!NOTE]
+> **Lay it out with mock data**
+>
+> From source or in a container, `MOCK=true` in `.env` shows fabricated
+> values instead of Home Assistant's: enough to lay out pages before
+> anything is connected. Set `MOCK=false` to see your real values.
 
-When the layout looks right with mock data, [connect to Home
-Assistant](running.md#connecting-to-home-assistant) to see your real values,
-then point your consoles at the server.
-
-## 6. Add more sites
+## 5. Add more sites
 
 For consoles that show other pages, a kitchen tablet beside a hallway
-display, say, add a file for each to `site/`: `site/kitchen.yaml` is the
-site `kitchen`, at `http://localhost:8080/kitchen/<page>`. With pairing,
-each console is paired for one site
-([Which site and page](consoles.md#which-site-and-page)).
+display, say, add a file for each beside `home.yaml`: `kitchen.yaml` is the
+site `kitchen`, its pages at `/kitchen/<page>`. Name the files with
+lower-case letters, digits and `-`: the name is part of every page's
+address. Each site loads on its own, so a mistake in one leaves the others
+serving, and a new file needs no restart.
+
+With pairing, each console is paired for one site and opens only its pages
+([Which site and page](consoles.md#which-site-and-page)). Sites share the
+server's [settings](settings.md#several-sites-one-server), its theme among
+them.
+
+## Next
+
+[Connecting consoles](consoles.md): put the pages on your screens.

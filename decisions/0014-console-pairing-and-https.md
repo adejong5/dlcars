@@ -39,8 +39,14 @@ by someone standing at it, and then runs for years.
   the Supervisor's ingress proxy (`172.30.32.2`), so Home Assistant's login
   guards it. Standalone, it is on the server's port behind HTTP Basic with
   `ADMIN_KEY`, which every browser has built in.
-- **Pairing is on by default in the app** and off standalone, where it
-  needs `ADMIN_KEY`.
+- **Pairing is on by default, everywhere.** An open server would hand the
+  house's controls to anyone who reaches its port, so that takes
+  `PAIRING=false` (or the app's option off). Standalone, approving needs
+  an admin key: `ADMIN_KEY`, or, without one, a key the server makes on
+  its first start, keeps beside the paired consoles (`admin-key` in
+  `DEVICES`'s folder, readable only by the server's user) and logs once.
+  A server that can't save it doesn't start. Verbose logging and the debug
+  API (`DEV`, `DEBUG_API`) are off unless set.
 - **The console port serves HTTPS** when given a certificate: in the app,
   the `ssl` option reads it from Home Assistant's `/ssl` folder, where the
   Let's Encrypt app writes it; standalone, `TLS_CERT` and `TLS_KEY`. The

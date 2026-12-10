@@ -6,6 +6,9 @@
 # commit. examples/site.yaml is the committed example.
 /site/
 
+# Paired consoles and the admin key the server made (DEVICES)
+/data/
+
 # Personal agent settings
 /.claude/settings.local.json
 

@@ -24,6 +24,32 @@ function verbatimCode(md: any) {
   md.renderer.rules.code_inline = (...args: any[]) => render(...args).replace(/^<code/, '<code v-pre')
 }
 
+// infoHeadings gives a GitHub note its heading: a first paragraph that is
+// only bold text becomes the block's title, so
+//
+//   > [!NOTE]
+//   > **Heading**
+//   >
+//   > Text.
+//
+// reads as a note with a bold heading on GitHub, and as an info block
+// (lcars.css) here.
+function infoHeadings(md: any) {
+  md.core.ruler.after('inline', 'info_headings', (state: any) => {
+    const tokens = state.tokens
+    for (let i = 0; i < tokens.length; i++) {
+      const open = tokens[i]
+      if (open.type !== 'github_alert_open' || open.meta?.type !== 'note') continue
+      const [p, inline, close] = tokens.slice(i + 1, i + 4)
+      const kids = (inline?.children ?? []).filter((t: any) => !(t.type === 'text' && !t.content.trim()) && t.type !== 'softbreak')
+      if (p?.type !== 'paragraph_open' || close?.type !== 'paragraph_close' || kids.length !== 3 ||
+          kids[0].type !== 'strong_open' || kids[1].type !== 'text' || kids[2].type !== 'strong_close') continue
+      open.meta.title = md.utils.escapeHtml(kids[1].content)
+      tokens.splice(i + 1, 3)
+    }
+  })
+}
+
 function githubLinks(md: any) {
   md.core.ruler.push('github_links', (state: any) => {
     const from = state.env.realPath ?? state.env.path
@@ -65,6 +91,7 @@ export default defineConfig({
     config: (md: any) => {
       githubLinks(md)
       verbatimCode(md)
+      md.use(infoHeadings)
     },
   },
 
@@ -75,7 +102,7 @@ export default defineConfig({
 
   themeConfig: {
     nav: [
-      { text: 'Get started', link: '/getting-started/running' },
+      { text: 'Get started', link: '/getting-started/' },
       { text: 'Site file', link: '/site-file/' },
       { text: 'Design', link: '/design/dashboards' },
       { text: 'Development', link: '/development/architecture' },
@@ -84,12 +111,15 @@ export default defineConfig({
       {
         text: 'Getting started',
         items: [
-          { text: 'Running Duotronic LCARS', link: '/getting-started/running' },
+          { text: 'Overview', link: '/getting-started/' },
           { text: 'The Home Assistant app', link: '/getting-started/app' },
+          { text: 'In a container', link: '/getting-started/running' },
+          { text: 'From source', link: '/getting-started/source' },
+          { text: 'Your first site', link: '/getting-started/first-site' },
           { text: 'Connecting consoles', link: '/getting-started/consoles' },
           { text: 'The Duotronic Core', link: '/getting-started/core' },
-          { text: 'Your first site', link: '/getting-started/first-site' },
           { text: 'With an AI agent', link: '/getting-started/with-an-agent' },
+          { text: 'Settings', link: '/getting-started/settings' },
         ],
       },
       {

@@ -4,16 +4,19 @@
 
 ## Getting started
 
-- [Running Duotronic LCARS](getting-started/running.md): from source, as a container,
-  connecting to Home Assistant, settings
-- [The Home Assistant app](getting-started/app.md)
+- [Overview](getting-started/README.md): the parts, and which way to run
+  it
+- Install: [the Home Assistant app](getting-started/app.md),
+  [in a container](getting-started/running.md) or
+  [from source](getting-started/source.md)
+- [Your first site](getting-started/first-site.md)
 - [Connecting consoles](getting-started/consoles.md): HTTP or HTTPS, pairing,
   browsers and Kiosk Satellite, and what to do when a console doesn't connect
 - [The Core](getting-started/core.md): the server's own pages, for the
   site files' problems, each page's address, and pairing and moving consoles
-- [Your first site](getting-started/first-site.md)
 - [Building a site with an AI agent](getting-started/with-an-agent.md): the
   skill, `AGENTS.md` and the Claude Code plugin
+- [Settings](getting-started/settings.md): every setting and command
 
 ## The site file
 

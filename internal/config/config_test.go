@@ -125,10 +125,18 @@ func TestAddonSecurityOptions(t *testing.T) {
 		t.Errorf("cert files %s %s", c.TLSCert, c.TLSKey)
 	}
 
-	// Standalone: no pairing unless asked, one port.
+	// Standalone: consoles pair unless told not to, on one port, and
+	// neither verbose logging nor the debug API is on.
 	os.Unsetenv("SUPERVISOR_TOKEN")
-	t.Setenv("PAIRING", "true")
-	if c = load(opts); !c.Pairing || c.IngressAddr != "" || c.DevicesPath != "data/devices.json" || c.TLS() {
+	for _, k := range []string{"DEV", "DEBUG_API"} {
+		t.Setenv(k, "")
+		os.Unsetenv(k)
+	}
+	if c = load(opts); !c.Pairing || c.IngressAddr != "" || c.DevicesPath != "data/devices.json" || c.TLS() || c.Dev || c.DebugAPI {
 		t.Errorf("standalone %+v", c)
+	}
+	t.Setenv("PAIRING", "false")
+	if c = load(opts); c.Pairing {
+		t.Errorf("PAIRING=false: %+v", c)
 	}
 }

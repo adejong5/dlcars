@@ -1,0 +1,56 @@
+package main
+
+import (
+	"io"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/adejong5/dlcars/internal/config"
+)
+
+// A server that pairs consoles with no ADMIN_KEY makes one, keeps it beside
+// the paired consoles, and uses the same one on its next start.
+func TestEnsureAdminKey(t *testing.T) {
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	dir := filepath.Join(t.TempDir(), "data")
+	cfg := config.Config{Pairing: true, DevicesPath: filepath.Join(dir, "devices.json")}
+	if err := ensureAdminKey(&cfg, log); err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.AdminKey) != 32 || checkConsoleSecurity(cfg) != nil {
+		t.Fatalf("made %q", cfg.AdminKey)
+	}
+	if st, err := os.Stat(filepath.Join(dir, adminKeyName)); err != nil || st.Mode().Perm() != 0o600 {
+		t.Fatalf("saved: %v %v", st, err)
+	}
+	again := config.Config{Pairing: true, DevicesPath: cfg.DevicesPath}
+	if err := ensureAdminKey(&again, log); err != nil || again.AdminKey != cfg.AdminKey {
+		t.Errorf("next start: %q %v", again.AdminKey, err)
+	}
+
+	// ADMIN_KEY, the app's sidebar, or no pairing: nothing is made.
+	for _, c := range []config.Config{
+		{Pairing: true, AdminKey: "0123456789abcdef", DevicesPath: filepath.Join(t.TempDir(), "d.json")},
+		{Pairing: true, IngressAddr: ":8099", DevicesPath: filepath.Join(t.TempDir(), "d.json")},
+		{DevicesPath: filepath.Join(t.TempDir(), "d.json")},
+	} {
+		before := c.AdminKey
+		if err := ensureAdminKey(&c, log); err != nil || c.AdminKey != before {
+			t.Errorf("%+v: %v", c, err)
+		}
+		if _, err := os.Stat(filepath.Join(filepath.Dir(c.DevicesPath), adminKeyName)); err == nil {
+			t.Errorf("%+v: made a key file", c)
+		}
+	}
+
+	// A folder it can't write to stops it, saying what to do.
+	ro := t.TempDir()
+	os.Chmod(ro, 0o500)
+	defer os.Chmod(ro, 0o700)
+	bad := config.Config{Pairing: true, DevicesPath: filepath.Join(ro, "devices.json")}
+	if err := ensureAdminKey(&bad, log); err == nil && os.Geteuid() != 0 {
+		t.Error("unwritable folder: no error")
+	}
+}
