@@ -182,7 +182,7 @@ func (s *Server) subscribe(st stream) (<-chan string, func()) {
 // logged. It reads no X-Ingress-Path: only the sidebar's port does
 // (IngressHandler).
 func (s *Server) Handler() http.Handler {
-	return s.logRequests(http.NewCrossOriginProtection().Handler(s.mux))
+	return s.logRequests(http.NewCrossOriginProtection().Handler(securityHeaders(s.mux)))
 }
 
 // sidebarHandler is Handler with the ingress proxy's path prefix applied.

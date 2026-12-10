@@ -642,3 +642,27 @@ func exIndex(srv *Server) *index {
 	ix, _ := srv.siteIndex("ex")
 	return ix
 }
+
+// Every response says not to sniff types and allows no <base> or plugin
+// content from elsewhere; the admin's pages may be framed only by their
+// own origin, a site's pages anywhere; and htmx runs no code from
+// attributes or swapped-in content.
+func TestSecurityHeaders(t *testing.T) {
+	srv := exampleServer(t)
+	for _, h := range []http.Handler{srv.Handler(), srv.ConsoleHandler()} {
+		for path, framed := range map[string]bool{"/": false, "/_/pages": false, "/_/consoles": false, "/ex/ops": true, "/_/static/htmx.min.js": true} {
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			req.Host = "192.168.1.100:8080"
+			rr := httptest.NewRecorder()
+			h.ServeHTTP(rr, req)
+			csp := rr.Header().Get("Content-Security-Policy")
+			if rr.Header().Get("X-Content-Type-Options") != "nosniff" || !strings.Contains(csp, "base-uri 'self'") || !strings.Contains(csp, "object-src 'none'") {
+				t.Errorf("%s: %v", path, rr.Header())
+			}
+			if limited := strings.Contains(csp, "frame-ancestors 'self'") && rr.Header().Get("X-Frame-Options") == "SAMEORIGIN"; limited == framed {
+				t.Errorf("%s: framing limited %v", path, limited)
+			}
+		}
+	}
+	mustContain(t, get(t, srv.Handler(), "/ex/ops", nil), `"allowEval":false`, `"allowScriptTags":false`)
+}

@@ -87,12 +87,12 @@ func (s *Server) SetDevices(st *devices.Store) {
 func (s *Server) ConsoleHandler() http.Handler {
 	switch {
 	case s.devices != nil:
-		return s.logRequests(http.NewCrossOriginProtection().Handler(s.guard(s.mux)))
+		return s.logRequests(http.NewCrossOriginProtection().Handler(securityHeaders(s.guard(s.mux))))
 	case s.cfg.Addon:
 		inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			s.mux.ServeHTTP(w, r.WithContext(withRole(r.Context(), roleDevice)))
 		})
-		return s.localHosts(s.logRequests(http.NewCrossOriginProtection().Handler(inner)))
+		return s.localHosts(s.logRequests(http.NewCrossOriginProtection().Handler(securityHeaders(inner))))
 	}
 	return s.localHosts(s.Handler()) // without pairing: everything, to the local network's names
 }
