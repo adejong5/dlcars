@@ -3,17 +3,20 @@ package server
 import (
 	"bufio"
 	"context"
+	"crypto/tls"
 	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/adejong5/dlcars/internal/config"
+	"github.com/adejong5/dlcars/internal/devices"
 	"github.com/adejong5/dlcars/internal/ha"
 	"github.com/adejong5/dlcars/internal/render"
 	"github.com/adejong5/dlcars/internal/site"
@@ -236,6 +239,12 @@ func TestDebugAPIRejectsCrossSite(t *testing.T) {
 // exampleServer serves examples/site.yaml from fixed mock data.
 func exampleServer(t *testing.T) *Server {
 	t.Helper()
+	return exampleServerWith(t, config.Config{})
+}
+
+// exampleServerWith is exampleServer with cfg's settings besides.
+func exampleServerWith(t *testing.T, cfg config.Config) *Server {
+	t.Helper()
 	st, err := site.LoadFile("../../examples/site.yaml")
 	if err != nil {
 		t.Fatal(err)
@@ -245,9 +254,51 @@ func exampleServer(t *testing.T) *Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := New(config.Config{Mock: true, SitePath: "examples/site.yaml"}, log, ha.NewMock(), rnd)
+	cfg.Mock, cfg.SitePath = true, "examples/site.yaml"
+	srv := New(cfg, log, ha.NewMock(), rnd)
 	srv.SetSite("ex", "site.yaml", st)
 	return srv
+}
+
+// With pairing, the debug API is the signed-in admin's: a paired console
+// presses its site's controls and can't call any other service.
+func TestDebugAPIIsTheAdmins(t *testing.T) {
+	srv := exampleServerWith(t, config.Config{DebugAPI: true})
+	store, _ := devices.Open(t.TempDir() + "/devices.json")
+	srv.SetDevices(store)
+	srv.cfg.AdminKey = "correct horse battery staple"
+	admin := &exchange{t: t, h: srv.Handler(), cookies: map[string]string{}}
+	kiosk, _ := pairConsole(t, srv, admin, "Bridge", "ex", "")
+	do := func(x *exchange, method, path, body string) int {
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		if x.tls {
+			req.TLS = &tls.ConnectionState{}
+		}
+		for k, v := range x.cookies {
+			req.AddCookie(&http.Cookie{Name: k, Value: v})
+		}
+		rr := httptest.NewRecorder()
+		x.h.ServeHTTP(rr, req)
+		return rr.Code
+	}
+	body := `{"domain":"switch","service":"turn_on","target":{"entity_id":"switch.shields"}}`
+	for _, c := range []struct{ method, path, body string }{
+		{"POST", "/_/api/call", body}, {"GET", "/_/api/states", ""}, {"GET", "/_/api/state/switch.shields", ""},
+	} {
+		if code := do(kiosk, c.method, c.path, c.body); code != http.StatusForbidden {
+			t.Errorf("paired console %s %s: %d, want 403", c.method, c.path, code)
+		}
+	}
+
+	signed := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}, tls: true}
+	signed.do("POST", "/_/login", url.Values{"key": {srv.cfg.AdminKey}, "next": {"/"}}, nil)
+	if code := do(signed, "POST", "/_/api/call", body); code != http.StatusOK {
+		t.Errorf("signed-in admin: %d", code)
+	}
+	if code := do(admin, "GET", "/_/api/states", ""); code != http.StatusOK {
+		t.Errorf("Home Assistant's sidebar: %d", code)
+	}
 }
 
 func TestSitePagesRender(t *testing.T) {

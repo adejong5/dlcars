@@ -43,7 +43,7 @@ type Config struct {
 	// src/assets/sounds) the mock serves as Home Assistant would.
 	MockSounds string
 	Dev        bool   // development mode (verbose logging)
-	DebugAPI   bool   // expose the JSON debug API (/api/*); off in production
+	DebugAPI   bool   // expose the JSON debug API (/_/api/*), the admin's; off unless DEBUG_API is set
 	Theme      string // color overlay: static/theme-<name>.css ("" = the classic base)
 	SitePath   string // the site files: a folder of them, or one file; each reloaded when it changes
 }
@@ -139,7 +139,7 @@ func load(optionsPath string) Config {
 		Dev:        dev,
 		// The JSON debug API is a dev convenience, not used by the UI; default it
 		// to dev mode so it's off on an exposed/production instance.
-		DebugAPI: getbool("DEBUG_API", dev),
+		DebugAPI: getbool("DEBUG_API", false), // only when asked for by name: DEV is logging
 		Theme:    theme(getenv("THEME", opts.Theme)),
 		SitePath: getenv("SITE", defaultSite(addon)),
 	}

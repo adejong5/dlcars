@@ -9,7 +9,7 @@ them itself, and takes the rest from its **Configuration** tab.
 
 | Setting | Meaning | In the app |
 |---|---|---|
-| `HA_HOST`, `HA_TOKEN` | Home Assistant's host:port, and a long-lived access token. An administrator's token also lets LCARdS's alerts [aim at single consoles](../site-file/alerts.md#alerts-aimed-at-consoles). | Through the Supervisor; **Home Assistant token** to use a user's token instead |
+| `HA_HOST`, `HA_TOKEN` | Home Assistant's host:port, and a long-lived access token: a user's without administrator rights ([Home Assistant's token](#home-assistants-token)). | Through the Supervisor; **Home Assistant token** to use a user's token instead |
 | `HA_SSL` | Connect to Home Assistant over `wss://` (default false) | — |
 | `MOCK` | Serve fabricated data instead of connecting (default true) | Off |
 | `MOCK_FROZEN` | With `MOCK`, keep the fabricated values still: every run shows the same dashboard, for screenshots and visual tests | — |
@@ -22,12 +22,43 @@ them itself, and takes the rest from its **Configuration** tab.
 | `DEVICES` | Where paired consoles are kept (default `data/devices.json`), with the admin key the server made | In the app's data |
 | `THEME` | `classic` (the default), `lower-decks`, `lower-decks-padd`, `nemesis-blue`, or an HA-LCARS theme such as `ha-lcars-nemesis-blue` or `lcards-picard-red-accent`: see [Themes](https://github.com/adejong5/dlcars/blob/main/docs/design/themes.md) | **Theme** |
 | `DEV` | Verbose logging (default false) | — |
-| `DEBUG_API` | Expose the JSON debug API (`/_/api/*`), which reads every state and calls any service (with pairing, only for the signed-in admin); defaults to `DEV`, so off. Leave it off on any server others can reach. | — |
+| `DEBUG_API` | Expose the JSON debug API (`/_/api/*`), which reads every state and calls any service (with pairing, only for the signed-in admin); off unless set; `DEV` doesn't turn it on. Leave it off on any server others can reach. | — |
 | `ADDON` | Reach Home Assistant through the Supervisor; detected in the app | On |
 
 Put comments in `.env` on their own lines: Docker's `--env-file` reads
 anything after the `=` as the value. [`.env.example`](https://github.com/adejong5/dlcars/blob/main/.env.example)
 has each setting with a comment.
+
+## Home Assistant's token
+
+**Give Duotronic LCARS a Home Assistant user of its own, without
+administrator rights.** Its token serves every page, control, slider and
+chart. An administrator's token adds four things, all for LCARdS's alerts
+aimed at one console or one user
+([Alerts aimed at consoles](../site-file/alerts.md#alerts-aimed-at-consoles)):
+
+1. **LCARdS's events** (`lcards_event`), which carry the aimed alerts. Home
+   Assistant sends events other than state changes only to administrators.
+2. **Home Assistant's list of users**, to show on the Consoles tab and to
+   aim an alert at a user.
+3. **A user's own LCARdS settings**, such as their alert sounds.
+4. **Forgetting a console's LCARdS record** when it is revoked.
+
+> [!CAUTION]
+> **An administrator's token can do anything in Home Assistant**
+>
+> It can change Home Assistant's settings, add users and integrations, and
+> on Home Assistant OS install apps that reach the host itself. A bug in
+> Duotronic LCARS, or someone who takes over the machine it runs on, would
+> have the same power. A user's token still controls every entity, but not
+> Home Assistant itself. Use an administrator's only if you aim alerts at
+> single consoles.
+
+The Core's **Systems** table says which kind of token the server has.
+
+In the app, Duotronic LCARS reaches Home Assistant through the Supervisor,
+whose access is an administrator's. To narrow it, enter a user's token as
+the **Home Assistant token** option.
 
 ## Commands
 

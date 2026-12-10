@@ -9,8 +9,8 @@ consoles live in folders beside it, never in the image.
 ## What you need
 
 - A machine on the consoles' network with Docker and Docker Compose.
-- Home Assistant reachable from that machine, and a user to make a token
-  for.
+- Home Assistant reachable from that machine, and a Home Assistant user
+  without administrator rights to make a token for.
 
 ## 1. Make its folder
 
@@ -31,8 +31,10 @@ sudo chown 65534:65534 data
 
 ## 2. Connect to Home Assistant
 
-In Home Assistant, open your profile, then **Security**, and under
-**Long-lived access tokens** create one. In `.env`, set:
+In Home Assistant, add a user for Duotronic LCARS without administrator
+rights (**Settings → People → Add person**, allowed to log in). Log in as
+it, open its profile, then **Security**, and under **Long-lived access
+tokens** create one. In `.env`, set:
 
 ```sh
 HA_HOST=192.168.1.100:8123
@@ -44,13 +46,14 @@ MOCK=false
 If Home Assistant is served over HTTPS, add `HA_SSL=true`. Keep the token
 in `.env` and nowhere else.
 
-> [!NOTE]
-> **Use an administrator's token for aimed alerts**
+> [!CAUTION]
+> **Use a user's token, not an administrator's**
 >
-> Any user's token serves the pages. Home Assistant passes LCARdS's events,
-> and lists its users, only to an administrator, so alerts LCARdS aims at
-> single consoles need one
-> ([Alerts](../site-file/alerts.md#alerts-aimed-at-consoles)).
+> An administrator's token can do anything in Home Assistant, and so could
+> anyone who takes over this server. Duotronic LCARS needs one only for
+> LCARdS's alerts aimed at single consoles:
+> [Home Assistant's token](settings.md#home-assistants-token) lists what it
+> adds.
 
 ## 3. Add a site
 

@@ -305,36 +305,66 @@
 }
 
 
-/* Info blocks: a GitHub note (> [!NOTE]), its bold first line its heading
-   (config.mts), drawn as an LCARS readout: a gray block behind a cyan bar. */
-.vp-doc .custom-block.note {
+/* Info blocks: GitHub's alerts (> [!NOTE], [!TIP], [!IMPORTANT], [!WARNING],
+   [!CAUTION]), each one's bold first line its heading (config.mts), drawn
+   as an LCARS readout: a gray block behind a bar in the alert's color. A
+   warning's and a caution's bar pulse, still for readers who ask for less
+   motion. */
+.vp-doc .custom-block.note { --lc-info: #37a6d1; }      /* cyan */
+.vp-doc .custom-block.tip { --lc-info: #80bb93; }       /* LCARdS green-light */
+.vp-doc .custom-block.important { --lc-info: #9966ff; } /* moonlit-violet */
+.vp-doc .custom-block.warning { --lc-info: #f9ef97; }   /* LCARdS yellow */
+.vp-doc .custom-block.caution { --lc-info: #cc4444; }   /* red */
+.vp-doc .custom-block.note,
+.vp-doc .custom-block.tip,
+.vp-doc .custom-block.important,
+.vp-doc .custom-block.warning,
+.vp-doc .custom-block.caution {
   position: relative;
   margin: 16px 0 16px 24px;
   padding: 12px 16px;
   border: 0;
   border-radius: 0;
-  background-color: #9ea5ba;
-  color: #000;
+  background-color: #4a4f60;
+  color: #f5f6fa; /* space-white */
 }
-.vp-doc .custom-block.note::before {
+.vp-doc .custom-block.note::before,
+.vp-doc .custom-block.tip::before,
+.vp-doc .custom-block.important::before,
+.vp-doc .custom-block.warning::before,
+.vp-doc .custom-block.caution::before {
   content: '';
   position: absolute;
   top: 0;
   bottom: 0;
   left: -24px;
   width: 12px;
-  background-color: #37a6d1;
+  background-color: var(--lc-info);
 }
-.vp-doc .custom-block.note .custom-block-title {
+.vp-doc .custom-block.warning::before { animation: lc-info-pulse 2s ease-in-out infinite; }
+.vp-doc .custom-block.caution::before { animation: lc-info-pulse 1.2s ease-in-out infinite; }
+@keyframes lc-info-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vp-doc .custom-block.warning::before,
+  .vp-doc .custom-block.caution::before { animation: none; }
+}
+.vp-doc .custom-block .custom-block-title {
   margin: 0 0 4px;
   font-family: 'Antonio', 'Arial Narrow', sans-serif;
   font-size: 18px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #000;
+  color: #f5f6fa;
 }
-.vp-doc .custom-block.note p,
-.vp-doc .custom-block.note li { color: #000; }
-.vp-doc .custom-block.note a { color: #000; text-decoration: underline; }
-.vp-doc .custom-block.note code { background-color: rgba(0, 0, 0, 0.12); color: #000; }
+.vp-doc .custom-block.note p, .vp-doc .custom-block.tip p, .vp-doc .custom-block.important p,
+.vp-doc .custom-block.warning p, .vp-doc .custom-block.caution p,
+.vp-doc .custom-block.note li, .vp-doc .custom-block.tip li, .vp-doc .custom-block.important li,
+.vp-doc .custom-block.warning li, .vp-doc .custom-block.caution li { color: #f5f6fa; }
+.vp-doc .custom-block.note a, .vp-doc .custom-block.tip a, .vp-doc .custom-block.important a,
+.vp-doc .custom-block.warning a, .vp-doc .custom-block.caution a { color: #f5f6fa; text-decoration: underline; }
+.vp-doc .custom-block.note code, .vp-doc .custom-block.tip code, .vp-doc .custom-block.important code,
+.vp-doc .custom-block.warning code, .vp-doc .custom-block.caution code { background-color: rgba(0, 0, 0, 0.3); color: #ffaa90; } /* almond, as elsewhere */

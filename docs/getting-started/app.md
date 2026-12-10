@@ -94,22 +94,22 @@ On the app's **Configuration** tab:
 
 ### Home Assistant token
 
-The app's own access to Home Assistant, through the Supervisor, is nearly
-an administrator's. To narrow it, create a Home Assistant user without
-administrator rights, make a long-lived access token on that user's
-profile page, and enter it as the **Home Assistant token**. The app then
-reads states and presses buttons as that user. Either way, consoles can
-press only the buttons your site files define, and never see the token.
+The app's own access to Home Assistant, through the Supervisor, is an
+administrator's. Consoles can press only the buttons your site files
+define, and never see it, but the app itself could do anything in Home
+Assistant.
 
-> [!NOTE]
-> **LCARdS alerts aimed at single consoles**
+> [!TIP]
+> **Narrow the app's access unless you aim alerts at single consoles**
 >
-> Home Assistant passes LCARdS's events, and lists its users, only to an
-> administrator. If the app's log says *LCARdS actions aimed at consoles
-> need a Home Assistant admin token*, enter an administrator's token as the
-> **Home Assistant token**. Without it,
-> consoles still follow alerts raised for everyone
-> ([Alerts](../site-file/alerts.md#alerts-aimed-at-consoles)).
+> Add a Home Assistant user without administrator rights (**Settings →
+> People → Add person**, allowed to log in), log in as it, create a
+> long-lived access token on its profile page under **Security**, and enter
+> it as the **Home Assistant token**. The app then reads states and presses
+> buttons as that user. LCARdS's alerts aimed at single consoles stop
+> reaching them; alerts raised for everyone still do.
+> [Home Assistant's token](settings.md#home-assistants-token) lists what an
+> administrator's token adds.
 
 ## Updating
 

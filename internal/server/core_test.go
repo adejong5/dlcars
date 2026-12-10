@@ -256,3 +256,14 @@ func TestReloadSubscriptions(t *testing.T) {
 		t.Fatal("goto not only to its console's page")
 	}
 }
+
+// The Core's Systems table says when Home Assistant's token is an
+// administrator's, and why a user's is safer; mock data says neither.
+func TestCoreShowsTokenLevel(t *testing.T) {
+	srv := exampleServer(t)
+	if body := get(t, srv.Handler(), "/", nil); strings.Contains(body, "administrator's token") {
+		t.Error("mock data shows a token level")
+	}
+	srv.cfg.Mock = false // the mock reports an administrator's token
+	mustContain(t, get(t, srv.Handler(), "/", nil), "with an administrator's token", "a user's token is safer", "HA_TOKEN")
+}

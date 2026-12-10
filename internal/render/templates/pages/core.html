@@ -45,7 +45,12 @@
 
   {{template "lcars-bar" "Systems"}}
   <table class="core-table">
-    <tr><td>Home Assistant</td><td>{{if .Mock}}fabricated data (<span class="core-code">MOCK</span>): values aren't real and entity ids aren't checked{{else if eq .HA "connected"}}connected{{else}}<span class="font-red">not connected</span>{{end}}</td></tr>
+    <tr><td>Home Assistant</td><td>{{if .Mock}}fabricated data (<span class="core-code">MOCK</span>): values aren't real and entity ids aren't checked{{else if eq .HA "connected"}}connected{{if eq .HAUser "admin"}} with an administrator's token.
+      It lets LCARdS aim alerts at single consoles, and it lets anything that takes over this server change
+      Home Assistant's settings: a user's token is safer if you don't aim alerts
+      ({{if .Addon}}the app's <b>Home Assistant token</b> option{{else}}<span class="core-code">HA_TOKEN</span>{{end}};
+      <a href="https://adejong5.github.io/dlcars/site-file/alerts#alerts-aimed-at-consoles">Alerts aimed at consoles</a>){{else if eq .HAUser "user"}}
+      with a user's token: LCARdS's alerts aimed at single consoles need an administrator's{{end}}{{else}}<span class="font-red">not connected</span>{{end}}</td></tr>
     <tr><td><a href="_/consoles">Consoles</a></td><td>{{if .ConsoleBase}}<span class="core-code">{{.ConsoleBase}}</span>{{else}}<span class="font-gold">no console port yet</span>{{end}}
       · {{if .Pairing}}{{.Paired}} paired{{if .Waiting}}, <span class="font-gold">{{.Waiting}} waiting</span>{{end}}{{else}}pairing off{{end}}</td></tr>
     <tr><td><a href="_/pages">Pages</a></td><td>{{.Pages}} in {{len .Sites}} site{{if ne (len .Sites) 1}}s{{end}}</td></tr>

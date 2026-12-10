@@ -16,6 +16,6 @@ configuration:
     description: The private key in /ssl; default privkey.pem.
   ha_token:
     name: Home Assistant token
-    description: Optional. A long-lived access token of a non-admin Home Assistant user, to read states and press buttons as that user instead of with the app's own, nearly admin, access.
+    description: Optional, and safer. A long-lived access token of a Home Assistant user without administrator rights, to read states and press buttons as that user instead of with the app's own administrator access. LCARdS's alerts aimed at single consoles need an administrator's token.
 network:
   8080/tcp: Console port for wall consoles. With pairing on, each console is approved before it sees a page.

@@ -69,18 +69,18 @@ func TestHandleDeliversCallResult(t *testing.T) {
 
 	// success
 	ch := make(chan callResult, 1)
-	c.pending[5] = ch
+	c.pending[6] = ch
 	ok := true
-	c.handle(wsMsg{Type: "result", ID: 5, Success: &ok})
+	c.handle(wsMsg{Type: "result", ID: 6, Success: &ok})
 	if res := <-ch; !res.success {
 		t.Fatalf("want success, got %+v", res)
 	}
 
 	// failure carries the error text
 	ch2 := make(chan callResult, 1)
-	c.pending[6] = ch2
+	c.pending[7] = ch2
 	no := false
-	c.handle(wsMsg{Type: "result", ID: 6, Success: &no, Error: &wsError{Code: "not_found", Message: "nope"}})
+	c.handle(wsMsg{Type: "result", ID: 7, Success: &no, Error: &wsError{Code: "not_found", Message: "nope"}})
 	if res := <-ch2; res.success || res.err == "" {
 		t.Fatalf("want failure with error text, got %+v", res)
 	}
@@ -139,5 +139,26 @@ func TestLCARdSEvent(t *testing.T) {
 	users, err := decodeUsers([]byte(`[{"id":"b","name":"Bo","is_active":true},{"id":"s","name":"Supervisor","is_active":true,"system_generated":true},{"id":"x","name":"Gone","is_active":false},{"id":"a","name":"al","is_active":true}]`))
 	if err != nil || len(users) != 2 || users[0].Name != "al" || users[1].ID != "b" {
 		t.Errorf("users %v %v", users, err)
+	}
+}
+
+// auth/current_user's answer says whether the token is an administrator's.
+func TestHandleCurrentUser(t *testing.T) {
+	c := testClient()
+	if _, known := c.Admin(); known {
+		t.Fatal("known before Home Assistant answered")
+	}
+	for raw, want := range map[string]bool{
+		`{"id":5,"type":"result","success":true,"result":{"id":"u1","name":"dlcars","is_owner":false,"is_admin":false}}`:    false,
+		`{"id":5,"type":"result","success":true,"result":{"id":"u2","name":"Supervisor","is_owner":false,"is_admin":true}}`: true,
+	} {
+		var m wsMsg
+		if err := json.Unmarshal([]byte(raw), &m); err != nil {
+			t.Fatal(err)
+		}
+		c.handle(m)
+		if admin, known := c.Admin(); !known || admin != want {
+			t.Errorf("%s: admin %v known %v", raw, admin, known)
+		}
 	}
 }

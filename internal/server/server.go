@@ -224,11 +224,24 @@ func (s *Server) routes() {
 
 	// The JSON debug API is not used by the UI (htmx exchanges HTML); expose it
 	// only when DEBUG_API is set, so an exposed instance has no read-everything /
-	// call-anything surface.
+	// call-anything surface, and with pairing only to the signed-in admin: a
+	// paired console presses its site's controls, nothing else.
 	if s.cfg.DebugAPI {
-		s.mux.HandleFunc("GET /_/api/states", s.handleStates)
-		s.mux.HandleFunc("GET /_/api/state/{id}", s.handleState)
-		s.mux.HandleFunc("POST /_/api/call", s.handleCall)
+		s.mux.HandleFunc("GET /_/api/states", adminOnly(s.handleStates))
+		s.mux.HandleFunc("GET /_/api/state/{id}", adminOnly(s.handleState))
+		s.mux.HandleFunc("POST /_/api/call", adminOnly(s.handleCall))
+	}
+}
+
+// adminOnly serves h to the admin: anyone without pairing, Home Assistant's
+// sidebar, or the signed-in admin; a paired console gets 403.
+func adminOnly(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !isAdmin(r) {
+			writeJSON(w, http.StatusForbidden, map[string]any{"error": "the debug API is the signed-in admin's"})
+			return
+		}
+		h(w, r)
 	}
 }
 

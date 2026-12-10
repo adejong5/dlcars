@@ -135,6 +135,11 @@ func TestAddonSecurityOptions(t *testing.T) {
 	if c = load(opts); !c.Pairing || c.IngressAddr != "" || c.DevicesPath != "data/devices.json" || c.TLS() || c.Dev || c.DebugAPI {
 		t.Errorf("standalone %+v", c)
 	}
+	t.Setenv("DEV", "true")
+	if c = load(opts); !c.Dev || c.DebugAPI {
+		t.Errorf("DEV turns on the debug API: %+v", c)
+	}
+	os.Unsetenv("DEV")
 	t.Setenv("PAIRING", "false")
 	if c = load(opts); c.Pairing {
 		t.Errorf("PAIRING=false: %+v", c)

@@ -24,7 +24,8 @@ function verbatimCode(md: any) {
   md.renderer.rules.code_inline = (...args: any[]) => render(...args).replace(/^<code/, '<code v-pre')
 }
 
-// infoHeadings gives a GitHub note its heading: a first paragraph that is
+// infoHeadings gives a GitHub alert (note, tip, important, warning,
+// caution) its heading: a first paragraph that is
 // only bold text becomes the block's title, so
 //
 //   > [!NOTE]
@@ -32,14 +33,14 @@ function verbatimCode(md: any) {
 //   >
 //   > Text.
 //
-// reads as a note with a bold heading on GitHub, and as an info block
+// reads as an alert with a bold heading on GitHub, and as an info block
 // (lcars.css) here.
 function infoHeadings(md: any) {
   md.core.ruler.after('inline', 'info_headings', (state: any) => {
     const tokens = state.tokens
     for (let i = 0; i < tokens.length; i++) {
       const open = tokens[i]
-      if (open.type !== 'github_alert_open' || open.meta?.type !== 'note') continue
+      if (open.type !== 'github_alert_open') continue
       const [p, inline, close] = tokens.slice(i + 1, i + 4)
       const kids = (inline?.children ?? []).filter((t: any) => !(t.type === 'text' && !t.content.trim()) && t.type !== 'softbreak')
       if (p?.type !== 'paragraph_open' || close?.type !== 'paragraph_close' || kids.length !== 3 ||

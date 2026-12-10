@@ -71,13 +71,12 @@ a console doesn't connect.
 ## Connection
 
 The app connects to Home Assistant through the Supervisor: there is no
-host or token to enter. That access is nearly an administrator's. To narrow
-it, create a Home Assistant user without administrator rights, make a
-long-lived access token on its profile page, and enter it as the **Home
-Assistant token**: the app then reads states and presses buttons as that
-user. Either way, consoles can press only the buttons your site files
-define, and never see the token.
+host or token to enter. That access is an administrator's: consoles can
+press only the buttons your site files define, but the app itself could do
+anything in Home Assistant.
 
-LCARdS's alerts aimed at single consoles need an administrator's access:
-if the app's log says *LCARdS actions aimed at consoles need a Home
-Assistant admin token*, enter an administrator's token instead.
+Unless you aim LCARdS's alerts at single consoles, narrow it: create a Home
+Assistant user without administrator rights, make a long-lived access token
+on its profile page, and enter it as the **Home Assistant token**. The app
+then reads states and presses buttons as that user, and alerts aimed at
+single consoles stop reaching them; alerts for everyone still do.

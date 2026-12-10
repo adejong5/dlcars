@@ -176,7 +176,9 @@ data:
 - **What it needs:** pairing on, LCARdS's integration in Home Assistant,
   and a token from a Home Assistant administrator. Home Assistant passes
   LCARdS's events, and lists its users, only to an administrator's
-  connections; the server logs it when its token can't.
+  connections; the server logs it when its token can't. An administrator's
+  token can do anything in Home Assistant, so use one only if you aim
+  alerts: [Home Assistant's token](../getting-started/settings.md#home-assistants-token).
 - Without pairing there are no consoles to aim at: such browsers follow
   only the helper.
 

@@ -44,6 +44,15 @@ type LiveClient struct {
 	pending   map[int]chan callResult // command id → waiter for HA's result
 
 	onLCARdS func(LCARdSEvent) // lcards_event's handler (lcards.go); nil: none
+
+	admin atomic.Int32 // the token's user: 0 not known yet, 1 a user, 2 an administrator
+}
+
+// Admin reports whether the token is a Home Assistant administrator's, once
+// known (after the first connect).
+func (c *LiveClient) Admin() (admin, known bool) {
+	a := c.admin.Load()
+	return a == 2, a != 0
 }
 
 // callResult carries HA's reply to a command back to the waiting caller.
@@ -59,6 +68,7 @@ const (
 	idSubscribe = 2
 	idGetConfig = 3
 	idLCARdS    = 4 // the lcards_event subscription
+	idUser      = 5 // auth/current_user: whether the token is an administrator's
 )
 
 // NewLive returns a live client for the given WebSocket URL. Build the URL with
@@ -71,7 +81,7 @@ func NewLive(url, token string, log *slog.Logger) *LiveClient {
 		store:   NewStore(),
 		pending: make(map[int]chan callResult),
 	}
-	c.nextID.Store(idLCARdS)
+	c.nextID.Store(idUser)
 	return c
 }
 
@@ -201,6 +211,9 @@ func (c *LiveClient) connectOnce(ctx context.Context) error {
 	if err := wsjson.Write(ctx, conn, cmdMsg{ID: idGetConfig, Type: "get_config"}); err != nil {
 		return err
 	}
+	if err := wsjson.Write(ctx, conn, cmdMsg{ID: idUser, Type: "auth/current_user"}); err != nil {
+		return err
+	}
 	if c.onLCARdS != nil {
 		if err := wsjson.Write(ctx, conn, cmdMsg{ID: idLCARdS, Type: "subscribe_events", EventType: "lcards_event"}); err != nil {
 			return err
@@ -256,6 +269,20 @@ func (c *LiveClient) handle(m wsMsg) {
 	case "result":
 		if m.ID == idGetConfig && m.Success != nil && *m.Success {
 			c.setTimeZone(m.Result)
+			return
+		}
+		if m.ID == idUser && m.Success != nil && *m.Success {
+			var u struct {
+				IsAdmin bool `json:"is_admin"`
+			}
+			if json.Unmarshal(m.Result, &u) == nil {
+				if u.IsAdmin {
+					c.admin.Store(2)
+				} else {
+					c.admin.Store(1)
+				}
+				c.log.Info("Home Assistant token", "administrator", u.IsAdmin)
+			}
 			return
 		}
 		if m.ID == idGetStates && len(m.Result) > 0 {

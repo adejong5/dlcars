@@ -50,8 +50,20 @@ config (`docs/.vitepress/config.mts`) serves each `README.md` as its folder's
 index, gives headings GitHub's anchors, and sends links to files outside
 `docs/` to the file on GitHub. New pages need an entry in its sidebar.
 
-An info block is a GitHub note whose first line is its heading in bold. The
-site draws it as a gray LCARS block behind a cyan bar; GitHub shows a note:
+An info block is one of GitHub's alerts whose first line is its heading in
+bold. The site draws it as a dark gray LCARS block behind a bar in the alert's
+color, and GitHub shows the alert:
+
+| Alert | Bar | For |
+|---|---|---|
+| `[!NOTE]` | cyan | something worth knowing |
+| `[!TIP]` | green | an easier or better way |
+| `[!IMPORTANT]` | violet | something needed to succeed |
+| `[!WARNING]` | yellow, pulsing | something that can go wrong |
+| `[!CAUTION]` | red, pulsing faster | a risk to security or the house |
+
+The bars of warnings and cautions pulse, except for readers who ask for less
+motion.
 
 ```md
 > [!NOTE]

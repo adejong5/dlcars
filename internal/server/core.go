@@ -73,6 +73,7 @@ type coreData struct {
 	Addon    bool
 	Mock     bool
 	HA       string // Home Assistant's connection: "connected", "not connected" or "" (mock)
+	HAUser   string // its token's user: "admin", "user", or "" not known
 	Folder   bool   // SITE is a folder of site files
 	EditPath string // SITE where the user finds it (app: under /addon_configs)
 	Sites    []coreSite
@@ -104,6 +105,22 @@ func editPath(info ha.AddonInfo, path string) string {
 	return path
 }
 
+// haUser is whether Home Assistant's token is an administrator's ("admin")
+// or a user's ("user"), once Home Assistant has said; "" with mock data.
+func (s *Server) haUser() string {
+	a, ok := s.src.(interface{ Admin() (admin, known bool) })
+	if !ok || s.cfg.Mock {
+		return ""
+	}
+	switch admin, known := a.Admin(); {
+	case !known:
+		return ""
+	case admin:
+		return "admin"
+	}
+	return "user"
+}
+
 func (s *Server) handleCore(w http.ResponseWriter, r *http.Request) {
 	if !isAdmin(r) {
 		s.handleStatus(w, r)
@@ -115,6 +132,7 @@ func (s *Server) handleCore(w http.ResponseWriter, r *http.Request) {
 		Addon:     s.cfg.Addon,
 		Mock:      s.cfg.Mock,
 		HA:        s.haState(),
+		HAUser:    s.haUser(),
 		Folder:    site.IsFolder(s.cfg.SitePath),
 		EditPath:  editPath(info, s.cfg.SitePath),
 
