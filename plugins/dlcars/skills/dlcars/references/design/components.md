@@ -22,6 +22,7 @@ component demo at `/_/components` shows every component live, with its template 
 | Quick controls | ![Quick controls](https://github.com/adejong5/dlcars/blob/main/docs/img/quick-controls.png) | a page's `controls` |
 | Text bar | ![Text bar](https://github.com/adejong5/dlcars/blob/main/docs/img/lcarsbar.png) | a section's `heading` |
 | Side panels | ![Side panels](https://github.com/adejong5/dlcars/blob/main/docs/img/side-panels.png) | the site's pages, one panel each |
+| Animations | ![Animations](https://github.com/adejong5/dlcars/blob/main/docs/img/animations.png) | an item's [`animations`](../site-file/items.md#animations): LCARdS's `blink`, `strobe` and `pulse` |
 
 See [Sections](../site-file/sections.md) and
 [Controls](../site-file/controls.md).
@@ -37,4 +38,3 @@ available in the site file:
 | Accordion | ![Accordion](https://github.com/adejong5/dlcars/blob/main/docs/img/accordion.png) |
 | Image frame | ![Image frame](https://github.com/adejong5/dlcars/blob/main/docs/img/imageframe.png) |
 | Gallery | ![Gallery](https://github.com/adejong5/dlcars/blob/main/docs/img/gallery.png) |
-| Attention states (blink, pulse) | ![Animations](https://github.com/adejong5/dlcars/blob/main/docs/img/animations.png) |

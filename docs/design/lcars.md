@@ -136,7 +136,7 @@ A grid of stadium pills, each carrying a label and a short state word or
 number. The workhorse for boards of like sensors — motion by room, doors,
 presence. Pills are tinted by position from the theme palette; a two-state
 sensor instead takes the toggle colors (lit when on, dim when off), and a
-state that demands attention shows its value in the alert color. Columns are separated
+state that demands attention animates its value. Columns are separated
 by the narrow gap, rows by the wide gap.
 
 #### Readout stack — read-only
@@ -290,14 +290,16 @@ the active accent, the alert, the gauge gradient. Components reference roles;
 authors may reach for a named color deliberately, as decoration. The names
 are immutable across themes; the role assignments are what a theme changes.
 
-#### Attention states
+#### Animations
 
 ![Animations](../img/animations.png)
 
-Two animated states, each in three rates: **blink** (hard on/off) and
-**pulse** (brightness breathing). Reserve them for conditions that genuinely
-need eyes on them — an alarm, a failed system. A dashboard that always blinks
-alerts no one.
+A value that needs eyes on it moves. A site file's items take LCARdS's
+**blink**, **strobe** and **pulse** ([Items](../site-file/items.md#animations));
+the component library has **blink** (hard on/off) and **pulse** (brightness
+breathing), each in three rates. Reserve them for conditions that genuinely
+need attention — an alarm, a failed system. A dashboard that always blinks
+draws no one's eye.
 
 ---
 

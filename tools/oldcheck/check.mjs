@@ -86,6 +86,7 @@ async function startServer(bin, dir, size) {
   // Each page set to this screen size; run from an empty folder so no .env
   // is read.
   const site = readFileSync(join(root, 'examples', 'site.yaml'), 'utf8')
+    .replace(/^ {4}screen: .*\n/gm, '')
     .replace(/^( {2}- slug: \S+)$/gm, `$1\n    screen: ${size}`);
   const file = join(dir, `site-${size}.yaml`);
   writeFileSync(file, site);

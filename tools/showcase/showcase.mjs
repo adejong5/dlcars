@@ -20,7 +20,9 @@ const out = join(root, 'docs', 'img', 'showcase.gif');
 // a theme the same; the bridge's three columns leave no room for one). A frame with a viewport other than 1920×1080 shows its
 // page laid out for that screen size, centered on black. A frame with an
 // alert shows the page for `before` seconds, then raises that LCARdS alert
-// (lcards.<alert>) over it, and clears it after.
+// (lcards.<alert>) over it, and clears it after. A frame with `on` turns
+// those entities on, on a server of its own whose mock data holds still; with `motion`, its stills are that many ms apart
+// and the items' animations (blink, strobe, pulse) play through them.
 const frames = [
   { theme: 'classic', page: 'bridge', secs: 3, panels: 0 },
   { theme: 'classic', page: 'environment', secs: 3, panels: 0 },
@@ -33,6 +35,7 @@ const frames = [
   { theme: 'lcards-picard-blue-accent', page: 'bridge', secs: 3, panels: 0 },
   { theme: 'ha-lcars-red-alert', page: 'environment', secs: 3, panels: 1 },
   { theme: 'lower-decks-padd', page: 'bridge', secs: 3, panels: 0, viewport: { width: 1024, height: 1366 } },
+  { theme: 'classic', page: 'bridge', secs: 3.6, panels: 0, motion: 300, on: ['binary_sensor.hull_breach', 'binary_sensor.airlock_1', 'binary_sensor.airlock_2'] },
   { theme: 'classic', page: 'bridge', secs: 5, panels: 0, alert: 'red_alert', before: 1 },
 ];
 const width = 960; // the GIF's width; frames scale down to it
@@ -47,23 +50,26 @@ execFileSync('go', ['build', '-o', bin, './cmd/dlcars'], { cwd: root, stdio: 'in
 // that screen size.
 const siteYAML = readFileSync(join(here, 'site.yaml'), 'utf8');
 const panels = readFileSync(join(here, 'panels.yaml'), 'utf8').split(/^(?=  - )/m).slice(1);
-const themes = [...new Set(frames.map((f) => f.theme))];
+// A frame's server: its theme's, or with `on`, one of its own.
+const serverOf = (f) => f.theme + (f.on ? '-held' : '');
+const keys = [...new Set(frames.map(serverOf))];
 const servers = new Map();
 let port = 18300;
-for (const theme of themes) {
+for (const key of keys) {
+  const theme = frames.find((f) => serverOf(f) === key).theme;
   const p = port++;
-  const counts = new Set(frames.filter((f) => f.theme === theme).map((f) => f.panels));
+  const counts = new Set(frames.filter((f) => serverOf(f) === key).map((f) => f.panels));
   if (counts.size > 1) throw new Error(`${theme}: its frames show different panels`);
   const [count] = counts;
   let yaml = siteYAML;
   if (count > 0) yaml = yaml.replace(/^pages:$/m, `panels:\n${panels.slice(0, count).join('')}\npages:`);
   for (const f of frames) {
-    if (f.theme !== theme || !f.viewport) continue;
+    if (serverOf(f) !== key || !f.viewport) continue;
     const slug = new RegExp(`^( {2}- slug: ${f.page})$`, 'm');
     if (!slug.test(yaml)) throw new Error(`no page ${f.page} in site.yaml`);
     yaml = yaml.replace(slug, `$1\n    screen: ${f.viewport.width}x${f.viewport.height}`);
   }
-  const site = join(work, `site-${theme}.yaml`);
+  const site = join(work, `site-${key}.yaml`);
   writeFileSync(site, yaml);
   const proc = spawn(bin, [], {
     cwd: work,
@@ -76,10 +82,11 @@ for (const theme of themes) {
       DEBUG_API: 'true', // to raise and clear alerts
       PORT: String(p),
       THEME: theme,
+      ...(key !== theme ? { MOCK_FROZEN: 'true' } : {}),
     },
   });
-  // the site is named after its file: its pages are at /site-<theme>/<page>
-  servers.set(theme, { proc, base: `http://localhost:${p}/`, site: `site-${theme}/` });
+  // the site is named after its file: its pages are at /site-<key>/<page>
+  servers.set(key, { proc, base: `http://localhost:${p}/`, site: `site-${key}/` });
 }
 
 try {
@@ -90,27 +97,37 @@ try {
   for (const [i, f] of frames.entries()) {
     const vp = f.viewport ?? { width: 1920, height: 1080 };
     const page = await browser.newPage({ viewport: vp });
-    const res = await page.goto(servers.get(f.theme).base + servers.get(f.theme).site + f.page);
+    const srv = servers.get(serverOf(f));
+    for (const id of f.on ?? []) await call(srv.base, id.split('.')[0], 'turn_on', { entity_id: id });
+    const res = await page.goto(srv.base + srv.site + f.page);
     if (!res.ok()) throw new Error(`${f.theme} ${f.page}: ${res.status()}`);
-    // Stills: hold blinking and pulsing alerts on, and start while the data
-    // cascade's color cycle (6 s, set by the clock) has every row lit. Then
-    // a still each second, the live values moving on and the color cycle
-    // held where it was: each animation, new ones too, set to the first
-    // still's time.
-    await page.addStyleTag({ content: '.blink, .blink-slow, .blink-fast, .pulse, .pulse-rate-high, .pulse-rate-low { animation: none !important; }' });
+    // Stills: start while the data cascade's color cycle (6 s, set by the
+    // clock) has every row lit. Then a still each second (or each `motion`
+    // ms), the live values moving on and the color cycle held where it was:
+    // each animation, new ones too, set to the first still's time. Items'
+    // animations (anim-*) are held at their start, or with `motion` play on
+    // by a still's step.
     await page.waitForTimeout(1500);
     while (Date.now() % 6000 < 2400 || Date.now() % 6000 > 3400) await page.waitForTimeout(50);
     const held = await page.evaluate(() => document.timeline.currentTime);
-    const base = servers.get(f.theme).base;
-    for (let s = 0; s < f.secs; s++) {
-      if (s > 0) await page.waitForTimeout(1000);
+    const base = srv.base;
+    const step = f.motion ?? 1000;
+    const stills = Math.round((f.secs * 1000) / step);
+    for (let s = 0; s < stills; s++) {
+      if (s > 0) await page.waitForTimeout(step);
       if (f.alert && s === f.before) {
         await call(base, 'lcards', f.alert);
         await page.waitForTimeout(1500); // the page recolors and shows the symbol
       }
-      await page.evaluate(async (t) => {
+      await page.evaluate(async ([t, played]) => {
+        const item = (a) => a.effect.target && a.effect.target.closest && a.effect.target.closest('[class*="anim-"]');
+        for (const a of document.getAnimations().filter(item)) {
+          await a.ready;
+          a.currentTime = played;
+          a.pause();
+        }
         // the alert symbol's own animation runs on from still to still
-        const running = document.getAnimations().filter((a) => a.playState !== 'paused' &&
+        const running = document.getAnimations().filter((a) => a.playState !== 'paused' && !item(a) &&
           !(a.effect.target && a.effect.target.closest && a.effect.target.closest('#alert-overlay')));
         await Promise.all(running.map((a) => a.ready)); // a new one has no start time until then
         for (const a of running) {
@@ -122,10 +139,10 @@ try {
           a.currentTime = time;
           a.pause();
         }
-      }, held);
+      }, [held, f.motion ? s * step : 0]);
       const file = join(work, `frame-${i}-${s}.png`);
       await page.screenshot({ path: file });
-      shots.push({ file, secs: 1 });
+      shots.push({ file, secs: step / 1000 });
     }
     if (f.alert) await call(base, 'lcards', 'clear_alert');
     await page.close();
@@ -150,8 +167,8 @@ try {
 }
 
 // call calls a Home Assistant action on a server's mock data.
-async function call(base, domain, service) {
-  const res = await fetch(base + '_/api/call', { method: 'POST', body: JSON.stringify({ domain, service }) });
+async function call(base, domain, service, target) {
+  const res = await fetch(base + '_/api/call', { method: 'POST', body: JSON.stringify({ domain, service, target }) });
   if (!res.ok) throw new Error(`${domain}.${service}: ${res.status} ${await res.text()}`);
 }
 

@@ -7,7 +7,7 @@ An item is one live readout: an entity, and how to show it.
 ```yaml
 items:
   - { entity: sensor.uplink, name: Uplink, max: 500, unit: " Mb/s", float_precision: 1, color: violet-creme }
-  - { entity: binary_sensor.door, name: Door, preset: [opened, alert_on] }
+  - { entity: binary_sensor.door, name: Door, preset: [opened, blink_on] }
 ```
 
 Every item names an `entity`. Which other settings apply depends on the
@@ -29,7 +29,7 @@ doesn't use is an error. A chart has `sources` instead, in LCARdS's words
 | `segments` | | | | ✓ | ✓ | Colors by value, as Home Assistant's gauge card takes them: a list of `{ from, color }`, each [color](colors.md) from its value up to the next one's; default the theme's level colors, spread from `min` to `max`. |
 | `color` | | | ✓ | | | The bar's [color](colors.md). |
 | `states` | ✓ | ✓ | | | | Display words for states: `{ on: OPEN, off: CLOSED }`. |
-| `alert` | ✓ | ✓ | | | | Show the value as an alert when its state matches any of these, LCARdS's state keys: an exact state (`on`), `above:N`, `below:N`, `at_least:N`, `at_most:N`, `between:A:B`, `between_exclusive:A:B`, `zero`, `non_zero`, `active`, `inactive` or `unavailable`. |
+| `animations` | ✓ | ✓ | | | | LCARdS's [animations](items.md#animations), each played while its condition holds: `[{ trigger: on_entity_change, preset: blink, while: { state: "on" } }]`. They move the value; its colors stay. |
 <!-- end generated -->
 
 ## How values show
@@ -40,33 +40,81 @@ doesn't use is an error. A chart has `sources` instead, in LCARdS's words
 - **On/off cells** (motion, doors, a switch shown read-only) are colored
   like a toggle, gold when on and gray when off, rather than by their
   position in the pillbox.
-- **Alerts** show the value in blinking red. Use them sparingly: a dashboard
-  that always blinks alerts no one.
+- **Animations** move the value while a condition holds; its colors stay.
+  Use them sparingly: a dashboard that always blinks draws no one's eye.
 - **Missing or unavailable** values show as `----`.
 
-## Alerts
+## Animations
 
-`alert` lists the states that make a cell an alert, in LCARdS's state keys,
-the keys of its state maps. Any one that matches is enough:
+`animations` on a cell or cascade item are LCARdS's card animations, in its
+words: a `preset`, and with `trigger: on_entity_change`, a `while`
+condition on the item's entity that it plays as long as it holds. They
+move the value and leave its colors alone, so a lit cell stays lit.
 
 ```yaml
 items:
-  - { entity: binary_sensor.leak, name: Leak, alert: [on] }
-  - { entity: sensor.cpu_temp, name: CPU, unit: "°C", alert: ["at_least:80"] }
-  - { entity: sensor.battery, name: Battery, unit: "%", alert: ["below:15", unavailable] }
+  - entity: binary_sensor.leak
+    name: Leak
+    animations:
+      - { trigger: on_entity_change, preset: strobe, while: { state: "on" }, essential_motion: true }
+  - entity: sensor.cpu_temp
+    name: CPU
+    unit: "°C"
+    animations:
+      - { trigger: on_entity_change, preset: pulse, while: { at_least: 80 } }
+  - entity: sensor.battery
+    name: Battery
+    unit: "%"
+    animations:
+      - { trigger: on_entity_change, preset: blink, while: { below: 15 } }
+      - { trigger: on_entity_change, preset: blink, while: { state: unavailable } }
 ```
 
-| Key | Matches |
-|---|---|
-| `on`, `open`, `heat` … | exactly that state |
-| `above:N`, `below:N`, `at_least:N`, `at_most:N` | a number past N |
-| `between:A:B` | a number from A to B; `between_exclusive:A:B` leaves out A and B |
-| `zero`, `non_zero` | 0, or any other number |
-| `active`, `inactive` | LCARdS's active states (`on`, `open`, `locked`, `heat`, `playing` …), or any other |
-| `unavailable` | `unavailable` or `unknown` |
+- **The presets** are LCARdS's, with its default look and timing: `blink`
+  fades to 30% and back, `strobe` flashes to nothing and back, and `pulse`
+  grows a little and brightens. The page draws them in CSS, so old
+  consoles play them; LCARdS's other presets play only in its browser
+  code.
+- **`trigger: on_load`**, the default, plays it always. **`on_entity_change`**
+  with `while` plays it while the condition holds and stops it when it
+  doesn't. A page redraws a value whenever it changes, so an animation that
+  plays once on a change can't be told apart from a redraw: `from_state`,
+  `to_state` and a `loop` count aren't taken.
+- **Several entries:** the first whose condition holds plays.
+- **Reduced motion:** a console set to reduce motion stills them, as LCARdS
+  does, except one with `essential_motion: true`. Keep that for motion that
+  carries meaning.
+- An item's `animations` replace its presets'.
 
-Quote a key with a colon in a flow list: `["at_least:80"]`. An item's
-`alert` replaces its presets'.
+<!-- generated: animation -->
+| Setting | Required | Meaning |
+|---|---|---|
+| `preset` | yes | What it does, as LCARdS's preset of the name: `blink` (fades to 30% and back, 1.2 s each way), `strobe` (to nothing and back, 0.1 s each way) or `pulse` (grows a little and brightens, 1.2 s each way). |
+| `trigger` |  | When it plays: `on_load` (the default) always; `on_entity_change` while `while` holds. |
+| `while` |  | With `on_entity_change`: the condition on the item's entity it plays while ([Animations](items.md#animations)). |
+| `duration` |  | Milliseconds each way; default the preset's. |
+| `loop` |  | `true`, LCARdS's default: it loops while it plays. |
+| `essential_motion` |  | `true` plays it even on a device set to reduce motion, which otherwise stills it, as in LCARdS. Only for motion that carries meaning. |
+| `entity` |  | The entity it watches: the item's own, the default. |
+| `enabled` |  | `false` keeps the entry but never plays it. |
+| `id` |  | A name for the entry. |
+<!-- end generated -->
+
+`while` takes one condition, LCARdS's: `state` or `not_state` alone, or
+number bounds, which combine (`at_least: 20` with `at_most: 80` is a
+range). A state that isn't a number fails every bound. Quote `"on"` and
+`"off"` to keep them text in other YAML tools.
+
+<!-- generated: animation-while -->
+| Setting | Required | Meaning |
+|---|---|---|
+| `state` |  | Play while the state is this text (`"on"`, `unavailable`). |
+| `not_state` |  | Play while the state is anything but this text. |
+| `above` |  | Play while the value is more than this. |
+| `at_least` |  | Play while the value is this or more. |
+| `below` |  | Play while the value is less than this. |
+| `at_most` |  | Play while the value is this or less. |
+<!-- end generated -->
 
 ## Meter and readout colors
 

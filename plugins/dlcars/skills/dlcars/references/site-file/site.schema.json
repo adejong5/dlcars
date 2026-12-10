@@ -169,6 +169,91 @@
       },
       "type": "object"
     },
+    "animation": {
+      "additionalProperties": false,
+      "properties": {
+        "duration": {
+          "description": "Milliseconds each way; default the preset's.",
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "enabled": {
+          "description": "false keeps the entry but never plays it.",
+          "type": "boolean"
+        },
+        "entity": {
+          "description": "The entity it watches: the item's own, the default.",
+          "type": "string"
+        },
+        "essential_motion": {
+          "description": "true plays it even on a device set to reduce motion, which otherwise stills it, as in LCARdS. Only for motion that carries meaning.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "A name for the entry.",
+          "type": "string"
+        },
+        "loop": {
+          "description": "true, LCARdS's default: it loops while it plays.",
+          "enum": [
+            true
+          ]
+        },
+        "preset": {
+          "description": "What it does, as LCARdS's preset of the name: blink (fades to 30% and back, 1.2 s each way), strobe (to nothing and back, 0.1 s each way) or pulse (grows a little and brightens, 1.2 s each way).",
+          "enum": [
+            "blink",
+            "strobe",
+            "pulse"
+          ]
+        },
+        "trigger": {
+          "description": "When it plays: on_load (the default) always; on_entity_change while while holds.",
+          "enum": [
+            "on_load",
+            "on_entity_change"
+          ]
+        },
+        "while": {
+          "$ref": "#/definitions/animation_while",
+          "description": "With on_entity_change: the condition on the item's entity it plays while (Animations)."
+        }
+      },
+      "required": [
+        "preset"
+      ],
+      "type": "object"
+    },
+    "animation_while": {
+      "additionalProperties": false,
+      "properties": {
+        "above": {
+          "description": "Play while the value is more than this.",
+          "type": "number"
+        },
+        "at_least": {
+          "description": "Play while the value is this or more.",
+          "type": "number"
+        },
+        "at_most": {
+          "description": "Play while the value is this or less.",
+          "type": "number"
+        },
+        "below": {
+          "description": "Play while the value is less than this.",
+          "type": "number"
+        },
+        "not_state": {
+          "description": "Play while the state is anything but this text.",
+          "type": "string"
+        },
+        "state": {
+          "description": "Play while the state is this text (\"on\", unavailable).",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "button": {
       "additionalProperties": false,
       "properties": {
@@ -442,19 +527,12 @@
     "item_cascade": {
       "additionalProperties": false,
       "properties": {
-        "alert": {
-          "description": "Show the value as an alert when its state matches any of these, LCARdS's state keys: an exact state (on), above:N, below:N, at_least:N, at_most:N, between:A:B, between_exclusive:A:B, zero, non_zero, active, inactive or unavailable.",
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            }
-          ]
+        "animations": {
+          "description": "LCARdS's animations, each played while its condition holds: [{ trigger: on_entity_change, preset: blink, while: { state: \"on\" } }]. They move the value; its colors stay.",
+          "items": {
+            "$ref": "#/definitions/animation"
+          },
+          "type": "array"
         },
         "entity": {
           "description": "The Home Assistant entity id, like sensor.outside_temp.",
@@ -501,19 +579,12 @@
     "item_cells": {
       "additionalProperties": false,
       "properties": {
-        "alert": {
-          "description": "Show the value as an alert when its state matches any of these, LCARdS's state keys: an exact state (on), above:N, below:N, at_least:N, at_most:N, between:A:B, between_exclusive:A:B, zero, non_zero, active, inactive or unavailable.",
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            }
-          ]
+        "animations": {
+          "description": "LCARdS's animations, each played while its condition holds: [{ trigger: on_entity_change, preset: blink, while: { state: \"on\" } }]. They move the value; its colors stay.",
+          "items": {
+            "$ref": "#/definitions/animation"
+          },
+          "type": "array"
         },
         "entity": {
           "description": "The Home Assistant entity id, like sensor.outside_temp.",
@@ -796,19 +867,12 @@
       "additionalProperties": false,
       "description": "Item settings, applied wherever the preset is used; settings that don't apply to an item's section kind are ignored.",
       "properties": {
-        "alert": {
-          "description": "Show the value as an alert when its state matches any of these, LCARdS's state keys: an exact state (on), above:N, below:N, at_least:N, at_most:N, between:A:B, between_exclusive:A:B, zero, non_zero, active, inactive or unavailable.",
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            }
-          ]
+        "animations": {
+          "description": "LCARdS's animations, each played while its condition holds: [{ trigger: on_entity_change, preset: blink, while: { state: \"on\" } }]. They move the value; its colors stay.",
+          "items": {
+            "$ref": "#/definitions/animation"
+          },
+          "type": "array"
         },
         "color": {
           "$ref": "#/definitions/color",

@@ -33,6 +33,7 @@ provisional default we agreed to start with but expect to revisit) ·
 | [0019](0019-settings-follow-ha-ha-lcars-and-lcards.md) | Site file settings follow Home Assistant, HA-LCARS and LCARdS | Accepted |
 | [0020](0020-several-sites-and-console-places.md) | Several sites on one server; each console belongs to one and has a place in it | Accepted |
 | [0021](0021-follow-lcards-alert-mode.md) | Sites follow LCARdS's alert mode, recolored by LCARdS's own transform | Accepted |
+| [0022](0022-item-animations-follow-lcards.md) | An item's animations are LCARdS's, drawn in CSS | Accepted |
 
 Related: [the documentation](../docs/README.md), including
 [designing dashboards](../docs/design/dashboards.md) and

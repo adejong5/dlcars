@@ -139,7 +139,7 @@ pages:
           pill_cols: 1
           items:
             - { entity: climate.house, name: HVAC }
-            - { entity: binary_sensor.window, name: Window, preset: [opened, alert_on] }
+            - { entity: binary_sensor.window, name: Window, preset: [opened, blink_on] }
 ```
 
 For which component suits which entity, see

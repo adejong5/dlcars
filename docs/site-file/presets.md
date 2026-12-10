@@ -7,7 +7,7 @@ own settings win.
 ```yaml
 items:
   - { entity: sensor.kitchen_temp, name: Kitchen, preset: room_temp_f }
-  - { entity: binary_sensor.door, name: Door, preset: [opened, alert_on] }
+  - { entity: binary_sensor.door, name: Door, preset: [opened, blink_on] }
   - { entity: sensor.attic_temp, name: Attic, preset: room_temp_f, max: 120 }  # override
 ```
 
@@ -26,7 +26,7 @@ Settings a preset makes that the section type doesn't use are ignored, so
 | `opened` | `states: { on: OPEN, off: CLOSED }` |
 | `motion` | `states: { on: MOTION, off: CLEAR }` |
 | `update` | `states: { on: AVAILABLE, off: CURRENT }` |
-| `alert_on` | `alert: [on]` |
+| `blink_on` | `animations: [{ trigger: on_entity_change, preset: blink, while: { state: "on" } }]` |
 <!-- end generated -->
 
 ## Your own
@@ -36,8 +36,8 @@ built-in. A preset holds item settings only (no `entity` or `preset`).
 
 ```yaml
 presets:
-  hot_cpu: { alert: ["at_least:160"] }
-  busy:    { alert: ["at_least:85"] }
+  hot_cpu: { animations: [{ trigger: on_entity_change, preset: blink, while: { at_least: 160 } }] }
+  busy:    { animations: [{ trigger: on_entity_change, preset: pulse, while: { at_least: 85 } }] }
 
 # … later, in a section:
 items:

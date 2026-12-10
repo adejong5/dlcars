@@ -169,18 +169,21 @@ controls:
 func TestTileFormatting(t *testing.T) {
 	s := loadExample(t)
 	airlock := s.Pages[0].Cols[0][0].Elems[1].Tile
-	if airlock.Format("on") != "OPEN" || airlock.Class("on") != view.AlertClass || airlock.Class("off") != "" {
-		t.Error("opened + alert_on presets not applied")
+	if airlock.Format("on") != "OPEN" || anim(airlock, "on") != "anim-blink" || anim(airlock, "off") != "" {
+		t.Error("opened + blink_on presets not applied")
 	}
 	grid := s.Pages[0].Cols[0][0].Elems[0].Tile
 	if grid.Format("12.345") != "12.3" {
 		t.Errorf("float_precision: %q", grid.Format("12.345"))
 	}
 	core := s.Pages[2].Cols[0][0].Elems[1].Tile
-	if core.Label != "" || core.Class("170") != view.AlertClass || core.Class("150") != "" {
-		t.Error("cascade tile: site preset alert_at not applied")
+	if core.Label != "" || anim(core, "170") != "anim-blink" || anim(core, "150") != "" {
+		t.Error("cascade tile: site preset hot_core not applied")
 	}
 }
+
+// anim is the animation classes a tile's value has at raw.
+func anim(sp view.TileSpec, raw string) string { return view.RenderTile(sp, raw, true).Anim }
 
 func TestStatesAndDecimalsTogether(t *testing.T) {
 	s := mustParse(t, `
@@ -207,14 +210,14 @@ pages:
     columns:
       - - type: cells
           items:
-            - { entity: binary_sensor.x, states: { on: YES, off: NO }, alert: [on] }
+            - { entity: binary_sensor.x, states: { on: YES, off: NO }, animations: [{ trigger: on_entity_change, preset: blink, while: { state: on } }] }
 `)
 	tile := s.Pages[0].Cols[0][0].Elems[0].Tile
 	if got := tile.Format("on"); got != "YES" {
 		t.Errorf("states on = %q", got)
 	}
-	if tile.Class("on") != view.AlertClass || tile.Class("off") != "" {
-		t.Error("alert: [on]")
+	if anim(tile, "on") != "anim-blink" || anim(tile, "off") != "" {
+		t.Error("while: { state: on }")
 	}
 }
 
@@ -932,4 +935,45 @@ func TestSliderCheck(t *testing.T) {
 	if len(ps) != 1 || ps[0].Line != 5 || !strings.Contains(ps[0].Msg, "slider entity light.brige is not in Home Assistant (did you mean light.bridge?)") {
 		t.Errorf("%+v", ps)
 	}
+}
+
+// An item's animations are LCARdS's: the presets the stylesheet draws, on
+// the item's entity, while a condition holds.
+func TestAnimations(t *testing.T) {
+	s := mustParse(t, cellsPage(`{ entity: sensor.x, animations: [
+                { trigger: on_entity_change, preset: strobe, duration: 250, essential_motion: true, while: { above: 20, below: 80 } },
+                { preset: pulse, enabled: false },
+                { trigger: on_entity_change, preset: blink, while: { not_state: "0" } } ] }`))
+	tile := s.Pages[0].Cols[0][0].Elems[0].Tile
+	if got := view.RenderTile(tile, "50", true); got.Anim != "anim-strobe anim-essential" || !strings.Contains(got.AnimStyle, "animation-duration:250ms") {
+		t.Errorf("50: %+v", got)
+	}
+	if anim(tile, "80") != "anim-blink" || anim(tile, "0") != "" {
+		t.Errorf("80 %q, 0 %q", anim(tile, "80"), anim(tile, "0"))
+	}
+	if always := mustParse(t, cellsPage(`{ entity: sensor.x, animations: [{ preset: pulse }] }`)).Pages[0].Cols[0][0].Elems[0].Tile; anim(always, "1") != "anim-pulse" {
+		t.Error("on_load plays always")
+	}
+
+	for _, c := range []struct{ item, want string }{
+		{`{ entity: sensor.x, animations: [{ preset: glow }] }`, `animation preset "glow": Duotronic LCARS draws blink, strobe, pulse`},
+		{`{ entity: sensor.x, animations: [{ trigger: on_entity_change, preset: blink }] }`, "plays while a condition holds: add while"},
+		{`{ entity: sensor.x, animations: [{ preset: blink, while: { state: on } }] }`, "while needs trigger: on_entity_change"},
+		{`{ entity: sensor.x, animations: [{ trigger: on_tap, preset: blink }] }`, `animation trigger "on_tap"`},
+		{`{ entity: sensor.x, animations: [{ preset: blink, loop: 3 }] }`, "loop: 3"},
+		{`{ entity: sensor.x, animations: [{ preset: blink, entity: sensor.y }] }`, "watches the item's entity (sensor.x), not sensor.y"},
+		{`{ entity: sensor.x, animations: [{ preset: blink, to_state: "on" }] }`, `unknown setting "to_state": a page redraws a value`},
+		{`{ entity: sensor.x, animations: [{ trigger: on_entity_change, preset: blink, while: { state: on, above: 2 } }] }`, "state and not_state are each used alone"},
+		{`{ entity: sensor.x, animations: [{ preset: blink, duration: { map_range: {} } }] }`, "map_range isn't drawn"},
+		{`{ entity: sensor.x, preset: alert_on }`, "preset alert_on is blink_on"},
+	} {
+		_, err := Parse("test.yaml", []byte(cellsPage(c.item)))
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want %q", c.item, err, c.want)
+		}
+	}
+}
+
+func cellsPage(item string) string {
+	return "pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: cells\n          items:\n            - " + item + "\n"
 }

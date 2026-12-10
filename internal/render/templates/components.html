@@ -11,7 +11,7 @@
      with the toggle colors; it lives inside the fragment because live updates
      replace only the pill's contents. Alert classes go on the value.
      Single line — also used as SSE event data. */}}
-{{define "cell"}}{{if .Lit}}<span class="cell-lit lit-{{.Lit}}"></span>{{end}}<span>{{.Label}}</span><span class="val{{if .Class}} {{.Class}}{{end}}">{{.Value}}</span>{{end}}
+{{define "cell"}}{{if .Lit}}<span class="cell-lit lit-{{.Lit}}"></span>{{end}}<span>{{.Label}}</span><span class="val{{with .Anim}} {{.}}{{end}}"{{with .AnimStyle}} style="{{css .}}"{{end}}>{{.Value}}</span>{{end}}
 
 {{/* pill-gauge: a value against a range, gradient fill clipped to Frac.
      Data: view.Gauge {Label, Display, Frac, OK}. */}}
@@ -81,7 +81,7 @@
 {{/* cascade-cols: the columns of a data cascade (no wrapper — the caller owns
      it, so live cascades can swap just the body). Data: [][]cascadeCell. */}}
 {{define "cascade-cols"}}{{range .}}<div class="cascade-col">
-    {{range .}}<div class="cg-{{.Row}}{{if .Cls}} {{.Cls}}{{end}}"{{if .Delay}} style="animation-delay:{{.Delay}}"{{end}}>{{.Text}}</div>{{end}}
+    {{range .}}<div class="cg-{{.Row}}{{if .Cls}} {{.Cls}}{{end}}"{{if .Delay}} style="animation-delay:{{.Delay}}"{{end}}>{{if .Anim}}<span class="{{.Anim}}"{{with .AnimStyle}} style="{{css .}}"{{end}}>{{.Text}}</span>{{else}}{{.Text}}{{end}}</div>{{end}}
   </div>{{end}}{{end}}
 
 {{/* data-cascade: the animated number grid. Data: [][]cascadeCell{Row, Text};

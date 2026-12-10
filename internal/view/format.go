@@ -13,14 +13,8 @@ import (
 // original dashboards' "----").
 const Placeholder = "----"
 
-// AlertClass is the LCARS styling applied by Hot/Low when a threshold trips.
-const AlertClass = "font-red blink"
-
 // Formatter turns a raw state string into display text.
 type Formatter func(raw string) string
-
-// Classifier returns extra CSS classes for a raw value (e.g. alert styling).
-type Classifier func(raw string) string
 
 // Num parses a raw state into a float. ok is false for empty/unknown/
 // unavailable values or anything non-numeric.
@@ -65,32 +59,6 @@ func Map(subs map[string]string) Formatter {
 			return v
 		}
 		return raw
-	}
-}
-
-// Map2 returns a Classifier that maps a raw state to a CSS class (e.g. an
-// "on" door -> AlertClass); unmatched states get no class.
-func Map2(subs map[string]string) Classifier {
-	return func(raw string) string { return subs[strings.TrimSpace(raw)] }
-}
-
-// Hot returns a Classifier that flags AlertClass when the value is >= limit.
-func Hot(limit float64) Classifier {
-	return func(raw string) string {
-		if f, ok := Num(raw); ok && f >= limit {
-			return AlertClass
-		}
-		return ""
-	}
-}
-
-// Low returns a Classifier that flags AlertClass when the value is < limit.
-func Low(limit float64) Classifier {
-	return func(raw string) string {
-		if f, ok := Num(raw); ok && f < limit {
-			return AlertClass
-		}
-		return ""
 	}
 }
 

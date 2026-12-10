@@ -36,7 +36,7 @@ pages:
 	}
 	want := []string{ // by line
 		"decimals is float_precision",
-		"alert_at is alert, a list of LCARdS's state keys: alert: [\"at_least:90\"]",
+		"alert_at is animations, LCARdS's, which leave the colors alone: animations: [{ trigger: on_entity_change, preset: blink, while: { at_least: 90 } }]",
 		"label is name",
 		"on is tap_action",
 		"inactive_states is state_classification",
@@ -44,8 +44,8 @@ pages:
 		"page is tap_action, as in Home Assistant and LCARdS: tap_action: { action: navigate, navigation_path: /a }",
 		"kind is type",
 		"label is name",
-		"alert_states is alert, a list of LCARdS's state keys: alert: [\"on\"]",
-		"alert_below is alert, a list of LCARdS's state keys: alert: [\"below:2\"]",
+		"alert_states is animations, LCARdS's, which leave the colors alone: animations: [{ trigger: on_entity_change, preset: blink, while: { state: \"on\" } }]",
+		"alert_below is animations, LCARdS's, which leave the colors alone: animations: [{ trigger: on_entity_change, preset: blink, while: { below: 2 } }]",
 		"number of segments is segment_count",
 		"stops is segments",
 	}
@@ -222,6 +222,21 @@ func TestControlProblems(t *testing.T) {
 		_, err := Parse("site.yaml", []byte("controls:\n  a: "+tc.ctl+"\n"))
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: %v, want %q", tc.name, err, tc.want)
+		}
+	}
+}
+
+// An item's alert is animations: one entry per state key, or the
+// conditions when a key has no while of LCARdS's.
+func TestAlertIsAnimations(t *testing.T) {
+	for _, c := range []struct{ yaml, want string }{
+		{`alert: [on, "between:2:5"]`, `animations: [{ trigger: on_entity_change, preset: blink, while: { state: "on" } }, { trigger: on_entity_change, preset: blink, while: { at_least: 2, at_most: 5 } }]`},
+		{`alert: ["between_exclusive:2:5"]`, `while: { above: 2, below: 5 }`},
+		{`alert: [active]`, `it has none for "active"`},
+	} {
+		_, err := Parse("test.yaml", []byte("pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: cells\n          items:\n            - { entity: binary_sensor.x, "+c.yaml+" }\n"))
+		if err == nil || !strings.Contains(err.Error(), "alert is animations, LCARdS's") || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v", c.yaml, err)
 		}
 	}
 }

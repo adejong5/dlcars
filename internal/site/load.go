@@ -7,6 +7,7 @@ import (
 	"os"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -441,7 +442,7 @@ type itemYAML struct {
 	Segments       []segmentYAML     `yaml:"segments"`
 	Color          *string           `yaml:"color"`
 	States         map[string]string `yaml:"states"`
-	Alert          stringList        `yaml:"alert"`
+	Animations     []animationYAML   `yaml:"animations"`
 	Type           *string           `yaml:"-"`
 	Curve          *string           `yaml:"-"`
 	StrokeWidth    *float64          `yaml:"-"`
@@ -661,6 +662,74 @@ func (it *itemYAML) UnmarshalYAML(n *yaml.Node) error {
 	it.line, it.keys = n.Line, keys
 	return nil
 }
+
+// animationYAML is one of an item's animations, in LCARdS's words: a
+// preset, played while a condition on the item's entity holds.
+type animationYAML struct {
+	Trigger         string     `yaml:"trigger"`
+	Preset          string     `yaml:"preset"`
+	Entity          string     `yaml:"entity"`
+	While           *whileYAML `yaml:"while"`
+	Loop            any        `yaml:"loop"`
+	Duration        any        `yaml:"duration"`
+	EssentialMotion bool       `yaml:"essential_motion"`
+	Enabled         *bool      `yaml:"enabled"`
+	ID              string     `yaml:"id"`
+	line            int
+}
+
+// whileYAML is LCARdS's while: state and not_state compare the text and
+// are used alone; the number bounds combine.
+type whileYAML struct {
+	State    *string  `yaml:"state"`
+	NotState *string  `yaml:"not_state"`
+	Above    *float64 `yaml:"above"`
+	AtLeast  *float64 `yaml:"at_least"`
+	Below    *float64 `yaml:"below"`
+	AtMost   *float64 `yaml:"at_most"`
+	line     int
+}
+
+// animationKeys are LCARdS's animation settings a page drawn on the
+// server can't honor, and why.
+var animationKeys = map[string]string{
+	"params":        "blink, strobe and pulse play with LCARdS's default params; duration sets their speed",
+	"delay":         "an animation starts when the value is drawn",
+	"ease":          "each preset keeps LCARdS's default easing",
+	"alternate":     "each preset plays back the other way on each loop, as LCARdS's default",
+	"target":        "an item's animation moves its value",
+	"targets":       "an item's animation moves its value",
+	"effect":        "an item has no background animations",
+	"attribute":     "an item's animation watches its entity's state",
+	"from_state":    "a page redraws a value whenever it changes, so a play on one change can't be told from a redraw: use while",
+	"to_state":      "a page redraws a value whenever it changes, so a play on one change can't be told from a redraw: use while",
+	"check_on_load": "a while animation plays whenever its condition holds, page load included",
+	"datasource":    "an item's animation watches its entity",
+}
+
+func (a *animationYAML) UnmarshalYAML(n *yaml.Node) error {
+	type plain animationYAML
+	if err := hint(n, animationKeys); err != nil {
+		return err
+	}
+	if _, err := strictDecode(n, (*plain)(a), "an animation"); err != nil {
+		return err
+	}
+	a.line = n.Line
+	return nil
+}
+
+func (w *whileYAML) UnmarshalYAML(n *yaml.Node) error {
+	type plain whileYAML
+	if _, err := strictDecode(n, (*plain)(w), "while"); err != nil {
+		return err
+	}
+	w.line = n.Line
+	return nil
+}
+
+// AnimationPresets are LCARdS's animation presets the stylesheet draws.
+var AnimationPresets = []string{"blink", "strobe", "pulse"}
 
 func (t *thresholdYAML) UnmarshalYAML(n *yaml.Node) error {
 	type plain thresholdYAML
@@ -1335,8 +1404,8 @@ var sectionFields = map[string][]string{
 // itemFields are the item settings each section kind uses: for a chart, its
 // sources' (sourceYAML), by their item names.
 var itemFields = map[string][]string{
-	KindCells:    {"name", "unit", "float_precision", "states", "alert"},
-	KindCascade:  {"unit", "float_precision", "states", "alert"},
+	KindCells:    {"name", "unit", "float_precision", "states", "animations"},
+	KindCascade:  {"unit", "float_precision", "states", "animations"},
 	KindBars:     {"name", "max", "unit", "float_precision", "color"},
 	KindMeters:   {"name", "min", "max", "unit", "float_precision", "segment_count", "segments"},
 	KindReadouts: {"name", "min", "max", "unit", "float_precision", "segments"},
@@ -1822,6 +1891,10 @@ func (b *builder) elem(kind string, it itemYAML) Elem {
 	for _, name := range it.Preset {
 		p, ok := b.presets[name]
 		if !ok {
+			if name == "alert_on" {
+				b.add(it.line, "preset alert_on is blink_on: the value blinks while it's on, and keeps its colors")
+				continue
+			}
 			b.add(it.line, "unknown preset %q%s", name, suggest(name, keys(b.presets)))
 			continue
 		}
@@ -1887,7 +1960,7 @@ func (b *builder) elem(kind string, it itemYAML) Elem {
 		e.Series = b.series(it.Entity, it.line, m)
 	default: // cells, cascade
 		e.Kind = ElemTile
-		e.Tile = view.TileSpec{Label: str(m.Name), Unit: str(m.Unit), Format: formatter(m), Class: b.alert(it.line, m)}
+		e.Tile = view.TileSpec{Label: str(m.Name), Unit: str(m.Unit), Format: formatter(m), Animations: b.animations(it.Entity, m)}
 		if kind == KindCascade {
 			e.Tile.Label = ""
 		}
@@ -2020,28 +2093,81 @@ func formatter(m itemYAML) view.Formatter {
 	return nil
 }
 
-// alert builds a tile's alert classifier from its alert keys, LCARdS's
-// state keys (the item is an alert when any matches), or nil.
-func (b *builder) alert(line int, m itemYAML) view.Classifier {
-	var tests []func(string) bool
-	for _, k := range m.Alert {
-		t, err := stateKey(k)
-		if err != nil {
-			b.add(line, "alert %v", err)
+// animations are an item's animations, LCARdS's, checked: the ones the
+// stylesheet can draw, on the item's own entity.
+func (b *builder) animations(entity string, m itemYAML) []view.Animation {
+	var out []view.Animation
+	for _, a := range m.Animations {
+		if a.Enabled != nil && !*a.Enabled {
 			continue
 		}
-		tests = append(tests, t)
-	}
-	if len(tests) == 0 {
-		return nil
-	}
-	return func(raw string) string {
-		for _, t := range tests {
-			if t(raw) {
-				return view.AlertClass
-			}
+		an := view.Animation{Preset: a.Preset, Essential: a.EssentialMotion}
+		switch {
+		case a.Preset == "":
+			b.add(a.line, "an animation needs a preset: %s", strings.Join(AnimationPresets, ", "))
+		case !slices.Contains(AnimationPresets, a.Preset):
+			b.add(a.line, "animation preset %q: Duotronic LCARS draws %s; LCARdS's others play in the browser%s", a.Preset, strings.Join(AnimationPresets, ", "), suggest(a.Preset, toSet(AnimationPresets)))
 		}
-		return ""
+		switch a.Trigger {
+		case "", "on_load":
+			if a.While != nil {
+				b.add(a.While.line, "while needs trigger: on_entity_change, as in LCARdS")
+			}
+		case "on_entity_change":
+			if a.While == nil {
+				b.add(a.line, "an item's on_entity_change animation plays while a condition holds: add while (a page redraws a value whenever it changes, so a play on one change can't be told from a redraw)")
+			}
+		default:
+			b.add(a.line, "animation trigger %q: use on_load (it always plays) or on_entity_change with while", a.Trigger)
+		}
+		if a.Entity != "" && a.Entity != entity {
+			b.add(a.line, "an item's animation watches the item's entity (%s), not %s", entity, a.Entity)
+		}
+		if a.Loop != nil && a.Loop != true {
+			b.add(a.line, "loop: %v: an item's animation loops (loop: true) while it plays; a page redraws a value whenever it changes, which would play a set number of loops again", a.Loop)
+		}
+		switch d := a.Duration.(type) {
+		case nil:
+		case int:
+			if d <= 0 {
+				b.add(a.line, "duration must be more than 0 (milliseconds each way)")
+			}
+			an.Duration = d
+		case float64:
+			if d <= 0 {
+				b.add(a.line, "duration must be more than 0 (milliseconds each way)")
+			}
+			an.Duration = int(d)
+		default:
+			b.add(a.line, "duration: a number of milliseconds each way (LCARdS's map_range isn't drawn)")
+		}
+		if a.While != nil {
+			an.While = b.while(a.While)
+		}
+		out = append(out, an)
+	}
+	return out
+}
+
+// while is LCARdS's while condition as a test of a raw state.
+func (b *builder) while(w *whileYAML) func(string) bool {
+	bounds := w.Above != nil || w.AtLeast != nil || w.Below != nil || w.AtMost != nil
+	switch {
+	case w.State != nil && (w.NotState != nil || bounds), w.NotState != nil && bounds:
+		b.add(w.line, "while: state and not_state are each used alone, as in LCARdS")
+	case w.State != nil:
+		s := *w.State
+		return func(raw string) bool { return strings.TrimSpace(raw) == s }
+	case w.NotState != nil:
+		s := *w.NotState
+		return func(raw string) bool { return strings.TrimSpace(raw) != s }
+	case !bounds:
+		b.add(w.line, "while needs a condition: state, not_state, above, at_least, below or at_most")
+	}
+	return func(raw string) bool {
+		f, ok := view.Num(raw)
+		return ok && (w.Above == nil || f > *w.Above) && (w.AtLeast == nil || f >= *w.AtLeast) &&
+			(w.Below == nil || f < *w.Below) && (w.AtMost == nil || f <= *w.AtMost)
 	}
 }
 
@@ -2097,8 +2223,8 @@ func overlay(base, top itemYAML) itemYAML {
 	if top.States != nil {
 		base.States = top.States
 	}
-	if top.Alert != nil {
-		base.Alert = top.Alert
+	if top.Animations != nil {
+		base.Animations = top.Animations
 	}
 	if top.Type != nil {
 		base.Type = top.Type

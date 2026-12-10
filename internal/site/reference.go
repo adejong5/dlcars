@@ -2,6 +2,7 @@ package site
 
 import (
 	"bytes"
+	"strconv"
 
 	"encoding/json"
 	"fmt"
@@ -241,8 +242,35 @@ var itemSettings = []setting{
 	{"color", false, "The bar's [color](colors.md).", tColor},
 	{"states", false, "Display words for states: `{ on: OPEN, off: CLOSED }`.",
 		map[string]any{"type": "object", "additionalProperties": tStr}},
-	{"alert", false, "Show the value as an alert when its state matches any of these, LCARdS's state keys: an exact state (`on`), `above:N`, `below:N`, `at_least:N`, `at_most:N`, `between:A:B`, `between_exclusive:A:B`, `zero`, `non_zero`, `active`, `inactive` or `unavailable`.",
-		map[string]any{"oneOf": []any{tStr, tStrList}}},
+	{"animations", false, "LCARdS's [animations](items.md#animations), each played while its condition holds: `[{ trigger: on_entity_change, preset: blink, while: { state: \"on\" } }]`. They move the value; its colors stay.",
+		map[string]any{"type": "array", "items": map[string]any{"$ref": "#/definitions/animation"}}},
+}
+
+// animationSettings are an item's animation's, LCARdS's.
+var animationSettings = []setting{
+	{"preset", true, "What it does, as LCARdS's preset of the name: `blink` (fades to 30% and back, 1.2 s each way), `strobe` (to nothing and back, 0.1 s each way) or `pulse` (grows a little and brightens, 1.2 s each way).",
+		tEnum(AnimationPresets)},
+	{"trigger", false, "When it plays: `on_load` (the default) always; `on_entity_change` while `while` holds.",
+		tEnum([]string{"on_load", "on_entity_change"})},
+	{"while", false, "With `on_entity_change`: the condition on the item's entity it plays while ([Animations](items.md#animations)).",
+		map[string]any{"$ref": "#/definitions/animation_while"}},
+	{"duration", false, "Milliseconds each way; default the preset's.", map[string]any{"type": "number", "exclusiveMinimum": 0}},
+	{"loop", false, "`true`, LCARdS's default: it loops while it plays.", map[string]any{"enum": []any{true}}},
+	{"essential_motion", false, "`true` plays it even on a device set to reduce motion, which otherwise stills it, as in LCARdS. Only for motion that carries meaning.", tBool},
+	{"entity", false, "The entity it watches: the item's own, the default.", tStr},
+	{"enabled", false, "`false` keeps the entry but never plays it.", tBool},
+	{"id", false, "A name for the entry.", tStr},
+}
+
+// whileSettings are LCARdS's while: state and not_state alone, the number
+// bounds combined.
+var whileSettings = []setting{
+	{"state", false, "Play while the state is this text (`\"on\"`, `unavailable`).", tStr},
+	{"not_state", false, "Play while the state is anything but this text.", tStr},
+	{"above", false, "Play while the value is more than this.", tNumber},
+	{"at_least", false, "Play while the value is this or more.", tNumber},
+	{"below", false, "Play while the value is less than this.", tNumber},
+	{"at_most", false, "Play while the value is this or less.", tNumber},
 }
 
 // overlaySettings are LCARdS's alert overlay card's settings the consoles
@@ -360,6 +388,8 @@ func SchemaJSON() []byte {
 	defs["alert_overlay"] = object(overlayCardSettings)
 	defs["alert_condition"] = object(overlaySettings)
 	defs["alert_band"] = object(alertBandSettings)
+	defs["animation"] = object(animationSettings)
+	defs["animation_while"] = object(whileSettings)
 	var perKind []any
 	for _, k := range SectionKinds {
 		allowed := map[string]any{"type": true}
@@ -511,6 +541,8 @@ func Reference() map[string]string {
 	ref["slider-control"] = settingsTable(sliderControlSettings)
 	ref["alert-overlay"] = settingsTable(overlayCardSettings)
 	ref["alert-band"] = settingsTable(alertBandSettings)
+	ref["animation"] = settingsTable(animationSettings)
+	ref["animation-while"] = settingsTable(whileSettings)
 
 	b.Reset()
 	b.WriteString("| Preset | Settings |\n|---|---|\n")
@@ -578,8 +610,16 @@ func presetSummary(it itemYAML) string {
 		}
 		add("states", "{ "+strings.Join(kv, ", ")+" }")
 	}
-	if len(it.Alert) > 0 {
-		add("alert", "["+strings.Join(it.Alert, ", ")+"]")
+	for _, a := range it.Animations {
+		x := []string{}
+		if a.Trigger != "" {
+			x = append(x, "trigger: "+a.Trigger)
+		}
+		x = append(x, "preset: "+a.Preset)
+		if w := a.While; w != nil && w.State != nil {
+			x = append(x, "while: { state: "+strconv.Quote(*w.State)+" }")
+		}
+		add("animations", "[{ "+strings.Join(x, ", ")+" }]")
 	}
 	return strings.Join(parts, ", ")
 }

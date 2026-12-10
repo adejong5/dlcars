@@ -53,7 +53,8 @@
       items:
         - { entity: sensor.contacts_friendly, name: Friendly, float_precision: 0 }
         - { entity: sensor.contacts_unknown, name: Unknown, float_precision: 0 }
-        - { entity: sensor.contacts_hostile, name: Hostile, float_precision: 0, alert: ["at_least:3"] }
+        - { entity: sensor.contacts_hostile, name: Hostile, float_precision: 0,
+            animations: [{ trigger: on_entity_change, preset: blink, while: { at_least: 3 } }] }
         - { entity: sensor.contacts_stellar, name: Stellar, float_precision: 0 }
         - { entity: binary_sensor.probe_1, name: Probe 1, states: { on: AWAY, off: STOWED } }
         - { entity: binary_sensor.probe_2, name: Probe 2, states: { on: AWAY, off: STOWED } }

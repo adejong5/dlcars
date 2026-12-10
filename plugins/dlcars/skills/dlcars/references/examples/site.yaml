@@ -1,6 +1,7 @@
 # yaml-language-server: $schema=../site-file/site.schema.json
-# Example Duotronic LCARS site: every section type, built-in and site presets, and
-# each kind of control. Run it with fabricated data:
+# Example Duotronic LCARS site: every section type, built-in and site presets,
+# each kind of control, panels (the extended layout) and the alert overlay.
+# Run it with fabricated data:
 #
 #   SITE=examples/site.yaml MOCK=true go run ./cmd/dlcars    # /site/ops
 #
@@ -11,10 +12,16 @@
 #   go run ./cmd/dlcars check examples/site.yaml
 
 site: EXAMPLE
+alert: follow                  # recolor for LCARdS's alert mode (the default); ignore keeps the colors
+alert_overlay:                 # LCARdS's alert overlay card's settings; false shows no symbol
+  conditions:
+    yellow_alert: { display: band }   # a band across the page, which stays usable
 
 presets:                       # site presets, used with `preset:` like the built-ins
-  hot_core: { alert: ["at_least:160"] }  # red at 160 and above
-  busy:     { alert: ["at_least:85"] }
+  hot_core:                    # blinks at 160 and above
+    animations: [{ trigger: on_entity_change, preset: blink, while: { at_least: 160 } }]
+  busy:                        # pulses at 85 and above
+    animations: [{ trigger: on_entity_change, preset: pulse, while: { at_least: 85 } }]
 
 controls:
   shields:   { name: Shields, entity: switch.shields }
@@ -39,6 +46,20 @@ controls:
   running:     { name: Running, entity: light.running_lights }
   docking:     { name: Docking, entity: light.docking_lights }
 
+# The extended layout: columns left of every page's sidebar, the same on
+# every page.
+panels:
+  - - heading: Status          # a panel of sections
+      type: cells
+      pill_cols: 1
+      items:
+        - { entity: sensor.crew_aboard, name: Aboard }
+        - { entity: binary_sensor.shuttle_bay, name: Shuttle Bay, preset: opened }
+  - buttons:                   # a second sidebar
+      - { control: red_alert }
+      - { name: History, tap_action: { action: navigate, navigation_path: /history } }
+      - { name: 47-0251 }      # a label only
+
 pages:
   - slug: ops
     title: Operations
@@ -49,7 +70,7 @@ pages:
           pill_cols: 1
           items:
             - { entity: sensor.grid_power, name: Grid, float_precision: 1 }
-            - { entity: binary_sensor.airlock_2, name: Airlock 2, preset: [opened, alert_on] }
+            - { entity: binary_sensor.airlock_2, name: Airlock 2, preset: [opened, blink_on] }
             - { entity: binary_sensor.shuttle_bay, name: Shuttle Bay, preset: opened }
       - - heading: Motion
           type: cells
@@ -73,6 +94,7 @@ pages:
 
   - slug: thermal
     title: Thermal
+    screen: 1280x800           # laid out for a smaller console (default 1920x1080)
     controls: [stations]
     columns:
       - - heading: Decks
@@ -123,7 +145,11 @@ pages:
           items:
             - { entity: update.computer_core, name: Core, preset: update }
             - { entity: sensor.fan_speed, name: Fan, unit: " rpm", float_precision: 0 }
-            - { entity: sensor.hull_status, name: Hull, states: { nominal: OK, breach: BREACH }, alert: [breach] }
+            - entity: sensor.hull_status
+              name: Hull
+              states: { nominal: OK, breach: BREACH }
+              animations:            # LCARdS's animations: a strobe while breached
+                - { trigger: on_entity_change, preset: strobe, while: { state: breach }, essential_motion: true }
         # Current values: where the power goes.
         - heading: Power draw
           type: chart

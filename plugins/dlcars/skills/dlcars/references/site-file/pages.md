@@ -57,7 +57,7 @@ much: split it.
 ## Panels
 
 `panels` (at the top level, beside `pages`) adds columns left of every
-page's sidebar, left to right: the LCARS Ultra layout. A panel is one of two
+page's sidebar, left to right: the extended layout. A panel is one of two
 things:
 
 - **A list of [sections](sections.md)**, like a page's column: cells,

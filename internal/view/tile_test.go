@@ -3,21 +3,22 @@ package view
 import "testing"
 
 func TestRenderTileFormatted(t *testing.T) {
-	sp := TileSpec{Label: "CPU", Unit: "%", Format: Round, Class: Hot(85)}
+	hot := func(raw string) bool { f, ok := Num(raw); return ok && f >= 85 }
+	sp := TileSpec{Label: "CPU", Unit: "%", Format: Round, Animations: []Animation{{Preset: "blink", While: hot}}}
 
 	tile := RenderTile(sp, "90.4", true)
 	if !tile.OK || tile.Value != "90%" {
 		t.Fatalf("value = %q ok=%v, want 90%%", tile.Value, tile.OK)
 	}
-	if tile.Class != AlertClass {
-		t.Fatalf("class = %q, want alert", tile.Class)
+	if tile.Anim != "anim-blink" || tile.AnimStyle != "" {
+		t.Fatalf("anim = %q %q, want anim-blink", tile.Anim, tile.AnimStyle)
 	}
 	if tile.Label != "CPU" {
 		t.Fatalf("label = %q", tile.Label)
 	}
 
 	calm := RenderTile(sp, "12", true)
-	if calm.Value != "12%" || calm.Class != "" {
+	if calm.Value != "12%" || calm.Anim != "" {
 		t.Fatalf("calm tile = %+v", calm)
 	}
 }
@@ -58,5 +59,26 @@ func TestRenderTilePassthrough(t *testing.T) {
 	tile := RenderTile(TileSpec{Label: "Spare"}, "on", true)
 	if tile.Value != "on" || !tile.OK {
 		t.Fatalf("passthrough = %+v", tile)
+	}
+}
+
+// The first animation whose condition holds plays, with its timing; one
+// without a condition always does, and an unavailable value can match.
+func TestRenderTileAnimations(t *testing.T) {
+	sp := TileSpec{Animations: []Animation{
+		{Preset: "strobe", Duration: 300, Essential: true, While: func(raw string) bool { return raw == "on" }},
+		{Preset: "pulse", While: func(raw string) bool { return raw == "unavailable" }},
+	}}
+	if tl := RenderTile(sp, "on", true); tl.Anim != "anim-strobe anim-essential" || tl.AnimStyle != "-webkit-animation-duration:300ms;animation-duration:300ms" {
+		t.Fatalf("on: %+v", tl)
+	}
+	if tl := RenderTile(sp, "off", true); tl.Anim != "" {
+		t.Fatalf("off: %+v", tl)
+	}
+	if tl := RenderTile(sp, "unavailable", true); tl.Anim != "anim-pulse" || tl.Value != Placeholder {
+		t.Fatalf("unavailable: %+v", tl)
+	}
+	if tl := RenderTile(TileSpec{Animations: []Animation{{Preset: "blink"}}}, "12", true); tl.Anim != "anim-blink" {
+		t.Fatalf("always: %+v", tl)
 	}
 }

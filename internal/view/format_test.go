@@ -45,27 +45,3 @@ func TestFixed(t *testing.T) {
 		t.Fatalf("Fixed passthrough for non-numeric: %q", got)
 	}
 }
-
-func TestHotLow(t *testing.T) {
-	hot := Hot(85)
-	if hot("90") != AlertClass {
-		t.Fatal("Hot(85)(90) should alert")
-	}
-	if hot("85") != AlertClass {
-		t.Fatal("Hot is inclusive at the limit")
-	}
-	if hot("84") != "" {
-		t.Fatal("Hot(85)(84) should not alert")
-	}
-	if hot("unavailable") != "" {
-		t.Fatal("Hot on unavailable should not alert")
-	}
-
-	low := Low(100)
-	if low("99") != AlertClass {
-		t.Fatal("Low(100)(99) should alert")
-	}
-	if low("100") != "" {
-		t.Fatal("Low is exclusive at the limit")
-	}
-}

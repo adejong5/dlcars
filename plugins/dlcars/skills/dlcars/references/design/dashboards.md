@@ -39,7 +39,7 @@ parts of the frame are easy to confuse, so be deliberate:
   are *not* links to other pages. Keep it to a few buttons; the long tail of
   controls belongs in the page body.
 - **Panels are the same on every page.** The site's
-  [`panels`](../site-file/pages.md#panels) draw the Ultra layout: columns
+  [`panels`](../site-file/pages.md#panels) draw the extended layout: columns
   left of the sidebar, of sections or of sidebar buttons. Give them what
   should be in view whatever page is up (alerts, the crew count, the
   controls reached for most), and leave a page's own system to the page.

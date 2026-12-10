@@ -242,7 +242,7 @@ func (s *Server) renderCascade(elems []site.Elem) [][]cascadeCell {
 		for j := i; j < i+cascadeRows && j < len(elems); j++ {
 			st, ok := s.src.State(elems[j].Entity)
 			t := view.RenderTile(elems[j].Tile, st.State, ok)
-			col = append(col, cascadeCell{Row: (i/cascadeRows+j-i)%7 + 1, Text: t.Value, Cls: t.Class, Delay: phase})
+			col = append(col, cascadeCell{Row: (i/cascadeRows+j-i)%7 + 1, Text: t.Value, Anim: t.Anim, AnimStyle: t.AnimStyle, Delay: phase})
 		}
 		cols = append(cols, col)
 	}
@@ -557,10 +557,12 @@ func onoff(on bool) string {
 // ── Component demo (/components) ───────────────────────────────────
 
 type cascadeCell struct {
-	Row   int
-	Text  string
-	Cls   string // threshold class (e.g. view.AlertClass)
-	Delay string // animation-delay for live cells (cascadePhase); "" = the theme's
+	Row       int
+	Text      string
+	Cls       string // extra classes for the cell
+	Anim      string // the value's animation classes (view.Tile.Anim)
+	AnimStyle string // and its timing
+	Delay     string // animation-delay for live cells (cascadePhase); "" = the theme's
 }
 
 type navItem struct {

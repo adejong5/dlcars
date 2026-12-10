@@ -124,30 +124,61 @@ func (m *migration) item(n *yaml.Node) {
 	if i := keyIndex(n, "stops"); i >= 0 {
 		m.fail(n.Content[i].Line, "stops is segments: [{ from, color }], each color from a value up, as in Home Assistant's gauge card")
 	}
-	for _, old := range []string{"alert_states", "alert_at", "alert_below"} {
+	for _, old := range []string{"alert", "alert_states", "alert_at", "alert_below"} {
 		if i := keyIndex(n, old); i >= 0 {
-			m.fail(n.Content[i].Line, "%s is alert, a list of LCARdS's state keys: %s", old, alertHint(old, n.Content[i+1]))
+			m.fail(n.Content[i].Line, "%s is animations, LCARdS's, which leave the colors alone: %s", old, animationHint(old, n.Content[i+1]))
 		}
 	}
 }
 
-// alertHint is an older alert setting as alert.
-func alertHint(name string, v *yaml.Node) string {
-	switch name {
-	case "alert_at":
-		return fmt.Sprintf("alert: [\"at_least:%s\"]", v.Value)
-	case "alert_below":
-		return fmt.Sprintf("alert: [\"below:%s\"]", v.Value)
-	}
-	var states []string
-	if v.Kind == yaml.SequenceNode {
+// animationHint is an older alert setting as animations: one blinking
+// while each of its states or bounds holds.
+func animationHint(name string, v *yaml.Node) string {
+	var keys []string
+	switch {
+	case name == "alert_at":
+		keys = []string{"at_least:" + v.Value}
+	case name == "alert_below":
+		keys = []string{"below:" + v.Value}
+	case v.Kind == yaml.SequenceNode:
 		for _, s := range v.Content {
-			states = append(states, strconv.Quote(s.Value))
+			keys = append(keys, s.Value)
 		}
-	} else {
-		states = append(states, strconv.Quote(v.Value))
+	default:
+		keys = []string{v.Value}
 	}
-	return "alert: [" + strings.Join(states, ", ") + "]"
+	var entries []string
+	for _, k := range keys {
+		w := whileHint(k)
+		if w == "" {
+			return fmt.Sprintf("animations: [{ trigger: on_entity_change, preset: blink, while: {...} }], with while one of LCARdS's state, not_state, above, at_least, below or at_most (it has none for %q)", k)
+		}
+		entries = append(entries, "{ trigger: on_entity_change, preset: blink, while: { "+w+" } }")
+	}
+	return "animations: [" + strings.Join(entries, ", ") + "]"
+}
+
+// whileHint is one of LCARdS's state keys as a while condition, or "".
+func whileHint(key string) string {
+	name, arg, _ := strings.Cut(key, ":")
+	switch name {
+	case "above", "below", "at_least", "at_most":
+		return name + ": " + arg
+	case "between", "between_exclusive":
+		lo, hi, ok := strings.Cut(arg, ":")
+		if !ok {
+			return ""
+		}
+		if name == "between" {
+			return "at_least: " + lo + ", at_most: " + hi
+		}
+		return "above: " + lo + ", below: " + hi
+	case "zero":
+		return "at_least: 0, at_most: 0"
+	case "active", "inactive", "non_zero":
+		return ""
+	}
+	return "state: " + strconv.Quote(key)
 }
 
 func (m *migration) control(n *yaml.Node) {

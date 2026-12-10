@@ -20,6 +20,7 @@ component demo at `/_/components` shows every component live, with its template 
 | Quick controls | ![Quick controls](../img/quick-controls.png) | a page's `controls` |
 | Text bar | ![Text bar](../img/lcarsbar.png) | a section's `heading` |
 | Side panels | ![Side panels](../img/side-panels.png) | the site's pages, one panel each |
+| Animations | ![Animations](../img/animations.png) | an item's [`animations`](../site-file/items.md#animations): LCARdS's `blink`, `strobe` and `pulse` |
 
 See [Sections](../site-file/sections.md) and
 [Controls](../site-file/controls.md).
@@ -35,4 +36,3 @@ available in the site file:
 | Accordion | ![Accordion](../img/accordion.png) |
 | Image frame | ![Image frame](../img/imageframe.png) |
 | Gallery | ![Gallery](../img/gallery.png) |
-| Attention states (blink, pulse) | ![Animations](../img/animations.png) |

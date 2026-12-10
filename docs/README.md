@@ -1,6 +1,6 @@
 # Duotronic LCARS documentation
 
-![Duotronic LCARS pages in ten themes, then a red alert over the bridge page](img/showcase.gif)
+![Duotronic LCARS pages in ten themes, the bridge page's hull and airlock cells strobing and blinking, then a red alert over it](img/showcase.gif)
 
 ## Getting started
 

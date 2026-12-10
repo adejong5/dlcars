@@ -404,25 +404,25 @@ func TestHealthzReportsSiteWarnings(t *testing.T) {
 	}
 }
 
-// TestTwoStateCell: an on/off cell carries the toggle-color layer, and an
-// alert (alert_on) marks its value.
+// TestTwoStateCell: an on/off cell carries the toggle-color layer, and its
+// animation (blink_on) moves its value, colors unchanged.
 func TestTwoStateCell(t *testing.T) {
 	srv := exampleServer(t)
 	h := srv.Handler()
-	// ops-1 is Airlock 2: binary_sensor.airlock_2 with [opened, alert_on]
+	// ops-3 is Airlock 2 (ops-0 and ops-1 are the panel's cells): binary_sensor.airlock_2 with [opened, blink_on]
 	srv.src.CallService("binary_sensor", "turn_on", nil, map[string]any{"entity_id": "binary_sensor.airlock_2"})
 	rr := httptest.NewRecorder()
-	h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/ex/_/cells/ops-1", nil))
+	h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/ex/_/cells/ops-3", nil))
 	body := rr.Body.String()
-	for _, s := range []string{`class="cell-lit lit-on"`, `class="val font-red blink">OPEN`} {
+	for _, s := range []string{`class="cell-lit lit-on"`, `class="val anim-blink">OPEN`} {
 		if !strings.Contains(body, s) {
 			t.Fatalf("airlock cell missing %q: %s", s, body)
 		}
 	}
 	srv.src.CallService("binary_sensor", "turn_off", nil, map[string]any{"entity_id": "binary_sensor.airlock_2"})
 	rr = httptest.NewRecorder()
-	h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/ex/_/cells/ops-1", nil))
-	if body := rr.Body.String(); !strings.Contains(body, "lit-off") || strings.Contains(body, "font-red") {
+	h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/ex/_/cells/ops-3", nil))
+	if body := rr.Body.String(); !strings.Contains(body, "lit-off") || strings.Contains(body, "anim-") {
 		t.Fatalf("closed airlock: %s", body)
 	}
 }

@@ -6,8 +6,8 @@
 site: ENTERPRISE
 
 presets:
-  busy:     { alert: ["at_least:90"] }
-  hot_core: { alert: ["at_least:92"] }
+  busy:     { animations: [{ trigger: on_entity_change, preset: pulse, while: { at_least: 90 } }] }
+  hot_core: { animations: [{ trigger: on_entity_change, preset: blink, while: { at_least: 92 } }] }
 
 controls:
   red_alert:   { name: Red Alert, entity: input_boolean.red_alert }
@@ -44,9 +44,10 @@ pages:
           type: cells
           pill_cols: 1
           items:
-            - { entity: binary_sensor.hull_breach, name: Hull, states: { on: BREACH, off: NOMINAL }, alert: [on] }
-            - { entity: binary_sensor.airlock_1, name: Airlock 1, preset: [opened, alert_on] }
-            - { entity: binary_sensor.airlock_2, name: Airlock 2, preset: [opened, alert_on] }
+            - { entity: binary_sensor.hull_breach, name: Hull, states: { on: BREACH, off: NOMINAL },
+                animations: [{ trigger: on_entity_change, preset: strobe, while: { state: "on" }, essential_motion: true }] }
+            - { entity: binary_sensor.airlock_1, name: Airlock 1, preset: [opened, blink_on] }
+            - { entity: binary_sensor.airlock_2, name: Airlock 2, preset: [opened, blink_on] }
             - { entity: binary_sensor.shuttle_bay, name: Shuttle Bay, preset: opened }
             - { entity: binary_sensor.cargo_bay, name: Cargo Bay, preset: opened }
         - heading: Crew
@@ -196,8 +197,8 @@ pages:
           type: cells
           pill_cols: 1
           items:
-            - { entity: binary_sensor.warp_core_breach, name: Core Breach, states: { on: WARNING, off: STABLE }, alert: [on] }
-            - { entity: binary_sensor.plasma_leak, name: Plasma Leak, states: { on: DETECTED, off: NONE }, alert: [on] }
+            - { entity: binary_sensor.warp_core_breach, name: Core Breach, states: { on: WARNING, off: STABLE }, preset: blink_on }
+            - { entity: binary_sensor.plasma_leak, name: Plasma Leak, states: { on: DETECTED, off: NONE }, preset: blink_on }
             - { entity: binary_sensor.antimatter_containment, name: Containment, states: { on: HOLDING, off: FAILING } }
             - { entity: update.engine_firmware, name: Firmware, preset: update }
       - - heading: Warp Core

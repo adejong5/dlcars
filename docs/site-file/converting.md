@@ -35,7 +35,7 @@ each a set of columns of [sections](sections.md), and
 | `segments` | Colors by value, `{ from, color }` (Home Assistant's gauge card) |
 | `tap_action` | `action`, `perform_action`, `data`, `target`, `navigation_path` (Home Assistant, LCARdS) |
 | `state_classification` | `active`, `inactive`, `else` (LCARdS) |
-| `alert` | A list of LCARdS's state keys: `on`, `above:N`, `between:A:B`, `active` … ([Items](items.md#alerts)) |
+| `animations` | `preset`, `trigger`, `while`, `duration`, `essential_motion` (LCARdS's card animations: [Items](items.md#animations)) |
 | Colors | `var(--lcars-…)` (HA-LCARS), `var(--lcards-…)` (LCARdS), CSS colors ([Colors](colors.md)) |
 
 ## What doesn't carry over

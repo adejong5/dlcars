@@ -14,5 +14,5 @@ opened:      { states: { "on": OPEN, "off": CLOSED } }
 motion:      { states: { "on": MOTION, "off": CLEAR } }
 update:      { states: { "on": AVAILABLE, "off": CURRENT } }
 
-# Alerts
-alert_on:    { alert: ["on"] }
+# Animations
+blink_on:    { animations: [{ trigger: on_entity_change, preset: blink, while: { state: "on" } }] }
