@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -109,5 +110,19 @@ func TestDoContextGivesUp(t *testing.T) {
 	close(release)
 	if n, err := count(p); err != nil || n != 1 {
 		t.Errorf("the engine after: %d %v", n, err)
+	}
+}
+
+// A call that allocates without end fails on the engine's memory limit,
+// long before its time limit, and the engine is replaced for the next.
+func TestMemoryLimit(t *testing.T) {
+	p := New("test", script+` function grow() { var a = []; for (;;) a.push('xxxxxxxxxxxxxxxx' + a.length); }`, 1, time.Minute, 8<<20)
+	defer p.Close()
+	err := p.Do(func(vm *quickjs.VM) error { _, err := vm.Call("grow"); return err })
+	if err == nil || !strings.Contains(err.Error(), "out of memory") {
+		t.Fatalf("err %v, want out of memory", err)
+	}
+	if n, err := count(p); err != nil || n != 1 {
+		t.Errorf("the next call: %d %v", n, err)
 	}
 }
