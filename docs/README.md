@@ -29,6 +29,7 @@ as many sites as you have files.
 - [Controls](site-file/controls.md)
 - [Presets](site-file/presets.md)
 - [Colors](site-file/colors.md)
+- [Alerts](site-file/alerts.md): follow LCARdS's alert mode
 
 ## Design
 

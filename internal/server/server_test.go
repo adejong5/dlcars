@@ -302,8 +302,8 @@ func TestDashboardScreen(t *testing.T) {
 	if !strings.Contains(pages, "<td>1920x1080</td>") {
 		t.Error("the Pages tab should show each page's screen")
 	}
-	if css := get("/_/static/1920x1080/components.compat.css"); strings.Contains(css, "@media") || strings.Contains(css, "html.sized") {
-		t.Error("the 1920x1080 stylesheet should have no media queries and the theme's text size")
+	if css := get("/_/static/1920x1080/components.compat.css"); strings.Contains(css, "@media (m") || strings.Contains(css, "html.sized") {
+		t.Error("the 1920x1080 stylesheet should have no size media queries and the theme's text size")
 	}
 	// Under 1080px tall the frame and text shrink in steps; the nested width
 	// blocks keep a narrow screen's smaller values.
@@ -473,7 +473,7 @@ func TestSiteCharts(t *testing.T) {
 
 	// A gauge and a donut show current states, and redraw with them.
 	page = get(t, h, "/ex/systems", nil)
-	mustContain(t, page, `hx-trigger="load, resized, every 60s, sse:systems-chart0 delay:200ms"`)
+	mustContain(t, page, `hx-trigger="load, resized, every 60s, sse:systems-chart0 delay:200ms, dlcars-alert from:body"`)
 	mustContain(t, get(t, h, "/ex/_/cells/systems-chart0?w=400&h=240", nil), "Core 1: ", "Core 2: ")
 	mustContain(t, get(t, h, "/ex/_/cells/systems-chart1", nil), `<svg width="600" height="200"`, ">Life support<")
 	if ids := exIndex(srv).chartsByEnt["sensor.shield_power"]; len(ids) != 1 || ids[0] != "systems-chart1" {

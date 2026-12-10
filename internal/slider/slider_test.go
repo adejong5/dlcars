@@ -140,3 +140,37 @@ func TestWeakMap(t *testing.T) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+// An alert's sound is LCARdS's: its scheme's file, unless an override
+// (the device's over the user's over the global ones) says otherwise.
+func TestAlertSound(t *testing.T) {
+	e := New(1)
+	defer e.Close()
+	cases := []struct {
+		name     string
+		req      SoundRequest
+		url, uns string
+	}{
+		{"scheme", SoundRequest{Event: "alert_red", Schemes: []string{"lcards_default"}}, "/lcards/sounds/lcards_default/alert_red.mp3", ""},
+		{"no scheme", SoundRequest{Event: "alert_red", Schemes: []string{"none"}}, "", ""},
+		{"stale scheme falls through", SoundRequest{Event: "alert_clear", Schemes: []string{"gone", "lcards_default"}}, "/lcards/sounds/lcards_default/alert_clear.mp3", ""},
+		{"global override, a pack's asset", SoundRequest{Event: "alert_red", Schemes: []string{"lcards_default"},
+			Overrides: [3]map[string]any{{"alert_red": "tng_red_alert_1"}}}, "/lcards/sounds/lcards_alerts/tng_red_alert_1.mp3", ""},
+		{"device over user over global", SoundRequest{Event: "alert_red", Schemes: []string{"none"},
+			Overrides: [3]map[string]any{{"alert_red": "tng_red_alert_1"}, {"alert_red": "tng_red_alert_2"}, {"alert_red": "/local/klaxon.mp3"}}}, "/local/klaxon.mp3", ""},
+		{"muted", SoundRequest{Event: "alert_red", Schemes: []string{"lcards_default"}, Overrides: [3]map[string]any{nil, {"alert_red": nil}}}, "", ""},
+		{"custom scheme skips global", SoundRequest{Event: "alert_blue", Schemes: []string{"custom:bridge"},
+			Custom:    map[string]map[string]any{"custom:bridge": {"alert_blue": "voy_blue_alert"}},
+			Overrides: [3]map[string]any{{"alert_blue": "tng_red_alert_1"}}}, "/lcards/sounds/lcards_alerts/voy_blue_alert.mp3", ""},
+		{"media library", SoundRequest{Event: "alert_red", Schemes: []string{"none"}, Overrides: [3]map[string]any{{"alert_red": "media-source://media_source/local/a.mp3"}}}, "", "media-source://media_source/local/a.mp3"},
+	}
+	for _, c := range cases {
+		url, uns, err := e.AlertSound(c.req)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if url != c.url || uns != c.uns {
+			t.Errorf("%s: %q %q, want %q %q", c.name, url, uns, c.url, c.uns)
+		}
+	}
+}

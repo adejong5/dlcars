@@ -53,6 +53,10 @@ func without(settings []setting, names ...string) []setting {
 
 var topSettings = []setting{
 	{"site", false, "The installation's name, shown in the frame and in default banners.", tStr},
+	{"alert", false, "Whether the pages follow LCARdS's alert mode (`input_select.lcards_alert_mode`): `follow` (the default) recolors them for a red, yellow, blue, gray or black alert; `ignore` keeps the theme's colors ([Alerts](alerts.md)).",
+		map[string]any{"type": "string", "enum": []string{string(AlertFollow), string(AlertIgnore)}}},
+	{"alert_overlay", false, "How the pages show an alert, with LCARdS's alert overlay card's settings: the alert symbol over the page, or in a band across it ([The overlay](alerts.md#the-overlay)). `false` turns it off.",
+		map[string]any{"oneOf": []any{map[string]any{"enum": []any{false}}, map[string]any{"$ref": "#/definitions/alert_overlay"}}}},
 	{"presets", false, "Your own [presets](presets.md): named sets of item settings.",
 		map[string]any{"type": "object", "propertyNames": map[string]any{"pattern": idRe.String()},
 			"additionalProperties": map[string]any{"$ref": "#/definitions/preset"}}},
@@ -239,6 +243,44 @@ var itemSettings = []setting{
 		map[string]any{"oneOf": []any{tStr, tStrList}}},
 }
 
+// overlaySettings are LCARdS's alert overlay card's settings the consoles
+// take, for every condition or for one.
+var overlaySettings = []setting{
+	{"dismiss_mode", false, "What a dismiss does: `dismiss` (the default) hides the alert on this screen until the mode changes; `reset` also clears it everywhere (back to green alert); `auto-dismiss` and `auto-reset` do the same after `auto_dismiss_seconds`, or at a tap.",
+		tEnum([]string{"dismiss", "reset", "auto-dismiss", "auto-reset"})},
+	{"auto_dismiss_seconds", false, "Seconds before an auto mode dismisses the alert, at least 1. Without it, an auto mode waits for a tap.",
+		map[string]any{"type": "integer", "minimum": 1}},
+	{"display", false, "`overlay` (the default): the symbol over the page, dimmed, which a tap anywhere outside the symbol dismisses. `band`: a band of dashes across the page with the symbol in the middle, which leaves the page usable; a tap on the symbol dismisses it.",
+		tEnum([]string{"overlay", "band"})},
+	{"band", false, "The band's `position`, `height` and `emblem` ([The band](alerts.md#the-band)).", map[string]any{"$ref": "#/definitions/alert_band"}},
+	{"alert_button", false, "The symbol's text: `text: { alert_text: { content: … }, sub_text: { content: … } }`. Their defaults are `ALERT` and `CONDITION: RED` (and so on); `sub_text` may be `{{ states('input_text.lcards_alert_message') }}`, LCARdS's alert message helper.",
+		map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{
+			"text": map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{
+				"alert_text": map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{"content": tStr}},
+				"sub_text":   map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{"content": tStr}},
+			}}}}},
+}
+
+// overlayCardSettings are the overlay's own: overlaySettings and its
+// conditions.
+var overlayCardSettings = append(append([]setting{}, overlaySettings...),
+	setting{"conditions", false, "A condition's own settings, by its mode (`red_alert`, `yellow_alert`, `blue_alert`, `gray_alert`, `black_alert`): any of the settings above but `conditions`, over the overlay's.",
+		map[string]any{"type": "object", "additionalProperties": false, "properties": func() map[string]any {
+			p := map[string]any{}
+			for _, m := range []string{"red_alert", "yellow_alert", "blue_alert", "gray_alert", "black_alert"} {
+				p[m] = map[string]any{"$ref": "#/definitions/alert_condition"}
+			}
+			return p
+		}()}})
+
+var alertBandSettings = []setting{
+	{"position", false, "Where the band's middle is: `top`, `center` (the default), `bottom`, or a percentage of the screen's height (`75%`). At the top or bottom, the symbol is kept 16px from the edge.",
+		map[string]any{"type": "string", "pattern": `^(top|center|bottom|(100|[1-9]?[0-9])%)$`}},
+	{"height", false, "The dashes' height in px (`48px`); 32px by default. The symbol is four times as tall.",
+		map[string]any{"type": "string", "pattern": `^[1-9][0-9]{0,2}(px)?$`}},
+	{"emblem", false, "`false` leaves the symbol out: just the dashes, which only the timer or a change of mode clears.", tBool},
+}
+
 var controlSettings = []setting{
 	{"name", true, "The button text, as in Home Assistant and LCARdS.", tStr},
 	{"entity", true, "The entity whose state lights it, and that a toggle acts on.", map[string]any{"type": "string", "pattern": entityRe.String()}},
@@ -313,6 +355,9 @@ func SchemaJSON() []byte {
 	defs["source"] = object(sourceSettings)
 	defs["chart_style"] = object(styleSettings)
 	defs["slider_control"] = object(sliderControlSettings)
+	defs["alert_overlay"] = object(overlayCardSettings)
+	defs["alert_condition"] = object(overlaySettings)
+	defs["alert_band"] = object(alertBandSettings)
 	var perKind []any
 	for _, k := range SectionKinds {
 		allowed := map[string]any{"type": true}
@@ -462,6 +507,8 @@ func Reference() map[string]string {
 	ref["chart-sources"] = settingsTable(sourceSettings)
 	ref["slider-section"] = settingsTable(sliderSettings)
 	ref["slider-control"] = settingsTable(sliderControlSettings)
+	ref["alert-overlay"] = settingsTable(overlayCardSettings)
+	ref["alert-band"] = settingsTable(alertBandSettings)
 
 	b.Reset()
 	b.WriteString("| Preset | Settings |\n|---|---|\n")
@@ -602,7 +649,7 @@ const SchemaPath = "docs/site-file/site.schema.json"
 // referenceDocs are the Markdown files with generated regions.
 var referenceDocs = []string{
 	"docs/site-file/README.md", "docs/site-file/pages.md", "docs/site-file/sections.md", "docs/site-file/items.md",
-	"docs/site-file/controls.md", "docs/site-file/presets.md", "docs/site-file/colors.md", "docs/site-file/charts.md", "docs/site-file/sliders.md",
+	"docs/site-file/controls.md", "docs/site-file/presets.md", "docs/site-file/colors.md", "docs/site-file/charts.md", "docs/site-file/sliders.md", "docs/site-file/alerts.md",
 }
 
 // WriteReference regenerates the schema and the docs' generated regions under

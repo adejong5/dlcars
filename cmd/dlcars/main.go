@@ -54,6 +54,16 @@ func haURL(cfg config.Config) string {
 	return ha.BuildWSURL(cfg.HAHost, cfg.HASSL)
 }
 
+// haWebURL is Home Assistant's web address, where LCARdS's sound files
+// are. An app reaches Core directly: the Supervisor's proxy serves only
+// its API, and the sound files need no token.
+func haWebURL(cfg config.Config) string {
+	if cfg.ViaSupervisor() {
+		return ha.BuildHTTPURL(config.AddonHAHost, false)
+	}
+	return ha.BuildHTTPURL(cfg.HAHost, cfg.HASSL)
+}
+
 // haConfigured reports whether there is enough configuration to reach Home
 // Assistant (independent of MOCK, which only affects the server).
 func haConfigured(cfg config.Config) bool {

@@ -33,6 +33,15 @@ type Device struct {
 	Created time.Time `json:"created"`
 	Site    string    `json:"site,omitempty"` // "": none chosen yet
 	Page    string    `json:"page,omitempty"` // its page's slug; "": the site's first
+	// LCARdSID is its device id in LCARdS (lcards_device_id): the console
+	// is registered under it, as an LCARdS browser registers itself, so
+	// LCARdS's actions can aim at it.
+	LCARdSID string `json:"lcards_id,omitempty"`
+	// User is the Home Assistant user the console stands for, if any: an
+	// LCARdS action aimed at the user reaches it. UserName is the user's
+	// name when it was chosen.
+	User     string `json:"user,omitempty"`
+	UserName string `json:"user_name,omitempty"`
 }
 
 // Seen is what the server last saw of a device, since it started.
@@ -105,7 +114,31 @@ func Open(path string) (*Store, error) {
 	}
 	s.devices = f.Devices
 	s.index()
+	// Consoles paired without an LCARdS device id get one.
+	missing := false
+	for i := range s.devices {
+		if s.devices[i].LCARdSID == "" {
+			s.devices[i].LCARdSID, missing = newUUID(), true
+		}
+	}
+	if missing {
+		if err := s.save(); err != nil {
+			return nil, err
+		}
+	}
 	return s, nil
+}
+
+// newUUID is a random (version 4) UUID, the form LCARdS's device ids take.
+func newUUID() string {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		panic(err) // crypto/rand doesn't fail on supported platforms
+	}
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+	h := hex.EncodeToString(b)
+	return h[0:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:32]
 }
 
 func (s *Store) index() {
@@ -309,10 +342,11 @@ func CleanName(name string) string {
 	return name
 }
 
-// Approve pairs the console showing code under name, for site: it gets a
+// Approve pairs the console showing code under name, for site, standing
+// for the Home Assistant user user (named userName; "": none): it gets a
 // new token, whose hash the store keeps, and collects the token with its
 // next request.
-func (s *Store) Approve(code, name, site string) error {
+func (s *Store) Approve(code, name, site, user, userName string) error {
 	code, name = NormalCode(code), CleanName(name)
 	if name == "" {
 		return errors.New("give the console a name")
@@ -335,7 +369,8 @@ func (s *Store) Approve(code, name, site string) error {
 		}
 	}
 	token := random(32)
-	s.devices = append(s.devices, Device{Name: name, Hash: Hash(token), Created: s.now().UTC(), Site: site})
+	s.devices = append(s.devices, Device{Name: name, Hash: Hash(token), Created: s.now().UTC(), Site: site,
+		LCARdSID: newUUID(), User: user, UserName: userName})
 	if err := s.save(); err != nil {
 		s.devices = s.devices[:len(s.devices)-1]
 		return fmt.Errorf("save the devices: %w", err)
@@ -397,6 +432,26 @@ func (s *Store) Place(hash, site, page string) (bool, error) {
 		return false, fmt.Errorf("save the devices: %w", err)
 	}
 	return true, nil
+}
+
+// SetUser records the Home Assistant user a device stands for ("": none).
+func (s *Store) SetUser(hash, user, userName string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i, ok := s.byHash[hash]
+	if !ok {
+		return errors.New("no such console")
+	}
+	old := s.devices[i]
+	s.devices[i].User, s.devices[i].UserName = user, userName
+	if user == "" {
+		s.devices[i].UserName = ""
+	}
+	if err := s.save(); err != nil {
+		s.devices[i] = old
+		return fmt.Errorf("save the devices: %w", err)
+	}
+	return nil
 }
 
 // Lookup returns a device by its hash, as the store has it now.

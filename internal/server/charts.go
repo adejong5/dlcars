@@ -214,7 +214,7 @@ func (s *Server) chartSource(id string) chartSource {
 func (s *Server) serveChart(w http.ResponseWriter, r *http.Request, site, id string, sp *chart.Spec) {
 	width, _ := strconv.Atoi(r.FormValue("w"))
 	height, _ := strconv.Atoi(r.FormValue("h"))
-	svg, err := s.drawChart(r.Context(), site, id, sp, width, height)
+	svg, err := s.drawChart(r.Context(), site, id, sp, width, height, s.shownAlert(r, site))
 	if err != nil {
 		s.log.Error("draw chart", "chart", id, "err", err)
 		svg = `<span class="chart-empty">NO DATA</span>`
@@ -225,9 +225,9 @@ func (s *Server) serveChart(w http.ResponseWriter, r *http.Request, site, id str
 
 // drawChart draws a chart section w by h pixels, or returns the drawing
 // made a moment ago for the same size and states.
-func (s *Server) drawChart(ctx context.Context, site, id string, sp *chart.Spec, w, h int) (template.HTML, error) {
+func (s *Server) drawChart(ctx context.Context, site, id string, sp *chart.Spec, w, h int, alert string) (template.HTML, error) {
 	w, h = fitSize(w, chartWidth), fitSize(h, chartHeight)
-	key := fmt.Sprintf("%s|%s|%d|%d", site, id, w, h)
+	key := fmt.Sprintf("%s|%s|%d|%d|%s", site, id, w, h, alert)
 	cs := s.chartSource(id)
 	stamp := cs.stamp(sp)
 	fresh := time.Duration(chart.RefreshSeconds(sp.Span)) * time.Second / 2
@@ -242,6 +242,7 @@ func (s *Server) drawChart(ctx context.Context, site, id string, sp *chart.Spec,
 	}
 
 	req := s.chartRequest(ctx, cs, sp, w, h)
+	req.Vars = s.alertVarsFor(alert)
 	out, err := s.charts.Render(req, id, chartPage(id))
 	if err != nil {
 		return "", err

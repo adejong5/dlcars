@@ -35,14 +35,17 @@ type Config struct {
 	// with them, reading them again when they change.
 	TLSCert, TLSKey string
 
-	HASSL    bool   // connect with wss:// instead of ws://
-	Addon    bool   // running as a HA app: reach HA via the Supervisor proxy
-	Mock     bool   // serve fabricated data instead of connecting to HA
-	Frozen   bool   // with Mock: fabricated values never drift
-	Dev      bool   // development mode (verbose logging)
-	DebugAPI bool   // expose the JSON debug API (/api/*); off in production
-	Theme    string // color overlay: static/theme-<name>.css ("" = the classic base)
-	SitePath string // the site files: a folder of them, or one file; each reloaded when it changes
+	HASSL  bool // connect with wss:// instead of ws://
+	Addon  bool // running as a HA app: reach HA via the Supervisor proxy
+	Mock   bool // serve fabricated data instead of connecting to HA
+	Frozen bool // with Mock: fabricated values never drift
+	// MockSounds, with Mock, is a folder of LCARdS's sound files (its
+	// src/assets/sounds) the mock serves as Home Assistant would.
+	MockSounds string
+	Dev        bool   // development mode (verbose logging)
+	DebugAPI   bool   // expose the JSON debug API (/api/*); off in production
+	Theme      string // color overlay: static/theme-<name>.css ("" = the classic base)
+	SitePath   string // the site files: a folder of them, or one file; each reloaded when it changes
 }
 
 // OptionsPath is where the Supervisor writes an app's options.
@@ -130,9 +133,10 @@ func load(optionsPath string) Config {
 		Addon: addon,
 		// Standalone defaults to mock (offline-friendly dev); an app has live
 		// HA via the Supervisor, so it defaults to real data.
-		Mock:   getbool("MOCK", !addon),
-		Frozen: getbool("MOCK_FROZEN", false),
-		Dev:    dev,
+		Mock:       getbool("MOCK", !addon),
+		Frozen:     getbool("MOCK_FROZEN", false),
+		MockSounds: os.Getenv("MOCK_SOUNDS"),
+		Dev:        dev,
 		// The JSON debug API is a dev convenience, not used by the UI; default it
 		// to dev mode so it's off on an exposed/production instance.
 		DebugAPI: getbool("DEBUG_API", dev),

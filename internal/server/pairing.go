@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/adejong5/dlcars/internal/devices"
+	"github.com/adejong5/dlcars/internal/ha"
 )
 
 // Pairing (decisions/0014): with it on, the consoles' port serves a page only
@@ -67,7 +68,15 @@ func isAdmin(r *http.Request) bool {
 
 // SetDevices turns pairing on for the consoles' port (ConsoleHandler), with
 // the paired consoles kept in st.
-func (s *Server) SetDevices(st *devices.Store) { s.devices = st }
+//
+// With a source that reaches LCARdS's integration, LCARdS's actions can
+// then aim alerts at consoles (targets.go): set it before the source runs.
+func (s *Server) SetDevices(st *devices.Store) {
+	s.devices = st
+	if l, ok := s.lcards(); ok {
+		l.OnLCARdSEvent(s.lcardsEvent)
+	}
+}
 
 // ConsoleHandler serves the consoles' port: with pairing on, only paired
 // consoles see pages. Without it, the app's consoles see the pages but
@@ -281,6 +290,12 @@ type consolesData struct {
 	Message string   // the last action's result
 	Problem string   // or what went wrong
 	Sites   []string // the sites a console can be paired for, by name
+	// LCARdS: Home Assistant's users, whom a console can stand for so that
+	// LCARdS's actions aimed at a user reach it (targets.go); UsersErr when
+	// they can't be listed.
+	LCARdS   bool
+	Users    []ha.User
+	UsersErr string
 
 	// The setup, on the full page only.
 	Addon       bool
@@ -317,8 +332,17 @@ type waitingView struct {
 
 type deviceView struct {
 	Name, Hash, Created, Seen, Addr string
+	User, UserName                  string      // the Home Assistant user it stands for; "": none
+	UserGone                        bool        // not among Home Assistant's users
 	Places                          []placeView // the pages it can be moved to
 	Lost                            bool        // its site or page is gone
+	// Alert is the alert mode the console shows (its site following
+	// LCARdS's), as a label; "" when normal. Aimed: aimed at it alone.
+	Alert string
+	Aimed bool
+	// Sound is a problem the console reported playing the last alert
+	// sound: blocked (it waits for a tap) or unsupported; "" for none.
+	Sound string
 }
 
 // placeView is one page a console can show, as <site>/<page>.
@@ -353,6 +377,14 @@ func (s *Server) consolesView(r *http.Request) consolesData {
 	for _, si := range sites {
 		d.Sites = append(d.Sites, si.name)
 	}
+	if _, ok := s.lcards(); ok {
+		d.LCARdS = true
+		users, err := s.haUsers()
+		d.Users = users
+		if err != nil {
+			d.UsersErr = "Home Assistant's users can't be listed (" + err.Error() + "): it takes an administrator's token."
+		}
+	}
 	now := time.Now()
 	for _, q := range s.devices.Requests() {
 		if q.Approved() {
@@ -362,13 +394,28 @@ func (s *Server) consolesView(r *http.Request) consolesData {
 	}
 	devs, seen := s.devices.Devices()
 	for _, x := range devs {
-		v := deviceView{Name: x.Name, Hash: x.Hash, Created: x.Created.Local().Format("2 Jan 2006"), Places: places(sites, x)}
+		v := deviceView{Name: x.Name, Hash: x.Hash, Created: x.Created.Local().Format("2 Jan 2006"), Places: places(sites, x),
+			User: x.User, UserName: x.UserName}
+		if x.User != "" && d.UsersErr == "" {
+			v.UserGone = true
+			for _, u := range d.Users {
+				if u.ID == x.User {
+					v.UserGone, v.UserName = false, u.Name
+				}
+			}
+		}
 		v.Lost = true
 		for _, p := range v.Places {
 			v.Lost = v.Lost && !p.Here
 		}
 		if sn, ok := seen[x.Hash]; ok {
 			v.Seen, v.Addr = ago(now.Sub(sn.At)), sn.Addr
+		}
+		if mode, aimed := s.consoleAlert(x); mode != alertGreen {
+			v.Alert, v.Aimed = alertLabel(mode), aimed
+		}
+		if st, _ := s.soundState(x.Hash); st == "blocked" || st == "unsupported" {
+			v.Sound = st
 		}
 		d.Devices = append(d.Devices, v)
 	}
@@ -414,11 +461,83 @@ func (s *Server) handleConsolesApprove(w http.ResponseWriter, r *http.Request) {
 			}
 			site = sites[0].Name
 		}
-		if err := s.devices.Approve(r.FormValue("code"), name, site); err != nil {
+		user, userName, err := s.chosenUser(r.FormValue("user"))
+		if err != nil {
+			return err
+		}
+		if err := s.devices.Approve(r.FormValue("code"), name, site, user, userName); err != nil {
 			return err
 		}
 		s.log.Info("console approved", "name", name, "site", site)
+		devs, seen := s.devices.Devices()
+		for _, x := range devs {
+			if x.Name == name {
+				go s.registerConsole(x, seen[x.Hash])
+			}
+		}
 		d.Message = name + " is paired: it shows " + site + " in a few seconds."
+		return nil
+	})
+}
+
+// chosenUser is the Home Assistant user a form chose by id ("": none), and
+// the user's name.
+func (s *Server) chosenUser(id string) (string, string, error) {
+	if id == "" {
+		return "", "", nil
+	}
+	users, err := s.haUsers()
+	if err != nil {
+		return "", "", err
+	}
+	for _, u := range users {
+		if u.ID == id {
+			return u.ID, u.Name, nil
+		}
+	}
+	return "", "", errors.New("there is no such Home Assistant user")
+}
+
+// handleConsolesUser sets the Home Assistant user a console stands for.
+func (s *Server) handleConsolesUser(w http.ResponseWriter, r *http.Request) {
+	s.consolesAction(w, r, func(d *consolesData) error {
+		dev, ok := s.devices.Lookup(r.FormValue("hash"))
+		if !ok {
+			return errors.New("no such console")
+		}
+		user, userName, err := s.chosenUser(r.FormValue("user"))
+		if err != nil {
+			return err
+		}
+		if err := s.devices.SetUser(dev.Hash, user, userName); err != nil {
+			return err
+		}
+		s.log.Info("console user", "name", dev.Name, "user", userName)
+		if user == "" {
+			d.Message = dev.Name + " stands for no Home Assistant user."
+		} else {
+			d.Message = dev.Name + " stands for " + userName + ": LCARdS's actions aimed at " + userName + " reach it."
+		}
+		return nil
+	})
+}
+
+// handleConsolesClear clears the alert on one console, as LCARdS's
+// clear_alert aimed at it does: it shows normal colors until the alert
+// mode next changes; the other consoles and the helper stay as they are.
+func (s *Server) handleConsolesClear(w http.ResponseWriter, r *http.Request) {
+	s.consolesAction(w, r, func(d *consolesData) error {
+		dev, ok := s.devices.Lookup(r.FormValue("hash"))
+		if !ok {
+			return errors.New("no such console")
+		}
+		if mode, _ := s.consoleAlert(dev); mode == alertGreen {
+			d.Message = dev.Name + " shows no alert."
+			return nil
+		}
+		s.setConsoleMode(dev.Hash, alertGreen)
+		s.log.Info("alert cleared on console", "name", dev.Name)
+		d.Message = dev.Name + " is clear: it shows normal colors until the alert mode next changes."
 		return nil
 	})
 }
@@ -460,8 +579,12 @@ func (s *Server) handleConsolesRevoke(w http.ResponseWriter, r *http.Request) {
 				name = x.Name
 			}
 		}
+		dev, known := s.devices.Lookup(hash)
 		if err := s.devices.Revoke(hash); err != nil {
 			return err
+		}
+		if known {
+			s.forgetConsole(dev)
 		}
 		s.log.Info("console revoked", "name", name)
 		d.Message = name + " is unpaired: it shows a new code to pair again."

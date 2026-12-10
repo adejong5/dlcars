@@ -38,6 +38,9 @@ type Server struct {
 	sliders *slider.Engine
 
 	chartVars map[string]string // the theme's CSS variables, for chart and slider colors
+	alert     alertColors       // the theme's colors in each alert mode
+	targets   consoleAlerts     // alerts aimed at single consoles (targets.go)
+	sound     alertSounds       // LCARdS's alert sounds (sound.go)
 	chartMu   sync.Mutex
 	drawn     map[string]drawnChart // chart id|width|height → its last drawing
 	devices   *devices.Store        // nil: pairing off
@@ -199,6 +202,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /_/consoles/approve", s.handleConsolesApprove)
 	s.mux.HandleFunc("POST /_/consoles/place", s.handleConsolesPlace)
 	s.mux.HandleFunc("POST /_/consoles/revoke", s.handleConsolesRevoke)
+	s.mux.HandleFunc("POST /_/consoles/user", s.handleConsolesUser)
+	s.mux.HandleFunc("POST /_/consoles/clear", s.handleConsolesClear)
 
 	s.mux.HandleFunc("GET /{site}/{$}", s.handleSiteRoot)
 	s.mux.HandleFunc("GET /{site}/{slug}", s.handleDash)
@@ -206,6 +211,10 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /{site}/_/sse", s.handleSSE)
 	s.mux.HandleFunc("GET /{site}/_/reload", s.handleReload)
 	s.mux.HandleFunc("GET /{site}/_/goto", s.handleGoto)
+	s.mux.HandleFunc("GET /{site}/_/alert", s.handleAlert)
+	s.mux.HandleFunc("POST /{site}/_/alert/dismiss", s.handleAlertDismiss)
+	s.mux.HandleFunc("GET /{site}/_/sound/{path...}", s.handleSound)
+	s.mux.HandleFunc("POST /{site}/_/sound-status", s.handleSoundStatus)
 	s.mux.HandleFunc("GET /{site}/_/cells/{id}", s.handleCell)
 	s.mux.HandleFunc("POST /{site}/_/action/{id}", s.handleAction)
 	s.mux.HandleFunc("POST /{site}/_/slider/{id}", s.handleSlider)

@@ -118,3 +118,26 @@ func TestBackoff(t *testing.T) {
 		}
 	}
 }
+
+// An lcards_event reaches its handler; LCARdS's browsers' rule decides who
+// it is for.
+func TestLCARdSEvent(t *testing.T) {
+	c := NewLive("ws://x", "t", slog.New(slog.NewTextHandler(io.Discard, nil)))
+	var got LCARdSEvent
+	c.OnLCARdSEvent(func(e LCARdSEvent) { got = e })
+	var m wsMsg
+	if err := json.Unmarshal([]byte(`{"type":"event","id":4,"event":{"event_type":"lcards_event","data":{"action":"set_alert_mode","mode":"red_alert","target_device_ids":["d1"]}}}`), &m); err != nil {
+		t.Fatal(err)
+	}
+	c.handle(m)
+	if got.Mode != "red_alert" || !got.Targets("d1", "") || got.Targets("d2", "u1") {
+		t.Errorf("%+v", got)
+	}
+	if !(LCARdSEvent{Mode: "red_alert"}).Targets("", "") || !(LCARdSEvent{UserIDs: []string{"u1"}}).Targets("d9", "u1") {
+		t.Error("broadcast or user aim missed")
+	}
+	users, err := decodeUsers([]byte(`[{"id":"b","name":"Bo","is_active":true},{"id":"s","name":"Supervisor","is_active":true,"system_generated":true},{"id":"x","name":"Gone","is_active":false},{"id":"a","name":"al","is_active":true}]`))
+	if err != nil || len(users) != 2 || users[0].Name != "al" || users[1].ID != "b" {
+		t.Errorf("users %v %v", users, err)
+	}
+}

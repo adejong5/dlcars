@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"html/template"
 	"math/rand/v2"
 	"net/http"
 	"slices"
@@ -39,6 +40,11 @@ type frameData struct {
 	// SitePanels are the site's panels (dashboards), drawn left of the
 	// sidebar.
 	SitePanels []panelView
+	// Alert: the page follows LCARdS's alert mode, recolored by AlertCSS
+	// (alert.go).
+	Alert    bool
+	AlertCSS template.CSS
+	Overlay  overlayView
 }
 
 // panelView is one of the site's panels: sections, or a sidebar of Buttons.
@@ -81,16 +87,16 @@ type liveElem struct {
 
 type index struct {
 	site          *site.Site
-	elemByID      map[string]liveElem     // poll target
-	elemsByEntity map[string][]liveElem   // SSE fan-out
-	cascadeByID   map[string][]site.Elem  // cascade sections
-	cascadesByEnt map[string][]string     // entity → cascade ids
-	chartByID     map[string]*chart.Spec  // chart sections
-	chartsByEnt   map[string][]string     // entity → pie, donut and gauge charts showing its state
-	sliderByID    map[string]*site.Slider // slider sections
-	slidersByEnt  map[string][]string     // entity → its sliders
-	controlsByEnt map[string]site.Control // external control changes
-	controlByID   map[string]site.Control // actions
+	elemByID      map[string]liveElem       // poll target
+	elemsByEntity map[string][]liveElem     // SSE fan-out
+	cascadeByID   map[string][]site.Elem    // cascade sections
+	cascadesByEnt map[string][]string       // entity → cascade ids
+	chartByID     map[string]*chart.Spec    // chart sections
+	chartsByEnt   map[string][]string       // entity → pie, donut and gauge charts showing its state
+	sliderByID    map[string]*site.Slider   // slider sections
+	slidersByEnt  map[string][]string       // entity → its sliders
+	controlsByEnt map[string][]site.Control // external control changes
+	controlByID   map[string]site.Control   // actions
 	pageBySlug    map[string]site.Page
 }
 
@@ -111,7 +117,7 @@ func newIndex(st *site.Site) *index {
 		chartsByEnt:   map[string][]string{},
 		sliderByID:    map[string]*site.Slider{},
 		slidersByEnt:  map[string][]string{},
-		controlsByEnt: map[string]site.Control{},
+		controlsByEnt: map[string][]site.Control{},
 		controlByID:   map[string]site.Control{},
 		pageBySlug:    map[string]site.Page{},
 	}
@@ -159,7 +165,7 @@ func newIndex(st *site.Site) *index {
 		}
 	}
 	for _, c := range st.Controls {
-		ix.controlsByEnt[c.Entity] = c
+		ix.controlsByEnt[c.Entity] = append(ix.controlsByEnt[c.Entity], c)
 		ix.controlByID[c.ID] = c
 	}
 	return ix
@@ -313,6 +319,10 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 		Home: true, HomeHref: homeHref(r, "../"), Blocks: ix.sidebarBlocks(p.Slug), Controls: s.pageControls(ix, p),
 		ScreenW: p.Screen.W, ScreenH: p.Screen.H,
 	}}
+	if ix.site.Follows() {
+		mode := s.openAlert(w, r, name)
+		data.Alert, data.AlertCSS, data.Overlay = true, s.alertCSS(mode), s.overlayFor(r, ix, mode)
+	}
 	// Element ids number the page's sections in Sections order, as the
 	// index does: the panels', then the columns'.
 	n, nc, nch, ns := 0, 0, 0, 0

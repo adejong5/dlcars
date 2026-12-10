@@ -2,6 +2,8 @@
 // bundles (tools/lcardsslider builds it), run in QuickJS (internal/jsvm). A
 // slider is configured as LCARdS's slider card is, so Duotronic LCARS draws what
 // LCARdS draws, and the service call that sets its value is LCARdS's too.
+// The bundle also recolors theme variables for an LCARdS alert mode
+// (AlertVars), and names the sound file an alert plays (AlertSound).
 package slider
 
 import (
@@ -133,4 +135,74 @@ func (e *Engine) Draw(req Request) (*Result, error) {
 		return nil, fmt.Errorf("slider: %s", r.Error)
 	}
 	return &r.Result, nil
+}
+
+// AlertVars recolors CSS variables for an LCARdS alert mode (red_alert …)
+// with LCARdS's own alert transform, tuned by the Alert Mode Lab's helpers:
+// lab holds the input_number.lcards_alert_lab_* states Home Assistant has,
+// by their names less "input_number.lcards_". It returns the variables the
+// mode changes, with their new values.
+func (e *Engine) AlertVars(vars map[string]string, mode string, lab map[string]string) (map[string]string, error) {
+	if lab == nil {
+		lab = map[string]string{}
+	}
+	in, err := json.Marshal(map[string]any{"vars": vars, "mode": mode, "helpers": lab})
+	if err != nil {
+		return nil, err
+	}
+	var out string
+	if err := e.pool.Do(func(vm *quickjs.VM) error {
+		v, err := vm.Call("dlcarsAlertVars", string(in))
+		if err != nil {
+			return fmt.Errorf("alert colors: %w", err)
+		}
+		out, _ = v.(string)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	changed := map[string]string{}
+	if err := json.Unmarshal([]byte(out), &changed); err != nil {
+		return nil, fmt.Errorf("alert colors: %w", err)
+	}
+	return changed, nil
+}
+
+// SoundRequest is what names the file a sound event plays, as LCARdS's
+// SoundManager resolves it: the event (alert_red, alert_clear, ...), the
+// scheme names to try in turn (a device's or user's, then the helper's),
+// the custom schemes (custom_sound_schemes), and the per-event overrides
+// of each scope, global, user and device (nil where there are none).
+type SoundRequest struct {
+	Event     string                    `json:"event"`
+	Schemes   []string                  `json:"schemes"`
+	Custom    map[string]map[string]any `json:"custom"`
+	Overrides [3]map[string]any         `json:"overrides"`
+}
+
+// AlertSound is the URL of the file a sound event plays, with LCARdS's
+// sound packs: an LCARdS path (/lcards/sounds/...) or the URL a user gave;
+// "" for silence. unsupported names a sound only a browser running LCARdS
+// plays (one from Home Assistant's media library).
+func (e *Engine) AlertSound(req SoundRequest) (url, unsupported string, err error) {
+	in, err := json.Marshal(req)
+	if err != nil {
+		return "", "", err
+	}
+	var out string
+	if err := e.pool.Do(func(vm *quickjs.VM) error {
+		v, err := vm.Call("dlcarsAlertSound", string(in))
+		if err != nil {
+			return fmt.Errorf("alert sound: %w", err)
+		}
+		out, _ = v.(string)
+		return nil
+	}); err != nil {
+		return "", "", err
+	}
+	var res struct{ URL, Unsupported string }
+	if err := json.Unmarshal([]byte(out), &res); err != nil {
+		return "", "", fmt.Errorf("alert sound: %w", err)
+	}
+	return res.URL, res.Unsupported, nil
 }

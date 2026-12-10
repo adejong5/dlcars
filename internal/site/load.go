@@ -117,6 +117,8 @@ const defaultLabel = "LCARS"
 
 type fileYAML struct {
 	Site     string               `yaml:"site"`
+	Alert    string               `yaml:"alert"`
+	Overlay  *overlayYAML         `yaml:"alert_overlay"`
 	Presets  orderedMap[itemYAML] `yaml:"presets"`
 	Controls orderedMap[ctlYAML]  `yaml:"controls"`
 	Panels   []panelYAML          `yaml:"panels"`
@@ -1061,10 +1063,18 @@ func build(f *fileYAML, errs *Errors) *Site {
 		b.presets[k] = p
 	}
 
-	s := &Site{Label: f.Site}
+	s := &Site{Label: f.Site, Alert: AlertFollow}
 	if s.Label == "" {
 		s.Label = defaultLabel
 	}
+	switch Alert(f.Alert) {
+	case "", AlertFollow:
+	case AlertIgnore:
+		s.Alert = AlertIgnore
+	default:
+		b.add(f.keys["alert"], "alert %q: use follow or ignore", f.Alert)
+	}
+	s.Overlay = b.overlay(f.Overlay)
 
 	ctlIDs := map[string]bool{}
 	for _, id := range f.Controls.Keys {

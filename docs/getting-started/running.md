@@ -27,6 +27,9 @@ SITE=examples/site.yaml go run ./cmd/dlcars    # then open http://localhost:8080
 
 Create a long-lived access token in Home Assistant (your profile →
 **Security** → **Long-lived access tokens**) and set, in `.env`:
+the token of an administrator lets LCARdS's alerts aim at single consoles
+([Alerts](../site-file/alerts.md#alerts-aimed-at-consoles)); any user's
+token serves the pages.
 
 ```sh
 # your Home Assistant host:port, and the token
@@ -86,6 +89,7 @@ To build the image from a clone instead: `docker compose up -d --build`, or
 | `HA_SSL` | Connect to Home Assistant over `wss://` (default false) |
 | `MOCK` | Serve fabricated data instead of connecting (default true, except in the app) |
 | `MOCK_FROZEN` | With `MOCK`, keep the fabricated values still: every run shows the same dashboard, for screenshots and visual tests |
+| `MOCK_SOUNDS` | With `MOCK`, a folder of LCARdS's sound files (`src/assets/sounds` in its repository), so [alert sounds](../site-file/alerts.md#sound) play without Home Assistant |
 | `PORT` | HTTP port (default 8080) |
 | `TLS_CERT`, `TLS_KEY` | Serve HTTPS with this certificate chain and key (PEM files), read again when they change |
 | `PAIRING` | Consoles [pair](#pairing-consoles) before they see a page (default false; the app's **Pair consoles** option, default on) |

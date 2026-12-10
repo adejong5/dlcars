@@ -2,9 +2,14 @@ package ha
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"os"
+	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -17,13 +22,21 @@ import (
 type MockSource struct {
 	store *Store
 
-	mu     sync.Mutex
-	ranges map[string][2]float64 // entity → [min, max] its displays show
+	mu        sync.Mutex
+	ranges    map[string][2]float64      // entity → [min, max] its displays show
+	onLCARdS  func(LCARdSEvent)          // lcards_event's handler; nil: none
+	lcDevices map[string]map[string]any  // LCARdS's device records, by id
+	lcStore   map[string]json.RawMessage // LCARdS's other storage keys
+
+	// SoundDir, if set, is a folder laid out as LCARdS's sounds are
+	// (src/assets/sounds: lcards_default/alert_red.mp3, ...), which Sound
+	// serves /lcards/sounds/... from; without it the mock has no sounds.
+	SoundDir string
 }
 
 // NewMock returns a mock source with an empty store.
 func NewMock() *MockSource {
-	return &MockSource{store: NewStore(), ranges: map[string][2]float64{}}
+	return &MockSource{store: NewStore(), ranges: map[string][2]float64{}, lcDevices: map[string]map[string]any{}}
 }
 
 // HintRange keeps an entity's fabricated values within [min, max], the range
@@ -52,9 +65,20 @@ func (m *MockSource) rangeOf(id string) ([2]float64, bool) {
 	return r, ok
 }
 
-// State lazily fabricates an unknown entity, then returns it (ok always true).
+// State lazily fabricates an unknown entity, then returns it. LCARdS's
+// helpers are as LCARdS creates them: its alert mode normal and its auto
+// switch off; the Alert Mode Lab's, which only the Lab creates, aren't there
+// (ok false).
 func (m *MockSource) State(id string) (State, bool) {
 	if st, ok := m.store.Get(id); ok {
+		return st, true
+	}
+	if strings.HasPrefix(id, "input_number.lcards_alert_lab_") {
+		return State{}, false
+	}
+	if seed, ok := lcardsHelpers[id]; ok {
+		st := State{EntityID: id, State: seed.state, Attributes: seed.attrs, LastUpdated: time.Now().UTC()}
+		m.store.Set(st)
 		return st, true
 	}
 	rnd := entityRand(id)
@@ -79,8 +103,25 @@ func (m *MockSource) Subscribe() (<-chan string, func()) { return m.store.Subscr
 // slider sets a value with, to the targeted entities so the mock UI reflects
 // control actions offline. Unrecognized services are accepted as no-ops.
 func (m *MockSource) CallService(domain, service string, data, target map[string]any) error {
+	if domain == "lcards" {
+		return m.lcardsAction(service, data)
+	}
+	if domain == "input_select" && service == "select_option" {
+		for _, id := range targetEntities(target) {
+			st, _ := m.State(id)
+			if opt, ok := data["option"].(string); ok {
+				st.State = opt
+				st.LastUpdated = time.Now().UTC()
+				m.store.Set(st)
+			}
+		}
+		return nil
+	}
 	for _, id := range targetEntities(target) {
-		st, _ := m.State(id) // ensure seeded
+		st, ok := m.State(id) // ensure seeded
+		if !ok {              // the Alert Mode Lab's: setting one creates it, as the Lab does
+			st = State{EntityID: id, Attributes: map[string]any{}}
+		}
 		if setValue(&st, service, data) {
 			st.LastUpdated = time.Now().UTC()
 			m.store.Set(st)
@@ -230,6 +271,9 @@ func (m *MockSource) Run(ctx context.Context, interval time.Duration) {
 
 func (m *MockSource) tick() {
 	for _, st := range m.store.All() {
+		if _, helper := lcardsHelpers[st.EntityID]; helper {
+			continue // set only by LCARdS's actions
+		}
 		if rand.Float64() < 0.35 {
 			r, ranged := m.rangeOf(st.EntityID)
 			st.State = mockDriftValue(st.EntityID, st.State, r, ranged)
@@ -350,4 +394,187 @@ func domainOf(id string) string {
 func roundTo(v float64, decimals int) float64 {
 	p := math.Pow(10, float64(decimals))
 	return math.Round(v*p) / p
+}
+
+// lcardsAlertMode is the LCARdS helper that holds the alert mode.
+const lcardsAlertMode = "input_select.lcards_alert_mode"
+
+// lcardsHelpers are LCARdS's helpers as LCARdS creates them.
+var lcardsHelpers = map[string]struct {
+	state string
+	attrs map[string]any
+}{
+	lcardsAlertMode: {"green_alert", map[string]any{"options": []any{
+		"green_alert", "red_alert", "yellow_alert", "blue_alert", "gray_alert", "black_alert"}}},
+	"input_boolean.lcards_alert_mode_auto_switch": {"off", map[string]any{}},
+	"input_text.lcards_alert_message":             {"", map[string]any{"max": 255}},
+	"input_boolean.lcards_sound_enabled":          {"off", map[string]any{}},
+	"input_boolean.lcards_sound_alerts":           {"on", map[string]any{}},
+	"input_number.lcards_sound_volume":            {"0.5", map[string]any{"min": 0, "max": 1, "step": 0.05}},
+	"input_select.lcards_sound_scheme":            {"lcards_default", map[string]any{"options": []any{"none", "lcards_default"}}},
+}
+
+// lcardsAction does what LCARdS's integration does for its alert actions:
+// set the alert mode helper, or aimed at devices or users (by id or name),
+// fire an lcards_event for them, and refuse an aim that matches no one.
+// The rest are no-ops.
+func (m *MockSource) lcardsAction(service string, data map[string]any) error {
+	mode := ""
+	switch service {
+	case "set_alert_mode":
+		mode, _ = data["mode"].(string)
+	case "red_alert", "yellow_alert", "blue_alert", "gray_alert", "black_alert":
+		mode = service
+	case "clear_alert":
+		mode = "green_alert"
+	}
+	if mode == "" {
+		return nil
+	}
+	devs, users, aimed := m.lcardsTargets(data)
+	if aimed {
+		if len(devs) == 0 && len(users) == 0 {
+			return errors.New("LCARdS: no device or user matches the target")
+		}
+		m.mu.Lock()
+		f := m.onLCARdS
+		m.mu.Unlock()
+		if f != nil {
+			f(LCARdSEvent{Action: "set_alert_mode", Mode: mode, DeviceIDs: devs, UserIDs: users})
+		}
+		return nil
+	}
+	st, _ := m.State(lcardsAlertMode)
+	st.State = mode
+	st.LastUpdated = time.Now().UTC()
+	m.store.Set(st)
+	return nil
+}
+
+// MockUsers are the mock's Home Assistant users.
+var MockUsers = []User{{ID: "mock-user-captain", Name: "Captain"}, {ID: "mock-user-engineer", Name: "Engineer"}}
+
+// lcardsTargets resolves an action's targeting fields as the integration
+// does: device names by the records' display_name, user names by the
+// users' names, any case. aimed reports whether any field was given.
+func (m *MockSource) lcardsTargets(data map[string]any) (devs, users []string, aimed bool) {
+	list := func(k string) []string {
+		var out []string
+		switch v := data[k].(type) {
+		case string:
+			out = []string{v}
+		case []string:
+			out = v
+		case []any:
+			for _, x := range v {
+				if s, ok := x.(string); ok {
+					out = append(out, s)
+				}
+			}
+		}
+		if len(out) > 0 {
+			aimed = true
+		}
+		return out
+	}
+	devs, users = list("target_device_ids"), list("target_user_ids")
+	m.mu.Lock()
+	for _, n := range list("target_device_names") {
+		for id, rec := range m.lcDevices {
+			if dn, _ := rec["display_name"].(string); strings.EqualFold(dn, n) && !contains(devs, id) {
+				devs = append(devs, id)
+			}
+		}
+	}
+	m.mu.Unlock()
+	for _, n := range list("target_user_names") {
+		for _, u := range MockUsers {
+			if strings.EqualFold(u.Name, n) && !contains(users, u.ID) {
+				users = append(users, u.ID)
+			}
+		}
+	}
+	sort.Strings(devs)
+	return devs, users, aimed
+}
+
+func (m *MockSource) OnLCARdSEvent(f func(LCARdSEvent)) {
+	m.mu.Lock()
+	m.onLCARdS = f
+	m.mu.Unlock()
+}
+
+func (m *MockSource) RegisterDevice(_ context.Context, id string, data map[string]any) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	rec := m.lcDevices[id]
+	if rec == nil {
+		rec = map[string]any{}
+		m.lcDevices[id] = rec
+	}
+	for k, v := range data {
+		rec[k] = v
+	}
+	return nil
+}
+
+func (m *MockSource) ForgetDevice(_ context.Context, id string) error {
+	m.mu.Lock()
+	delete(m.lcDevices, id)
+	m.mu.Unlock()
+	return nil
+}
+
+func (m *MockSource) Users(context.Context) ([]User, error) {
+	return append([]User(nil), MockUsers...), nil
+}
+
+func (m *MockSource) Storage(_ context.Context, key string) (json.RawMessage, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if id, ok := strings.CutPrefix(key, "_device_"); ok {
+		if rec, ok := m.lcDevices[id]; ok {
+			return json.Marshal(rec)
+		}
+	}
+	if v, ok := m.lcStore[key]; ok {
+		return v, nil
+	}
+	return json.RawMessage("null"), nil
+}
+
+// SetLCARdSStorage sets a key in the mock's LCARdS storage: a global
+// setting, or a _user_<id> record.
+func (m *MockSource) SetLCARdSStorage(key string, value any) error {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.lcStore == nil {
+		m.lcStore = map[string]json.RawMessage{}
+	}
+	m.lcStore[key] = data
+	return nil
+}
+
+func (m *MockSource) Sound(_ context.Context, path string) ([]byte, string, error) {
+	rest, ok := strings.CutPrefix(path, "/lcards/sounds/")
+	if !SoundPath(path) || !ok || m.SoundDir == "" {
+		return nil, "", fmt.Errorf("the mock has no sound %s", path)
+	}
+	data, err := os.ReadFile(filepath.Join(m.SoundDir, filepath.FromSlash(rest)))
+	if err != nil {
+		return nil, "", err
+	}
+	return data, "audio/mpeg", nil
+}
+
+// LCARdSDevice is a device record, as RegisterDevice left it (tests).
+func (m *MockSource) LCARdSDevice(id string) (map[string]any, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	rec, ok := m.lcDevices[id]
+	return rec, ok
 }

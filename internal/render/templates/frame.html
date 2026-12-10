@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="{{$css}}components.compat.css">
   {{range themesheets .Theme}}<link rel="stylesheet" href="{{$css}}{{.}}">
   {{end}}
+  {{- if .Alert}}{{template "alert-colors" .AlertCSS}}{{end}}
   {{- if .ScreenW}}
   <style>
     html { width: {{.ScreenW}}px; height: {{.ScreenH}}px; overflow: hidden; background-color: black; }
@@ -29,6 +30,36 @@
   {{- end}}
   <script src="_/static/htmx.min.js" defer></script>
   <script src="_/static/htmx-ext-sse.js" defer></script>
+  {{- if .Alert}}
+  <script>
+    // The alert's sound (internal/server/sound.go): an answer that moves the
+    // page to a new alert mode may name one to play. Each step is guarded,
+    // as an old browser may have no Audio, no MP3, or no promise from play;
+    // what came of it goes back to the server for the Consoles tab: played,
+    // blocked (the browser plays sound only after a tap on the page) or
+    // unsupported.
+    function soundSays(status) {
+      if (window.htmx) htmx.ajax('POST', '_/sound-status', { values: { status: status }, swap: 'none' });
+    }
+    var SOUND_TYPES = { mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav', m4a: 'audio/mp4' };
+    document.addEventListener('dlcars-sound', function (e) {
+      var d = e.detail || {}, a, p;
+      var type = SOUND_TYPES[String(d.src).split('?')[0].split('.').pop().toLowerCase()];
+      try { a = new Audio(); } catch (x) { soundSays('unsupported'); return; }
+      if (!a.canPlayType || (type && !a.canPlayType(type))) { soundSays('unsupported'); return; }
+      a.volume = d.volume;
+      a.src = d.src;
+      try { p = a.play(); } catch (x) { soundSays('unsupported'); return; }
+      if (p && p.then) {
+        p.then(function () { soundSays('played'); }, function (err) {
+          soundSays(err && err.name === 'NotAllowedError' ? 'blocked' : 'unsupported');
+        });
+      } else {
+        soundSays('played');
+      }
+    });
+  </script>
+  {{- end}}
   <script>
     // A chart or a slider is drawn to fit its box: each request for one says
     // its size, and a slider's overlay where it was touched.
@@ -206,6 +237,9 @@
   <section class="frame{{if .Live}} dash-frame{{end}}">
     {{if or .Live .Watch}}<div style="display:none" hx-get="_/reload" hx-trigger="sse:reload" hx-swap="none"></div>
     <div style="display:none" hx-get="_/goto" hx-trigger="sse:goto" hx-swap="none"></div>{{end}}
+    {{if .Alert}}<div style="display:none" hx-get="_/alert" hx-trigger="sse:alert" hx-target="#alert-colors" hx-swap="outerHTML"></div>
+    <div style="display:none" hx-get="_/alert?lab=1" hx-trigger="sse:alert-lab" hx-target="#alert-colors" hx-swap="outerHTML"></div>
+    <div style="display:none" hx-get="_/alert?msg=1" hx-trigger="sse:alert-message" hx-target="#alert-overlay" hx-swap="outerHTML"></div>{{end}}
     <div class="frame-head">
       <div class="sidebar-head">
         {{if .Home}}<a class="home{{if .AtHome}} here{{end}}" href="{{.HomeHref}}">LCARS</a>{{else}}<button class="home">LCARS</button>{{end}}
@@ -252,5 +286,7 @@
     })();
   </script>
   {{- end}}
+{{- if .Alert}}
+{{template "alert-overlay" .Overlay}}{{end}}
 </body>
 </html>{{end}}

@@ -49,7 +49,7 @@ func TestSliderDrawing(t *testing.T) {
 	srv := sliderServer(t)
 	h := srv.Handler()
 	mustContain(t, get(t, h, "/ex/bridge", nil),
-		`<div class="slider" id="bridge-slider0" hx-get="_/cells/bridge-slider0" hx-trigger="load, resized, sse:bridge-slider0" style="height:5rem">`,
+		`<div class="slider" id="bridge-slider0" hx-get="_/cells/bridge-slider0" hx-trigger="load, resized, sse:bridge-slider0, dlcars-alert from:body" style="height:5rem">`,
 		`id="bridge-slider1"`, `style="height:14rem"`)
 	if ids := exIndex(srv).slidersByEnt["light.bridge"]; len(ids) != 2 {
 		t.Errorf("light.bridge's sliders: %v", ids)

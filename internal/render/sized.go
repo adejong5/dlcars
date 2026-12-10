@@ -110,7 +110,10 @@ var (
 	// relativeURL matches the start of a url() whose target is a bare file
 	// name (no scheme, no leading slash).
 	relativeURL = regexp.MustCompile(`url\(\s*(['"]?)([A-Za-z0-9_-][A-Za-z0-9_.-]*['")])`)
-	mediaCond   = regexp.MustCompile(`^\s*\(\s*(min|max)-(width|height)\s*:\s*([0-9]+(?:\.[0-9]+)?)px\s*\)\s*$`)
+	// devicePref is a media condition on a setting of the device, such as
+	// prefers-reduced-motion, which a sized stylesheet keeps as written.
+	devicePref = regexp.MustCompile(`^\s*\(\s*prefers-[a-z-]+\s*:\s*[a-z-]+\s*\)\s*$`)
+	mediaCond  = regexp.MustCompile(`^\s*\(\s*(min|max)-(width|height)\s*:\s*([0-9]+(?:\.[0-9]+)?)px\s*\)\s*$`)
 )
 
 // resolveMedia decides each top-level @media block for a w×h window.
@@ -131,6 +134,16 @@ func resolveMedia(css string, w, h int) (string, error) {
 				return "", errors.New("@media without a block")
 			}
 			cond := css[i+len("@media") : i+open]
+			if devicePref.MatchString(cond) {
+				// the device's setting, not its size: the browser decides it
+				end, err := blockEnd(css, i+open+1)
+				if err != nil {
+					return "", err
+				}
+				b.WriteString(css[i : end+1])
+				i = end + 1
+				continue
+			}
 			match, err := mediaMatches(cond, w, h)
 			if err != nil {
 				return "", err

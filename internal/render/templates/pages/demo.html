@@ -181,7 +181,7 @@ view.RenderMeter(72, 55, 85, 16, 3,
      It needs JavaScript: the server accepts only htmx requests from its own
      pages. This one presses nothing but itself.</p>
   <div class="demo">
-    <div class="demo-render">{{template "toggle" .Toggle}}</div>
+    <div class="demo-render"><span class="toggle-slot" sse-swap="ctl-{{.Toggle.ID}}">{{template "toggle" .Toggle}}</span></div>
     <pre class="demo-code">{{`{{template "toggle" .Toggle}}
 
 // serverToggle{ID, Label, State, On}; POST /<site>/_/action/{ID}`}}</pre>

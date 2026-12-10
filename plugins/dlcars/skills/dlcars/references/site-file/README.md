@@ -14,6 +14,7 @@ file, checks it, and renders it.
 - [Controls](controls.md): buttons bound to entities
 - [Presets](presets.md): named bundles of item settings
 - [Colors](colors.md): palette names, HA-LCARS and LCARdS colors, CSS colors
+- [Alerts](alerts.md): following LCARdS's red, yellow, blue, gray and black alerts
 - [Converting a dashboard](converting.md): from Home Assistant, HA-LCARS and LCARdS
 
 [`examples/site.yaml`](../examples/site.yaml) uses every feature; copy it to
@@ -107,6 +108,8 @@ so on).
 | Setting | Required | Meaning |
 |---|---|---|
 | `site` |  | The installation's name, shown in the frame and in default banners. |
+| `alert` |  | Whether the pages follow LCARdS's alert mode (`input_select.lcards_alert_mode`): `follow` (the default) recolors them for a red, yellow, blue, gray or black alert; `ignore` keeps the theme's colors ([Alerts](alerts.md)). |
+| `alert_overlay` |  | How the pages show an alert, with LCARdS's alert overlay card's settings: the alert symbol over the page, or in a band across it ([The overlay](alerts.md#the-overlay)). `false` turns it off. |
 | `presets` |  | Your own [presets](presets.md): named sets of item settings. |
 | `controls` |  | The [controls](controls.md): buttons, by id, for pages and controls sections to use. |
 | `panels` |  | Columns left of every page's sidebar, left to right: each a list of [sections](sections.md), or a second sidebar of `buttons` ([Panels](pages.md#panels)). |

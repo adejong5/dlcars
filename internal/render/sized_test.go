@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -62,8 +63,8 @@ func TestResolveServedSheets(t *testing.T) {
 				t.Errorf("%s at %v: %v", name, size, err)
 				continue
 			}
-			if strings.Contains(got, "@media") && !strings.Contains(commentsOf(got), "@media") {
-				t.Errorf("%s at %v: an @media is left", name, size)
+			if sizeQuery.MatchString(got) && !sizeQuery.MatchString(commentsOf(got)) {
+				t.Errorf("%s at %v: a size @media is left", name, size)
 			}
 		}
 	}
@@ -107,5 +108,20 @@ func TestStaticSized(t *testing.T) {
 		if rec := get(bad); rec.Code != 404 {
 			t.Errorf("%s: %d, want 404", bad, rec.Code)
 		}
+	}
+}
+
+// sizeQuery is a media query on the window's size, which a sized
+// stylesheet decides.
+var sizeQuery = regexp.MustCompile(`@media\s*\(\s*(min|max)-`)
+
+func TestResolveKeepsDevicePrefs(t *testing.T) {
+	css := "a { b: c; }\n@media (prefers-reduced-motion: reduce) {\n  .x { animation: none; }\n}\n@media (max-width: 900px) { .y { d: e; } }"
+	got, err := ResolveCSS(css, 1920, 1080)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "@media (prefers-reduced-motion: reduce) {\n  .x { animation: none; }\n}") || strings.Contains(got, ".y") {
+		t.Errorf("got %q", got)
 	}
 }

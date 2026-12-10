@@ -38,6 +38,7 @@ func serve(cfg config.Config) {
 	var startSource func(context.Context)
 	if cfg.Mock {
 		mock := ha.NewMock()
+		mock.SoundDir = cfg.MockSounds
 		src = mock
 		startSource = func(ctx context.Context) {
 			if !cfg.Frozen {
@@ -50,6 +51,7 @@ func serve(cfg config.Config) {
 			os.Exit(1)
 		}
 		live = ha.NewLive(haURL(cfg), cfg.HAToken, log)
+		live.HTTPBase = haWebURL(cfg)
 		src = live
 		startSource = func(ctx context.Context) { live.Run(ctx) }
 	}
@@ -115,6 +117,7 @@ func serve(cfg config.Config) {
 			for _, n := range names {
 				checkEntities(n, false)
 			}
+			srv.SyncLCARdS() // (re)register the consoles with LCARdS
 		}
 	}
 
@@ -146,6 +149,9 @@ func serve(cfg config.Config) {
 			os.Exit(1)
 		}
 		srv.SetDevices(store)
+		if live == nil {
+			srv.SyncLCARdS() // the mock's LCARdS
+		}
 		if !cfg.TLS() {
 			log.Warn("consoles pair over plain HTTP: anyone on the network can read a console's cookie; set up HTTPS")
 		}

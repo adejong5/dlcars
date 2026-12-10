@@ -268,6 +268,14 @@ func TestProblems(t *testing.T) {
 		{"include", "pages: !include pages.yaml\n", "!include is not available yet", 1},
 		{"older state list", "controls:\n  a: { name: A, entity: lock.a, active_states: [x] }\n", "active_states is state_classification", 2},
 		{"builtin preset name", "presets:\n  motion: { float_precision: 1 }\n", "already a built-in preset", 2},
+		{"overlay dismiss mode", "alert_overlay:\n  dismiss_mode: tap\n", `dismiss_mode "tap": use dismiss, reset, auto-dismiss or auto-reset`, 2},
+		{"overlay layers", "alert_overlay:\n  layers: { backdrop: { preset: blur } }\n", "LCARdS's screen effects need a browser running LCARdS", 2},
+		{"overlay condition", "alert_overlay:\n  conditions:\n    green_alert: { display: band }\n", `condition "green_alert"`, 3},
+		{"overlay band", "alert_overlay:\n  band: { position: middle }\n", `band position "middle"`, 2},
+		{"overlay band dashes", "alert_overlay:\n  band: { dash_width: 4 }\n", "they take position, height and emblem", 2},
+		{"overlay template", "alert_overlay:\n  alert_button: { text: { sub_text: { content: \"{{ states('sensor.x') }}\" } } }\n", "a template needs a browser running LCARdS", 2},
+		{"overlay seconds", "alert_overlay:\n  auto_dismiss_seconds: 0.5\n", "a whole number of seconds", 2},
+		{"overlay true", "alert_overlay: true\n", "alert_overlay: false turns the overlay off", 1},
 		{"too many pages", "pages:\n" + strings.Repeat("  - { slug: p, title: P, columns: [[{ type: cells, items: [{ entity: sensor.x }] }]] }\n", 8), "too many pages", 9},
 	}
 	for _, c := range cases {

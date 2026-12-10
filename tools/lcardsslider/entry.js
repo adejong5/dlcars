@@ -4,7 +4,10 @@
 // manager, its templates are evaluated, and its own render draws it, with
 // the entity's state handed over by the server. Everything that decides how
 // a slider looks and what it sets is LCARdS's own code; keep this file to
-// the card's glue, in the card's words.
+// the card's glue, in the card's words. It also hands the server LCARdS's
+// alert mode transform (dlcarsAlertVars), which recolors a theme as LCARdS
+// recolors its own in an alert, and LCARdS's sound packs (dlcarsAlertSound),
+// which name the file an alert plays.
 //
 // The card's control (a range input, or the overlay a vertical slider or a
 // ring is dragged on) is taken out of the drawing and returned as its box
@@ -23,6 +26,13 @@ import { CoreValidationService } from '@lcards/core/validation-service/index.js'
 import { LCARDS_SLIDERS_PACK } from '@lcards/core/packs/lcards-sliders-pack.js';
 import { BUILTIN_THEMES_PACK } from '@lcards/core/packs/builtin-themes.js';
 import { GREEN_ALERT_PALETTE } from '@lcards/core/themes/paletteInjector.js';
+import {
+  transformColorToAlertMode, resetAllAlertModeTransforms, loadAlertTransformsFromHelpers
+} from '@lcards/core/themes/alertModeTransform.js';
+import { BUILTIN_SOUNDS_PACK } from '@lcards/core/packs/lcards-default-sound-scheme.js';
+import { LCARDS_BEEPS_PACK } from '@lcards/core/packs/lcards-beeps-pack.js';
+import { LCARDS_ALERTS_PACK } from '@lcards/core/packs/lcards-alerts-pack.js';
+import { LCARDS_POWER_PACK } from '@lcards/core/packs/lcards-power-pack.js';
 
 /**
  * A slider to draw, from the server.
@@ -335,4 +345,61 @@ globalThis.dlcarsSlider = function (json) {
 /** dlcarsSliderResult is the last drawing as JSON, or '' while unfinished. */
 globalThis.dlcarsSliderResult = function () {
   return result ?? '';
+};
+
+/**
+ * dlcarsAlertVars recolors CSS variables for an alert mode as LCARdS
+ * recolors its theme: with its own transform, tuned by the Alert Mode Lab's
+ * helpers as LCARdS reads them. In: {vars, mode, helpers}, helpers by their
+ * names less "input_number.lcards_" (alert_lab_red_hue …) with their states.
+ * Out: the variables the mode changes, with their new values.
+ */
+globalThis.dlcarsAlertVars = function (json) {
+  const { vars, mode, helpers } = JSON.parse(json);
+  resetAllAlertModeTransforms();
+  loadAlertTransformsFromHelpers({
+    helperExists: (key) => Object.prototype.hasOwnProperty.call(helpers, key),
+    getHelperValue: (key) => helpers[key]
+  });
+  const out = {};
+  for (const [name, value] of Object.entries(vars)) {
+    const v = transformColorToAlertMode(value, mode);
+    if (v !== value) out[name] = v;
+  }
+  return JSON.stringify(out);
+};
+
+// LCARdS's built-in sounds: every pack's audio assets, and its schemes.
+const soundPacks = [BUILTIN_SOUNDS_PACK, LCARDS_BEEPS_PACK, LCARDS_ALERTS_PACK, LCARDS_POWER_PACK];
+const soundAssets = Object.assign({}, ...soundPacks.map((p) => p.audio_assets || {}));
+const soundSchemes = Object.assign({}, ...soundPacks.map((p) => p.sound_schemes || {}));
+
+/**
+ * dlcarsAlertSound is the file LCARdS's SoundManager plays for a sound
+ * event (alert_red, alert_clear, ...), as its play() resolves it: the
+ * per-event overrides (global, then the user's, then the device's, the
+ * global ones left out under a custom scheme), else the active scheme;
+ * null in either silences it. The active scheme is the first of schemes
+ * that is 'none' or exists (built in, or custom: from custom_sound_schemes).
+ * Answers {"url": "/lcards/sounds/..."}, the url "" for silence, or with
+ * "unsupported" a media library sound.
+ * @param {string} json - {event, schemes, custom, overrides: [global, user, device]}
+ * @returns {string}
+ */
+globalThis.dlcarsAlertSound = function (json) {
+  const { event, schemes = [], custom = {}, overrides = [] } = JSON.parse(json);
+  const all = { ...soundSchemes, ...(custom || {}) };
+  const name = schemes.find((n) => n === 'none' || (n && n in all)) || 'none';
+  const [global, user, device] = overrides;
+  const merged = { ...(name.startsWith('custom:') ? {} : global || {}), ...(user || {}), ...(device || {}) };
+  let key;
+  if (event in merged) {
+    key = merged[event];
+  } else {
+    key = (all[name] || {})[event];
+  }
+  if (!key) return JSON.stringify({ url: '' });
+  if (key.startsWith('media-source://')) return JSON.stringify({ url: '', unsupported: key });
+  if (/^(\/|https?:\/\/)/.test(key)) return JSON.stringify({ url: key });
+  return JSON.stringify({ url: (soundAssets[key] && soundAssets[key].url) || '' });
 };

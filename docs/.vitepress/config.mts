@@ -17,6 +17,13 @@ const toIndex = (p: string) => p.replace(/(^|\/)README\.md$/, '$1index.md')
 // githubLinks rewrites each relative link: to a page in docs/, README.md
 // becomes index.md; to anything else (outside docs/, or not Markdown), the
 // file on GitHub.
+// verbatimCode keeps Vue from reading inline code: a Home Assistant
+// template's {{ … }} in `code` is shown as written.
+function verbatimCode(md: any) {
+  const render = md.renderer.rules.code_inline
+  md.renderer.rules.code_inline = (...args: any[]) => render(...args).replace(/^<code/, '<code v-pre')
+}
+
 function githubLinks(md: any) {
   md.core.ruler.push('github_links', (state: any) => {
     const from = state.env.realPath ?? state.env.path
@@ -55,7 +62,10 @@ export default defineConfig({
 
   markdown: {
     anchor: { slugify: slug },
-    config: githubLinks,
+    config: (md: any) => {
+      githubLinks(md)
+      verbatimCode(md)
+    },
   },
 
   vite: {
@@ -94,6 +104,7 @@ export default defineConfig({
           { text: 'Controls', link: '/site-file/controls' },
           { text: 'Presets', link: '/site-file/presets' },
           { text: 'Colors', link: '/site-file/colors' },
+          { text: 'Alerts', link: '/site-file/alerts' },
           { text: 'Converting a dashboard', link: '/site-file/converting' },
         ],
       },

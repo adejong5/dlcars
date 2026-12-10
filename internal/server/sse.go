@@ -41,6 +41,7 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 	st := stream{site: siteName}
 	if d, ok := pairedDevice(r); ok {
 		st.console = d.Hash
+		s.heartbeat(d.Hash) // its LCARdS record's last_seen
 	}
 	events, unsubscribe := s.subscribe(st)
 	defer unsubscribe()
@@ -74,6 +75,9 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case id := <-changes:
+			if ev := s.alertEvent(siteName, id); ev != "" && !emit(ev, ev) {
+				return
+			}
 			ix, ok := s.siteIndex(siteName)
 			if !ok {
 				continue
@@ -116,7 +120,7 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 			// the button. A control may render as a ctl-nav toggle, a section
 			// pill-toggle or a sidebar side-toggle; emit each variant (an
 			// absent one matches nothing).
-			if c, ok := ix.controlsByEnt[id]; ok {
+			for _, c := range ix.controlsByEnt[id] {
 				tv := s.toggleView(c)
 				if frag, err := s.render.FragmentHTML("toggle", tv); err == nil {
 					if !emit("ctl-"+c.ID, frag) {

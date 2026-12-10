@@ -92,3 +92,33 @@ func TestMockDomainStates(t *testing.T) {
 		t.Fatalf("light seeded %q", st.State)
 	}
 }
+
+// LCARdS's helpers start as LCARdS creates them, its alert actions set the
+// mode, and drift leaves them alone.
+func TestMockLCARdSAlert(t *testing.T) {
+	m := NewMock()
+	if st, _ := m.State("input_select.lcards_alert_mode"); st.State != "green_alert" {
+		t.Errorf("alert mode %q", st.State)
+	}
+	if st, _ := m.State("input_boolean.lcards_alert_mode_auto_switch"); st.State != "off" {
+		t.Errorf("auto switch %q", st.State)
+	}
+	if _, ok := m.State("input_number.lcards_alert_lab_red_hue"); ok {
+		t.Error("an Alert Mode Lab helper is there")
+	}
+	for _, c := range []struct{ service, mode string }{{"red_alert", "red_alert"}, {"clear_alert", "green_alert"}} {
+		m.CallService("lcards", c.service, nil, nil)
+		if st, _ := m.State("input_select.lcards_alert_mode"); st.State != c.mode {
+			t.Errorf("after %s: %q", c.service, st.State)
+		}
+	}
+	m.CallService("lcards", "set_alert_mode", map[string]any{"mode": "blue_alert"}, nil)
+	m.CallService("input_select", "select_option", map[string]any{"option": "yellow_alert"},
+		map[string]any{"entity_id": "input_select.lcards_alert_mode"})
+	for i := 0; i < 20; i++ {
+		m.tick()
+	}
+	if st, _ := m.State("input_select.lcards_alert_mode"); st.State != "yellow_alert" {
+		t.Errorf("after select_option and drift: %q", st.State)
+	}
+}

@@ -1,0 +1,257 @@
+package server
+
+import (
+	"fmt"
+	"html/template"
+	"net/http"
+	"sort"
+	"strings"
+	"sync"
+)
+
+// LCARdS's alert mode (ADR 0021): Home Assistant's
+// input_select.lcards_alert_mode holds it, and a site that follows it
+// recolors its pages as LCARdS recolors its dashboards, with LCARdS's own
+// transform (slider.Engine.AlertVars) over the theme's CSS variables.
+//
+// What a page shows is the mode its browser has taken, kept in a session
+// cookie: a change of mode is taken at once, and so is the mode on a page
+// opened while LCARdS's auto switch is on. A page opened during an alert
+// with it off keeps the theme's colors until the mode next changes, as
+// LCARdS's do; the server's own reloads and moves keep what a page shows.
+const (
+	alertEntity     = "input_select.lcards_alert_mode"
+	alertAutoSwitch = "input_boolean.lcards_alert_mode_auto_switch"
+	alertLabPrefix  = "input_number.lcards_alert_lab_"
+	alertCookie     = "dlcars_alert"
+	alertGreen      = "green_alert" // normal: the theme's own colors
+)
+
+// alertModes are the modes LCARdS's helper takes.
+var alertModes = map[string]bool{
+	"green_alert": true, "red_alert": true, "yellow_alert": true,
+	"blue_alert": true, "gray_alert": true, "black_alert": true,
+}
+
+// The events a site's stream sends for the alert (frame.html's hooks): the
+// mode changed, or the Alert Mode Lab's colors for it did.
+const (
+	evAlert    = "alert"
+	evAlertLab = "alert-lab"
+)
+
+// alertColors caches each mode's recolored variables for the Alert Mode
+// Lab settings they were worked out with.
+type alertColors struct {
+	mu   sync.Mutex
+	vars map[string]alertVars // mode → its colors
+}
+
+type alertVars struct {
+	lab     string            // the Lab's settings, as a key
+	changed map[string]string // the variables the mode changes
+}
+
+// currentAlert is the mode for r's browser: one aimed at its console
+// (targets.go), or the mode LCARdS's helper holds; normal when Home
+// Assistant has no helper, or it holds something else.
+func (s *Server) currentAlert(r *http.Request) string {
+	if d, ok := pairedDevice(r); ok {
+		if m := s.consoleMode(d.Hash); m != "" {
+			return m
+		}
+	}
+	return s.helperAlert()
+}
+
+// alertAutoSwitchOn reports whether LCARdS's auto switch is on: a page
+// opened during an alert shows it from the start.
+func (s *Server) alertAutoSwitchOn() bool {
+	st, ok := s.src.State(alertAutoSwitch)
+	return ok && st.State == "on"
+}
+
+// alertLab is the Alert Mode Lab's helpers Home Assistant has, by their
+// names less "input_number.lcards_", as LCARdS reads them.
+func (s *Server) alertLab() map[string]string {
+	lab := map[string]string{}
+	for _, st := range s.src.All() {
+		if strings.HasPrefix(st.EntityID, alertLabPrefix) {
+			lab[strings.TrimPrefix(st.EntityID, "input_number.lcards_")] = st.State
+		}
+	}
+	return lab
+}
+
+// alertChanged is the variables mode recolors, with their alert colors;
+// nil for normal, or when they can't be worked out.
+func (s *Server) alertChanged(mode string) map[string]string {
+	if mode == alertGreen || !alertModes[mode] {
+		return nil
+	}
+	lab := s.alertLab()
+	keys := make([]string, 0, len(lab))
+	for k, v := range lab {
+		keys = append(keys, k+"="+v)
+	}
+	sort.Strings(keys)
+	key := strings.Join(keys, ";")
+
+	s.alert.mu.Lock()
+	defer s.alert.mu.Unlock()
+	if s.alert.vars == nil {
+		s.alert.vars = map[string]alertVars{}
+	}
+	if av, ok := s.alert.vars[mode]; ok && av.lab == key {
+		return av.changed
+	}
+	changed, err := s.sliders.AlertVars(s.chartVars, mode, lab)
+	if err != nil {
+		s.log.Error("alert colors", "mode", mode, "err", err)
+		return nil
+	}
+	s.alert.vars[mode] = alertVars{lab: key, changed: changed}
+	return changed
+}
+
+// alertCSS is the stylesheet that recolors a page for mode: the theme's
+// variables it changes, on the root element; empty for normal.
+func (s *Server) alertCSS(mode string) template.CSS {
+	changed := s.alertChanged(mode)
+	if len(changed) == 0 {
+		return ""
+	}
+	names := make([]string, 0, len(changed))
+	for n := range changed {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	var b strings.Builder
+	b.WriteString(":root {")
+	for _, n := range names {
+		fmt.Fprintf(&b, " %s: %s;", n, changed[n])
+	}
+	b.WriteString(" }")
+	return template.CSS(b.String())
+}
+
+// alertVarsFor is the theme's variables in mode's colors, for drawings
+// (charts and sliders) made outside the page's stylesheets.
+func (s *Server) alertVarsFor(mode string) map[string]string {
+	changed := s.alertChanged(mode)
+	if len(changed) == 0 {
+		return s.chartVars
+	}
+	out := make(map[string]string, len(s.chartVars))
+	for k, v := range s.chartVars {
+		out[k] = v
+	}
+	for k, v := range changed {
+		out[k] = v
+	}
+	return out
+}
+
+// shownAlert is the mode a site's page in this browser shows: the current
+// one if the browser has taken it, else normal; always normal for a site
+// that ignores alerts or doesn't exist.
+func (s *Server) shownAlert(r *http.Request, siteName string) string {
+	ix, ok := s.siteIndex(siteName)
+	if !ok || !ix.site.Follows() {
+		return alertGreen
+	}
+	cur := s.currentAlert(r)
+	if c, err := r.Cookie(alertCookie); err == nil && c.Value == cur {
+		return cur
+	}
+	return alertGreen
+}
+
+// openAlert is the mode a site's page being opened shows: what the browser
+// shows, or with LCARdS's auto switch on, the current mode. The browser
+// takes it.
+func (s *Server) openAlert(w http.ResponseWriter, r *http.Request, siteName string) string {
+	ix, ok := s.siteIndex(siteName)
+	if !ok || !ix.site.Follows() {
+		return alertGreen
+	}
+	mode := s.shownAlert(r, siteName)
+	if mode == alertGreen && s.alertAutoSwitchOn() {
+		mode = s.currentAlert(r)
+	}
+	takeAlert(w, r, mode)
+	return mode
+}
+
+// takeAlert records in the browser the mode its pages show, for the
+// browser's session.
+func takeAlert(w http.ResponseWriter, r *http.Request, mode string) {
+	http.SetCookie(w, &http.Cookie{Name: alertCookie, Value: mode, Path: "/", HttpOnly: true,
+		SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil})
+}
+
+// handleAlert answers a site's page when its stream says the alert mode
+// changed: the stylesheet for the new mode, which the browser takes, and
+// the alert overlay (overlay.go). With lab set (the Alert Mode Lab's colors
+// changed), the mode the page shows stays as it is. Either way the page's
+// charts and sliders are told to draw themselves again. With msg set (the
+// alert message changed), the answer is only the overlay.
+func (s *Server) handleAlert(w http.ResponseWriter, r *http.Request) {
+	name, ix, ok := s.requestSite(w, r)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	mode := alertGreen
+	sound, volume := "", 0.0
+	if ix.site.Follows() {
+		if q.Has("lab") || q.Has("msg") {
+			mode = s.shownAlert(r, name)
+		} else {
+			mode = s.currentAlert(r)
+			from := alertGreen
+			if c, err := r.Cookie(alertCookie); err == nil {
+				from = c.Value
+			}
+			sound, volume = s.alertSound(r, from, mode)
+			takeAlert(w, r, mode)
+			clearDismissed(w, r, mode)
+		}
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	ov := s.overlayFor(r, ix, mode)
+	if q.Has("msg") {
+		if err := s.render.Fragment(w, "alert-overlay", ov); err != nil {
+			s.log.Error("render alert overlay", "err", err)
+		}
+		return
+	}
+	w.Header().Set("HX-Trigger", soundTrigger(sound, volume))
+	if err := s.render.Fragment(w, "alert-colors", s.alertCSS(mode)); err != nil {
+		s.log.Error("render alert colors", "err", err)
+	}
+	ov.OOB = true
+	if err := s.render.Fragment(w, "alert-overlay", ov); err != nil {
+		s.log.Error("render alert overlay", "err", err)
+	}
+}
+
+// alertEvent is the event a site's stream sends for a changed entity: one
+// of the alert's, for a site that follows it; "" otherwise.
+func (s *Server) alertEvent(siteName, id string) string {
+	if id != alertEntity && id != alertMessage && !strings.HasPrefix(id, alertLabPrefix) {
+		return ""
+	}
+	ix, ok := s.siteIndex(siteName)
+	if !ok || !ix.site.Follows() {
+		return ""
+	}
+	switch id {
+	case alertEntity:
+		return evAlert
+	case alertMessage:
+		return evAlertMessage
+	}
+	return evAlertLab
+}

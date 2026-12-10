@@ -13,7 +13,9 @@ import (
 
 // Site is one installation's dashboards.
 type Site struct {
-	Label    string // installation name in the frame's 01 panel
+	Label    string        // installation name in the frame's 01 panel
+	Alert    Alert         // whether its pages follow LCARdS's alert mode
+	Overlay  *AlertOverlay // how they show an alert; nil: LCARdS's defaults
 	Pages    []Page
 	Controls []Control // in file order
 	// Warnings are what loading the file set aside: Home Assistant's
@@ -213,3 +215,72 @@ var Palette = []string{
 
 // LevelStops are the default meter/readout colors, low to high (theme roles).
 var LevelStops = []string{"var(--level-low)", "var(--level-mid)", "var(--level-high)"}
+
+// Alert is whether a site's pages follow LCARdS's alert mode
+// (input_select.lcards_alert_mode): recolor and show the alert, or ignore it.
+type Alert string
+
+const (
+	AlertFollow Alert = "follow" // the default
+	AlertIgnore Alert = "ignore"
+)
+
+// Follows reports whether the site's pages follow LCARdS's alert mode.
+func (s *Site) Follows() bool { return s.Alert != AlertIgnore }
+
+// AlertOverlay is how a following site's pages show an alert, as LCARdS's
+// alert overlay card does: the alert symbol over the page (display
+// overlay) or in a band across it (display band), dismissed by a tap or a
+// timer. Conditions holds a condition's own settings, by mode.
+type AlertOverlay struct {
+	Off        bool // alert_overlay: false
+	Look       OverlayLook
+	Conditions map[string]OverlayLook
+}
+
+// OverlayLook is the alert overlay's settings for every condition, or for
+// one; in a condition, the zero value of a setting keeps the overlay's.
+type OverlayLook struct {
+	DismissMode  string // dismiss, reset, auto-dismiss, auto-reset
+	AutoSeconds  int    // auto_dismiss_seconds; 0: none
+	Display      string // overlay, band
+	BandPosition string // top, center, bottom or NN%
+	BandHeight   int    // px; 0: the default
+	NoEmblem     bool   // band.emblem: false
+	AlertText    string // alert_button.text.alert_text.content
+	SubText      string // alert_button.text.sub_text.content
+}
+
+// For is the overlay's settings for mode: its condition's over its own,
+// over LCARdS's defaults.
+func (o *AlertOverlay) For(mode string) OverlayLook {
+	l := OverlayLook{DismissMode: "dismiss", Display: "overlay", BandPosition: "center"}
+	if o == nil {
+		return l
+	}
+	for _, x := range []OverlayLook{o.Look, o.Conditions[mode]} {
+		if x.DismissMode != "" {
+			l.DismissMode = x.DismissMode
+		}
+		if x.AutoSeconds != 0 {
+			l.AutoSeconds = x.AutoSeconds
+		}
+		if x.Display != "" {
+			l.Display = x.Display
+		}
+		if x.BandPosition != "" {
+			l.BandPosition = x.BandPosition
+		}
+		if x.BandHeight != 0 {
+			l.BandHeight = x.BandHeight
+		}
+		l.NoEmblem = l.NoEmblem || x.NoEmblem
+		if x.AlertText != "" {
+			l.AlertText = x.AlertText
+		}
+		if x.SubText != "" {
+			l.SubText = x.SubText
+		}
+	}
+	return l
+}

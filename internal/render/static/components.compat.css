@@ -754,3 +754,55 @@
   background-color: var(--orange); border-radius: 100vmax;
 }
 .consoles-revoke { background-color: var(--red); }
+
+/* ---------------------------------------------------------------------------
+   The alert overlay (internal/server/overlay.go): LCARdS's alert symbol over
+   a dimmed page, or in a band of dashes across it (.alert-banded), in each
+   condition's colors from LCARdS's alert component presets. The body is the
+   screen a page is laid out for, scaled to the window, so the overlay covers
+   it. */
+.alert-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 1000; }
+.alert-banded { pointer-events: none; }
+.alert-backdrop { position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  background-color: rgba(0, 0, 0, 0.6); cursor: pointer; }
+.alert-symbol-box { position: absolute; left: 20%; top: 25%; width: 60%; height: 50%; }
+.alert-symbol { display: block; width: 100%; height: 100%; overflow: visible; }
+.alert-text { font-family: "Antonio", "Arial Narrow", sans-serif; font-weight: bold; }
+.alert-band { position: absolute; left: 0; right: 0; height: 0; }
+.alert-dashes { position: absolute; left: 0; right: 0; background-position: 50% 0; }
+.alert-emblem { position: absolute; left: 50%; top: 0; background-color: black;
+  pointer-events: auto; cursor: pointer; }
+.alert-bar { -webkit-animation: 2s linear infinite; animation: 2s linear infinite; }
+
+.alert-red_alert .alert-shape, .alert-red_alert .alert-text { fill: #ef1d10; }
+.alert-red_alert .alert-bar { stroke: #ef1d10; -webkit-animation-name: alert-sweep-red; animation-name: alert-sweep-red; }
+.alert-red_alert .alert-dashes { background-image: repeating-linear-gradient(to right, #ef1d10 0, #ef1d10 8px, transparent 8px, transparent 20px); }
+.alert-yellow_alert .alert-shape, .alert-yellow_alert .alert-text { fill: #f9ef97; }
+.alert-yellow_alert .alert-bar { stroke: #f9ef97; -webkit-animation-name: alert-sweep-yellow; animation-name: alert-sweep-yellow; }
+.alert-yellow_alert .alert-dashes { background-image: repeating-linear-gradient(to right, #f9ef97 0, #f9ef97 8px, transparent 8px, transparent 20px); }
+.alert-blue_alert .alert-shape, .alert-blue_alert .alert-text { fill: #37a6d1; }
+.alert-blue_alert .alert-bar { stroke: #37a6d1; -webkit-animation-name: alert-sweep-blue; animation-name: alert-sweep-blue; }
+.alert-blue_alert .alert-dashes { background-image: repeating-linear-gradient(to right, #37a6d1 0, #37a6d1 8px, transparent 8px, transparent 20px); }
+.alert-gray_alert .alert-shape, .alert-gray_alert .alert-text { fill: #6d748c; }
+.alert-gray_alert .alert-bar { stroke: #6d748c; -webkit-animation-name: alert-sweep-gray; animation-name: alert-sweep-gray; }
+.alert-gray_alert .alert-dashes { background-image: repeating-linear-gradient(to right, #6d748c 0, #6d748c 8px, transparent 8px, transparent 20px); }
+.alert-black_alert .alert-shape, .alert-black_alert .alert-text { fill: #00eeee; }
+.alert-black_alert .alert-bar { stroke: #00eeee; -webkit-animation-name: alert-sweep-black; animation-name: alert-sweep-black; }
+.alert-black_alert .alert-dashes { background-image: repeating-linear-gradient(to right, #00eeee 0, #00eeee 8px, transparent 8px, transparent 20px); }
+
+/* LCARdS's stagger-flash: each bar flashes its lead color, eases to the
+   trail color by a fifth of the way, then dims. */
+@-webkit-keyframes alert-sweep-red { 0% { stroke: #ffb399; opacity: 1; -webkit-animation-timing-function: ease-in-out; } 20% { stroke: #cc0000; opacity: 1; -webkit-animation-timing-function: ease-in-out; } 100% { stroke: #cc0000; opacity: 0.25; } }
+@keyframes alert-sweep-red { 0% { stroke: #ffb399; opacity: 1; animation-timing-function: ease-in-out; } 20% { stroke: #cc0000; opacity: 1; animation-timing-function: ease-in-out; } 100% { stroke: #cc0000; opacity: 0.25; } }
+@-webkit-keyframes alert-sweep-yellow { 0% { stroke: #f5f5dc; opacity: 1; -webkit-animation-timing-function: ease-in-out; } 20% { stroke: #ffcc00; opacity: 1; -webkit-animation-timing-function: ease-in-out; } 100% { stroke: #ffcc00; opacity: 0.25; } }
+@keyframes alert-sweep-yellow { 0% { stroke: #f5f5dc; opacity: 1; animation-timing-function: ease-in-out; } 20% { stroke: #ffcc00; opacity: 1; animation-timing-function: ease-in-out; } 100% { stroke: #ffcc00; opacity: 0.25; } }
+@-webkit-keyframes alert-sweep-blue { 0% { stroke: #93e1ff; opacity: 1; -webkit-animation-timing-function: ease-in-out; } 20% { stroke: #0000ff; opacity: 1; -webkit-animation-timing-function: ease-in-out; } 100% { stroke: #0000ff; opacity: 0.25; } }
+@keyframes alert-sweep-blue { 0% { stroke: #93e1ff; opacity: 1; animation-timing-function: ease-in-out; } 20% { stroke: #0000ff; opacity: 1; animation-timing-function: ease-in-out; } 100% { stroke: #0000ff; opacity: 0.25; } }
+@-webkit-keyframes alert-sweep-gray { 0% { stroke: #dfe1e8; opacity: 1; -webkit-animation-timing-function: ease-in-out; } 20% { stroke: #6d748c; opacity: 1; -webkit-animation-timing-function: ease-in-out; } 100% { stroke: #6d748c; opacity: 0.25; } }
+@keyframes alert-sweep-gray { 0% { stroke: #dfe1e8; opacity: 1; animation-timing-function: ease-in-out; } 20% { stroke: #6d748c; opacity: 1; animation-timing-function: ease-in-out; } 100% { stroke: #6d748c; opacity: 0.25; } }
+@-webkit-keyframes alert-sweep-black { 0% { stroke: black; opacity: 1; -webkit-animation-timing-function: ease-in-out; } 20% { stroke: #00eeee; opacity: 1; -webkit-animation-timing-function: ease-in-out; } 100% { stroke: #00eeee; opacity: 0.25; } }
+@keyframes alert-sweep-black { 0% { stroke: black; opacity: 1; animation-timing-function: ease-in-out; } 20% { stroke: #00eeee; opacity: 1; animation-timing-function: ease-in-out; } 100% { stroke: #00eeee; opacity: 0.25; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .alert-bar { -webkit-animation: none; animation: none; }
+}

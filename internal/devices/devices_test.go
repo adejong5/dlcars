@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -28,18 +29,18 @@ func TestPairing(t *testing.T) {
 		t.Error("collected before approval")
 	}
 
-	if err := s.Approve("ZZZZ", "Hall", ""); err != ErrNoCode {
+	if err := s.Approve("ZZZZ", "Hall", "", "", ""); err != ErrNoCode {
 		t.Errorf("unknown code: %v", err)
 	}
-	if err := s.Approve(r.Code, "  ", ""); err == nil {
+	if err := s.Approve(r.Code, "  ", "", "", ""); err == nil {
 		t.Error("approved without a name")
 	}
 	// Codes are typed loosely.
 	typed := strings.ToLower(r.Code[:2]) + "-" + r.Code[2:]
-	if err := s.Approve(typed, " Hall\x07 console ", ""); err != nil {
+	if err := s.Approve(typed, " Hall\x07 console ", "", "", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Approve(r.Code, "Again", ""); err != ErrNoCode {
+	if err := s.Approve(r.Code, "Again", "", "", ""); err != ErrNoCode {
 		t.Errorf("approved twice: %v", err)
 	}
 	token, name, ok := s.Collect(id)
@@ -72,7 +73,7 @@ func TestPairing(t *testing.T) {
 
 	// A second console can't take the same name.
 	id2, r2 := s.Ask("", "", "")
-	if err := s.Approve(r2.Code, "hall CONSOLE", ""); err == nil {
+	if err := s.Approve(r2.Code, "hall CONSOLE", "", "", ""); err == nil {
 		t.Error("two consoles with one name")
 	}
 
@@ -136,7 +137,7 @@ func TestPlace(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "devices.json")
 	s, _ := Open(path)
 	id, r := s.Ask("", "", "")
-	if err := s.Approve(r.Code, "Hall", "bridge"); err != nil {
+	if err := s.Approve(r.Code, "Hall", "bridge", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	token, _, _ := s.Collect(id)
@@ -156,5 +157,36 @@ func TestPlace(t *testing.T) {
 	}
 	if _, err := s.Place("nobody", "a", "b"); err == nil {
 		t.Error("placed a console that isn't paired")
+	}
+}
+
+// Each console has an LCARdS device id, given to those paired without one
+// when the store opens, and may stand for a Home Assistant user.
+func TestLCARdSIDAndUser(t *testing.T) {
+	path := t.TempDir() + "/devices.json"
+	if err := os.WriteFile(path, []byte(`{"devices":[{"name":"Old","hash":"aa"}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, _ := s.Lookup("aa")
+	if !regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`).MatchString(d.LCARdSID) {
+		t.Errorf("id %q", d.LCARdSID)
+	}
+	again, _ := Open(path)
+	if d2, _ := again.Lookup("aa"); d2.LCARdSID != d.LCARdSID {
+		t.Error("the id changed when the store opened again")
+	}
+	if err := s.SetUser("aa", "u1", "Captain"); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := s.Lookup("aa"); d.User != "u1" || d.UserName != "Captain" {
+		t.Errorf("%+v", d)
+	}
+	s.SetUser("aa", "", "x")
+	if d, _ := s.Lookup("aa"); d.User != "" || d.UserName != "" {
+		t.Errorf("cleared: %+v", d)
 	}
 }

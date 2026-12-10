@@ -14,7 +14,7 @@ How Duotronic LCARS is built. The reasons behind each choice are in the
 | `internal/view` | Pure functions turning raw state strings into display values (formatting, thresholds, gauge geometry). |
 | `internal/chart` | A chart section's spec, and its LCARdS chart card config ([Charts](../site-file/charts.md)). |
 | `internal/echarts` | Draws charts: Apache ECharts and LCARdS's chart code (`charts.js`, generated) in a pool of QuickJS engines, returning SVG ([0013](../../decisions/0013-echarts-in-quickjs.md)). |
-| `internal/slider` | Draws sliders and works out their service calls: LCARdS's slider card (`slider.js`, generated) in a pool of QuickJS engines ([0017](../../decisions/0017-lcards-sliders-in-quickjs.md)). |
+| `internal/slider` | Draws sliders and works out their service calls: LCARdS's slider card (`slider.js`, generated) in a pool of QuickJS engines ([0017](../../decisions/0017-lcards-sliders-in-quickjs.md)). The same bundle recolors theme variables for an alert mode with LCARdS's transform (`AlertVars`), and picks an alert's sound from LCARdS's sound packs (`AlertSound`, [0021](../../decisions/0021-follow-lcards-alert-mode.md)). |
 | `internal/jsvm` | The pool of QuickJS engines both run in: each call has a time limit, and an engine that fails is replaced. |
 | `internal/render` | The embedded templates (frame, component library, pages), static assets, the theme list (one stylesheet per theme; [Themes](../design/themes.md)), and the stylesheets resolved for a page's screen size, served under `/_/static/WxH/` (`sized.go`, [decision 0016](../../decisions/0016-fixed-size-dashboards.md)). |
 | `internal/server` | Routes and handlers: the sites and each request's site (`sites.go`, [0020](../../decisions/0020-several-sites-and-console-places.md)), pages, the SSE stream and fallback poll, control actions, `/healthz`, and pairing: the guard on the consoles' port and the Consoles page ([0014](../../decisions/0014-console-pairing-and-https.md)). |
@@ -59,7 +59,17 @@ How Duotronic LCARS is built. The reasons behind each choice are in the
    carries no entity updates, only a `reload` event whenever a site, its
    problems or its warnings change. Dashboard pages reload only when their
    own site changes. A page on a paired console also gets a `goto` event
-   when the admin moves the console, and asks `_/goto` where to go. The
+   when the admin moves the console, and asks `_/goto` where to go. A
+   page of a site that follows LCARdS's alert mode gets an `alert` event
+   when `input_select.lcards_alert_mode` changes, and asks `_/alert` for
+   its style block of recolored theme variables and its alert overlay,
+   which a tap or a timer dismisses with a post to `_/alert/dismiss`
+   (`internal/server/alert.go` and `overlay.go`; an alert LCARdS aims at
+   a console, which `internal/ha/lcards.go` hears as an `lcards_event`,
+   is `targets.go`'s; the answer's `HX-Trigger` may name LCARdS's alert
+   sound, which `sound.go` picks and passes on from Home Assistant at
+   `_/sound/...`,
+   [ADR 0021](../../decisions/0021-follow-lcards-alert-mode.md)). The
    Core (`internal/server/core.go`) is the admin's: `/` and `/_/consoles`
    show the site files and the pairing page to the app's sidebar, or
    standalone to whoever signed in with `ADMIN_KEY`

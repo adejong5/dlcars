@@ -89,6 +89,17 @@ The console opens its site's first page within a few seconds and keeps a
 cookie that lets it in from then on. **Consoles** lists the paired
 consoles; revoking one makes it show a new code.
 
+With [LCARdS](https://github.com/snootched/LCARdS) in Home Assistant, each
+paired console is also an LCARdS device under its name, and you can choose
+a Home Assistant **User** it stands for, when you approve it or later: then
+LCARdS's alerts aimed at the console, or at the user, reach it
+([Alerts aimed at consoles](../site-file/alerts.md#alerts-aimed-at-consoles)).
+Under **Alert**, the tab shows the alert each console shows; **Clear**
+clears it on that console alone
+([Clearing one console](../site-file/alerts.md#clearing-one-console)).
+It also says when a console's browser blocked an alert's
+[sound](../site-file/alerts.md#sound), which it plays only after a tap.
+
 Each browser pairs on its own. Two apps on one tablet, such as Chrome and a
 kiosk app, keep separate cookies, so each shows its own code. Approve only
 codes you can see on the console in front of you: a code in the list that

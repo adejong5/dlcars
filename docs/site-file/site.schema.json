@@ -3,6 +3,172 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
   "definitions": {
+    "alert_band": {
+      "additionalProperties": false,
+      "properties": {
+        "emblem": {
+          "description": "false leaves the symbol out: just the dashes, which only the timer or a change of mode clears.",
+          "type": "boolean"
+        },
+        "height": {
+          "description": "The dashes' height in px (48px); 32px by default. The symbol is four times as tall.",
+          "pattern": "^[1-9][0-9]{0,2}(px)?$",
+          "type": "string"
+        },
+        "position": {
+          "description": "Where the band's middle is: top, center (the default), bottom, or a percentage of the screen's height (75%). At the top or bottom, the symbol is kept 16px from the edge.",
+          "pattern": "^(top|center|bottom|(100|[1-9]?[0-9])%)$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "alert_condition": {
+      "additionalProperties": false,
+      "properties": {
+        "alert_button": {
+          "additionalProperties": false,
+          "description": "The symbol's text: text: { alert_text: { content: … }, sub_text: { content: … } }. Their defaults are ALERT and CONDITION: RED (and so on); sub_text may be {{ states('input_text.lcards_alert_message') }}, LCARdS's alert message helper.",
+          "properties": {
+            "text": {
+              "additionalProperties": false,
+              "properties": {
+                "alert_text": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "content": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "sub_text": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "content": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "type": "object"
+        },
+        "auto_dismiss_seconds": {
+          "description": "Seconds before an auto mode dismisses the alert, at least 1. Without it, an auto mode waits for a tap.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "band": {
+          "$ref": "#/definitions/alert_band",
+          "description": "The band's position, height and emblem (The band)."
+        },
+        "dismiss_mode": {
+          "description": "What a dismiss does: dismiss (the default) hides the alert on this screen until the mode changes; reset also clears it everywhere (back to green alert); auto-dismiss and auto-reset do the same after auto_dismiss_seconds, or at a tap.",
+          "enum": [
+            "dismiss",
+            "reset",
+            "auto-dismiss",
+            "auto-reset"
+          ]
+        },
+        "display": {
+          "description": "overlay (the default): the symbol over the page, dimmed, which a tap anywhere outside the symbol dismisses. band: a band of dashes across the page with the symbol in the middle, which leaves the page usable; a tap on the symbol dismisses it.",
+          "enum": [
+            "overlay",
+            "band"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "alert_overlay": {
+      "additionalProperties": false,
+      "properties": {
+        "alert_button": {
+          "additionalProperties": false,
+          "description": "The symbol's text: text: { alert_text: { content: … }, sub_text: { content: … } }. Their defaults are ALERT and CONDITION: RED (and so on); sub_text may be {{ states('input_text.lcards_alert_message') }}, LCARdS's alert message helper.",
+          "properties": {
+            "text": {
+              "additionalProperties": false,
+              "properties": {
+                "alert_text": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "content": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "sub_text": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "content": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "type": "object"
+        },
+        "auto_dismiss_seconds": {
+          "description": "Seconds before an auto mode dismisses the alert, at least 1. Without it, an auto mode waits for a tap.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "band": {
+          "$ref": "#/definitions/alert_band",
+          "description": "The band's position, height and emblem (The band)."
+        },
+        "conditions": {
+          "additionalProperties": false,
+          "description": "A condition's own settings, by its mode (red_alert, yellow_alert, blue_alert, gray_alert, black_alert): any of the settings above but conditions, over the overlay's.",
+          "properties": {
+            "black_alert": {
+              "$ref": "#/definitions/alert_condition"
+            },
+            "blue_alert": {
+              "$ref": "#/definitions/alert_condition"
+            },
+            "gray_alert": {
+              "$ref": "#/definitions/alert_condition"
+            },
+            "red_alert": {
+              "$ref": "#/definitions/alert_condition"
+            },
+            "yellow_alert": {
+              "$ref": "#/definitions/alert_condition"
+            }
+          },
+          "type": "object"
+        },
+        "dismiss_mode": {
+          "description": "What a dismiss does: dismiss (the default) hides the alert on this screen until the mode changes; reset also clears it everywhere (back to green alert); auto-dismiss and auto-reset do the same after auto_dismiss_seconds, or at a tap.",
+          "enum": [
+            "dismiss",
+            "reset",
+            "auto-dismiss",
+            "auto-reset"
+          ]
+        },
+        "display": {
+          "description": "overlay (the default): the symbol over the page, dimmed, which a tap anywhere outside the symbol dismisses. band: a band of dashes across the page with the symbol in the middle, which leaves the page usable; a tap on the symbol dismisses it.",
+          "enum": [
+            "overlay",
+            "band"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "button": {
       "additionalProperties": false,
       "properties": {
@@ -1533,6 +1699,27 @@
     }
   },
   "properties": {
+    "alert": {
+      "description": "Whether the pages follow LCARdS's alert mode (input_select.lcards_alert_mode): follow (the default) recolors them for a red, yellow, blue, gray or black alert; ignore keeps the theme's colors (Alerts).",
+      "enum": [
+        "follow",
+        "ignore"
+      ],
+      "type": "string"
+    },
+    "alert_overlay": {
+      "description": "How the pages show an alert, with LCARdS's alert overlay card's settings: the alert symbol over the page, or in a band across it (The overlay). false turns it off.",
+      "oneOf": [
+        {
+          "enum": [
+            false
+          ]
+        },
+        {
+          "$ref": "#/definitions/alert_overlay"
+        }
+      ]
+    },
     "controls": {
       "additionalProperties": {
         "$ref": "#/definitions/control"

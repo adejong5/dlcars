@@ -151,6 +151,17 @@ everything needed; then use sensible defaults and say what you chose.
   HA-LCARS's `var(--lcars-…)`, LCARdS's `var(--lcards-…)`, a theme's
   `var(--name)`, or CSS colors. Give each category one color and keep it
   across pages.
+- **Alerts.** A site follows LCARdS's alert mode (`alert: follow`, the
+  default) when Home Assistant has `input_select.lcards_alert_mode`; its
+  pages recolor for red, yellow, blue, gray and black alert. Set
+  `alert: ignore` for a site that should keep its colors. During an alert
+  the pages also show LCARdS's alert symbol until it is dismissed;
+  `alert_overlay` takes LCARdS's alert overlay card's settings
+  (`dismiss_mode`, `display: band`, `conditions`, …), and `false` turns it
+  off. With LCARdS's sounds on, consoles play its alert sounds (LCARdS
+  Config decides which; nothing in the site file). A control with `perform_action: lcards.red_alert` or
+  `lcards.clear_alert` raises or clears one
+  (`references/site-file/alerts.md`).
 - **Page slugs** are lower-case letters, digits and `-`, and can't be
   `healthz`. Order pages by how often they're used; the first is the home
   screen.

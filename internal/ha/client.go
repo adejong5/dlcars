@@ -30,6 +30,10 @@ type LiveClient struct {
 	// from HA's full state: on first connect and after each reconnect.
 	OnSeed func()
 
+	// HTTPBase is Home Assistant's web address (http://host:8123), where
+	// Sound fetches LCARdS's sound files; "": unknown.
+	HTTPBase string
+
 	mu     sync.Mutex      // serializes writes and guards conn
 	conn   *websocket.Conn // active connection; nil when disconnected
 	nextID atomic.Int64    // command id counter (ids 1–3 reserved for setup)
@@ -38,6 +42,8 @@ type LiveClient struct {
 
 	pendingMu sync.Mutex              // guards pending
 	pending   map[int]chan callResult // command id → waiter for HA's result
+
+	onLCARdS func(LCARdSEvent) // lcards_event's handler (lcards.go); nil: none
 }
 
 // callResult carries HA's reply to a command back to the waiting caller.
@@ -52,6 +58,7 @@ const (
 	idGetStates = 1
 	idSubscribe = 2
 	idGetConfig = 3
+	idLCARdS    = 4 // the lcards_event subscription
 )
 
 // NewLive returns a live client for the given WebSocket URL. Build the URL with
@@ -64,7 +71,7 @@ func NewLive(url, token string, log *slog.Logger) *LiveClient {
 		store:   NewStore(),
 		pending: make(map[int]chan callResult),
 	}
-	c.nextID.Store(idGetConfig)
+	c.nextID.Store(idLCARdS)
 	return c
 }
 
@@ -194,6 +201,11 @@ func (c *LiveClient) connectOnce(ctx context.Context) error {
 	if err := wsjson.Write(ctx, conn, cmdMsg{ID: idGetConfig, Type: "get_config"}); err != nil {
 		return err
 	}
+	if c.onLCARdS != nil {
+		if err := wsjson.Write(ctx, conn, cmdMsg{ID: idLCARdS, Type: "subscribe_events", EventType: "lcards_event"}); err != nil {
+			return err
+		}
+	}
 
 	// Publish the connection so CallService can write to it.
 	c.mu.Lock()
@@ -271,11 +283,33 @@ func (c *LiveClient) handle(m wsMsg) {
 			return
 		}
 		if m.Success != nil && !*m.Success {
+			if m.ID == idLCARdS {
+				c.log.Warn("LCARdS actions aimed at consoles need a Home Assistant admin token; they reach no console", "error", errText(m.Error))
+				return
+			}
 			c.log.Warn("HA command failed", "id", m.ID, "error", errText(m.Error))
 		}
 	case "event":
-		if m.Event != nil && m.Event.EventType == "state_changed" && m.Event.Data.NewState != nil {
-			c.store.Set(*m.Event.Data.NewState)
+		if m.Event == nil {
+			return
+		}
+		switch m.Event.EventType {
+		case "state_changed":
+			var d struct {
+				NewState *State `json:"new_state"`
+			}
+			if json.Unmarshal(m.Event.Data, &d) == nil && d.NewState != nil {
+				c.store.Set(*d.NewState)
+			}
+		case "lcards_event":
+			var e LCARdSEvent
+			if err := json.Unmarshal(m.Event.Data, &e); err != nil {
+				c.log.Warn("lcards_event decode failed", "err", err)
+				return
+			}
+			if c.onLCARdS != nil {
+				c.onLCARdS(e)
+			}
 		}
 	}
 }
@@ -292,6 +326,15 @@ func BuildWSURL(host string, ssl bool) string {
 		proto = "wss"
 	}
 	return fmt.Sprintf("%s://%s/api/websocket", proto, normalizeHost(host))
+}
+
+// BuildHTTPURL is Home Assistant's web address for a host, as BuildWSURL's.
+func BuildHTTPURL(host string, ssl bool) string {
+	proto := "http"
+	if ssl {
+		proto = "https"
+	}
+	return fmt.Sprintf("%s://%s", proto, normalizeHost(host))
 }
 
 // normalizeHost appends the default HA port when none is given.
@@ -361,9 +404,6 @@ func errText(e *wsError) string {
 }
 
 type wsEvent struct {
-	EventType string `json:"event_type"`
-	Data      struct {
-		EntityID string `json:"entity_id"`
-		NewState *State `json:"new_state"`
-	} `json:"data"`
+	EventType string          `json:"event_type"`
+	Data      json.RawMessage `json:"data"`
 }
