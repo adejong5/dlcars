@@ -12,7 +12,7 @@ HTML they can show.
 | **The server** | One small program. It connects to Home Assistant, draws the pages, and serves them to the consoles. |
 | **Site files** | Your dashboards, one YAML file per site: its pages, what each shows, and its buttons. `bridge.yaml` is the site `bridge`, its pages at `/bridge/<page>`. The server reloads a file when you save it. |
 | **Consoles** | The screens. Each opens a page's address in its browser, and with pairing on, is approved once before it sees one. |
-| **The Core** | The server's own pages, for you: whether each site file loaded and what is wrong with it, every page's address, and the consoles. |
+| **The Duotronic Core** | The server's own pages, for you: whether each site file loaded and what is wrong with it, every page's address, and the consoles. |
 
 ## Choose how to run it
 
@@ -21,7 +21,7 @@ HTML they can show.
 | **Runs on** | Home Assistant OS or Supervised | Any machine with Docker: a server, a NAS, a Raspberry Pi | A computer with Go |
 | **Connecting to Home Assistant** | Automatic | A long-lived access token | A long-lived access token |
 | **Site files** | In the app's folder, edited with the Studio Code Server, Samba share or SSH app | A folder next to `compose.yaml` | `site/` in the clone |
-| **The Core** | In Home Assistant's sidebar | `http://<server>:8080/` | `http://localhost:8080/` |
+| **The Duotronic Core** | In Home Assistant's sidebar | `http://<server>:8080/` | `http://localhost:8080/` |
 | **Suits** | Most people: nothing else to run | Home Assistant Container or Core, or a separate machine for the consoles | Building sites on your computer, with an AI agent, or working on Duotronic LCARS |
 
 All three serve the same pages from the same site files. In a container or

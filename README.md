@@ -6,12 +6,12 @@
 
 ![Duotronic LCARS pages in the classic, Lower Decks and Nemesis Blue themes, the HA-LCARS Kronos, Breen, Picard II, Romulus and Red Alert themes, the LCARdS Picard Blue Accent theme and the Lower Decks PADD theme: status cells, a lighting control cluster, segmented meters, bars, readout stacks, history charts, a live data cascade, and on some pages panels left of the sidebar, a live polar chart of a sensor array and a second sidebar of buttons](docs/img/showcase.gif)
 
-Duotronic LCARS draws everything on a small Go server (self-hosted or the included Home Assistant app) and uses htmx 1.x to send pre-2017 HTML and CSS to the browser.
+Duotronic LCARS draws everything on a small Go server (self-hosted or using the included Home Assistant app) and uses htmx 1.x to send pre-2017 HTML and CSS to the browser.
 
 - **Live** readouts, charts, and buttons that control your home.
-- **One YAML file per site**, each with its own pages; save one and its
-  consoles update. One server serves every site in a folder, each console
-  paired to one, and the Core can move any console to another page.
+- **One server, countless sites** Each site is a yaml file. One server serves 
+  every site yaml in a folder. Each site can have multiple pages, and each 
+  device can be assigned to indiviual sites.
 - **Themes** of its own, and ones matching
   [HA-LCARS](https://github.com/th3jesta/ha-lcars) and
   [LCARdS](https://github.com/snootched/LCARdS).
@@ -19,6 +19,10 @@ Duotronic LCARS draws everything on a small Go server (self-hosted or the includ
   tested on Chrome 103, [Fully Kiosk Browser](https://www.fully-kiosk.com/)
   and [Kiosk Satellite](https://github.com/jxlarrea/kiosk-satellite).
 - **Secure**: supports HTTPS and pairs consoles using a single-use code.
+- **LCARdS Alerts**: fully integrated into LCARdS's alert system, including 
+  device and user targetted alerts.
+- **Dedicated Home Assistant app** gives you control over every connected 
+  device: force page loads, trigger or clear alerts, revoke access, and more.
 - **AI help if you want it**: an optional agent skill can draft pages from
   your entities, using Home Assistant's MCP server if you have it set up
   ([with an agent](docs/getting-started/with-an-agent.md)).
@@ -33,16 +37,16 @@ Duotronic LCARS draws everything on a small Go server (self-hosted or the includ
    - in a **container**, with [`compose.yaml`](compose.yaml)
      ([how](docs/getting-started/running.md));
    - or **from source**, to try it with mock data:
-     `SITE=examples/site.yaml go run ./cmd/dlcars`, sign in at
-     <http://localhost:8080/> with the admin key it logs, and open
-     <http://localhost:8080/site/ops> ([how](docs/getting-started/source.md)).
+     `SITE=examples/site.yaml go run ./cmd/dlcars` ([how](docs/getting-started/source.md)).
 2. **Describe your pages** in the site file:
    [your first site](docs/getting-started/first-site.md).
 3. **Open a page on each console**:
    [connecting consoles](docs/getting-started/consoles.md).
 
+## Documentation
 All the documentation is at <https://adejong5.github.io/dlcars/>.
 
+## Contributing
 To report a bug, suggest a feature or send a change, see
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
