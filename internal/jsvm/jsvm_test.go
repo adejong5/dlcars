@@ -35,7 +35,7 @@ func count(p *Pool) (int, error) {
 // An engine is kept between calls; one a call fails on, or that runs past
 // the time limit, is replaced with a fresh one.
 func TestPool(t *testing.T) {
-	p := New("test", script, 1, 200*time.Millisecond)
+	p := New("test", script, 1, 200*time.Millisecond, 64<<20)
 	defer p.Close()
 	for want := 1; want <= 2; want++ {
 		if n, err := count(p); err != nil || n != want {
@@ -58,7 +58,7 @@ func TestPool(t *testing.T) {
 
 // A script that doesn't load is an error, every time.
 func TestLoadError(t *testing.T) {
-	p := New("test", "this is not javascript", 1, time.Second)
+	p := New("test", "this is not javascript", 1, time.Second, 64<<20)
 	defer p.Close()
 	for range 2 {
 		if err := p.Do(func(*quickjs.VM) error { return nil }); err == nil {
@@ -71,7 +71,7 @@ func TestLoadError(t *testing.T) {
 func TestWornEngine(t *testing.T) {
 	defer func(n int) { maxCalls = n }(maxCalls)
 	maxCalls = 3
-	p := New("test", script, 1, time.Second)
+	p := New("test", script, 1, time.Second, 64<<20)
 	defer p.Close()
 	var got []int
 	for range 5 {
@@ -89,7 +89,7 @@ func TestWornEngine(t *testing.T) {
 // A request that ends while every engine is busy gives up its place
 // instead of waiting; the call that holds the engine runs on.
 func TestDoContextGivesUp(t *testing.T) {
-	p := New("test", script, 1, time.Second)
+	p := New("test", script, 1, time.Second, 64<<20)
 	defer p.Close()
 	hold, release := make(chan struct{}), make(chan struct{})
 	go p.Do(func(*quickjs.VM) error { close(hold); <-release; return nil })

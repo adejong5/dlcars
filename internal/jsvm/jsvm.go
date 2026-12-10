@@ -24,6 +24,7 @@ type Pool struct {
 	free    chan *engine
 	slots   chan struct{} // engines that may still be started
 	timeout time.Duration
+	memory  uintptr // the most an engine may allocate, in bytes
 }
 
 // maxCalls is how many calls an engine runs before it is replaced.
@@ -35,9 +36,12 @@ type engine struct {
 }
 
 // New returns a pool of up to n engines that run script, each call
-// interrupted after timeout. name starts its errors.
-func New(name, script string, n int, timeout time.Duration) *Pool {
-	p := &Pool{name: name, script: script, free: make(chan *engine, n), slots: make(chan struct{}, n), timeout: timeout}
+// interrupted after timeout, and each engine allowed memory bytes: past
+// them a call fails with an out-of-memory error and the engine is
+// replaced. QuickJS's own limit on call depth stops runaway recursion the
+// same way. name starts its errors.
+func New(name, script string, n int, timeout time.Duration, memory uintptr) *Pool {
+	p := &Pool{name: name, script: script, free: make(chan *engine, n), slots: make(chan struct{}, n), timeout: timeout, memory: memory}
 	for range n {
 		p.slots <- struct{}{}
 	}
@@ -135,6 +139,7 @@ func (p *Pool) start() (vm *quickjs.VM, err error) {
 	if err != nil {
 		return nil, err
 	}
+	vm.SetMemoryLimit(p.memory)
 	if err := intl.Register(vm); err != nil {
 		vm.Close()
 		return nil, err

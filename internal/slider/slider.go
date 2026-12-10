@@ -90,9 +90,14 @@ type Engine struct {
 	pool *jsvm.Pool
 }
 
+// memory is the most a slider engine may allocate: about four times what
+// drawing needs, so a site file's runaway template ([[[ … ]]]) fails
+// instead of taking the server's memory.
+const memory = 64 << 20
+
 // New returns an engine that draws up to n sliders at once.
 func New(n int) *Engine {
-	return &Engine{pool: jsvm.New("slider", script, n, 10*time.Second)}
+	return &Engine{pool: jsvm.New("slider", script, n, 10*time.Second, memory)}
 }
 
 // Close stops the engines not in use.

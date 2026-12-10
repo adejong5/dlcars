@@ -70,9 +70,15 @@ type Engine struct {
 	pool *jsvm.Pool
 }
 
+// memory is the most a chart engine may allocate: a chart takes about a
+// kilobyte per point it draws, so this holds two series of 100,000 points
+// with room to spare, and a chart past it shows NO DATA instead of taking
+// the server's memory.
+const memory = 512 << 20
+
 // New returns an engine that runs up to n charts at once.
 func New(n int) *Engine {
-	return &Engine{pool: jsvm.New("echarts", script, n, 20*time.Second)}
+	return &Engine{pool: jsvm.New("echarts", script, n, 20*time.Second, memory)}
 }
 
 // Render draws a chart and returns its SVG document. Its ids start with

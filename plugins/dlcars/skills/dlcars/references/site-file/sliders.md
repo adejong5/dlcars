@@ -122,6 +122,8 @@ the LCARdS slider card that suits a wall console:
   Assistant reports it back, a moment later. LCARdS does the same.
 - **Templates run on the server.** A `[[[ … ]]]` template in `text` or
   `style` sees the slider's own entity, not every entity in Home Assistant.
+  It has 10 seconds and 64 MB: a template that runs away shows nothing, and
+  doesn't slow the server.
 - **Colors are the theme's.** The color names LCARdS reads are the theme's
   ([Themes](https://github.com/adejong5/dlcars/blob/main/docs/design/themes.md#writing-a-theme)).
 - **No actions, rules or data sources**: `tap_action`, `hold_action`,
