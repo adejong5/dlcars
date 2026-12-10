@@ -65,8 +65,10 @@ by someone standing at it, and then runs for years.
   needs the admin page and the code shown on the console, so someone at the
   console and someone with the admin page.
 - Consoles already in use show a code once after the update.
-- Without HTTPS the cookie crosses the network in the clear; the Core, the
-  Consoles page and the log say so.
+- Without HTTPS the cookies, and standalone the admin key as it is typed
+  in, cross the network in the clear; the Core, the Consoles page, the
+  sign-in page and the log say so. Over plain HTTP an admin session lasts
+  until the browser closes, at most 12 hours, rather than 30 days.
 - A console whose browser clears cookies, or caps their lifetime (Chrome:
   400 days) without using the page, has to pair again. The server sets the
   cookie again each day a console is used, to keep it.

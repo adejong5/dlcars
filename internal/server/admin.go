@@ -22,6 +22,10 @@ import (
 const (
 	adminCookie    = "dlcars_admin"
 	adminCookieAge = 30 * 24 * time.Hour
+	// adminPlainAge is a session's length over plain HTTP, where its cookie
+	// can be read off the network: the cookie lasts until the browser
+	// closes, and the session at most this long.
+	adminPlainAge = 12 * time.Hour
 )
 
 // signInDelay slows guessing the admin key.
@@ -81,6 +85,7 @@ type loginData struct {
 	frameData
 	Next    string
 	Problem string
+	Plain   bool // the page came over plain HTTP
 }
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
@@ -89,12 +94,16 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	d := loginData{frameData: s.coreFrame(r, "", "Sign in", "SIGN IN"), Next: localPath(r.FormValue("next"))}
+	d := loginData{frameData: s.coreFrame(r, "", "Sign in", "SIGN IN"), Next: localPath(r.FormValue("next")), Plain: r.TLS == nil}
 	d.Blocks, d.Home = fillerBlocks(), false
 	status := http.StatusOK
 	if r.Method == http.MethodPost {
 		if subtle.ConstantTimeCompare([]byte(r.PostFormValue("key")), []byte(s.cfg.AdminKey)) == 1 {
-			setCookie(w, r, adminCookie, s.adminToken(time.Now().Add(adminCookieAge)), adminCookieAge)
+			if d.Plain {
+				setCookie(w, r, adminCookie, s.adminToken(time.Now().Add(adminPlainAge)), 0)
+			} else {
+				setCookie(w, r, adminCookie, s.adminToken(time.Now().Add(adminCookieAge)), adminCookieAge)
+			}
 			s.log.Info("admin signed in", "addr", clientAddr(r))
 			http.Redirect(w, r, d.Next, http.StatusSeeOther)
 			return

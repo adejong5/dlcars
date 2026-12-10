@@ -15,8 +15,9 @@ Core shows the result within a few seconds, without being reloaded.
 - **Running it yourself:** open `/` on the server, for example
   `http://localhost:8080/`, and sign in with the admin key (`ADMIN_KEY`, or
   the key the server made, in `data/admin-key`). With `PAIRING=false`,
-  anyone who can reach the port can open it. The browser stays signed in for 30 days, or until you sign
-  out on the **Consoles** tab; changing `ADMIN_KEY` signs everyone out.
+  anyone who can reach the port can open it. The browser stays signed in for 30 days over HTTPS, or
+  over plain HTTP until it closes (at most 12 hours), or until you sign out
+  on the **Consoles** tab; changing `ADMIN_KEY` signs everyone out.
 
 **LCARS**, the top-left panel, opens the first tab. **Consoles**, **Pages**
 and **Components** are blocks down the sidebar. Every Core page except `/` is

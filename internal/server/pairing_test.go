@@ -410,3 +410,40 @@ func TestAdminsOwnConsole(t *testing.T) {
 		t.Errorf("goto → %q", rr.Header().Get("HX-Redirect"))
 	}
 }
+
+// Over plain HTTP the sign-in page warns that the key can be read off the
+// network, and the session lasts until the browser closes, at most
+// adminPlainAge; the Core says the port is plain HTTP until it has HTTPS.
+func TestAdminSignInPlainHTTP(t *testing.T) {
+	srv := exampleServer(t)
+	store, _ := devices.Open(t.TempDir() + "/devices.json")
+	srv.SetDevices(store)
+	srv.cfg.AdminKey = "correct horse battery staple"
+	plain := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}}
+	mustContain(t, plain.do("GET", "/_/login", nil, nil).Body.String(), "This page came over plain HTTP", "until it closes, at most 12 hours")
+	if body := (&exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}, tls: true}).do("GET", "/_/login", nil, nil).Body.String(); strings.Contains(body, "plain HTTP") || !strings.Contains(body, "for 30 days") {
+		t.Errorf("over HTTPS: %s", body)
+	}
+
+	rr := plain.do("POST", "/_/login", url.Values{"key": {srv.cfg.AdminKey}, "next": {"/"}}, nil)
+	var c *http.Cookie
+	for _, x := range rr.Result().Cookies() {
+		if x.Name == adminCookie {
+			c = x
+		}
+	}
+	if c == nil || c.MaxAge != 0 || !c.Expires.IsZero() || c.Secure {
+		t.Fatalf("plain HTTP admin cookie %+v", c)
+	}
+	e, _, _ := strings.Cut(c.Value, ".")
+	exp, _ := strconv.ParseInt(e, 10, 64)
+	if left := time.Until(time.Unix(exp, 0)); left > adminPlainAge || left < adminPlainAge-time.Minute {
+		t.Errorf("plain HTTP session lasts %v", left)
+	}
+
+	mustContain(t, plain.do("GET", "/", nil, nil).Body.String(), "serves plain HTTP", "and the admin key as")
+	srv.cfg.TLSCert, srv.cfg.TLSKey = "cert.pem", "key.pem"
+	if body := plain.do("GET", "/", nil, nil).Body.String(); strings.Contains(body, "serves plain HTTP") {
+		t.Error("the Core warns with HTTPS set up")
+	}
+}

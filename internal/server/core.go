@@ -80,6 +80,7 @@ type coreData struct {
 
 	ConsoleBase string // where consoles open pages; "" = no console port yet
 	Pairing     bool
+	PlainHTTP   bool // consoles pair over plain HTTP
 	Paired      int
 	Waiting     int
 }
@@ -119,6 +120,7 @@ func (s *Server) handleCore(w http.ResponseWriter, r *http.Request) {
 
 		ConsoleBase: s.consoleBase(r, info),
 		Pairing:     s.devices != nil,
+		PlainHTTP:   s.devices != nil && !s.cfg.TLS(),
 	}
 	d.Watch = true
 	pages := map[string]*index{}

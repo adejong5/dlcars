@@ -257,15 +257,17 @@ type pairData struct {
 	AdminKey bool // approve at /_/consoles on this port
 }
 
-// setCookie sets (or with a negative age, clears) one of the pairing
-// cookies: kept from scripts and from other sites' requests, and sent only
+// setCookie sets one of the pairing cookies for age, until the browser
+// closes with age 0, or clears it with a negative age: kept from scripts and from other sites' requests, and sent only
 // over HTTPS when the page came over it.
 func setCookie(w http.ResponseWriter, r *http.Request, name, value string, age time.Duration) {
 	c := &http.Cookie{Name: name, Value: value, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil}
-	if age < 0 {
+	switch {
+	case age == 0: // until the browser closes
+	case age < 0:
 		c.MaxAge = -1
 		c.Expires = time.Unix(1, 0)
-	} else {
+	default:
 		c.MaxAge = int(age.Seconds())
 		c.Expires = time.Now().Add(age) // for browsers without Max-Age
 	}

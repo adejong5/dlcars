@@ -95,8 +95,11 @@ the console and, with more than one site, the site it shows:
 - **Running it yourself:** open `/_/consoles` on the console port and sign
   in with the admin key: `ADMIN_KEY`, or the key the server made on its
   first start, logged then and kept in `admin-key` beside the paired
-  consoles (`data/admin-key`). Your browser stays signed in for 30 days, or until
-  you sign out on that page; changing `ADMIN_KEY` signs everyone out.
+  consoles (`data/admin-key`). Your browser stays signed in for 30 days over
+  HTTPS, or over plain HTTP until it closes (at most 12 hours), or until you
+  sign out on that page; changing `ADMIN_KEY` signs everyone out. Over plain
+  HTTP, anyone on the network can read the key as it is sent: sign in from a
+  network you trust.
 
 The console opens its site's first page within a few seconds and keeps a
 cookie that lets it in from then on. **Consoles** lists the paired
