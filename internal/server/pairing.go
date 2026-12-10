@@ -117,7 +117,7 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		p := r.URL.Path
 		// The live stream is a GET the cross-origin check passes: refuse
 		// it to other sites' pages here.
-		if p == "/_/sse" && crossSite(r) {
+		if serverPath(p) == "/_/sse" && crossSite(r) {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
@@ -192,12 +192,26 @@ func crossSite(r *http.Request) bool {
 	return false
 }
 
+// serverPath is a path as the server's own: /_/… itself, or a site's
+// /<site>/_/… without its site, so one check covers both. Other paths are
+// returned as they are.
+func serverPath(p string) string {
+	if strings.HasPrefix(p, "/_/") {
+		return p
+	}
+	if i := strings.Index(p[min(1, len(p)):], "/"); i >= 0 && strings.HasPrefix(p[i+1:], "/_/") {
+		return p[i+1:]
+	}
+	return p
+}
+
 // pair answers a console that isn't paired: with its token if its code was
 // approved, else with the page showing its code.
 func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	page := r.Method == http.MethodGet && r.Header.Get("HX-Request") == "" && !strings.HasPrefix(r.URL.Path, "/_/cells/") &&
-		r.URL.Path != "/_/sse" && r.URL.Path != "/_/reload"
+	sp := serverPath(r.URL.Path)
+	page := r.Method == http.MethodGet && r.Header.Get("HX-Request") == "" && !strings.HasPrefix(sp, "/_/cells/") &&
+		sp != "/_/sse" && sp != "/_/reload"
 	if !page {
 		// A page whose console was revoked loads itself again, and pairs.
 		w.Header().Set("HX-Refresh", "true")

@@ -523,3 +523,45 @@ func TestSignInLimit(t *testing.T) {
 		t.Errorf("a minute later: %d", code)
 	}
 }
+
+func TestServerPath(t *testing.T) {
+	for p, want := range map[string]string{
+		"/_/sse": "/_/sse", "/ex/_/sse": "/_/sse", "/ex/_/cells/c1": "/_/cells/c1",
+		"/ex/ops": "/ex/ops", "/a/b/_/sse": "/a/b/_/sse", "/": "/", "": "",
+	} {
+		if got := serverPath(p); got != want {
+			t.Errorf("%q: %q, want %q", p, got, want)
+		}
+	}
+}
+
+// A site's live stream is refused to other sites' pages, as the server's
+// is; and a site's background requests from a console that isn't paired
+// get "pair first", not the pairing page, and start no code.
+func TestSiteBackgroundPaths(t *testing.T) {
+	srv := exampleServer(t)
+	store, _ := devices.Open(t.TempDir() + "/devices.json")
+	srv.SetDevices(store)
+	get := func(path string, hdr map[string]string) int {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		for k, v := range hdr {
+			req.Header.Set(k, v)
+		}
+		rr := httptest.NewRecorder()
+		srv.ConsoleHandler().ServeHTTP(rr, req)
+		return rr.Code
+	}
+	for _, p := range []string{"/_/sse", "/ex/_/sse"} {
+		if code := get(p, map[string]string{"Sec-Fetch-Site": "cross-site"}); code != http.StatusForbidden {
+			t.Errorf("cross-site %s: %d, want 403", p, code)
+		}
+	}
+	for _, p := range []string{"/ex/_/sse", "/ex/_/cells/c1", "/ex/_/reload"} {
+		if code := get(p, nil); code != http.StatusUnauthorized {
+			t.Errorf("unpaired %s: %d, want 401", p, code)
+		}
+	}
+	if n := len(store.Requests()); n != 0 {
+		t.Errorf("background requests started %d pairing codes", n)
+	}
+}
