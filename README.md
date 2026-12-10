@@ -20,7 +20,7 @@ Duotronic LCARS draws everything on a small Go server (self-hosted or using the 
   and [Kiosk Satellite](https://github.com/jxlarrea/kiosk-satellite).
 - **Secure**: supports HTTPS and pairs consoles using a single-use code.
 - **LCARdS Alerts**: fully integrated into LCARdS's alert system, including 
-  device and user targetted alerts.
+  device and user targeted alerts.
 - **Dedicated Home Assistant app** gives you control over every connected 
   device: force page loads, trigger or clear alerts, revoke access, and more.
 - **AI help if you want it**: an optional agent skill can draft pages from
