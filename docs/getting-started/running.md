@@ -76,16 +76,21 @@ docker compose logs
 ```
 
 The log shows each site loaded (`site loaded site=home`), the server
-listening on 8080, and, on the first start, the admin key it made:
+listening on 8080, and, on the first start, that it made an admin key:
 
 ```
-level=WARN msg="pairing consoles: made an admin key; …" key=3f9c… file=/data/admin-key
+level=WARN msg="pairing consoles: made an admin key; …" file=/data/admin-key
+```
+
+The log never shows the key itself. It's in `data/admin-key`:
+
+```sh
+sudo cat data/admin-key
 ```
 
 Open `http://<machine>:8080/`, sign in with the key, and the Core shows
 your site, its pages and their addresses ([The Duotronic Core](core.md)).
-The key is kept in `data/admin-key` (`sudo cat data/admin-key` shows it
-again); to choose your own, set `ADMIN_KEY` in `.env` to a random one of
+To choose your own key, set `ADMIN_KEY` in `.env` to a random one of
 at least 16 characters (`openssl rand -hex 16` makes one).
 
 Consoles pair before they see a page: each shows a code the first time,

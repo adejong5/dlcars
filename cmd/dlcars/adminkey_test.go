@@ -1,19 +1,21 @@
 package main
 
 import (
-	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/adejong5/dlcars/internal/config"
 )
 
 // A server that pairs consoles with no ADMIN_KEY makes one, keeps it beside
-// the paired consoles, and uses the same one on its next start.
+// the paired consoles, and uses the same one on its next start. The log
+// names the file, never the key.
 func TestEnsureAdminKey(t *testing.T) {
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	var logged strings.Builder
+	log := slog.New(slog.NewTextHandler(&logged, nil))
 	dir := filepath.Join(t.TempDir(), "data")
 	cfg := config.Config{Pairing: true, DevicesPath: filepath.Join(dir, "devices.json")}
 	if err := ensureAdminKey(&cfg, log); err != nil {
@@ -21,6 +23,9 @@ func TestEnsureAdminKey(t *testing.T) {
 	}
 	if len(cfg.AdminKey) != 32 || checkConsoleSecurity(cfg) != nil {
 		t.Fatalf("made %q", cfg.AdminKey)
+	}
+	if strings.Contains(logged.String(), cfg.AdminKey) || !strings.Contains(logged.String(), "admin-key") {
+		t.Errorf("log: %s", logged.String())
 	}
 	if st, err := os.Stat(filepath.Join(dir, adminKeyName)); err != nil || st.Mode().Perm() != 0o600 {
 		t.Fatalf("saved: %v %v", st, err)

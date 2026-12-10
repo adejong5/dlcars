@@ -31,8 +31,9 @@ SITE=examples/site.yaml go run ./cmd/dlcars
 ```
 
 Open `http://localhost:8080/`: the server pairs consoles, so it asks you
-to sign in first, with the admin key it made and logged on its first start
-(`made an admin key … key=…`), kept in `data/admin-key`. Signed in, open
+to sign in first, with the admin key it made on its first start: `cat
+data/admin-key` shows it (the log says where it is, never the key). Signed
+in, open
 `http://localhost:8080/site/ops`: the example site, every kind of section,
 with fabricated values. `.env` starts with `MOCK=true`, so nothing
 connects to Home Assistant. Mock data is all you need to lay out pages;

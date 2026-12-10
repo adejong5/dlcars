@@ -20,7 +20,8 @@ const adminKeyName = "admin-key"
 // ensureAdminKey gives a server that pairs consoles, with no ADMIN_KEY set
 // and no Home Assistant sidebar to approve them in, an admin key of its
 // own: the one it made before, or a new one, saved beside the paired
-// consoles (decisions/0014). A new key is logged once, to sign in with.
+// consoles (decisions/0014). The key itself is never logged, only the
+// file it is in: logs are kept and shipped where the file isn't.
 func ensureAdminKey(cfg *config.Config, log *slog.Logger) error {
 	if !cfg.Pairing || cfg.IngressAddr != "" || cfg.AdminKey != "" {
 		return nil
@@ -51,6 +52,6 @@ func ensureAdminKey(cfg *config.Config, log *slog.Logger) error {
 		return fmt.Errorf("save the admin key: %w; make the folder writable, or set ADMIN_KEY", err)
 	}
 	cfg.AdminKey = key
-	log.Warn("pairing consoles: made an admin key; sign in at /_/consoles with it (it is kept in the file, and not logged again)", "key", key, "file", file)
+	log.Warn("pairing consoles: made an admin key; sign in at /_/consoles with the key in this file (in a container: sudo cat data/admin-key, beside compose.yaml)", "file", file)
 	return nil
 }
