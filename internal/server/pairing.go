@@ -211,13 +211,16 @@ func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(pairCookie); err == nil {
 		id = c.Value
 	}
-	newID, req := s.devices.Ask(id, clientAddr(r), r.UserAgent())
-	if newID != id {
+	newID, req, err := s.devices.Ask(id, clientAddr(r), r.UserAgent())
+	if err != nil {
+		s.warnFull()
+	} else if newID != id {
 		setCookie(w, r, pairCookie, newID, devices.RequestTTL)
 	}
 	d := pairData{
 		frameData: frameData{Title: "Pairing", Banner: "PAIR THIS CONSOLE", Theme: s.cfg.Theme, Refresh: pairRefresh},
 		Code:      req.Code,
+		Full:      err != nil,
 		Addon:     s.cfg.Addon,
 		AdminKey:  s.cfg.AdminKey != "",
 	}
@@ -248,8 +251,29 @@ func (s *Server) collect(w http.ResponseWriter, r *http.Request) bool {
 type pairData struct {
 	frameData
 	Code     string
+	Full     bool // every place for a waiting code is taken: no code yet
 	Addon    bool // approve in Home Assistant's sidebar
 	AdminKey bool // approve at /_/consoles on this port
+}
+
+// warnFull logs, at most once a minute, that a console was turned away
+// because the codes waiting fill the list, with the address waiting most.
+func (s *Server) warnFull() {
+	now := time.Now().Unix()
+	last := s.fullWarned.Load()
+	if now-last < 60 || !s.fullWarned.CompareAndSwap(last, now) {
+		return
+	}
+	count := map[string]int{}
+	top := ""
+	for _, q := range s.devices.Requests() {
+		n := devices.AddrNet(q.Addr)
+		if count[n]++; top == "" || count[n] > count[top] {
+			top = n
+		}
+	}
+	s.log.Warn("pairing: a console was turned away, because the codes waiting fill the list; the Consoles tab lists them",
+		"waiting", devices.MaxRequests, "most from", top, "codes", count[top])
 }
 
 // setCookie sets one of the pairing cookies for age, until the browser

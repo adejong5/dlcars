@@ -2,6 +2,7 @@ package server
 
 import (
 	"crypto/tls"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -445,5 +446,26 @@ func TestAdminSignInPlainHTTP(t *testing.T) {
 	srv.cfg.TLSCert, srv.cfg.TLSKey = "cert.pem", "key.pem"
 	if body := plain.do("GET", "/", nil, nil).Body.String(); strings.Contains(body, "serves plain HTTP") {
 		t.Error("the Core warns with HTTPS set up")
+	}
+}
+
+// A console turned away because the codes waiting fill the list is told it
+// gets its code shortly, and gets no cookie for a code it doesn't have.
+func TestPairingFull(t *testing.T) {
+	srv := exampleServer(t)
+	store, _ := devices.Open(t.TempDir() + "/devices.json")
+	srv.SetDevices(store)
+	for i := range devices.MaxRequests {
+		store.Ask("", fmt.Sprintf("192.168.2.%d", i), "")
+	}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.RemoteAddr = "192.168.3.1:5000"
+	rr := httptest.NewRecorder()
+	srv.ConsoleHandler().ServeHTTP(rr, req)
+	if body := rr.Body.String(); !strings.Contains(body, "Too many consoles are waiting") || strings.Contains(body, `class="pair-code"`) {
+		t.Errorf("full list: %s", body)
+	}
+	if len(rr.Result().Cookies()) != 0 {
+		t.Error("a cookie for no code")
 	}
 }

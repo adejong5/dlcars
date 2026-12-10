@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"sort"
@@ -72,13 +73,25 @@ const (
 	// RequestTTL is how long a code waits for approval (and an approved
 	// code for its console to collect the token).
 	RequestTTL = 15 * time.Minute
-	// MaxRequests bounds the codes waiting at once; the oldest goes first.
+	// MaxRequests bounds the codes waiting at once. When they are all
+	// taken, the oldest goes, unless it is younger than KeepRequest.
 	MaxRequests = 20
+	// MaxPerAddr bounds the codes waiting from one address (an IPv6 /64):
+	// a fourth replaces that address's oldest, so a client asking again
+	// and again churns only its own codes.
+	MaxPerAddr = 3
+	// KeepRequest is how long a code is safe from other addresses' new
+	// ones: long enough to walk to the console and approve it.
+	KeepRequest = 5 * time.Minute
 	maxName     = 40
 )
 
 // ErrNoCode is returned when a code matches no waiting console.
 var ErrNoCode = errors.New("no console is showing that code")
+
+// ErrFull is returned when every place for a waiting code is taken by one
+// younger than KeepRequest.
+var ErrFull = errors.New("too many consoles are waiting to pair")
 
 // Store is the paired devices, kept in a file, and the requests waiting, kept
 // in memory. It is safe for concurrent use.
@@ -248,27 +261,63 @@ func (s *Store) Track(ctx context.Context, hash string) (context.Context, func()
 
 // Ask returns the waiting request with the given id, or starts one (with a
 // new id) when there is none. A console keeps its id in a cookie, so it keeps
-// its code while it waits.
-func (s *Store) Ask(id, addr, agent string) (string, Request) {
+// its code while it waits. A new request from an address with MaxPerAddr
+// waiting replaces its oldest; when all MaxRequests are taken, the oldest
+// goes if it is older than KeepRequest, and otherwise Ask returns ErrFull.
+func (s *Store) Ask(id, addr, agent string) (string, Request, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.expire()
 	if r, ok := s.requests[id]; ok {
-		return id, *r
+		return id, *r, nil
 	}
-	if len(s.requests) >= MaxRequests {
-		oldest := ""
-		for k, r := range s.requests {
-			if oldest == "" || r.Created.Before(s.requests[oldest].Created) {
-				oldest = k
-			}
+	net := AddrNet(addr)
+	mine, n := s.oldest(func(r *Request) bool { return AddrNet(r.Addr) == net })
+	switch {
+	case n >= MaxPerAddr:
+		delete(s.requests, mine)
+	case len(s.requests) >= MaxRequests:
+		oldest, _ := s.oldest(func(*Request) bool { return true })
+		if s.now().Sub(s.requests[oldest].Created) < KeepRequest {
+			return "", Request{}, ErrFull
 		}
 		delete(s.requests, oldest)
 	}
 	id = random(16)
 	r := &Request{Code: s.newCode(), Created: s.now(), Addr: addr, Agent: agent}
 	s.requests[id] = r
-	return id, *r
+	return id, *r, nil
+}
+
+// oldest is the id of the oldest request that match accepts, and how many
+// it accepts. Called with s.mu held.
+func (s *Store) oldest(match func(*Request) bool) (id string, n int) {
+	for k, r := range s.requests {
+		if !match(r) {
+			continue
+		}
+		n++
+		if id == "" || r.Created.Before(s.requests[id].Created) {
+			id = k
+		}
+	}
+	return id, n
+}
+
+// AddrNet is the network an address counts as for MaxPerAddr: an IPv4
+// address itself, an IPv6 address's /64 (one device can take many of
+// its addresses).
+func AddrNet(addr string) string {
+	ip, err := netip.ParseAddr(addr)
+	if err != nil {
+		return addr
+	}
+	ip = ip.Unmap()
+	if ip.Is4() {
+		return ip.String()
+	}
+	p, _ := ip.Prefix(64)
+	return p.String()
 }
 
 // newCode is a code no waiting console shows. Called with s.mu held.

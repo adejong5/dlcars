@@ -1,5 +1,9 @@
 {{define "content"}}
   {{template "lcars-bar" "Pairing"}}
+  {{if .Full}}
+  <p class="font-gold">Too many consoles are waiting to pair. This one gets
+     its code shortly: this page checks every few seconds.</p>
+  {{else}}
   <p>This console isn't paired yet. To pair it, approve this code
      {{if .Addon}}in Home Assistant: <b>Duotronic Core</b> in the sidebar →
      <b>Consoles</b>{{else if .AdminKey}}on this server's
@@ -8,4 +12,5 @@
   <div class="pair-code">{{.Code}}</div>
   <p>This page checks every few seconds and opens as soon as the code is
      approved. The code changes after 15 minutes.</p>
+  {{end}}
 {{end}}

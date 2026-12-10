@@ -2,6 +2,8 @@ package devices
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,11 +20,11 @@ func TestPairing(t *testing.T) {
 	}
 
 	// A console asks, and keeps its code while it waits.
-	id, r := s.Ask("", "192.168.1.50", "Kiosk")
+	id, r, _ := s.Ask("", "192.168.1.50", "Kiosk")
 	if len(r.Code) != CodeLength || strings.Trim(r.Code, CodeAlphabet) != "" {
 		t.Fatalf("code %q", r.Code)
 	}
-	if id2, r2 := s.Ask(id, "", ""); id2 != id || r2.Code != r.Code {
+	if id2, r2, _ := s.Ask(id, "", ""); id2 != id || r2.Code != r.Code {
 		t.Errorf("asked again: %s %s", id2, r2.Code)
 	}
 	if _, _, ok := s.Collect(id); ok {
@@ -72,7 +74,7 @@ func TestPairing(t *testing.T) {
 	}
 
 	// A second console can't take the same name.
-	id2, r2 := s.Ask("", "", "")
+	id2, r2, _ := s.Ask("", "", "")
 	if err := s.Approve(r2.Code, "hall CONSOLE", "", "", ""); err == nil {
 		t.Error("two consoles with one name")
 	}
@@ -102,20 +104,68 @@ func TestRequestsExpireAndAreBounded(t *testing.T) {
 	}
 	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
 	s.now = func() time.Time { return now }
-	first, _ := s.Ask("", "", "")
-	for i := 0; i < MaxRequests; i++ {
+	ask := func(id, addr string) (string, error) {
 		now = now.Add(time.Second)
-		s.Ask("", "", "")
+		id, _, err := s.Ask(id, addr, "")
+		return id, err
 	}
-	if n := len(s.Requests()); n != MaxRequests {
-		t.Errorf("%d requests", n)
+
+	// One address keeps at most MaxPerAddr codes: a new one replaces its
+	// oldest, and leaves the others' alone.
+	kiosk, _ := ask("", "192.168.1.50")
+	first, _ := ask("", "192.168.1.66")
+	for range 10 {
+		ask("", "192.168.1.66")
 	}
-	if id, _ := s.Ask(first, "", ""); id == first {
-		t.Error("the oldest request wasn't dropped")
+	if n := len(s.Requests()); n != 1+MaxPerAddr {
+		t.Errorf("%d requests, want %d", n, 1+MaxPerAddr)
 	}
+	if id, _ := ask(first, "192.168.1.66"); id == first {
+		t.Error("the address's oldest request wasn't replaced")
+	}
+	if id, _ := ask(kiosk, "192.168.1.50"); id != kiosk {
+		t.Error("another address's request was dropped")
+	}
+	// An IPv6 device counts as its /64.
+	for i := range 5 {
+		ask("", fmt.Sprintf("2001:db8:1:2::%x", i+1))
+	}
+	if n := len(s.Requests()); n != 1+2*MaxPerAddr {
+		t.Errorf("%d requests after IPv6 ones, want %d", n, 1+2*MaxPerAddr)
+	}
+
+	// With every place taken by young codes, a new console waits; once the
+	// oldest is past KeepRequest, it goes.
+	for i := 0; len(s.Requests()) < MaxRequests; i++ {
+		if _, err := ask("", fmt.Sprintf("192.168.2.%d", i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := ask("", "192.168.3.1"); !errors.Is(err, ErrFull) {
+		t.Errorf("a full list of young codes took another: %v", err)
+	}
+	now = s.Requests()[MaxRequests-1].Created.Add(KeepRequest)
+	if _, err := ask("", "192.168.3.1"); err != nil {
+		t.Errorf("the oldest wasn't dropped past KeepRequest: %v", err)
+	}
+	if id, _ := ask(kiosk, "192.168.1.50"); id == kiosk {
+		t.Error("the oldest request wasn't the one dropped")
+	}
+
 	now = now.Add(RequestTTL + time.Second)
 	if n := len(s.Requests()); n != 0 {
 		t.Errorf("%d requests after they expired", n)
+	}
+}
+
+func TestAddrNet(t *testing.T) {
+	for addr, want := range map[string]string{
+		"192.168.1.50": "192.168.1.50", "::ffff:192.168.1.50": "192.168.1.50",
+		"2001:db8:1:2::1": "2001:db8:1:2::/64", "2001:db8:1:2:aaaa::9": "2001:db8:1:2::/64", "": "",
+	} {
+		if got := AddrNet(addr); got != want {
+			t.Errorf("%q: %q, want %q", addr, got, want)
+		}
 	}
 }
 
@@ -136,7 +186,7 @@ func TestReissue(t *testing.T) {
 func TestPlace(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "devices.json")
 	s, _ := Open(path)
-	id, r := s.Ask("", "", "")
+	id, r, _ := s.Ask("", "", "")
 	if err := s.Approve(r.Code, "Hall", "bridge", "", ""); err != nil {
 		t.Fatal(err)
 	}
