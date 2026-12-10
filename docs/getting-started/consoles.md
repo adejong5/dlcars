@@ -143,10 +143,25 @@ A browser signed in with the admin key that is also a paired console is
 both: it opens every site's pages, and the page it opens, of any site,
 becomes its place, so it can be moved like any other console.
 
+## Without pairing
+
 Without pairing, any browser opens any site's pages, and nothing is
-remembered: point each console at its page's whole address. Anyone who
-reaches the port can then open the pages and press their buttons, so leave
-pairing off only on a network you trust.
+remembered: point each console at its page's whole address.
+
+> [!CAUTION]
+> **Anyone who reaches the port presses the buttons**
+>
+> With pairing off, anyone who reaches the console port can open the pages
+> and press their buttons, and with `DEBUG_API` call any Home Assistant
+> service. Leave pairing off only on a network you trust. The server logs
+> a warning when it starts this way, and the Core shows it.
+
+The port then answers only to IP addresses, `localhost`, names without a
+dot, and local names (`.local`, `.lan`, `.home.arpa`, `.internal`). That
+keeps out a web page that points a name of its own at the server (DNS
+rebinding). To reach it by another name, such as through a reverse proxy,
+add the name to `ALLOWED_HOSTS` (the app's **Allowed host names**), or `*`
+for any.
 
 ## With a browser
 

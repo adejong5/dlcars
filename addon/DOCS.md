@@ -66,6 +66,9 @@ a console doesn't connect.
   port sees the pages and presses their buttons.
 - **HTTPS**, **Certificate file**, **Key file:** serve the console port
   over HTTPS, with this certificate chain and key from `/ssl`.
+- **Allowed host names:** optional, with pairing off: host names the
+  console port answers to besides IP addresses and local names such as
+  `homeassistant.local`, separated by commas.
 - **Home Assistant token:** see below.
 
 ## Connection

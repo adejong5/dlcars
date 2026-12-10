@@ -108,14 +108,46 @@ func TestThemeOverlay(t *testing.T) {
 	}
 }
 
+// Only the sidebar's port takes Home Assistant's ingress prefix: on the
+// consoles' port, with pairing or without, X-Ingress-Path changes nothing.
 func TestIngressBase(t *testing.T) {
-	h := newTestServer()
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req.Header.Set("X-Ingress-Path", "/_/api/hassio_ingress/xyz/")
-	rr := httptest.NewRecorder()
-	h.ServeHTTP(rr, req)
-	if !strings.Contains(rr.Body.String(), `<base href="/_/api/hassio_ingress/xyz/">`) {
-		t.Fatal("ingress base href not applied")
+	srv := exampleServer(t)
+	page := func(h http.Handler) string {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.Header.Set("X-Ingress-Path", "/api/hassio_ingress/xyz/")
+		req.Host = "192.168.1.100:8080"
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, req)
+		return rr.Body.String()
+	}
+	if !strings.Contains(page(srv.sidebarHandler()), `<base href="/api/hassio_ingress/xyz/">`) {
+		t.Error("sidebar: ingress base href not applied")
+	}
+	if !strings.Contains(page(srv.ConsoleHandler()), `<base href="/">`) {
+		t.Error("consoles' port without pairing took the ingress prefix")
+	}
+	store, _ := devices.Open(t.TempDir() + "/devices.json")
+	srv.SetDevices(store)
+	if strings.Contains(page(srv.ConsoleHandler()), "hassio_ingress") {
+		t.Error("consoles' port with pairing took the ingress prefix")
+	}
+}
+
+// Without pairing, the consoles' port answers only the local network's
+// names for it: a page elsewhere that points its own name at the server
+// (DNS rebinding) gets nothing. With pairing, the cookies keep it out.
+func TestConsolePortHosts(t *testing.T) {
+	for _, addon := range []bool{false, true} {
+		srv := exampleServerWith(t, config.Config{Addon: addon, AllowedHosts: []string{"lcars.example.com"}})
+		for host, want := range map[string]int{"192.168.1.100:8080": 200, "dlcars.local:8080": 200, "lcars.example.com": 200, "evil.example": 403} {
+			req := httptest.NewRequest(http.MethodGet, "/_/status", nil)
+			req.Host = host
+			rr := httptest.NewRecorder()
+			srv.ConsoleHandler().ServeHTTP(rr, req)
+			if rr.Code != want {
+				t.Errorf("addon %v, host %s: %d, want %d", addon, host, rr.Code, want)
+			}
+		}
 	}
 }
 

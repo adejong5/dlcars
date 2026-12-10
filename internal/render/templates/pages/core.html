@@ -52,7 +52,7 @@
       <a href="https://adejong5.github.io/dlcars/site-file/alerts#alerts-aimed-at-consoles">Alerts aimed at consoles</a>){{else if eq .HAUser "user"}}
       with a user's token: LCARdS's alerts aimed at single consoles need an administrator's{{end}}{{else}}<span class="font-red">not connected</span>{{end}}</td></tr>
     <tr><td><a href="_/consoles">Consoles</a></td><td>{{if .ConsoleBase}}<span class="core-code">{{.ConsoleBase}}</span>{{else}}<span class="font-gold">no console port yet</span>{{end}}
-      · {{if .Pairing}}{{.Paired}} paired{{if .Waiting}}, <span class="font-gold">{{.Waiting}} waiting</span>{{end}}{{else}}pairing off{{end}}</td></tr>
+      · {{if .Pairing}}{{.Paired}} paired{{if .Waiting}}, <span class="font-gold">{{.Waiting}} waiting</span>{{end}}{{else}}<span class="font-gold">pairing off: anyone who reaches the port presses the buttons</span>{{end}}</td></tr>
     <tr><td><a href="_/pages">Pages</a></td><td>{{.Pages}} in {{len .Sites}} site{{if ne (len .Sites) 1}}s{{end}}</td></tr>
   </table>
 

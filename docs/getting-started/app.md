@@ -90,6 +90,7 @@ On the app's **Configuration** tab:
 | **Theme** | The color theme for every page: `classic` (the default), `lower-decks`, `lower-decks-padd` or `nemesis-blue`; an `ha-lcars-*` theme, matching the [HA-LCARS](https://github.com/th3jesta/ha-lcars) theme of that name; or an `lcards-*` accent theme. See [Themes](../design/themes.md). |
 | **Pair consoles** | On (the default): each console is approved once. Off: anyone who reaches the console port sees the pages and presses their buttons. |
 | **HTTPS**, **Certificate file**, **Key file** | Serve the console port over HTTPS, with this certificate chain and key from `/ssl` (default `fullchain.pem` and `privkey.pem`). |
+| **Allowed host names** | Optional, with pairing off: host names the console port answers to besides IP addresses and local names ([Without pairing](consoles.md#without-pairing)). |
 | **Home Assistant token** | Optional: see below. |
 
 ### Home Assistant token

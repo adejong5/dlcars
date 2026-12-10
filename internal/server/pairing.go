@@ -81,32 +81,27 @@ func (s *Server) SetDevices(st *devices.Store) {
 // ConsoleHandler serves the consoles' port: with pairing on, only paired
 // consoles see pages. Without it, the app's consoles see the pages but
 // not the admin side, which is in the sidebar; standalone, the one port is
-// everything, as Handler is. It never takes an ingress prefix: only the
-// sidebar's port is behind the proxy.
+// everything, as Handler is. Without pairing it answers only the local
+// network's names for it (localHosts). It never takes an ingress prefix:
+// only the sidebar's port is behind the proxy.
 func (s *Server) ConsoleHandler() http.Handler {
-	var inner http.Handler
 	switch {
 	case s.devices != nil:
-		inner = s.guard(s.mux)
+		return s.logRequests(http.NewCrossOriginProtection().Handler(s.guard(s.mux)))
 	case s.cfg.Addon:
-		inner = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			s.mux.ServeHTTP(w, r.WithContext(withRole(r.Context(), roleDevice)))
 		})
-	default:
-		return s.Handler()
+		return s.localHosts(s.logRequests(http.NewCrossOriginProtection().Handler(inner)))
 	}
-	h := s.logRequests(http.NewCrossOriginProtection().Handler(inner))
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r.Header.Del("X-Ingress-Path")
-		h.ServeHTTP(w, r)
-	})
+	return s.localHosts(s.Handler()) // without pairing: everything, to the local network's names
 }
 
 // IngressHandler serves the app's sidebar port: everything, as Handler
 // does, to Home Assistant's ingress proxy, whose login stands in front; to
 // anything else, nothing.
 func (s *Server) IngressHandler() http.Handler {
-	h := s.Handler()
+	h := s.sidebarHandler()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if host, _, err := net.SplitHostPort(r.RemoteAddr); err != nil || host != ingressProxy {
 			http.Error(w, "forbidden", http.StatusForbidden)

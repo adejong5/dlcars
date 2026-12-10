@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -114,8 +115,11 @@ func TestAddonSecurityOptions(t *testing.T) {
 		t.Errorf("defaults %+v", c)
 	}
 
-	write(`{"pairing":false,"ssl":true,"ha_token":" user "}`)
+	write(`{"pairing":false,"ssl":true,"ha_token":" user ","allowed_hosts":"LCARS.example.com, bridge.example.com."}`)
 	c = load(opts)
+	if !slices.Equal(c.AllowedHosts, []string{"lcars.example.com", "bridge.example.com"}) {
+		t.Errorf("allowed_hosts %q", c.AllowedHosts)
+	}
 	if c.Pairing || c.TLSCert != "/ssl/fullchain.pem" || c.TLSKey != "/ssl/privkey.pem" ||
 		c.ViaSupervisor() || c.HAHost != AddonHAHost || c.HAToken != "user" || c.SupervisorToken != "sup" {
 		t.Errorf("options %+v", c)

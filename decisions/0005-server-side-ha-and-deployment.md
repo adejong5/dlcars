@@ -26,7 +26,8 @@ as a **Home Assistant app**, serving identical content:
   the in-sidebar panel. (Consoles reach the app on a separate, opt-in
   port: [0009](0009-addon-core-and-console-port.md).) HA serves the app
   under a per-request path prefix
-  (`X-Ingress-Path`); the server reads that header and renders
+  (`X-Ingress-Path`); the server reads that header, on the sidebar's port
+  only and only in the proxy's `/api/hassio_ingress/<token>` form, and renders
   `<base href="{prefix}/">` with **relative URLs throughout**, so the same
   markup works at `/` (standalone) or under the prefix (app).
 - **Supervisor-aware connection.** When `ADDON` is set (auto-detected from

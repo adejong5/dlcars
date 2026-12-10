@@ -147,6 +147,12 @@ func serve(cfg config.Config) {
 		srv.SetAddonInfo(cachedAddonInfo(cfg.SupervisorToken, cfg.Port()))
 	}
 
+	if !cfg.Pairing && !cfg.Mock {
+		log.Warn("pairing is off: anyone who reaches the console port sees the pages and presses their buttons; it answers only IP addresses, local names and ALLOWED_HOSTS")
+		if cfg.DebugAPI {
+			log.Warn("pairing is off and DEBUG_API is on: anyone who reaches the console port can read every state and call any Home Assistant service")
+		}
+	}
 	if cfg.Pairing {
 		store, err := devices.Open(cfg.DevicesPath)
 		if err != nil {

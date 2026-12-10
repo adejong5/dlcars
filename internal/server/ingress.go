@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"net/http"
+	"regexp"
 	"strings"
 )
 
@@ -16,11 +17,19 @@ type ctxKey int
 
 const basePathKey ctxKey = iota
 
-// ingress captures X-Ingress-Path into the request context. It is the outermost
-// middleware so the prefix is available to every handler/template.
+// ingressPath is the prefix Home Assistant's ingress proxy sends.
+var ingressPath = regexp.MustCompile(`^/api/hassio_ingress/[A-Za-z0-9_-]+$`)
+
+// ingress captures X-Ingress-Path into the request context, for the
+// sidebar's port only (IngressHandler): there it comes from Home
+// Assistant's proxy. Anything else in it is ignored, so no request can
+// point the page's <base href> at another host.
 func (s *Server) ingress(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		bp := strings.TrimRight(r.Header.Get("X-Ingress-Path"), "/")
+		if !ingressPath.MatchString(bp) {
+			bp = ""
+		}
 		r = r.WithContext(context.WithValue(r.Context(), basePathKey, bp))
 		next.ServeHTTP(w, r)
 	})

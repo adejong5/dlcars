@@ -28,9 +28,12 @@ type Config struct {
 	// Pairing makes consoles pair before they see a page (internal/devices).
 	Pairing     bool
 	DevicesPath string // where paired consoles are kept
-	// AdminKey lets the consoles' port serve the pairing admin page, behind
-	// HTTP Basic authentication with this password; "" = only the sidebar.
+	// AdminKey signs in to the Core on the consoles' port; "" = the key
+	// the server makes (cmd/dlcars/adminkey.go), or only the sidebar's.
 	AdminKey string
+	// AllowedHosts are host names, besides IP addresses and local names,
+	// that the consoles' port answers to without pairing; "*" any.
+	AllowedHosts []string
 	// TLSCert and TLSKey are PEM files: the consoles' port serves HTTPS
 	// with them, reading them again when they change.
 	TLSCert, TLSKey string
@@ -65,6 +68,7 @@ type addonOptions struct {
 	Certfile string `json:"certfile"`
 	Keyfile  string `json:"keyfile"`
 	HAToken  string `json:"ha_token"`
+	Hosts    string `json:"allowed_hosts"`
 }
 
 // SSLDir is where an app that maps the ssl folder finds certificates.
@@ -73,6 +77,16 @@ const SSLDir = "/ssl"
 // AddonHAHost is Home Assistant Core as apps reach it directly, for a
 // user's token (the Supervisor's proxy takes only its own).
 const AddonHAHost = "homeassistant:8123"
+
+// hostList splits ALLOWED_HOSTS: names separated by commas or spaces,
+// lowercased.
+func hostList(s string) []string {
+	var hosts []string
+	for _, h := range strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return r == ',' || r == ' ' }) {
+		hosts = append(hosts, strings.TrimSuffix(h, "."))
+	}
+	return hosts
+}
 
 func load(optionsPath string) Config {
 	// App mode is explicit (ADDON) or inferred from the Supervisor token the
@@ -126,6 +140,7 @@ func load(optionsPath string) Config {
 		Pairing:         getbool("PAIRING", pairing),
 		DevicesPath:     getenv("DEVICES", defaultDevices(addon)),
 		AdminKey:        os.Getenv("ADMIN_KEY"),
+		AllowedHosts:    hostList(getenv("ALLOWED_HOSTS", opts.Hosts)),
 		TLSCert:         cert,
 		TLSKey:          key,
 

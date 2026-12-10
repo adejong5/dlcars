@@ -174,11 +174,17 @@ func (s *Server) subscribe(st stream) (<-chan string, func()) {
 	}
 }
 
-// Handler returns the root handler with middleware applied. ingress is
-// outermost so the X-Ingress-Path prefix is available to every handler; the
-// cross-origin check sits inside the logger so rejected requests are logged.
+// Handler returns the root handler with middleware applied: everything,
+// with the cross-origin check inside the logger so rejected requests are
+// logged. It reads no X-Ingress-Path: only the sidebar's port does
+// (IngressHandler).
 func (s *Server) Handler() http.Handler {
-	return s.ingress(s.logRequests(http.NewCrossOriginProtection().Handler(s.mux)))
+	return s.logRequests(http.NewCrossOriginProtection().Handler(s.mux))
+}
+
+// sidebarHandler is Handler with the ingress proxy's path prefix applied.
+func (s *Server) sidebarHandler() http.Handler {
+	return s.ingress(s.Handler())
 }
 
 func (s *Server) routes() {

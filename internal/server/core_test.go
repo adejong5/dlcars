@@ -100,21 +100,21 @@ func TestCoreAddon(t *testing.T) {
 	srv.SetSite("ex", "/config/sites/ex.yaml", st)
 	info := ha.AddonInfo{Slug: "abcd1234_dlcars"}
 	srv.SetAddonInfo(func(context.Context) (ha.AddonInfo, error) { return info, nil })
-	ingress := map[string]string{"X-Ingress-Path": "/_/api/hassio_ingress/xyz", "X-Forwarded-Host": "homeassistant.local:8123"}
+	ingress := map[string]string{"X-Ingress-Path": "/api/hassio_ingress/xyz", "X-Forwarded-Host": "homeassistant.local:8123"}
 
 	// No console port yet: where to turn it on, and no addresses.
-	body := get(t, srv.Handler(), "/", ingress)
+	body := get(t, srv.sidebarHandler(), "/", ingress)
 	mustContain(t, body, "/addon_configs/abcd1234_dlcars/sites/ex.yaml", "/addon_configs/abcd1234_dlcars/sites</span>", "no console port yet")
-	mustContain(t, get(t, srv.Handler(), "/_/consoles", ingress), "Turn on the console port", "Pairing is off")
-	body = get(t, srv.Handler(), "/_/pages", ingress)
+	mustContain(t, get(t, srv.sidebarHandler(), "/_/consoles", ingress), "Turn on the console port", "Pairing is off")
+	body = get(t, srv.sidebarHandler(), "/_/pages", ingress)
 	mustContain(t, body, `<span class="core-code">/ex/ops</span>`, "Consoles can't open these yet")
 	if strings.Contains(body, "http://homeassistant.local") {
 		t.Error("console address shown without a console port")
 	}
 
 	info.ConsolePort = 8099
-	mustContain(t, get(t, srv.Handler(), "/_/pages", ingress), "http://homeassistant.local:8099/ex/ops")
-	mustContain(t, get(t, srv.Handler(), "/", ingress), "http://homeassistant.local:8099", "pairing off")
+	mustContain(t, get(t, srv.sidebarHandler(), "/_/pages", ingress), "http://homeassistant.local:8099/ex/ops")
+	mustContain(t, get(t, srv.sidebarHandler(), "/", ingress), "http://homeassistant.local:8099", "pairing off")
 
 	// With pairing and HTTPS: the addresses use the certificate's name, and
 	// the Consoles tab says whose it is and until when.
@@ -126,16 +126,16 @@ func TestCoreAddon(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv.SetDevices(store)
-	mustContain(t, get(t, srv.Handler(), "/_/pages", ingress), "https://kiosk.example.com:8099/ex/ops")
-	mustContain(t, get(t, srv.Handler(), "/", ingress), "0 paired")
-	body = get(t, srv.Handler(), "/_/consoles", ingress)
+	mustContain(t, get(t, srv.sidebarHandler(), "/_/pages", ingress), "https://kiosk.example.com:8099/ex/ops")
+	mustContain(t, get(t, srv.sidebarHandler(), "/", ingress), "0 paired")
+	body = get(t, srv.sidebarHandler(), "/_/consoles", ingress)
 	mustContain(t, body, "https://kiosk.example.com:8099/</span>", "certificate for <span class=\"core-code\">kiosk.example.com</span>",
 		"from Example CA", "valid until", "Pair a console")
 	if strings.Contains(body, "plain HTTP") {
 		t.Error("warned of plain HTTP with HTTPS on")
 	}
 	cert = testCert(t, time.Now().Add(5*24*time.Hour), "kiosk.example.com")
-	mustContain(t, get(t, srv.Handler(), "/_/consoles", ingress), `<span class="font-gold">expires`)
+	mustContain(t, get(t, srv.sidebarHandler(), "/_/consoles", ingress), `<span class="font-gold">expires`)
 }
 
 // The app's consoles' port, without pairing, shows a console the status
@@ -143,6 +143,7 @@ func TestCoreAddon(t *testing.T) {
 func TestCoreAddonConsolePort(t *testing.T) {
 	srv := exampleServer(t)
 	srv.cfg.Addon = true
+	srv.cfg.AllowedHosts = []string{"example.com"} // httptest's host
 	h := srv.ConsoleHandler()
 	body := get(t, h, "/", nil)
 	mustContain(t, body, "• STATUS", "Home Assistant", `<a class="home here" href="_/status">LCARS</a>`, `href="_/pages">03<span class="block-code">-PAGES</span>`)
