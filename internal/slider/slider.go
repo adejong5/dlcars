@@ -7,6 +7,7 @@
 package slider
 
 import (
+	"context"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -97,14 +98,14 @@ func New(n int) *Engine {
 // Close stops the engines not in use.
 func (e *Engine) Close() { e.pool.Close() }
 
-// Draw draws a slider.
-func (e *Engine) Draw(req Request) (*Result, error) {
+// Draw draws a slider, waiting for an engine only while ctx lasts.
+func (e *Engine) Draw(ctx context.Context, req Request) (*Result, error) {
 	in, err := json.Marshal(req)
 	if err != nil {
 		return nil, err
 	}
 	var out string
-	if err := e.pool.Do(func(vm *quickjs.VM) error {
+	if err := e.pool.DoContext(ctx, func(vm *quickjs.VM) error {
 		// the card draws asynchronously: start it, run its jobs, read the result
 		if _, err := vm.Call("dlcarsSlider", string(in)); err != nil {
 			return fmt.Errorf("slider: %w", err)

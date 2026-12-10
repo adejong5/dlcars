@@ -5,6 +5,7 @@
 package jsvm
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -46,7 +47,15 @@ func New(name, script string, n int, timeout time.Duration) *Pool {
 // Do runs f on an engine. An engine that f fails on, or that runs past the
 // time limit, is replaced.
 func (p *Pool) Do(f func(*quickjs.VM) error) error {
-	e, err := p.acquire()
+	return p.DoContext(context.Background(), f)
+}
+
+// DoContext is Do for a request: while every engine is busy it waits for
+// one only until ctx ends, so a browser that has gone away gives up its
+// place. A call already running finishes: stopping it would cost a new
+// engine.
+func (p *Pool) DoContext(ctx context.Context, f func(*quickjs.VM) error) error {
+	e, err := p.acquire(ctx)
 	if err != nil {
 		return err
 	}
@@ -71,13 +80,18 @@ func (p *Pool) run(vm *quickjs.VM, f func(*quickjs.VM) error) (err error) {
 	return f(vm)
 }
 
-func (p *Pool) acquire() (*engine, error) {
+func (p *Pool) acquire(ctx context.Context) (*engine, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	select {
 	case e := <-p.free:
 		return e, nil
 	default:
 	}
 	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	case e := <-p.free:
 		return e, nil
 	case <-p.slots:

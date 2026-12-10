@@ -1,6 +1,7 @@
 package echarts
 
 import (
+	"context"
 	"math"
 	"os"
 	"strconv"
@@ -62,7 +63,7 @@ func TestRender(t *testing.T) {
 	}
 	for _, c := range cases {
 		start := time.Now()
-		svg, err := e.Render(c.req, "c0", "systems")
+		svg, err := e.Render(context.Background(), c.req, "c0", "systems")
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
@@ -88,7 +89,7 @@ func TestRenderError(t *testing.T) {
 	if err := e.pool.Do(func(vm *quickjs.VM) error { _, err := call(vm, "{not json"); return err }); err == nil {
 		t.Error("no error for a broken request")
 	}
-	if _, err := e.Render(request(map[string]any{"chart_type": "pie", "sources": []any{map[string]any{"entity": "sensor.t"}}}, current("3")), "c", "p"); err != nil {
+	if _, err := e.Render(context.Background(), request(map[string]any{"chart_type": "pie", "sources": []any{map[string]any{"entity": "sensor.t"}}}, current("3")), "c", "p"); err != nil {
 		t.Errorf("after an error: %v", err)
 	}
 }

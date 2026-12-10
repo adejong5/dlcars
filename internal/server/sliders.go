@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -61,7 +62,7 @@ func (s *Server) sliderRequest(r *http.Request, id string, sl *site.Slider) slid
 // serveSlider answers a slider's request with its drawing and control, or a
 // note when it can't be drawn.
 func (s *Server) serveSlider(w http.ResponseWriter, r *http.Request, id string, sl *site.Slider) {
-	res, err := s.drawSlider(id, s.sliderRequest(r, id, sl))
+	res, err := s.drawSlider(r.Context(), id, s.sliderRequest(r, id, sl))
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err != nil {
 		fmt.Fprint(w, `<span class="chart-empty">NO DATA</span>`)
@@ -74,8 +75,8 @@ func (s *Server) serveSlider(w http.ResponseWriter, r *http.Request, id string, 
 }
 
 // drawSlider draws a slider, logging what LCARdS finds in its config.
-func (s *Server) drawSlider(id string, req slider.Request) (*slider.Result, error) {
-	res, err := s.sliders.Draw(req)
+func (s *Server) drawSlider(ctx context.Context, id string, req slider.Request) (*slider.Result, error) {
+	res, err := s.sliders.Draw(ctx, req)
 	if err != nil {
 		s.log.Error("draw slider", "slider", id, "err", err)
 		return nil, err
@@ -123,7 +124,7 @@ func (s *Server) handleSlider(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no value", http.StatusBadRequest)
 		return
 	}
-	res, err := s.drawSlider(id, req)
+	res, err := s.drawSlider(context.Background(), id, req) // a change the user made: drawn and set even if the browser goes
 	if err != nil {
 		http.Error(w, "slider error", http.StatusInternalServerError)
 		return

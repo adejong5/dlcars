@@ -179,9 +179,15 @@ var chartTokens = map[string]any{
 // drawnChart is a chart drawn at a size, kept while its readings stand.
 type drawnChart struct {
 	svg   template.HTML
-	at    time.Time
-	stamp string // the chart's entities' states when drawn
+	at    time.Time // when it was drawn
+	until time.Time // when it is stale: drawn again, and dropped when another is kept
+	stamp string    // the chart's entities' states when drawn
 }
+
+// chartsKept is how many drawings are kept at most, the oldest dropped
+// first: enough for dozens of charts on a few screen sizes, and a bound
+// on what a console asking for size after size can make the server keep.
+const chartsKept = 256
 
 // chartSource is where a chart's readings come from: Home Assistant (or the
 // mock), or for the component demo a mock of its own.
@@ -237,21 +243,43 @@ func (s *Server) drawChart(ctx context.Context, site, id string, sp *chart.Spec,
 	s.chartMu.Lock()
 	d, ok := s.drawn[key]
 	s.chartMu.Unlock()
-	if ok && d.stamp == stamp && time.Since(d.at) < fresh {
+	if ok && d.stamp == stamp && time.Now().Before(d.until) {
 		return d.svg, nil
 	}
 
 	req := s.chartRequest(ctx, cs, sp, w, h)
 	req.Vars = s.alertVarsFor(alert)
-	out, err := s.charts.Render(req, id, chartPage(id))
+	out, err := s.charts.Render(ctx, req, id, chartPage(id))
 	if err != nil {
 		return "", err
 	}
 	svg := template.HTML(out) // the chart engine's own SVG document
+	now := time.Now()
 	s.chartMu.Lock()
-	s.drawn[key] = drawnChart{svg: svg, at: time.Now(), stamp: stamp}
+	s.keepChart(key, drawnChart{svg: svg, at: now, until: now.Add(fresh), stamp: stamp}, now)
 	s.chartMu.Unlock()
 	return svg, nil
+}
+
+// keepChart keeps a drawing, dropping the stale ones, and the oldest past
+// chartsKept. s.chartMu is held.
+func (s *Server) keepChart(key string, d drawnChart, now time.Time) {
+	for k, o := range s.drawn {
+		if !now.Before(o.until) {
+			delete(s.drawn, k)
+		}
+	}
+	for len(s.drawn) >= chartsKept {
+		oldest, first := "", true
+		var at time.Time
+		for k, o := range s.drawn {
+			if first || o.at.Before(at) {
+				oldest, at, first = k, o.at, false
+			}
+		}
+		delete(s.drawn, oldest)
+	}
+	s.drawn[key] = d
 }
 
 // forgetCharts drops the drawings kept of a site's charts, on its reload.

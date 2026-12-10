@@ -1,6 +1,7 @@
 package jsvm
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -82,5 +83,31 @@ func TestWornEngine(t *testing.T) {
 	}
 	if want := []int{1, 2, 3, 1, 2}; !slices.Equal(got, want) {
 		t.Errorf("counts %v, want %v", got, want)
+	}
+}
+
+// A request that ends while every engine is busy gives up its place
+// instead of waiting; the call that holds the engine runs on.
+func TestDoContextGivesUp(t *testing.T) {
+	p := New("test", script, 1, time.Second)
+	defer p.Close()
+	hold, release := make(chan struct{}), make(chan struct{})
+	go p.Do(func(*quickjs.VM) error { close(hold); <-release; return nil })
+	<-hold
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error)
+	go func() { done <- p.DoContext(ctx, func(*quickjs.VM) error { return nil }) }()
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("err %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("still waiting after its request ended")
+	}
+	close(release)
+	if n, err := count(p); err != nil || n != 1 {
+		t.Errorf("the engine after: %d %v", n, err)
 	}
 }

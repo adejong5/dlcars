@@ -1,6 +1,7 @@
 package slider
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -32,7 +33,7 @@ func TestPresets(t *testing.T) {
 		{"picard-gauge-vertical", 160, 400, "vertical"}, {"picard-gauge-column", 140, 400, "vertical"},
 	}
 	for _, c := range cases {
-		r, err := e.Draw(request(c.preset, c.w, c.h))
+		r, err := e.Draw(context.Background(), request(c.preset, c.w, c.h))
 		if err != nil {
 			t.Fatalf("%s: %v", c.preset, err)
 		}
@@ -68,7 +69,7 @@ func TestSend(t *testing.T) {
 	req := request("pills-basic", 400, 60)
 	v := 20.0
 	req.Value, req.Send = &v, true
-	r, err := e.Draw(req)
+	r, err := e.Draw(context.Background(), req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +80,7 @@ func TestSend(t *testing.T) {
 
 	req = request("ring", 220, 220)
 	req.Point, req.Send = &Point{X: 0.5, Y: 0}, true // the top of the ring: its middle
-	r, err = e.Draw(req)
+	r, err = e.Draw(context.Background(), req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +90,7 @@ func TestSend(t *testing.T) {
 
 	req = request("shaped-vertical", 120, 300)
 	req.Point, req.Send = &Point{X: 0.5, Y: 0.25}, true
-	if r, err = e.Draw(req); err != nil || r.Value != 75 {
+	if r, err = e.Draw(context.Background(), req); err != nil || r.Value != 75 {
 		t.Errorf("vertical, a quarter down: %v %v", r.Value, err)
 	}
 }
@@ -100,7 +101,7 @@ func TestConfig(t *testing.T) {
 	defer e.Close()
 	req := request("pills-basic", 400, 60)
 	req.Config["control"] = map[string]any{"step": "big"}
-	r, err := e.Draw(req)
+	r, err := e.Draw(context.Background(), req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +111,7 @@ func TestConfig(t *testing.T) {
 
 	req = Request{Config: map[string]any{"entity": "sensor.deck_1", "preset": "gauge-basic"},
 		State: &State{State: "21.4", Attributes: map[string]any{"unit_of_measurement": "°C"}}, Width: 400, Height: 90, ID: "s1", Page: "p"}
-	if r, err = e.Draw(req); err != nil || r.Control != nil {
+	if r, err = e.Draw(context.Background(), req); err != nil || r.Control != nil {
 		t.Errorf("sensor: control %+v, %v; want none", r.Control, err)
 	}
 }

@@ -6,6 +6,7 @@
 package echarts
 
 import (
+	"context"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -78,13 +79,14 @@ func New(n int) *Engine {
 // idPrefix, so several charts can share a page, and its references to them
 // (url(#id)) go through page, the page's URL relative to the document's
 // base, since the page's <base href> would otherwise send them elsewhere.
-func (e *Engine) Render(req Request, idPrefix, page string) (string, error) {
+// It waits for an engine only while ctx lasts.
+func (e *Engine) Render(ctx context.Context, req Request, idPrefix, page string) (string, error) {
 	in, err := json.Marshal(req)
 	if err != nil {
 		return "", err
 	}
 	var out string
-	if err := e.pool.Do(func(vm *quickjs.VM) (err error) {
+	if err := e.pool.DoContext(ctx, func(vm *quickjs.VM) (err error) {
 		out, err = call(vm, string(in))
 		return err
 	}); err != nil {
