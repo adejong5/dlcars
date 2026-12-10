@@ -1,7 +1,11 @@
 package server
 
 import (
+	"errors"
+
 	"fmt"
+	"github.com/adejong5/dlcars/internal/chart"
+	"github.com/adejong5/dlcars/internal/echarts"
 	"testing"
 	"time"
 )
@@ -28,5 +32,20 @@ func TestChartsKept(t *testing.T) {
 	}
 	if _, ok := s.drawn[fmt.Sprint("size", 2*chartsKept-1)]; !ok {
 		t.Error("the newest drawing was dropped")
+	}
+}
+
+// A source bringing more readings than maxChartRows is refused before the
+// engine spends its time on it, naming the entity.
+func TestCheckReadings(t *testing.T) {
+	sp := &chart.Spec{Type: chart.Heatmap, Series: []chart.Series{{Entity: "sensor.a"}, {Entity: "sensor.b"}}}
+	req := echarts.Request{Rows: []any{make([]echarts.Row, 10), make([]echarts.Row, maxChartRows+1)}}
+	var many tooManyReadings
+	if err := checkReadings(sp, req); !errors.As(err, &many) || many.entity != "sensor.b" || many.n != maxChartRows+1 {
+		t.Errorf("err %v", err)
+	}
+	req.Rows[1] = make([]echarts.Row, maxChartRows)
+	if err := checkReadings(sp, req); err != nil {
+		t.Errorf("at the limit: %v", err)
 	}
 }

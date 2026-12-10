@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"html/template"
 	"io"
@@ -221,7 +222,13 @@ func (s *Server) serveChart(w http.ResponseWriter, r *http.Request, site, id str
 	width, _ := strconv.Atoi(r.FormValue("w"))
 	height, _ := strconv.Atoi(r.FormValue("h"))
 	svg, err := s.drawChart(r.Context(), site, id, sp, width, height, s.shownAlert(r, site))
-	if err != nil {
+	var many tooManyReadings
+	switch {
+	case errors.As(err, &many):
+		s.log.Warn("chart: too many readings to draw; give the source statistics (statistics: { period: hour }), or a shorter graph_span",
+			"chart", id, "entity", many.entity, "readings", many.n, "most", maxChartRows)
+		svg = `<span class="chart-empty">TOO MANY READINGS</span>`
+	case err != nil:
 		s.log.Error("draw chart", "chart", id, "err", err)
 		svg = `<span class="chart-empty">NO DATA</span>`
 	}
@@ -248,6 +255,9 @@ func (s *Server) drawChart(ctx context.Context, site, id string, sp *chart.Spec,
 	}
 
 	req := s.chartRequest(ctx, cs, sp, w, h)
+	if err := checkReadings(sp, req); err != nil {
+		return "", err
+	}
 	req.Vars = s.alertVarsFor(alert)
 	out, err := s.charts.Render(ctx, req, id, chartPage(id))
 	if err != nil {
@@ -280,6 +290,44 @@ func (s *Server) keepChart(key string, d drawnChart, now time.Time) {
 		delete(s.drawn, oldest)
 	}
 	s.drawn[key] = d
+}
+
+// maxChartRows is the most readings one source may bring a chart. A line's
+// are thinned to its pixels long before this; a chart that adds readings
+// up (a heatmap, a calendar …) gets them all, and past this the slowest
+// take longer than the engine's time limit on a small computer, or fail.
+const maxChartRows = 20000
+
+// tooManyReadings is a source with more than maxChartRows readings.
+type tooManyReadings struct {
+	entity string
+	n      int
+}
+
+func (e tooManyReadings) Error() string {
+	return fmt.Sprintf("%s: %d readings, more than %d", e.entity, e.n, maxChartRows)
+}
+
+// checkReadings refuses a chart a source of which brings too many readings
+// to draw, before the engine spends its time limit on it.
+func checkReadings(sp *chart.Spec, req echarts.Request) error {
+	check := func(entity string, rows any) error {
+		if r, ok := rows.([]echarts.Row); ok && len(r) > maxChartRows {
+			return tooManyReadings{entity, len(r)}
+		}
+		return nil
+	}
+	for i, rows := range req.Rows {
+		if err := check(sp.Series[i].Entity, rows); err != nil {
+			return err
+		}
+	}
+	for i, rows := range req.BandRows {
+		if err := check(sp.Bands[i].Entity, rows); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // forgetCharts drops the drawings kept of a site's charts, on its reload.
