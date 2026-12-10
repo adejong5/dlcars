@@ -99,6 +99,17 @@ Duotronic LCARS can't draw them.
       statistics: { type: change, period: day }
 ```
 
+> [!TIP]
+> **Draw long charts that add readings up from statistics**
+>
+> A line, area, column, bar or scatter chart is thinned to the pixels it
+> has, so a week of a busy sensor draws quickly. A heatmap, calendar,
+> candlestick, box plot, range chart, ThemeRiver or polar bar chart, and a
+> source with `group_by`, adds up every reading instead. Over more than two
+> days, give the source `statistics: { period: hour }` (or `5minute`):
+> `dlcars check` warns otherwise. A source that brings more than 20,000
+> readings shows **TOO MANY READINGS**, and the log names it.
+
 Durations are a number and a unit: `30s`, `30min` (or `30m`), `6h`, `2d`,
 `1w`, `1mo`, `1y`; plurals and decimals (`2days`, `1.5h`) work too.
 

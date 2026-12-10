@@ -977,3 +977,32 @@ func TestAnimations(t *testing.T) {
 func cellsPage(item string) string {
 	return "pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: cells\n          items:\n            - " + item + "\n"
 }
+
+// A chart that adds up a source's every reading over more than two days is
+// warned about: statistics draw it from far fewer rows. A line is thinned,
+// and statistics or a short span need no warning.
+func TestChartLongHistoryWarning(t *testing.T) {
+	for _, c := range []struct {
+		settings, source string
+		warn             bool
+	}{
+		{"          chart_type: heatmap\n          graph_span: 7d\n", "            - { entity: sensor.a }\n", true},
+		{"          chart_type: line\n          graph_span: 7d\n", "            - { entity: sensor.a, group_by: { duration: 1h, func: avg } }\n", true},
+		{"          chart_type: line\n          graph_span: 7d\n", "            - { entity: sensor.a }\n", false},
+		{"          chart_type: heatmap\n          graph_span: 7d\n", "            - { entity: sensor.a, statistics: { period: hour } }\n", false},
+		{"          chart_type: heatmap\n          graph_span: 2d\n", "            - { entity: sensor.a }\n", false},
+		{"          chart_type: gauge\n          graph_span: 7d\n", "            - { entity: sensor.a }\n", false},
+	} {
+		s, err := Parse("test.yaml", []byte(chartPage(c.settings, c.source)))
+		if err != nil {
+			t.Fatalf("%s%s: %v", c.settings, c.source, err)
+		}
+		warned := false
+		for _, w := range s.Warnings {
+			warned = warned || strings.Contains(w.Msg, "statistics: { period: hour }")
+		}
+		if warned != c.warn {
+			t.Errorf("%s%s: warned %v, want %v (%v)", c.settings, c.source, warned, c.warn, s.Warnings)
+		}
+	}
+}

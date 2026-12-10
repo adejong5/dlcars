@@ -131,6 +131,24 @@ func IsValue(typ string) bool {
 
 // IsSeries reports chart types that draw each series as a line, area, bars or
 // points along time.
+// WholeHistory reports whether every state recorded for a source reaches
+// the chart's code: it reads history, not statistics, and its readings are
+// added up (a heatmap, a calendar, a candlestick …, or group_by) rather
+// than thinned to the pixels a line has.
+func WholeHistory(typ string, s Series) bool {
+	switch {
+	case s.Stats != nil:
+		return false
+	case s.Group != nil:
+		return true
+	}
+	return !IsValue(typ) && !IsSeries(typ)
+}
+
+// LongHistory is the span past which a chart that adds up a source's whole
+// history is better drawn from statistics.
+const LongHistory = 48 * time.Hour
+
 func IsSeries(typ string) bool {
 	for _, t := range SeriesTypes {
 		if t == typ {

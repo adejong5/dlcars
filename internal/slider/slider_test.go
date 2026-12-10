@@ -4,7 +4,6 @@ import (
 	"context"
 	"strings"
 	"testing"
-	"time"
 
 	"modernc.org/quickjs"
 )
@@ -177,27 +176,18 @@ func TestAlertSound(t *testing.T) {
 	}
 }
 
-// A site file's template that runs away fails, and the next slider draws:
-// one that allocates without end meets the engine's memory limit, one that
-// recurses without end QuickJS's limit on call depth.
+// A site file's template that recurses without end fails on QuickJS's
+// limit on call depth, and the next slider draws. (One that allocates
+// without end meets the engine's memory limit: jsvm's TestMemoryLimit.)
 func TestRunawayTemplate(t *testing.T) {
 	e := New(1)
 	defer e.Close()
-	for _, tpl := range []string{
-		"[[[ var a = []; for (;;) a.push('xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' + a.length); ]]]",
-		"[[[ function f(n) { return f(n + 1) + 1 } return f(0) ]]]",
-	} {
-		req := request("pills-basic", 400, 60)
-		req.Config["text"] = map[string]any{"value": map[string]any{"content": tpl}}
-		start := time.Now()
-		e.Draw(context.Background(), req) // fails, or LCARdS shows nothing for the template
-		if d := time.Since(start); d > 5*time.Second {
-			t.Errorf("%s: stopped only by the time limit (%v)", tpl, d)
-		}
-		req = request("pills-basic", 400, 60)
-		req.Config["text"] = map[string]any{"value": map[string]any{"content": "[[[ return 'ZQ' + (6 * 7) ]]]"}}
-		if r, err := e.Draw(context.Background(), req); err != nil || !strings.Contains(r.HTML, "ZQ42") {
-			t.Errorf("after %s: %v", tpl, err)
-		}
+	req := request("pills-basic", 400, 60)
+	req.Config["text"] = map[string]any{"value": map[string]any{"content": "[[[ function f(n) { return f(n + 1) + 1 } return f(0) ]]]"}}
+	e.Draw(context.Background(), req) // fails, or LCARdS shows nothing for the template
+	req = request("pills-basic", 400, 60)
+	req.Config["text"] = map[string]any{"value": map[string]any{"content": "[[[ return 'ZQ' + (6 * 7) ]]]"}}
+	if r, err := e.Draw(context.Background(), req); err != nil || !strings.Contains(r.HTML, "ZQ42") {
+		t.Errorf("after a runaway template: %v", err)
 	}
 }

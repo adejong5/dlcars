@@ -1760,6 +1760,10 @@ func (b *builder) chart(sy sectionYAML, elems []Elem) *chart.Spec {
 		if s.Group != nil && sp.Span > 0 && sp.Span/s.Group.Duration > 1000 {
 			b.add(e.Line, "group_by duration is too short for the graph_span: at most 1000 buckets")
 		}
+		if sp.Span > chart.LongHistory && chart.WholeHistory(sp.Type, s) {
+			b.warn(e.Line, "%s adds up every reading of %s over %s, which for a busy sensor can be too many to draw: give the source statistics (statistics: { period: hour }), or a shorter graph_span",
+				map[bool]string{true: "group_by", false: "a " + sp.Type + " chart"}[s.Group != nil], s.Entity, sy.GraphSpan)
+		}
 		sp.Series = append(sp.Series, s)
 	}
 	return sp
