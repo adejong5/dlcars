@@ -6,10 +6,12 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"fmt"
+	"github.com/adejong5/dlcars/internal/devices"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -30,6 +32,68 @@ const (
 
 // signInDelay slows guessing the admin key.
 var signInDelay = time.Second
+
+// The wrong admin keys allowed a minute, from one device (an address, or
+// an IPv6 /64) and from all of them: past either, sign-in is refused
+// without the key being checked. Someone signs in a few times a month, so
+// only a guesser, or a typist wrong three times in a minute, meets them.
+const (
+	wrongKeysPerDevice = 3
+	wrongKeysOverall   = 6
+)
+
+// signInLimit counts wrong admin keys over the last minute.
+type signInLimit struct {
+	mu     sync.Mutex
+	wrong  []time.Time            // every wrong key's time
+	byNet  map[string][]time.Time // by devices.AddrNet
+	warned time.Time              // when a refusal was last logged
+}
+
+// allow reports whether net may try a key now, forgetting tries over a
+// minute old.
+func (l *signInLimit) allow(net string, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	recent := func(ts []time.Time) []time.Time {
+		i := 0
+		for i < len(ts) && now.Sub(ts[i]) >= time.Minute {
+			i++
+		}
+		return ts[i:]
+	}
+	l.wrong = recent(l.wrong)
+	for k, ts := range l.byNet {
+		if ts = recent(ts); len(ts) == 0 {
+			delete(l.byNet, k)
+		} else {
+			l.byNet[k] = ts
+		}
+	}
+	return len(l.wrong) < wrongKeysOverall && len(l.byNet[net]) < wrongKeysPerDevice
+}
+
+// fail counts a wrong key from net.
+func (l *signInLimit) fail(net string, now time.Time) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.byNet == nil {
+		l.byNet = map[string][]time.Time{}
+	}
+	l.wrong = append(l.wrong, now)
+	l.byNet[net] = append(l.byNet[net], now)
+}
+
+// warn reports whether a refusal should be logged: at most once a minute.
+func (l *signInLimit) warn(now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if now.Sub(l.warned) < time.Minute {
+		return false
+	}
+	l.warned = now
+	return true
+}
 
 // adminToken is the sign-in cookie's value for a session that ends at exp:
 // exp and an HMAC of it keyed by ADMIN_KEY. The server keeps no sessions,
@@ -98,6 +162,20 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	d.Blocks, d.Home = fillerBlocks(), false
 	status := http.StatusOK
 	if r.Method == http.MethodPost {
+		now, net := time.Now(), devices.AddrNet(clientAddr(r))
+		if !s.signIns.allow(net, now) {
+			if s.signIns.warn(now) {
+				s.log.Warn("admin sign-in refused: too many wrong keys in the last minute", "addr", clientAddr(r))
+			}
+			d.Problem = "Too many wrong keys: wait a minute and try again."
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("Retry-After", "60")
+			w.WriteHeader(http.StatusTooManyRequests)
+			if err := s.render.Page(w, "login", d); err != nil {
+				s.log.Error("render login", "err", err)
+			}
+			return
+		}
 		if subtle.ConstantTimeCompare([]byte(r.PostFormValue("key")), []byte(s.cfg.AdminKey)) == 1 {
 			if d.Plain {
 				setCookie(w, r, adminCookie, s.adminToken(time.Now().Add(adminPlainAge)), 0)
@@ -109,6 +187,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.log.Warn("admin sign-in refused", "addr", clientAddr(r))
+		s.signIns.fail(net, now)
 		time.Sleep(signInDelay)
 		d.Problem, status = "That isn't the admin key.", http.StatusUnauthorized
 	}

@@ -14,6 +14,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"unicode"
 
 	"github.com/adejong5/dlcars/internal/config"
 	"github.com/adejong5/dlcars/internal/devices"
@@ -32,6 +33,9 @@ func serve(cfg config.Config) {
 	log := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: level}))
 
 	// Pairing and HTTPS on the consoles' port (decisions/0014).
+	if cfg.AdminKey != "" && weakAdminKey(cfg.AdminKey) {
+		log.Warn("ADMIN_KEY looks easy to guess: it needn't be remembered, so make a random one with: openssl rand -hex 16")
+	}
 	if err := ensureAdminKey(&cfg, log); err != nil {
 		log.Error(err.Error())
 		os.Exit(1)
@@ -278,6 +282,18 @@ type loadedSite struct {
 // minAdminKey is the shortest ADMIN_KEY accepted: it guards the page that
 // pairs consoles.
 const minAdminKey = 16
+
+// weakAdminKey reports a key that looks chosen to be remembered: letters
+// only, or fewer than 10 different characters. A random key, such as
+// openssl rand -hex 16 makes, is neither.
+func weakAdminKey(key string) bool {
+	letters, distinct := true, map[rune]bool{}
+	for _, r := range key {
+		distinct[r] = true
+		letters = letters && unicode.IsLetter(r)
+	}
+	return letters || len(distinct) < 10
+}
 
 // checkConsoleSecurity reports settings for pairing and HTTPS that can't
 // work together.

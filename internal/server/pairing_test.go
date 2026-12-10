@@ -469,3 +469,57 @@ func TestPairingFull(t *testing.T) {
 		t.Error("a cookie for no code")
 	}
 }
+
+// Past 3 wrong admin keys a minute from a device, or 6 from all of them,
+// sign-in is refused without the key being checked, until the minute is
+// over.
+func TestSignInLimit(t *testing.T) {
+	srv := exampleServer(t)
+	store, _ := devices.Open(t.TempDir() + "/devices.json")
+	srv.SetDevices(store)
+	srv.cfg.AdminKey = "9f86d081884c7d659a2feaa0c55ad015"
+	saved := signInDelay
+	defer func() { signInDelay = saved }()
+	signInDelay = 0
+	try := func(addr, key string) int {
+		req := httptest.NewRequest(http.MethodPost, "/_/login", strings.NewReader(url.Values{"key": {key}, "next": {"/"}}.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.RemoteAddr = addr + ":5000"
+		rr := httptest.NewRecorder()
+		srv.ConsoleHandler().ServeHTTP(rr, req)
+		return rr.Code
+	}
+	for range wrongKeysPerDevice {
+		if code := try("192.168.1.66", "wrong"); code != http.StatusUnauthorized {
+			t.Fatalf("a wrong key: %d", code)
+		}
+	}
+	if code := try("192.168.1.66", srv.cfg.AdminKey); code != http.StatusTooManyRequests {
+		t.Errorf("the right key past the device's limit: %d, want 429", code)
+	}
+	if code := try("192.168.1.50", srv.cfg.AdminKey); code != http.StatusSeeOther {
+		t.Errorf("another device: %d", code)
+	}
+	for i := range wrongKeysOverall - wrongKeysPerDevice {
+		try(fmt.Sprintf("192.168.2.%d", i), "wrong")
+	}
+	if code := try("192.168.1.50", srv.cfg.AdminKey); code != http.StatusTooManyRequests {
+		t.Errorf("past the overall limit: %d, want 429", code)
+	}
+	// A minute on, they are forgotten.
+	srv.signIns.mu.Lock()
+	for _, ts := range [][]time.Time{srv.signIns.wrong} {
+		for i := range ts {
+			ts[i] = ts[i].Add(-time.Minute)
+		}
+	}
+	for _, ts := range srv.signIns.byNet {
+		for i := range ts {
+			ts[i] = ts[i].Add(-time.Minute)
+		}
+	}
+	srv.signIns.mu.Unlock()
+	if code := try("192.168.1.66", srv.cfg.AdminKey); code != http.StatusSeeOther {
+		t.Errorf("a minute later: %d", code)
+	}
+}

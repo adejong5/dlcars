@@ -54,3 +54,15 @@ func TestEnsureAdminKey(t *testing.T) {
 		t.Error("unwritable folder: no error")
 	}
 }
+
+// A key chosen to be remembered is warned about; a random one isn't.
+func TestWeakAdminKey(t *testing.T) {
+	for key, weak := range map[string]bool{
+		"passwordpassword": true, "CorrectHorseBatteryStaple": true, "aaaaaaaa11111111": true, "abab1212abab1212": true,
+		"9f86d081884c7d659a2feaa0c55ad015": false, "correct horse battery staple": false, "Xq7-pL2z!mR4vT8w": false,
+	} {
+		if got := weakAdminKey(key); got != weak {
+			t.Errorf("%q: weak %v, want %v", key, got, weak)
+		}
+	}
+}

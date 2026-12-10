@@ -99,7 +99,8 @@ the console and, with more than one site, the site it shows:
   HTTPS, or over plain HTTP until it closes (at most 12 hours), or until you
   sign out on that page; changing `ADMIN_KEY` signs everyone out. Over plain
   HTTP, anyone on the network can read the key as it is sent: sign in from a
-  network you trust.
+  network you trust. After 3 wrong keys in a minute from one device, or 6
+  from all of them, sign-in waits until the minute is over.
 
 The console opens its site's first page within a few seconds and keeps a
 cookie that lets it in from then on. **Consoles** lists the paired

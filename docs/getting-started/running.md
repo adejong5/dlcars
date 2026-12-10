@@ -85,8 +85,8 @@ level=WARN msg="pairing consoles: made an admin key; …" key=3f9c… file=/data
 Open `http://<machine>:8080/`, sign in with the key, and the Core shows
 your site, its pages and their addresses ([The Duotronic Core](core.md)).
 The key is kept in `data/admin-key` (`sudo cat data/admin-key` shows it
-again); to choose your own, set `ADMIN_KEY` in `.env`, at least 16
-characters.
+again); to choose your own, set `ADMIN_KEY` in `.env` to a random one of
+at least 16 characters (`openssl rand -hex 16` makes one).
 
 Consoles pair before they see a page: each shows a code the first time,
 which you approve on the Core's **Consoles** tab. `PAIRING=false` turns
