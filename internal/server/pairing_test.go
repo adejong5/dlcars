@@ -565,3 +565,26 @@ func TestSiteBackgroundPaths(t *testing.T) {
 		t.Errorf("background requests started %d pairing codes", n)
 	}
 }
+
+// Only a page or a frame loading starts a pairing code: another site's
+// image, script or fetch() gets "pair first".
+func TestPairingOnlyForPageLoads(t *testing.T) {
+	srv := exampleServer(t)
+	store, _ := devices.Open(t.TempDir() + "/devices.json")
+	srv.SetDevices(store)
+	for dest, want := range map[string]int{"image": 401, "script": 401, "empty": 401, "document": 200, "iframe": 200, "": 200} {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.RemoteAddr = fmt.Sprintf("192.168.4.%d:5000", len(dest)) // each its own address
+		if dest != "" {
+			req.Header.Set("Sec-Fetch-Dest", dest)
+		}
+		rr := httptest.NewRecorder()
+		srv.ConsoleHandler().ServeHTTP(rr, req)
+		if rr.Code != want {
+			t.Errorf("Sec-Fetch-Dest %q: %d, want %d", dest, rr.Code, want)
+		}
+	}
+	if n := len(store.Requests()); n != 3 {
+		t.Errorf("%d codes started, want 3", n)
+	}
+}

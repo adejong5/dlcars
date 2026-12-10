@@ -240,3 +240,27 @@ func TestLCARdSIDAndUser(t *testing.T) {
 		t.Errorf("cleared: %+v", d)
 	}
 }
+
+// Addresses that keep asking can't keep the list full for good: a code
+// that replaces one of its address's takes that one's age, so after
+// KeepRequest one of them gives way to a new console.
+func TestRequestsCantBeHeldYoung(t *testing.T) {
+	s, _ := Open(filepath.Join(t.TempDir(), "devices.json"))
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return now }
+	waited := -1
+	for minute := 0; minute <= 60 && waited < 0; minute++ {
+		for a := 1; a <= 7; a++ {
+			for range 3 {
+				s.Ask("", fmt.Sprintf("192.0.2.%d", a), "x")
+			}
+		}
+		if _, _, err := s.Ask("", "192.0.2.200", "real console"); err == nil {
+			waited = minute
+		}
+		now = now.Add(time.Minute)
+	}
+	if waited < 0 || time.Duration(waited)*time.Minute > KeepRequest {
+		t.Errorf("a new console waited %d minutes for a code (-1: never), want at most %v", waited, KeepRequest)
+	}
+}

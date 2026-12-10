@@ -205,13 +205,25 @@ func serverPath(p string) string {
 	return p
 }
 
+// pageLoad reports whether a browser is loading a page, or a frame (Home
+// Assistant's iframe card): only that shows a pairing code. Another site's
+// image, script or fetch() then can't start codes; a browser too old to
+// say (no Sec-Fetch-Dest) is taken at its word.
+func pageLoad(r *http.Request) bool {
+	switch r.Header.Get("Sec-Fetch-Dest") {
+	case "", "document", "iframe", "frame":
+		return true
+	}
+	return false
+}
+
 // pair answers a console that isn't paired: with its token if its code was
 // approved, else with the page showing its code.
 func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	sp := serverPath(r.URL.Path)
 	page := r.Method == http.MethodGet && r.Header.Get("HX-Request") == "" && !strings.HasPrefix(sp, "/_/cells/") &&
-		sp != "/_/sse" && sp != "/_/reload"
+		sp != "/_/sse" && sp != "/_/reload" && pageLoad(r)
 	if !page {
 		// A page whose console was revoked loads itself again, and pairs.
 		w.Header().Set("HX-Refresh", "true")

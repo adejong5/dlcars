@@ -126,11 +126,13 @@ codes you can see on the console in front of you: a code in the list that
 you can't account for is someone else's browser, and it expires in 15
 minutes.
 
-Up to 20 codes wait at once, at most 3 from one address. A code is safe
-from other addresses' new ones for 5 minutes, so a browser asking again and
-again can't push out the code on the console in front of you. When the list
-is full, a new console says so and gets its code as soon as there's room,
-and the server logs the address with the most codes. Behind a reverse
+Up to 20 codes wait at once, at most 3 from one address; a fourth from
+the same address replaces its oldest, and takes that one's age. A code is
+safe from other addresses' new ones for 5 minutes, so a browser asking
+again and again can't push out the code on the console in front of you.
+When the list is full, a new console says so and gets its code within 5
+minutes, and the server logs the address with the most codes. Only a page
+loading shows a code: another site's image or script can't start one. Behind a reverse
 proxy every console has the proxy's address, so pair them a few at a time.
 
 ## Which site and page

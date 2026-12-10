@@ -77,8 +77,9 @@ const (
 	// taken, the oldest goes, unless it is younger than KeepRequest.
 	MaxRequests = 20
 	// MaxPerAddr bounds the codes waiting from one address (an IPv6 /64):
-	// a fourth replaces that address's oldest, so a client asking again
-	// and again churns only its own codes.
+	// a fourth replaces that address's oldest, and takes its age, so a
+	// client asking again and again churns only its own codes, which age
+	// all the same.
 	MaxPerAddr = 3
 	// KeepRequest is how long a code is safe from other addresses' new
 	// ones: long enough to walk to the console and approve it.
@@ -273,8 +274,10 @@ func (s *Store) Ask(id, addr, agent string) (string, Request, error) {
 	}
 	net := AddrNet(addr)
 	mine, n := s.oldest(func(r *Request) bool { return AddrNet(r.Addr) == net })
+	created := s.now()
 	switch {
 	case n >= MaxPerAddr:
+		created = s.requests[mine].Created // the place keeps its age: asking again doesn't make it young
 		delete(s.requests, mine)
 	case len(s.requests) >= MaxRequests:
 		oldest, _ := s.oldest(func(*Request) bool { return true })
@@ -284,7 +287,7 @@ func (s *Store) Ask(id, addr, agent string) (string, Request, error) {
 		delete(s.requests, oldest)
 	}
 	id = random(16)
-	r := &Request{Code: s.newCode(), Created: s.now(), Addr: addr, Agent: agent}
+	r := &Request{Code: s.newCode(), Created: created, Addr: addr, Agent: agent}
 	s.requests[id] = r
 	return id, *r, nil
 }
