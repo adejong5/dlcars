@@ -165,7 +165,7 @@ func (s *Server) alertSound(r *http.Request, from, to string) (string, float64) 
 		return "", 0
 	case strings.HasPrefix(url, "http://"), strings.HasPrefix(url, "https://"):
 		return url, volume
-	case ha.SoundPath(url):
+	case ha.SoundURL(url):
 		return "_/sound" + url, volume
 	}
 	return "", 0

@@ -2,12 +2,12 @@ package ha
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 	"time"
@@ -77,13 +77,15 @@ type LCARdS interface {
 	Sound(ctx context.Context, path string) ([]byte, string, error)
 }
 
-// SoundPath reports whether path is one a source fetches with Sound: a
-// sound file of LCARdS's or under /local/, without a way out of it.
+// SoundPath reports whether path, decoded, is one a source fetches with
+// Sound: a sound file of LCARdS's or under /local/, without a way out of
+// it. A decoded path has no % left: one there was encoded twice, which
+// could carry a way out past this check.
 func SoundPath(path string) bool {
 	if !strings.HasPrefix(path, "/lcards/sounds/") && !strings.HasPrefix(path, "/local/") {
 		return false
 	}
-	if strings.Contains(path, "..") || strings.Contains(path, "//") || strings.ContainsAny(path, "?#\\") {
+	if strings.Contains(path, "..") || strings.Contains(path, "//") || strings.ContainsAny(path, "?#\\%") {
 		return false
 	}
 	switch strings.ToLower(path[strings.LastIndexByte(path, '.')+1:]) {
@@ -91,6 +93,14 @@ func SoundPath(path string) bool {
 		return true
 	}
 	return false
+}
+
+// SoundURL reports whether a sound LCARdS's settings name, a URL path as a
+// browser would request it (/local/red%20alert.mp3), is a SoundPath once
+// decoded.
+func SoundURL(u string) bool {
+	path, err := url.PathUnescape(u)
+	return err == nil && SoundPath(path)
 }
 
 // The live client: lcards_event is subscribed to on every connect.
@@ -132,7 +142,12 @@ func (c *LiveClient) Sound(ctx context.Context, path string) ([]byte, string, er
 	if c.HTTPBase == "" {
 		return nil, "", errors.New("Home Assistant's web address isn't known")
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(c.HTTPBase, "/")+path, nil)
+	u, err := url.Parse(c.HTTPBase)
+	if err != nil {
+		return nil, "", err
+	}
+	u.Path, u.RawPath = path, "" // escaped as it is sent: Home Assistant gets the path checked
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return nil, "", err
 	}
@@ -157,11 +172,9 @@ func (c *LiveClient) Sound(ctx context.Context, path string) ([]byte, string, er
 // maxSound is the largest sound file passed on to consoles.
 const maxSound = 4 << 20
 
-// soundClient fetches sound files. Inside the app, Home Assistant is
-// reached by its internal host name, which its certificate doesn't name.
-var soundClient = &http.Client{Timeout: 15 * time.Second, Transport: &http.Transport{
-	TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, //nolint:gosec // sounds only, from the configured host
-}}
+// soundClient fetches sound files, verifying Home Assistant's certificate
+// over HTTPS as the WebSocket connection does.
+var soundClient = &http.Client{Timeout: 15 * time.Second}
 
 func (c *LiveClient) Users(ctx context.Context) ([]User, error) {
 	raw, err := c.request(ctx, map[string]any{"type": "config/auth/list"})

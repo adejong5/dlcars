@@ -1,9 +1,12 @@
 package ha
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 )
 
@@ -160,5 +163,50 @@ func TestHandleCurrentUser(t *testing.T) {
 		if admin, known := c.Admin(); !known || admin != want {
 			t.Errorf("%s: admin %v known %v", raw, admin, known)
 		}
+	}
+}
+
+// A decoded sound path has no % left; LCARdS's settings may name one with
+// valid escapes, which decode to such a path.
+func TestSoundPathAndURL(t *testing.T) {
+	for p, want := range map[string]bool{
+		"/lcards/sounds/alert.mp3": true, "/local/sounds/red alert.ogg": true,
+		"/local/%2e%2e/secrets.mp3": false, "/local/../secrets.mp3": false, "/local/100%.mp3": false,
+		"/config/secrets.mp3": false, "/local/notes.txt": false,
+	} {
+		if got := SoundPath(p); got != want {
+			t.Errorf("SoundPath(%q) = %v, want %v", p, got, want)
+		}
+	}
+	for u, want := range map[string]bool{
+		"/local/red%20alert.mp3": true, "/lcards/sounds/alert.mp3": true,
+		"/local/%252e%252e/secrets.mp3": false, "/local/%2e%2e/secrets.mp3": false, "/local/100%.mp3": false,
+	} {
+		if got := SoundURL(u); got != want {
+			t.Errorf("SoundURL(%q) = %v, want %v", u, got, want)
+		}
+	}
+}
+
+// Home Assistant gets the sound path as it was checked, escaped; and over
+// HTTPS a certificate the client can't verify is refused.
+func TestSoundFetch(t *testing.T) {
+	var got string
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.EscapedPath()
+		w.Write([]byte("ID3"))
+	})
+	plain := httptest.NewServer(h)
+	defer plain.Close()
+	c := testClient()
+	c.HTTPBase = plain.URL
+	if _, _, err := c.Sound(context.Background(), "/local/red alert.mp3"); err != nil || got != "/local/red%20alert.mp3" {
+		t.Errorf("sent %q: %v", got, err)
+	}
+	secure := httptest.NewTLSServer(h) // a certificate no one vouches for
+	defer secure.Close()
+	c.HTTPBase = secure.URL
+	if _, _, err := c.Sound(context.Background(), "/local/alert.mp3"); err == nil {
+		t.Error("fetched over HTTPS from a server whose certificate isn't trusted")
 	}
 }

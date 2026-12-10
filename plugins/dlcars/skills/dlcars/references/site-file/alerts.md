@@ -205,7 +205,9 @@ in **LCARdS Config → Sounds**:
   turned off on their own (`input_boolean.lcards_sound_alerts`).
 - **Which sound:** the sound scheme (`input_select.lcards_sound_scheme`)
   and the per-event overrides, which can pick any of LCARdS's sounds or a
-  file of the user's under `/local/` (Home Assistant's `www` folder).
+  file of the user's under `/local/` (Home Assistant's `www` folder). A
+  file whose name contains `%` plays only in a browser running LCARdS:
+  rename it to play on consoles.
 - **How loud:** `input_number.lcards_sound_volume`.
 - **For one console:** a console is an LCARdS device, and stands for its
   [user](#alerts-aimed-at-consoles). Settings LCARdS keeps for the device
