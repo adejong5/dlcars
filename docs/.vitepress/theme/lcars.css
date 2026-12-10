@@ -98,7 +98,8 @@
    Each group of pages is a block of the column, its pages listed in black
    on the block's color; the current page is a black pill. On wide screens
    (960px and up) the elbow (LcarsElbow.vue) sits under the nav bar: a head
-   block over the column, a bar along the page, and the inside curve. */
+   block over the column, a bar along the page, and the inside curve; the
+   column runs down to the bottom of the window. */
 
 .dark {
   --vp-sidebar-bg-color: #000;
@@ -197,7 +198,21 @@
 @media (min-width: 960px) {
   /* The column lines up under the elbow's head. */
   .Layout aside.VPSidebar {
-    padding: calc(var(--vp-nav-height) + var(--lc-band) + var(--lc-gap)) 32px 96px var(--lc-left);
+    padding: calc(var(--vp-nav-height) + var(--lc-band) + var(--lc-gap)) 32px 0 var(--lc-left);
+  }
+
+  /* The column runs to the bottom of the window: a last block fills what
+     the groups leave, and runs off the screen. */
+  .Layout .VPSidebar .nav {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+
+  .Layout .VPSidebar .nav::after {
+    content: '';
+    flex: 1 0 48px;
+    background-color: #ff9900; /* golden-orange */
   }
 
   /* Links scrolled up pass under the site title and the elbow. */

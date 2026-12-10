@@ -91,7 +91,7 @@ async function startServer(bin, dir, size) {
   writeFileSync(file, site);
   const proc = spawn(bin, [], {
     cwd: dir, stdio: 'ignore',
-    env: { PATH: process.env.PATH, HOME: dir, MOCK: 'true', PORT: String(serverPort), SITE: file },
+    env: { PATH: process.env.PATH, HOME: dir, MOCK: 'true', PAIRING: 'false', PORT: String(serverPort), SITE: file },
   });
   for (let i = 0; i < 100; i++) {
     try {

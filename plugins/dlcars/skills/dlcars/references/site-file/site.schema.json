@@ -1113,7 +1113,8 @@
                 "type": "object"
               },
               "text": true,
-              "type": true
+              "type": true,
+              "width": true
             },
             "required": [
               "entity"
@@ -1327,6 +1328,19 @@
             "slider",
             "custom:lcards-chart",
             "custom:lcards-slider"
+          ]
+        },
+        "width": {
+          "description": "The slider's width, in the same units as height; default its column's, or 8rem for an upright slider. It never grows past its column.",
+          "oneOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "pattern": "^\\d+(\\.\\d+)?(px|rem|em|vh)$",
+              "type": "string"
+            }
           ]
         },
         "yaxis": {

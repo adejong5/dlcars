@@ -440,12 +440,15 @@
    the box's size, with the page's control over the drawing where LCARdS puts
    its own: a range input, or an overlay that reports where it is touched.
    The control is transparent: the drawing is what shows. A height the site
-   file gives, or its default, is set inline. */
-.slider { position: relative; height: 5rem; margin-top: 0.5rem; overflow: hidden; }
+   file gives, or its default, is set inline, and a width as the box's
+   max-width: it fills its column up to that width, and a width wider than
+   the column can't stretch the column. The drawing may reach past
+   the box, as in LCARdS's card: a ring's round end caps do. */
+.slider { position: relative; height: 5rem; margin-top: 0.5rem; }
 .slider-draw, .slider-draw .slider-container {
   position: absolute; left: 0; top: 0; width: 100%; height: 100%;
 }
-.slider-draw svg { position: absolute; left: 0; top: 0; display: block; }
+.slider-draw svg { position: absolute; left: 0; top: 0; display: block; overflow: visible; }
 .slider-range, .slider-touch {
   position: absolute; z-index: 1; margin: 0; padding: 0;
   opacity: 0; cursor: pointer;

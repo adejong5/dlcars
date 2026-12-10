@@ -164,6 +164,7 @@ type sliderYAML struct {
 	Heading         string         `yaml:"heading"`
 	Type            string         `yaml:"type"`
 	Height          *lengthYAML    `yaml:"height"`
+	Width           *lengthYAML    `yaml:"width"`
 	Entity          string         `yaml:"entity"`
 	Preset          string         `yaml:"preset"`
 	Component       string         `yaml:"component"`
@@ -193,8 +194,7 @@ type controlYAML struct {
 // can't honor, and the site file's own that a slider doesn't take.
 var sliderKeys = map[string]string{
 	"items":      "a slider names one entity, as LCARdS's slider card does: entity: light.bridge",
-	"width":      "a slider fills its column's width; set its height",
-	"min_width":  "a slider fills its column's width; set its height",
+	"min_width":  "set the slider's width",
 	"min_height": "set the slider's height",
 }
 
@@ -1329,7 +1329,7 @@ var sectionFields = map[string][]string{
 	KindCascade:  {"heading", "items"},
 	KindControls: {"heading", "groups", "pill_cols", "color"},
 	KindChart:    {"heading", "chart_type", "graph_span", "height", "yaxis", "state_bands", "style", "sources"},
-	KindSlider:   {"heading", "height", "entity", "preset", "component", "control", "style", "text", "ranges_attribute", "state_attribute"},
+	KindSlider:   {"heading", "height", "width", "entity", "preset", "component", "control", "style", "text", "ranges_attribute", "state_attribute"},
 }
 
 // itemFields are the item settings each section kind uses: for a chart, its
@@ -1448,6 +1448,14 @@ func (b *builder) slider(sy *sliderYAML) *Slider {
 	} else {
 		sl.Height = sliderHeight(sy.Preset, sy.Component)
 	}
+	if w := sy.Width; w != nil {
+		if !w.ok {
+			b.add(w.line, "width: write a number of pixels, or a length in px, rem, em or vh, like 120 or 8rem")
+		}
+		sl.Width = w.css
+	} else {
+		sl.Width = sliderWidth(sy.Preset)
+	}
 	if c := sy.Control; c != nil {
 		ctl := map[string]any{}
 		for k, v := range map[string]any{"min": c.Min, "max": c.Max, "step": c.Step, "locked": c.Locked, "live_update": c.LiveUpdate, "invert_value": c.InvertValue} {
@@ -1480,15 +1488,31 @@ func (b *builder) slider(sy *sliderYAML) *Slider {
 }
 
 // sliderHeight is a slider's height when the site file doesn't give one:
-// a bar's, a ring's, or an upright slider's.
+// a row of pills', a bar's, a ring's, or an upright slider's.
 func sliderHeight(preset, component string) string {
 	switch {
 	case strings.HasSuffix(preset, "ring") || component == "ring":
 		return "14rem"
-	case strings.Contains(preset, "vertical") || preset == "picard-gauge-column":
+	case upright(preset):
 		return "18rem"
+	case strings.HasPrefix(preset, "pills-"):
+		return "3rem" // the pills are a fixed row: a taller frame stands empty
 	}
 	return "5rem"
+}
+
+// sliderWidth is a slider's width when the site file doesn't give one: an
+// upright slider's own, narrower than a column, or "" for the column's.
+func sliderWidth(preset string) string {
+	if upright(preset) {
+		return "8rem"
+	}
+	return ""
+}
+
+// upright reports whether a preset draws an upright slider.
+func upright(preset string) bool {
+	return strings.Contains(preset, "vertical") || preset == "picard-gauge-column"
 }
 
 // jsonable is a decoded YAML value with every mapping's keys strings, as

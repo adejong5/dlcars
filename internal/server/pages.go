@@ -346,7 +346,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 			if sec.Slider != nil {
 				sv.ID = fmt.Sprintf("%s-slider%d", p.Slug, ns)
 				ns++
-				sv.Slider = sliderView{ID: sv.ID, Height: sec.Slider.Height}
+				sv.Slider = sliderView{ID: sv.ID, Height: sec.Slider.Height, Width: sec.Slider.Width}
 			} else if sec.Kind == site.KindChart {
 				sv.ID = fmt.Sprintf("%s-chart%d", p.Slug, nch)
 				nch++

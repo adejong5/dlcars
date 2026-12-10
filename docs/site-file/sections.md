@@ -13,7 +13,7 @@ cluster of controls. Its `type` sets how it looks.
 | `cascade` | a data cascade, 3 cells per column | `heading`, `items` |
 | `controls` | a bezel of toggle pills | `heading`, `groups`, `pill_cols`, `color` |
 | `chart` | a [chart](charts.md) of its sources | `heading`, `chart_type`, `graph_span`, `height`, `yaxis`, `state_bands`, `style`, `sources` |
-| `slider` | an LCARdS [slider](sliders.md) that shows and sets an entity's value | `heading`, `height`, `entity`, `preset`, `component`, `control`, `style`, `text`, `ranges_attribute`, `state_attribute` |
+| `slider` | an LCARdS [slider](sliders.md) that shows and sets an entity's value | `heading`, `height`, `width`, `entity`, `preset`, `component`, `control`, `style`, `text`, `ranges_attribute`, `state_attribute` |
 <!-- end generated -->
 
 [Components](../design/components.md) has a picture of each.

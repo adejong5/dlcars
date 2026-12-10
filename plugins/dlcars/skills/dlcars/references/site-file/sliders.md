@@ -85,7 +85,8 @@ LCARdS's presets hide the entity's name and value: show them with
 | `entity` | yes | The entity it shows and sets: a light's brightness, a cover's position, a fan's speed, a climate's or water heater's temperature, a media player's volume, a humidifier's humidity, a valve's position, an `input_number` or a `number`. Any other number, a sensor's say, it only shows. |
 | `preset` |  | LCARdS's look for it: `pills-basic`, `pills-left-border`, `pills-left-border-rounded`, `gauge-basic`, `gauge-left-border`, `gauge-left-border-rounded`, `shaped-horizontal`, `shaped-vertical`, `ring`, `picard-ring`, `picard-gauge-vertical`, `picard-gauge-column` ([Presets](sliders.md#presets)). |
 | `component` |  | The drawing, when no preset sets it: `default`, `picard`, `demo`, `shaped`, `ring`; default `default`. |
-| `height` |  | The slider's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `5rem`, or `14rem` for a ring and `18rem` for an upright slider. It fills its column's width. |
+| `height` |  | The slider's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `5rem`, `3rem` for a row of pills, `14rem` for a ring and `18rem` for an upright slider. |
+| `width` |  | The slider's width, in the same units as `height`; default its column's, or `8rem` for an upright slider. It never grows past its column. |
 | `control` |  | What it sets and how: [below](#control). |
 | `style` |  | LCARdS's slider style, as its card takes it: the track, pills, gauge, ring, borders, colors, ranges and markers. Duotronic LCARS passes it to LCARdS, which checks it. |
 | `text` |  | LCARdS's text fields: the name and value labels, where they go and how they look, and fields of your own. |

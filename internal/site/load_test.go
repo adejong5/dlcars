@@ -839,6 +839,7 @@ func TestSliderSection(t *testing.T) {
           entity: light.bridge
           preset: pills-left-border
           height: 90
+          width: 20rem
           control: { min: 10, max: 90, step: 5, live_update: false }
           style:
             track:
@@ -852,7 +853,7 @@ func TestSliderSection(t *testing.T) {
 	}
 	sec := s.Pages[0].Cols[0][0]
 	sl := sec.Slider
-	if sec.Kind != KindSlider || sec.Heading != "Bridge" || sl == nil || sl.Entity != "light.bridge" || sl.Height != "90px" || sl.Line != 5 {
+	if sec.Kind != KindSlider || sec.Heading != "Bridge" || sl == nil || sl.Entity != "light.bridge" || sl.Height != "90px" || sl.Width != "20rem" || sl.Line != 5 {
 		t.Fatalf("section %+v slider %+v", sec, sl)
 	}
 	want := map[string]any{
@@ -884,14 +885,15 @@ func TestSliderSection(t *testing.T) {
 		t.Errorf("config\n got %v\nwant %v", got, want)
 	}
 
-	// default heights: a bar, a ring, an upright slider
-	for preset, h := range map[string]string{"gauge-basic": "5rem", "picard-ring": "14rem", "shaped-vertical": "18rem", "picard-gauge-column": "18rem"} {
+	// default sizes: a row of pills, a bar, a ring, an upright slider
+	for preset, hw := range map[string][2]string{"pills-left-border": {"3rem", ""}, "gauge-basic": {"5rem", ""}, "picard-ring": {"14rem", ""},
+		"shaped-vertical": {"18rem", "8rem"}, "picard-gauge-column": {"18rem", "8rem"}} {
 		s, err := Parse("test.yaml", []byte(sliderPage("          entity: light.x\n          preset: "+preset+"\n")))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := s.Pages[0].Cols[0][0].Slider.Height; got != h {
-			t.Errorf("%s: height %s, want %s", preset, got, h)
+		if sl := s.Pages[0].Cols[0][0].Slider; sl.Height != hw[0] || sl.Width != hw[1] {
+			t.Errorf("%s: %s × %s, want %s × %s", preset, sl.Width, sl.Height, hw[1], hw[0])
 		}
 	}
 }
@@ -906,6 +908,7 @@ func TestSliderProblems(t *testing.T) {
 		{"step", "          entity: light.x\n          control: { step: 0 }\n", "test.yaml:7: control step must be more than 0"},
 		{"min is max", "          entity: light.x\n          control: { min: 5, max: 5 }\n", "test.yaml:7: control min and max are the same"},
 		{"height", "          entity: light.x\n          height: tall\n", "test.yaml:7: height: write a number of pixels"},
+		{"width", "          entity: light.x\n          width: 50%\n", "test.yaml:7: width: write a number of pixels"},
 		{"items", "          items: [{ entity: light.x }]\n", `test.yaml:6: unknown setting "items": a slider names one entity`},
 		{"animations", "          entity: light.x\n          animations: []\n", `test.yaml:7: unknown setting "animations": LCARdS animates a slider in the browser`},
 		{"tap action", "          entity: light.x\n          tap_action: { action: toggle }\n", `test.yaml:7: unknown setting "tap_action": a slider's actions need LCARdS in the browser`},

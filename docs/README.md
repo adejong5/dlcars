@@ -1,6 +1,6 @@
 # Duotronic LCARS documentation
 
-![Duotronic LCARS pages in ten themes](img/showcase.gif)
+![Duotronic LCARS pages in ten themes, then a red alert over the bridge page](img/showcase.gif)
 
 ## Getting started
 

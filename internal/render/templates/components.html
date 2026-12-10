@@ -120,7 +120,7 @@
      (frame.html adds it), when the page loads, when the box changes size,
      and when the slider's entity changes, over the SSE stream; frame.html holds the redraw back while the
      slider is dragged. Data: sliderView */}}
-{{define "slider"}}<div class="slider" id="{{.ID}}" hx-get="_/cells/{{.ID}}" hx-trigger="load, resized, sse:{{.ID}}, dlcars-alert from:body" style="{{css (printf "height:%s" .Height)}}"></div>{{end}}
+{{define "slider"}}<div class="slider" id="{{.ID}}" hx-get="_/cells/{{.ID}}" hx-trigger="load, resized, sse:{{.ID}}, dlcars-alert from:body" style="{{css (printf "height:%s" .Height)}}{{with .Width}}{{css (printf ";max-width:%s" .)}}{{end}}"></div>{{end}}
 
 {{/* slider-draw: a slider's drawing, LCARdS's markup. A ring's carries its
      value's place on its sweep, which the next touch in a drag sends back.

@@ -108,6 +108,7 @@ type Slider struct {
 	Entity string
 	Line   int            // where the section is in the site file
 	Height string         // CSS length; "" = the stylesheet's
+	Width  string         // CSS length; "" = the column's
 	Config map[string]any // the lcards-slider card config, less its type
 }
 

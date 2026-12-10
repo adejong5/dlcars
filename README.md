@@ -4,7 +4,7 @@
 
 **Star Trek LCARS dashboards for Home Assistant, built to run on old hardware — wall tablets, smart displays, and Raspberry Pis whose browsers can't run the modern Home Assistant frontend.**
 
-![Duotronic LCARS pages in the classic, Lower Decks and Nemesis Blue themes, the HA-LCARS Kronos, Breen, Picard II, Romulus and Red Alert themes, the LCARdS Picard Blue Accent theme and the Lower Decks PADD theme: status cells, a lighting control cluster, segmented meters, bars, readout stacks, history charts, a live data cascade, and on some pages panels left of the sidebar, a live polar chart of a sensor array and a second sidebar of buttons](docs/img/showcase.gif)
+![Duotronic LCARS pages in the classic, Lower Decks and Nemesis Blue themes, the HA-LCARS Kronos, Breen, Picard II, Romulus and Red Alert themes, the LCARdS Picard Blue Accent theme and the Lower Decks PADD theme: status cells, a lighting control cluster, segmented meters, bars, readout stacks, history charts, a live data cascade, and on some pages panels left of the sidebar, a live polar chart of a sensor array and a second sidebar of buttons; then a red alert raised in Home Assistant recolors the bridge page and shows the alert symbol over it](docs/img/showcase.gif)
 
 Duotronic LCARS draws everything on a small Go server (self-hosted or using the included Home Assistant app) and uses htmx 1.x to send pre-2017 HTML and CSS to the browser.
 

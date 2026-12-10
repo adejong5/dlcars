@@ -23,6 +23,7 @@ const sliderWidth, sliderHeight = 400, 80
 type sliderView struct {
 	ID     string
 	Height string // CSS length
+	Width  string // CSS length; "": the column's
 }
 
 // sliderPart is a slider's drawing, and with its first its control: what

@@ -18,7 +18,9 @@ const out = join(root, 'docs', 'img', 'showcase.gif');
 // Each frame: a theme, a page, how long it shows (seconds, a still each
 // second), and how many of panels.yaml's panels its site has (every frame of
 // a theme the same; the bridge's three columns leave no room for one). A frame with a viewport other than 1920×1080 shows its
-// page laid out for that screen size, centered on black.
+// page laid out for that screen size, centered on black. A frame with an
+// alert shows the page for `before` seconds, then raises that LCARdS alert
+// (lcards.<alert>) over it, and clears it after.
 const frames = [
   { theme: 'classic', page: 'bridge', secs: 3, panels: 0 },
   { theme: 'classic', page: 'environment', secs: 3, panels: 0 },
@@ -31,6 +33,7 @@ const frames = [
   { theme: 'lcards-picard-blue-accent', page: 'bridge', secs: 3, panels: 0 },
   { theme: 'ha-lcars-red-alert', page: 'environment', secs: 3, panels: 1 },
   { theme: 'lower-decks-padd', page: 'bridge', secs: 3, panels: 0, viewport: { width: 1024, height: 1366 } },
+  { theme: 'classic', page: 'bridge', secs: 5, panels: 0, alert: 'red_alert', before: 1 },
 ];
 const width = 960; // the GIF's width; frames scale down to it
 
@@ -69,11 +72,14 @@ for (const theme of themes) {
       PATH: process.env.PATH,
       SITE: site,
       MOCK: 'true',
+      PAIRING: 'false', // a local mock server for screenshots
+      DEBUG_API: 'true', // to raise and clear alerts
       PORT: String(p),
       THEME: theme,
     },
   });
-  servers.set(theme, { proc, base: `http://localhost:${p}/` });
+  // the site is named after its file: its pages are at /site-<theme>/<page>
+  servers.set(theme, { proc, base: `http://localhost:${p}/`, site: `site-${theme}/` });
 }
 
 try {
@@ -84,7 +90,8 @@ try {
   for (const [i, f] of frames.entries()) {
     const vp = f.viewport ?? { width: 1920, height: 1080 };
     const page = await browser.newPage({ viewport: vp });
-    await page.goto(servers.get(f.theme).base + f.page);
+    const res = await page.goto(servers.get(f.theme).base + servers.get(f.theme).site + f.page);
+    if (!res.ok()) throw new Error(`${f.theme} ${f.page}: ${res.status()}`);
     // Stills: hold blinking and pulsing alerts on, and start while the data
     // cascade's color cycle (6 s, set by the clock) has every row lit. Then
     // a still each second, the live values moving on and the color cycle
@@ -94,10 +101,17 @@ try {
     await page.waitForTimeout(1500);
     while (Date.now() % 6000 < 2400 || Date.now() % 6000 > 3400) await page.waitForTimeout(50);
     const held = await page.evaluate(() => document.timeline.currentTime);
+    const base = servers.get(f.theme).base;
     for (let s = 0; s < f.secs; s++) {
       if (s > 0) await page.waitForTimeout(1000);
+      if (f.alert && s === f.before) {
+        await call(base, 'lcards', f.alert);
+        await page.waitForTimeout(1500); // the page recolors and shows the symbol
+      }
       await page.evaluate(async (t) => {
-        const running = document.getAnimations().filter((a) => a.playState !== 'paused');
+        // the alert symbol's own animation runs on from still to still
+        const running = document.getAnimations().filter((a) => a.playState !== 'paused' &&
+          !(a.effect.target && a.effect.target.closest && a.effect.target.closest('#alert-overlay')));
         await Promise.all(running.map((a) => a.ready)); // a new one has no start time until then
         for (const a of running) {
           // the first still's time, a whole number of cycles on for one
@@ -113,6 +127,7 @@ try {
       await page.screenshot({ path: file });
       shots.push({ file, secs: 1 });
     }
+    if (f.alert) await call(base, 'lcards', 'clear_alert');
     await page.close();
   }
   await browser.close();
@@ -132,6 +147,12 @@ try {
 } finally {
   for (const { proc } of servers.values()) proc.kill();
   rmSync(work, { recursive: true, force: true });
+}
+
+// call calls a Home Assistant action on a server's mock data.
+async function call(base, domain, service) {
+  const res = await fetch(base + '_/api/call', { method: 'POST', body: JSON.stringify({ domain, service }) });
+  if (!res.ok) throw new Error(`${domain}.${service}: ${res.status} ${await res.text()}`);
 }
 
 async function waitFor(url) {
