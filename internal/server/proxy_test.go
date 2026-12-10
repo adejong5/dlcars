@@ -169,7 +169,9 @@ func TestConsoleTokenSwap(t *testing.T) {
 
 		// The next day (here, a restart): the cookie is set again.
 		store2, _ := devices.Open(path)
+		srv = exampleServer(t)
 		srv.SetDevices(store2)
+		console.h = srv.ConsoleHandler()
 		console.do("GET", "/ex/ops", nil, nil)
 		second := console.cookies[deviceCookie]
 		if swapped := second != first; swapped == overTLS {
