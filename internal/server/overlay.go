@@ -134,7 +134,7 @@ func (s *Server) overlayFor(r *http.Request, ix *index, mode string) overlayView
 func clearDismissed(w http.ResponseWriter, r *http.Request, mode string) {
 	if c, err := r.Cookie(alertDismissed); err == nil && c.Value != mode {
 		http.SetCookie(w, &http.Cookie{Name: alertDismissed, Value: "", Path: "/", MaxAge: -1, HttpOnly: true,
-			SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil})
+			SameSite: http.SameSiteStrictMode, Secure: secure(r)})
 	}
 }
 
@@ -154,7 +154,7 @@ func (s *Server) handleAlertDismiss(w http.ResponseWriter, r *http.Request) {
 	mode := s.shownAlert(r, name)
 	if v := s.overlayFor(r, ix, mode); v.Mode != "" && r.FormValue("mode") == mode {
 		http.SetCookie(w, &http.Cookie{Name: alertDismissed, Value: mode, Path: "/", HttpOnly: true,
-			SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil})
+			SameSite: http.SameSiteStrictMode, Secure: secure(r)})
 		d, paired := pairedDevice(r)
 		switch {
 		case !v.Reset:

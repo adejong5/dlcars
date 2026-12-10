@@ -187,7 +187,7 @@ func (s *Server) openAlert(w http.ResponseWriter, r *http.Request, siteName stri
 // browser's session.
 func takeAlert(w http.ResponseWriter, r *http.Request, mode string) {
 	http.SetCookie(w, &http.Cookie{Name: alertCookie, Value: mode, Path: "/", HttpOnly: true,
-		SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil})
+		SameSite: http.SameSiteStrictMode, Secure: secure(r)})
 }
 
 // handleAlert answers a site's page when its stream says the alert mode

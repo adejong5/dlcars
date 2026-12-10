@@ -25,7 +25,7 @@ provisional default we agreed to start with but expect to revisit) ·
 | [0011](0011-ha-lcars-themes.md) | HA-LCARS themes: generated role colors, one hand-written mapping | Accepted |
 | [0012](0012-history-charts.md) | History charts drawn by the server, following LCARdS | Accepted; drawing superseded by [0013](0013-echarts-in-quickjs.md) |
 | [0013](0013-echarts-in-quickjs.md) | Charts drawn by ECharts and LCARdS's chart code, in QuickJS | Accepted |
-| [0014](0014-console-pairing-and-https.md) | Consoles pair with a code; the console port serves HTTPS | Accepted; the standalone admin's HTTP Basic login superseded by [0015](0015-server-routes-under-underscore.md) |
+| [0014](0014-console-pairing-and-https.md) | Consoles pair with a code; the console port serves HTTPS | Accepted; the standalone admin's HTTP Basic login superseded by [0015](0015-server-routes-under-underscore.md); the admin key and console tokens over plain HTTP by [0023](0023-no-admin-key-over-plain-http.md) |
 | [0015](0015-server-routes-under-underscore.md) | The Core in tabs, the server's routes under `/_/`, and an admin sign-in | Accepted; pages at `/<slug>` superseded by [0020](0020-several-sites-and-console-places.md) |
 | [0016](0016-fixed-size-dashboards.md) | Each dashboard has a fixed screen size; the server resolves the stylesheets for it | Accepted |
 | [0017](0017-lcards-sliders-in-quickjs.md) | Sliders drawn and set by LCARdS's slider card, in QuickJS | Accepted |
@@ -34,6 +34,7 @@ provisional default we agreed to start with but expect to revisit) ·
 | [0020](0020-several-sites-and-console-places.md) | Several sites on one server; each console belongs to one and has a place in it | Accepted |
 | [0021](0021-follow-lcards-alert-mode.md) | Sites follow LCARdS's alert mode, recolored by LCARdS's own transform | Accepted |
 | [0022](0022-item-animations-follow-lcards.md) | An item's animations are LCARdS's, drawn in CSS | Accepted |
+| [0023](0023-no-admin-key-over-plain-http.md) | No admin key over plain HTTP; trusted proxies; consoles' tokens swapped daily | Accepted |
 
 Related: [the documentation](../docs/README.md), including
 [designing dashboards](../docs/design/dashboards.md) and

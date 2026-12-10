@@ -4,7 +4,8 @@
        network can read a console's cookie{{if not .Addon}}, and the admin key as
        it is typed in,{{end}} and use it. Turn on HTTPS
        ({{if .Addon}}the app's <b>HTTPS</b> option{{else}}<span class="core-code">TLS_CERT</span>
-       and <span class="core-code">TLS_KEY</span>{{end}}): see
+       and <span class="core-code">TLS_KEY</span>{{end}}, or a reverse proxy that serves it, named in
+       {{if .Addon}}<b>Trusted proxies</b>{{else}}<span class="core-code">TRUSTED_PROXIES</span>{{end}}): see
        <a href="https://adejong5.github.io/dlcars/getting-started/consoles">Connecting consoles</a>.</p>
   {{end}}
   {{template "lcars-bar" "Sites"}}

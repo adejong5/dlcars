@@ -1,11 +1,28 @@
 {{define "content"}}
   {{template "lcars-bar" "Sign in"}}
   {{if .Problem}}<p class="font-red">{{.Problem}}</p>{{end}}
-  {{if .Plain}}
-    <p class="font-gold">This page came over plain HTTP: anyone on the
-       network can read the admin key as it is sent, and the sign-in after it.
-       Sign in from a network you trust, or turn on HTTPS
-       (<span class="core-code">TLS_CERT</span> and <span class="core-code">TLS_KEY</span>).</p>
+  {{if .Refused}}
+    <p class="font-gold">This page came over plain HTTP, so signing in here
+       would send the admin key across the network where anyone on it can read
+       it. Sign-in over plain HTTP is only allowed from the server's own
+       machine.</p>
+    <p>To sign in from here, do one of these and restart the server:</p>
+    <ul class="core-list">
+      <li>Turn on HTTPS: <span class="core-code">TLS_CERT</span> and
+          <span class="core-code">TLS_KEY</span>.</li>
+      <li>If a reverse proxy in front of the server serves HTTPS, name it in
+          <span class="core-code">TRUSTED_PROXIES</span>.</li>
+      <li>On a network only you use, set
+          <span class="core-code">ALLOW_PLAIN_ADMIN=true</span> to accept the risk.</li>
+    </ul>
+    <p>See <a href="https://adejong5.github.io/dlcars/getting-started/core#signing-in">Signing in</a>.</p>
+  {{else}}
+  {{if .Exposed}}
+    <p class="font-gold">This page came over plain HTTP, and
+       <span class="core-code">ALLOW_PLAIN_ADMIN</span> allows signing in over
+       it: anyone on the network can read the admin key as it is sent, and the
+       sign-in after it. Turn on HTTPS
+       (<span class="core-code">TLS_CERT</span> and <span class="core-code">TLS_KEY</span>) to stop that.</p>
   {{end}}
   <p>Sign in with the admin key (<span class="core-code">ADMIN_KEY</span>) to
      pair consoles and see the Core. This browser stays signed in
@@ -15,4 +32,5 @@
     <label>Admin key <input type="password" name="key" autocomplete="current-password" required autofocus></label>
     <button type="submit" class="consoles-button">Sign in</button>
   </form>
+  {{end}}
 {{end}}

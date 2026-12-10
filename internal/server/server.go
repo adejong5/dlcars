@@ -31,6 +31,7 @@ const chartEngines = 2
 type Server struct {
 	fullWarned atomic.Int64 // when the pairing list was last logged as full (Unix seconds)
 	signIns    signInLimit  // wrong admin keys of the last minute
+	copyWarned onceAMinute  // when a swapped-out console token was last logged
 
 	cfg     config.Config
 	log     *slog.Logger

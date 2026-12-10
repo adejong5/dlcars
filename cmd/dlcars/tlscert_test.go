@@ -82,6 +82,8 @@ func TestCheckConsoleSecurity(t *testing.T) {
 		{config.Config{Pairing: true, AdminKey: "short"}, false},
 		{config.Config{Pairing: true, AdminKey: "0123456789abcdef"}, true},
 		{config.Config{Pairing: true, IngressAddr: ":8099"}, true}, // the sidebar approves
+		{config.Config{TrustedProxies: []string{"172.18.0.0/16"}}, true},
+		{config.Config{TrustedProxies: []string{"proxy.lan"}}, false}, // addresses only
 	} {
 		if err := checkConsoleSecurity(c.cfg); (err == nil) != c.ok {
 			t.Errorf("%+v: %v", c.cfg, err)

@@ -167,8 +167,18 @@ func serve(cfg config.Config) {
 		if live == nil {
 			srv.SyncLCARdS() // the mock's LCARdS
 		}
-		if !cfg.TLS() {
-			log.Warn("consoles pair over plain HTTP: anyone on the network can read a console's cookie; set up HTTPS")
+		switch {
+		case cfg.TLS():
+		case len(cfg.TrustedProxies) > 0:
+			log.Info("consoles are taken to come through the reverse proxies in TRUSTED_PROXIES; a console that reaches the port directly is on plain HTTP")
+		default:
+			log.Warn("consoles pair over plain HTTP: anyone on the network can read a console's cookie, which works until its token is swapped the next day; set up HTTPS")
+		}
+		if cfg.IngressAddr == "" && !cfg.TLS() && len(cfg.TrustedProxies) == 0 && !cfg.AllowPlainAdmin {
+			log.Warn("the admin can sign in only over HTTPS, or from a browser on this machine (in a container, not even the host's): set up HTTPS, name a reverse proxy in TRUSTED_PROXIES, or set ALLOW_PLAIN_ADMIN=true")
+		}
+		if cfg.AllowPlainAdmin && !cfg.TLS() && cfg.IngressAddr == "" {
+			log.Warn("ALLOW_PLAIN_ADMIN: the admin key can be signed in with over plain HTTP, where anyone on the network can read it")
 		}
 	}
 	var certs *certFiles
@@ -306,7 +316,8 @@ func checkConsoleSecurity(cfg config.Config) error {
 	case cfg.Pairing && cfg.IngressAddr == "" && cfg.AdminKey == "":
 		return errors.New("PAIRING needs ADMIN_KEY: the admin key, to sign in at /_/consoles and approve consoles")
 	}
-	return nil
+	_, err := cfg.Proxies()
+	return err
 }
 
 // cachedAddonInfo asks the Supervisor about the app at most every 30

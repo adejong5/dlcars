@@ -73,7 +73,10 @@ How Duotronic LCARS is built. The reasons behind each choice are in the
    Core (`internal/server/core.go`) is the admin's: `/` and `/_/consoles`
    show the site files and the pairing page to the app's sidebar, or
    standalone to whoever signed in with `ADMIN_KEY`
-   (`internal/server/admin.go`; everyone, without pairing); a paired
+   (`internal/server/admin.go`, over HTTPS or from the server's own
+   machine, [ADR 0023](../../decisions/0023-no-admin-key-over-plain-http.md);
+   everyone, without pairing); a reverse proxy named in `TRUSTED_PROXIES`
+   stands for the browser behind it (`proxy.go`); a paired
    console's `/` sends it to its place instead, its status is at
    `/_/status`, and it has no Consoles tab.
 

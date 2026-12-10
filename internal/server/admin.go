@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/adejong5/dlcars/internal/devices"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -109,9 +110,26 @@ func (s *Server) adminMAC(e string) string {
 	return base64.RawURLEncoding.EncodeToString(m.Sum(nil))
 }
 
+// plainRefused reports whether the admin may not sign in over this
+// request: it came over plain HTTP, from another machine, and
+// ALLOW_PLAIN_ADMIN isn't set. The key, and the session after it, would
+// cross the network readable by anyone on it. A browser on the server's
+// own machine (loopback) is allowed: its traffic never leaves it. In a
+// container, the host's browser comes from the container network's
+// gateway, not loopback, and is refused like any other.
+func (s *Server) plainRefused(r *http.Request) bool {
+	return !secure(r) && !s.cfg.AllowPlainAdmin && !loopback(r)
+}
+
+// loopback reports whether a request came from the server's own machine.
+func loopback(r *http.Request) bool {
+	a, err := netip.ParseAddr(clientAddr(r))
+	return err == nil && a.Unmap().IsLoopback()
+}
+
 // signedIn reports whether a request carries an admin session that holds.
 func (s *Server) signedIn(r *http.Request) bool {
-	if s.cfg.AdminKey == "" {
+	if s.cfg.AdminKey == "" || s.plainRefused(r) {
 		return false
 	}
 	c, err := r.Cookie(adminCookie)
@@ -150,6 +168,8 @@ type loginData struct {
 	Next    string
 	Problem string
 	Plain   bool // the page came over plain HTTP
+	Exposed bool // and from another machine: the key crosses the network
+	Refused bool // and sign-in isn't allowed over it (plainRefused)
 }
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
@@ -158,10 +178,19 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	d := loginData{frameData: s.coreFrame(r, "", "Sign in", "SIGN IN"), Next: localPath(r.FormValue("next")), Plain: r.TLS == nil}
+	d := loginData{frameData: s.coreFrame(r, "", "Sign in", "SIGN IN"), Next: localPath(r.FormValue("next")),
+		Plain: !secure(r), Refused: s.plainRefused(r)}
+	d.Exposed = d.Plain && !loopback(r)
 	d.Blocks, d.Home = fillerBlocks(), false
 	status := http.StatusOK
-	if r.Method == http.MethodPost {
+	if d.Refused {
+		// A key sent this way isn't checked: it is on the network already,
+		// and the answer would tell a listener whether it was right.
+		status = http.StatusForbidden
+		if r.Method == http.MethodPost && s.signIns.warn(time.Now()) {
+			s.log.Warn("admin sign-in refused over plain HTTP: set up HTTPS, or ALLOW_PLAIN_ADMIN=true", "addr", clientAddr(r))
+		}
+	} else if r.Method == http.MethodPost {
 		now, net := time.Now(), devices.AddrNet(clientAddr(r))
 		if !s.signIns.allow(net, now) {
 			if s.signIns.warn(now) {

@@ -21,6 +21,8 @@ type exchange struct {
 	h       http.Handler
 	cookies map[string]string
 	tls     bool
+	addr    string            // RemoteAddr; "" for httptest's
+	hdr     map[string]string // sent with every request
 }
 
 func (x *exchange) do(method, path string, form url.Values, hdr map[string]string) *httptest.ResponseRecorder {
@@ -34,6 +36,12 @@ func (x *exchange) do(method, path string, form url.Values, hdr map[string]strin
 	}
 	if x.tls {
 		req.TLS = &tls.ConnectionState{}
+	}
+	if x.addr != "" {
+		req.RemoteAddr = x.addr
+	}
+	for k, v := range x.hdr {
+		req.Header.Set(k, v)
 	}
 	for k, v := range hdr {
 		req.Header.Set(k, v)
@@ -383,6 +391,7 @@ func TestAdminsOwnConsole(t *testing.T) {
 	store, _ := devices.Open(t.TempDir() + "/devices.json")
 	srv.SetDevices(store)
 	srv.cfg.AdminKey = "correct horse battery staple"
+	srv.cfg.AllowPlainAdmin = true
 	saved := signInDelay
 	defer func() { signInDelay = saved }()
 	signInDelay = 0
@@ -420,6 +429,7 @@ func TestAdminSignInPlainHTTP(t *testing.T) {
 	store, _ := devices.Open(t.TempDir() + "/devices.json")
 	srv.SetDevices(store)
 	srv.cfg.AdminKey = "correct horse battery staple"
+	srv.cfg.AllowPlainAdmin = true
 	plain := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}}
 	mustContain(t, plain.do("GET", "/_/login", nil, nil).Body.String(), "This page came over plain HTTP", "until it closes, at most 12 hours")
 	if body := (&exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}, tls: true}).do("GET", "/_/login", nil, nil).Body.String(); strings.Contains(body, "plain HTTP") || !strings.Contains(body, "for 30 days") {
@@ -444,7 +454,8 @@ func TestAdminSignInPlainHTTP(t *testing.T) {
 
 	mustContain(t, plain.do("GET", "/", nil, nil).Body.String(), "serves plain HTTP", "and the admin key as")
 	srv.cfg.TLSCert, srv.cfg.TLSKey = "cert.pem", "key.pem"
-	if body := plain.do("GET", "/", nil, nil).Body.String(); strings.Contains(body, "serves plain HTTP") {
+	secure := &exchange{t: t, h: srv.ConsoleHandler(), cookies: plain.cookies, tls: true}
+	if body := secure.do("GET", "/", nil, nil).Body.String(); strings.Contains(body, "serves plain HTTP") {
 		t.Error("the Core warns with HTTPS set up")
 	}
 }
@@ -478,6 +489,7 @@ func TestSignInLimit(t *testing.T) {
 	store, _ := devices.Open(t.TempDir() + "/devices.json")
 	srv.SetDevices(store)
 	srv.cfg.AdminKey = "9f86d081884c7d659a2feaa0c55ad015"
+	srv.cfg.AllowPlainAdmin = true
 	saved := signInDelay
 	defer func() { signInDelay = saved }()
 	signInDelay = 0

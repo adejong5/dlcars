@@ -96,7 +96,7 @@ func TestAddonOptions(t *testing.T) {
 // The app pairs consoles by default, takes HTTPS from the ssl folder, and
 // reaches Home Assistant directly with a user's token.
 func TestAddonSecurityOptions(t *testing.T) {
-	for _, k := range []string{"HA_TOKEN", "HA_HOST", "PAIRING", "TLS_CERT", "TLS_KEY", "DEVICES", "INGRESS_PORT", "ADMIN_KEY"} {
+	for _, k := range []string{"HA_TOKEN", "HA_HOST", "PAIRING", "TLS_CERT", "TLS_KEY", "DEVICES", "INGRESS_PORT", "ADMIN_KEY", "TRUSTED_PROXIES", "ALLOW_PLAIN_ADMIN"} {
 		t.Setenv(k, "")
 		os.Unsetenv(k)
 	}
@@ -128,6 +128,10 @@ func TestAddonSecurityOptions(t *testing.T) {
 	if c = load(opts); c.TLSCert != "/ssl/kiosk.crt" || c.TLSKey != "/ssl/kiosk.key" {
 		t.Errorf("cert files %s %s", c.TLSCert, c.TLSKey)
 	}
+	write(`{"trusted_proxies":"172.30.33.5, 172.30.32.0/23"}`)
+	if c = load(opts); !slices.Equal(c.TrustedProxies, []string{"172.30.33.5", "172.30.32.0/23"}) {
+		t.Errorf("trusted_proxies %q", c.TrustedProxies)
+	}
 
 	// Standalone: consoles pair unless told not to, on one port, and
 	// neither verbose logging nor the debug API is on.
@@ -147,5 +151,32 @@ func TestAddonSecurityOptions(t *testing.T) {
 	t.Setenv("PAIRING", "false")
 	if c = load(opts); c.Pairing {
 		t.Errorf("PAIRING=false: %+v", c)
+	}
+	if c.AllowPlainAdmin {
+		t.Error("plain HTTP admin sign-in allowed by default")
+	}
+	t.Setenv("ALLOW_PLAIN_ADMIN", "true")
+	if c = load(opts); !c.AllowPlainAdmin {
+		t.Error("ALLOW_PLAIN_ADMIN=true")
+	}
+}
+
+func TestProxies(t *testing.T) {
+	c := Config{TrustedProxies: []string{"192.168.1.10", "172.18.0.0/16", "fd00::1", "10.1.2.3/8"}}
+	ps, err := c.Proxies()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, p := range ps {
+		got = append(got, p.String())
+	}
+	if want := []string{"192.168.1.10/32", "172.18.0.0/16", "fd00::1/128", "10.0.0.0/8"}; !slices.Equal(got, want) {
+		t.Errorf("proxies %q, want %q", got, want)
+	}
+	for _, bad := range []string{"proxy.lan", "192.168.1.300", "10.0.0.0/33"} {
+		if _, err := (Config{TrustedProxies: []string{bad}}).Proxies(); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
 	}
 }

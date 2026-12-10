@@ -72,7 +72,8 @@ port, it shows a four-character code, which you approve on the Core's
 > **Turn on HTTPS too**
 >
 > Over plain HTTP, anyone who can watch your network can read a console's
-> cookie and use it as that console. With a certificate in Home Assistant's
+> cookie and use it as that console, until its token is swapped the next
+> day ([Over plain HTTP](consoles.md#over-plain-http)). With a certificate in Home Assistant's
 > `/ssl` folder (from the **Let's Encrypt** app, say), turn on the
 > **HTTPS** option.
 > [Setting up HTTPS](consoles.md#setting-up-https) has the steps.
@@ -91,6 +92,7 @@ On the app's **Configuration** tab:
 | **Pair consoles** | On (the default): each console is approved once. Off: anyone who reaches the console port sees the pages and presses their buttons. |
 | **HTTPS**, **Certificate file**, **Key file** | Serve the console port over HTTPS, with this certificate chain and key from `/ssl` (default `fullchain.pem` and `privkey.pem`). |
 | **Allowed host names** | Optional, with pairing off: host names the console port answers to besides IP addresses and local names ([Without pairing](consoles.md#without-pairing)). |
+| **Trusted proxies** | Optional: the addresses of reverse proxies in front of the console port that serve HTTPS, separated by commas ([Behind a reverse proxy](consoles.md#behind-a-reverse-proxy)). |
 | **Home Assistant token** | Optional: see below. |
 
 ### Home Assistant token

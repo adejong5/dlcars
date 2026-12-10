@@ -10,7 +10,8 @@
 # - make data/, where paired consoles and the admin key are kept, the
 #   server's: mkdir -p data && sudo chown 65534:65534 data. On the first
 #   start, the server makes the admin key to sign in with, unless .env
-#   sets ADMIN_KEY: sudo cat data/admin-key shows it.
+#   sets ADMIN_KEY: sudo cat data/admin-key shows it. The key is typed in
+#   only over HTTPS (below), unless .env sets ALLOW_PLAIN_ADMIN=true.
 #
 # Edits to the site files reload live. To build the image from this clone
 # instead: docker compose up -d --build

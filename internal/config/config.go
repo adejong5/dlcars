@@ -6,6 +6,8 @@ package config
 import (
 	"bufio"
 	"encoding/json"
+	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -37,6 +39,13 @@ type Config struct {
 	// TLSCert and TLSKey are PEM files: the consoles' port serves HTTPS
 	// with them, reading them again when they change.
 	TLSCert, TLSKey string
+	// TrustedProxies are the addresses (IPs or CIDR ranges) of reverse
+	// proxies in front of the consoles' port: a request from one is taken
+	// to come from its X-Forwarded-For, over its X-Forwarded-Proto.
+	TrustedProxies []string
+	// AllowPlainAdmin lets the admin sign in over plain HTTP from another
+	// machine, where the key crosses the network readable.
+	AllowPlainAdmin bool
 
 	HASSL  bool // connect with wss:// instead of ws://
 	Addon  bool // running as a HA app: reach HA via the Supervisor proxy
@@ -69,6 +78,7 @@ type addonOptions struct {
 	Keyfile  string `json:"keyfile"`
 	HAToken  string `json:"ha_token"`
 	Hosts    string `json:"allowed_hosts"`
+	Proxies  string `json:"trusted_proxies"`
 }
 
 // SSLDir is where an app that maps the ssl folder finds certificates.
@@ -78,7 +88,7 @@ const SSLDir = "/ssl"
 // user's token (the Supervisor's proxy takes only its own).
 const AddonHAHost = "homeassistant:8123"
 
-// hostList splits ALLOWED_HOSTS: names separated by commas or spaces,
+// hostList splits ALLOWED_HOSTS and TRUSTED_PROXIES: entries separated by commas or spaces,
 // lowercased.
 func hostList(s string) []string {
 	var hosts []string
@@ -143,6 +153,8 @@ func load(optionsPath string) Config {
 		AllowedHosts:    hostList(getenv("ALLOWED_HOSTS", opts.Hosts)),
 		TLSCert:         cert,
 		TLSKey:          key,
+		TrustedProxies:  hostList(getenv("TRUSTED_PROXIES", opts.Proxies)),
+		AllowPlainAdmin: getbool("ALLOW_PLAIN_ADMIN", false),
 
 		HASSL: getbool("HA_SSL", false),
 		Addon: addon,
@@ -192,6 +204,24 @@ func defaultDevices(addon bool) string {
 		return "/data/devices.json"
 	}
 	return "data/devices.json"
+}
+
+// Proxies parses TrustedProxies: each an IP address or a CIDR range.
+func (c Config) Proxies() ([]netip.Prefix, error) {
+	var ps []netip.Prefix
+	for _, p := range c.TrustedProxies {
+		if a, err := netip.ParseAddr(p); err == nil {
+			a = a.Unmap()
+			ps = append(ps, netip.PrefixFrom(a, a.BitLen()))
+			continue
+		}
+		pf, err := netip.ParsePrefix(p)
+		if err != nil {
+			return nil, fmt.Errorf("TRUSTED_PROXIES: %q is neither an IP address nor a range such as 172.18.0.0/16", p)
+		}
+		ps = append(ps, pf.Masked())
+	}
+	return ps, nil
 }
 
 // TLS reports whether the consoles' port serves HTTPS.

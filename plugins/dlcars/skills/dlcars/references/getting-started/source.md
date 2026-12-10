@@ -94,7 +94,10 @@ go run ./cmd/dlcars check                    # check the site files, and their e
 
 Consoles can open the server's pages on your network,
 `http://<computer>:8080/home/ops`. Each pairs first: it shows a code,
-which you approve on the Core's **Consoles** tab.
+which you approve on the Core's **Consoles** tab. Over plain HTTP, sign in
+to the Core on the computer running the server (`http://localhost:8080/`):
+from another machine the admin key is typed in only over HTTPS, unless you
+set `ALLOW_PLAIN_ADMIN=true` ([Signing in](https://github.com/adejong5/dlcars/blob/main/docs/getting-started/core.md#signing-in)).
 [Connecting consoles](https://github.com/adejong5/dlcars/blob/main/docs/getting-started/consoles.md) has the rest. To choose the admin key
 yourself, set `ADMIN_KEY` in `.env` (`openssl rand -hex 16` makes one).
 

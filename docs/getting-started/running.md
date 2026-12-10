@@ -88,10 +88,20 @@ The log never shows the key itself. It's in `data/admin-key`:
 sudo cat data/admin-key
 ```
 
-Open `http://<machine>:8080/`, sign in with the key, and the Core shows
-your site, its pages and their addresses ([The Duotronic Core](core.md)).
-To choose your own key, set `ADMIN_KEY` in `.env` to a random one of
-at least 16 characters (`openssl rand -hex 16` makes one).
+Open `http://<machine>:8080/`. The admin key is typed in only over HTTPS,
+so over plain HTTP the sign-in page says it isn't allowed, and how to
+allow it ([Signing in](core.md#signing-in)). Either:
+
+- **Serve HTTPS** (below, or a reverse proxy named in `TRUSTED_PROXIES`),
+  and open `https://<name>:8080/`; or
+- **On a network only you use**, add `ALLOW_PLAIN_ADMIN=true` to `.env`
+  and `docker compose up -d` again. Anyone who can watch your network can
+  then read the key as you sign in.
+
+Signed in, the Core shows your site, its pages and their addresses
+([The Duotronic Core](core.md)). To choose your own key, set `ADMIN_KEY`
+in `.env` to a random one of at least 16 characters
+(`openssl rand -hex 16` makes one).
 
 Consoles pair before they see a page: each shows a code the first time,
 which you approve on the Core's **Consoles** tab. `PAIRING=false` turns
@@ -105,12 +115,14 @@ with its line, and the consoles keep the last version that loaded.
 > [!NOTE]
 > **Serve HTTPS before you pair consoles**
 >
-> Over plain HTTP, the admin key as you sign in, and each console's
-> cookie, cross your network readable by anyone watching it. Put a
-> certificate chain and key in `certs/` (readable by user 65534), and
-> uncomment `TLS_CERT`, `TLS_KEY` and the `certs` volume in
+> Over plain HTTP, each console's cookie, and with `ALLOW_PLAIN_ADMIN` the
+> admin key as you sign in, cross your network readable by anyone watching
+> it. Put a certificate chain and key in `certs/` (readable by user 65534),
+> and uncomment `TLS_CERT`, `TLS_KEY` and the `certs` volume in
 > `compose.yaml`. [Setting up HTTPS](consoles.md#setting-up-https) covers
-> getting a certificate.
+> getting a certificate; [Behind a reverse
+> proxy](consoles.md#behind-a-reverse-proxy) covers using one you already
+> run.
 
 ## Commands
 
