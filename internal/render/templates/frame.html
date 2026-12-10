@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- htmx runs no code from attributes or swapped-in content: the pages
+       need neither, and a script in a chart's or slider's drawing never runs. -->
+  <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false}'>
   <!-- Base path makes every relative URL below resolve correctly whether the
        app is served at / (standalone) or under HA's ingress prefix. -->
   <base href="{{.Base}}/">
