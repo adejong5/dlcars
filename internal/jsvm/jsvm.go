@@ -7,17 +7,20 @@ package jsvm
 import (
 	"context"
 	"fmt"
+	"sync"
 	"time"
 
 	"modernc.org/quickjs"
 	"modernc.org/quickjs/intl"
 )
 
-// Pool runs up to n engines. Each is started when first needed: loading a
-// script of a megabyte or two takes a few hundred milliseconds and some tens
-// of megabytes. One engine runs one call at a time, and is replaced after
-// maxCalls of them: QuickJS keeps a little of what each call made (a few
-// kilobytes), which would otherwise add up over weeks.
+// Pool runs up to n engines. Each is started when first needed. The first
+// compiles the script to QuickJS bytecode, a few hundred milliseconds for a
+// megabyte or two; every engine then loads that bytecode, which takes a
+// tenth of the time, and takes some tens of megabytes. One engine runs one
+// call at a time, and is replaced after maxCalls of them: QuickJS keeps a
+// little of what each call made (a few kilobytes), which would otherwise add
+// up over weeks.
 type Pool struct {
 	name    string // for errors
 	script  string
@@ -25,6 +28,9 @@ type Pool struct {
 	slots   chan struct{} // engines that may still be started
 	timeout time.Duration
 	memory  uintptr // the most an engine may allocate, in bytes
+
+	codeMu sync.Mutex
+	code   []byte // the script compiled, once an engine has compiled it
 }
 
 // maxCalls is how many calls an engine runs before it is replaced.
@@ -128,7 +134,9 @@ func (p *Pool) Close() {
 	}
 }
 
-// start makes an engine with the script loaded.
+// start makes an engine with the script loaded: from its bytecode, which
+// the first engine to start compiles. A script that doesn't compile is
+// evaluated from source, which reports its error.
 func (p *Pool) start() (vm *quickjs.VM, err error) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -144,9 +152,25 @@ func (p *Pool) start() (vm *quickjs.VM, err error) {
 		vm.Close()
 		return nil, err
 	}
-	if _, err := vm.Eval(p.script, quickjs.EvalGlobal); err != nil {
+	if code := p.compiled(vm); code != nil {
+		_, err = vm.EvalBytecode(code)
+	} else {
+		_, err = vm.Eval(p.script, quickjs.EvalGlobal)
+	}
+	if err != nil {
 		vm.Close()
 		return nil, fmt.Errorf("%s: load: %w", p.name, err)
 	}
 	return vm, nil
+}
+
+// compiled returns the script's bytecode, compiling it on vm the first
+// time; nil if it doesn't compile.
+func (p *Pool) compiled(vm *quickjs.VM) []byte {
+	p.codeMu.Lock()
+	defer p.codeMu.Unlock()
+	if p.code == nil {
+		p.code, _ = vm.Compile(p.script, quickjs.EvalGlobal)
+	}
+	return p.code
 }
