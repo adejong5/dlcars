@@ -129,12 +129,12 @@ type fileYAML struct {
 }
 
 type pageYAML struct {
-	Slug     string          `yaml:"slug"`
-	Title    string          `yaml:"title"`
-	Banner   string          `yaml:"banner"`
-	Screen   string          `yaml:"screen"`
-	Controls []placeYAML     `yaml:"controls"`
-	Columns  [][]sectionYAML `yaml:"columns"`
+	Slug     string       `yaml:"slug"`
+	Title    string       `yaml:"title"`
+	Banner   string       `yaml:"banner"`
+	Screen   string       `yaml:"screen"`
+	Controls []placeYAML  `yaml:"controls"`
+	Columns  []columnYAML `yaml:"columns"`
 	line     int
 	keys     map[string]int // setting → its line
 }
@@ -1173,6 +1173,36 @@ func (p *panelYAML) UnmarshalYAML(n *yaml.Node) error {
 	return nil
 }
 
+// columnYAML is a page's column: a list of sections, or a mapping of its
+// width and sections.
+type columnYAML struct {
+	Sections []sectionYAML
+	Width    *lengthYAML
+	line     int
+	keys     map[string]int
+}
+
+func (c *columnYAML) UnmarshalYAML(n *yaml.Node) error {
+	c.line = n.Line
+	if n.Kind == yaml.SequenceNode {
+		return n.Decode(&c.Sections)
+	}
+	if n.Kind != yaml.MappingNode {
+		return lineErr{n.Line, "a column is a list of sections, or a mapping with width and sections"}
+	}
+	type plain struct {
+		Width    *lengthYAML   `yaml:"width"`
+		Sections []sectionYAML `yaml:"sections"`
+	}
+	var v plain
+	keys, err := strictDecode(n, &v, "a column")
+	if err != nil {
+		return err
+	}
+	c.Sections, c.Width, c.keys = v.Sections, v.Width, keys
+	return nil
+}
+
 // buttonYAML is one button of a sidebar panel.
 type buttonYAML struct {
 	Name         *string         `yaml:"name"`
@@ -1317,17 +1347,48 @@ func build(f *fileYAML, errs *Errors) *Site {
 			b.add(py.line, "page %q has no columns", py.Slug)
 		}
 		for _, col := range py.Columns {
+			if len(col.Sections) == 0 {
+				b.add(col.line, "page %q: a column needs sections", py.Slug)
+			}
 			var cs []Section
-			for _, sy := range col {
+			for _, sy := range col.Sections {
 				cs = append(cs, b.section(sy, ctlIDs))
 			}
 			p.Cols = append(p.Cols, cs)
+			width := ""
+			if w := col.Width; w != nil {
+				if !w.ok {
+					b.add(w.line, "width: write a number of pixels, or a length in px, rem, em or vh, like 200 or 12rem")
+				}
+				width = w.css
+			}
+			p.ColWidths = append(p.ColWidths, width)
+		}
+		if wraps, row := ColumnsWrap(p); wraps {
+			b.warn(at(py.keys, "columns", py.line), "page %q: its columns don't fit side by side on its %v screen, which leaves them about %.0fpx with its panels: the last ones wrap below, and may be cut off. Give columns a width (a column can be { width: 200, sections: [...] }; 400 without one)", py.Slug, p.Screen, row)
 		}
 		s.Pages = append(s.Pages, p)
 	}
 	pageSlugs := map[string]bool{}
 	for slug := range slugs {
 		pageSlugs[slug] = true
+	}
+	// A sidebar panel's buttons share its height, as tall as the screen less
+	// the body's top padding; on the shortest page's screen they must fit.
+	for i, pn := range panels {
+		if len(pn.Buttons) == 0 || len(s.Pages) == 0 {
+			continue
+		}
+		short := s.Pages[0]
+		for _, p := range s.Pages {
+			if p.Screen.H < short.Screen.H {
+				short = p
+			}
+		}
+		if fit := (short.Screen.H - 10) / MinPanelButton; len(pn.Buttons) > fit {
+			b.warn(f.Panels[i].line, "a sidebar panel of %d buttons: page %q's %v screen holds %d, each at least %dpx; the rest are cut off. Take some out, or move them to a second panel",
+				len(pn.Buttons), short.Slug, short.Screen, fit, MinPanelButton)
+		}
 	}
 	for _, pn := range panels {
 		for _, bt := range pn.Buttons {

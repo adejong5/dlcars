@@ -88,8 +88,14 @@ var pageSettings = []setting{
 		map[string]any{"type": "string", "pattern": screenRe.String()}},
 	{"controls", false, "Control ids for the quick-action buttons under the banner ([Controls](controls.md)), or `{ control, show_name, show_state, state_content }` ([What a button shows](controls.md#what-a-button-shows)). Keep it to one or two.",
 		map[string]any{"type": "array", "items": tCtlPlace}},
-	{"columns", true, "Columns left to right; each is a list of [sections](sections.md) top to bottom.",
-		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"$ref": "#/definitions/section"}}}},
+	{"columns", true, "Columns left to right; each is a list of [sections](sections.md) top to bottom, or `{ width, sections }` ([Column widths](pages.md#column-widths)).",
+		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"oneOf": []any{
+			map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"$ref": "#/definitions/section"}},
+			map[string]any{"type": "object", "required": []string{"sections"}, "additionalProperties": false, "properties": map[string]any{
+				"width": map[string]any{"description": "The least the column takes on its row before it wraps below: a number of pixels, or a length in px, rem, em or vh; default 400.",
+					"oneOf": []any{map[string]any{"type": "number", "exclusiveMinimum": 0}, map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?(px|rem|em|vh)$`}}},
+				"sections": map[string]any{"description": "Its sections, top to bottom.", "type": "array", "minItems": 1, "items": map[string]any{"$ref": "#/definitions/section"}}}},
+		}}}},
 }
 
 // buttonSettings are a sidebar panel's buttons' settings.
@@ -99,7 +105,7 @@ var buttonSettings = []setting{
 		map[string]any{"type": "object", "additionalProperties": false, "required": []string{"action"}, "properties": map[string]any{
 			"action":          tEnum([]string{"navigate", "none"}),
 			"navigation_path": map[string]any{"type": "string", "pattern": `^/[a-z0-9][a-z0-9-]*$`}}}},
-	{"name", false, "The button's text; for a page link, default the page's title. A button with no control or page link shows only its name, and shares the panel's spare height with the other names.", tStr},
+	{"name", false, "The button's text; for a page link, default the page's title. A button with no control or page link shows only its name.", tStr},
 	{"color", false, "A page link or label's [color](colors.md); default the sidebar blocks' colors in turn. A control button: its colors here, as the control's `color`; default the control's.", tCtlColor},
 	{"text_color", false, "A page link or label's text [color](colors.md); default the theme's. A control button: its text colors here, as the control's `text_color`; default the control's.", tCtlColor},
 	{"show_name", false, "A control button: `false` hides its name here; default the control's ([What a button shows](controls.md#what-a-button-shows)).", tBool},

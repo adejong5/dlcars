@@ -42,7 +42,14 @@ func TestExampleSite(t *testing.T) {
 		t.Errorf("first control (file order, domain from entity) = %+v", got)
 	}
 
-	light := ops.Cols[2][0]
+	if got := ops.ColWidths; len(got) != 2 || got[0] != "300px" || got[1] != "" {
+		t.Errorf("ops column widths = %q", got)
+	}
+	if len(s.Warnings) != 0 {
+		t.Errorf("the example's columns wrap: %+v", s.Warnings)
+	}
+
+	light := ops.Cols[1][0]
 	if light.Kind != KindControls || light.Color != "var(--gold)" || light.PillCols != 3 || len(light.Groups) != 2 {
 		t.Errorf("lighting bezel = %+v", light)
 	}
@@ -1112,6 +1119,28 @@ pages:
 		if _, err := Parse("t.yaml", []byte(src)); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%v, want %q", err, c.want)
 		}
+	}
+}
+
+// A sidebar panel's buttons share its height down to MinPanelButton: check
+// warns when the shortest page's screen can't hold them.
+func TestPanelButtonsFit(t *testing.T) {
+	site := func(n int, screen string) string {
+		var bs strings.Builder
+		for i := 0; i < n; i++ {
+			fmt.Fprintf(&bs, "      - { name: B%d }\n", i)
+		}
+		return "panels:\n  - buttons:\n" + bs.String() +
+			"pages:\n  - slug: a\n    title: A\n    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]\n" +
+			"  - slug: b\n    title: B\n    screen: " + screen + "\n    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]\n"
+	}
+	// 768 - 10 holds 17 buttons of 44px.
+	if s := mustParse(t, site(17, "1366x768")); len(s.Warnings) != 0 {
+		t.Errorf("17 at 768: %+v", s.Warnings)
+	}
+	s := mustParse(t, site(18, "1366x768"))
+	if len(s.Warnings) != 1 || !strings.Contains(s.Warnings[0].Msg, `a sidebar panel of 18 buttons: page "b"'s 1366x768 screen holds 17`) {
+		t.Errorf("18 at 768: %+v", s.Warnings)
 	}
 }
 

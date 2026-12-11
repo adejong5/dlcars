@@ -502,7 +502,11 @@
 /* Site panels (the site file's panels): columns left of the frame, as tall
    as it. A panel of sections is narrower as the screen narrows; a sidebar
    panel is as wide as the frame's sidebar, its buttons like the sidebar blocks.
-   Labels share the height left over; links and controls keep theirs. */
+   Its buttons fill it top to bottom: links and controls are as tall as the
+   sidebar's page blocks, and labels take the height left over (they grow
+   1000 times faster); with no labels, the buttons share it. Too many shrink,
+   down to 44px each (a touch target; site.MinPanelButton, which check warns
+   by). */
 .site-panel {
   flex: none;
   width: 350px;
@@ -530,15 +534,20 @@
   line-height: 1.175;
 }
 @media (max-width: 840px) { .site-sidebar { font-size: 0.875rem; } }
-.side-slot { display: block; flex: none; }
+.side-slot {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 80px;
+  min-height: 44px;
+}
 .site-sidebar .side-button {
   display: flex;
   justify-content: flex-end;
   align-items: flex-end;
-  flex: none;
+  flex: 1 1 80px;
   box-sizing: border-box;
   width: 100%;
-  height: 80px;
+  min-height: 44px;
   padding: var(--block-pad);
   border: 0;
   border-bottom: var(--gap-line);
@@ -554,7 +563,8 @@
   text-overflow: ellipsis;
   cursor: default;
 }
-.site-sidebar .side-label { flex: 1 1 0; min-height: 0; }
+.site-sidebar .side-label { flex: 1000 1 0; }
+.side-slot > .side-button { flex: 1 1 auto; }
 .site-sidebar a.side-button, .site-sidebar .side-toggle { cursor: pointer; }
 .site-sidebar a.side-button:hover, .site-sidebar .side-toggle:hover { filter: brightness(115%); }
 .site-sidebar a.side-button.here { background-color: var(--here-color, #f5f6fa) !important; color: var(--here-text, black); }
@@ -631,7 +641,8 @@
     width: auto; min-width: 200px; white-space: nowrap; padding-left: 1.25rem; padding-right: 1.25rem;
   }
   .dash-frame .seg-row-head { margin-top: 16px; }
-  .dash-frame .blocks > a.block, .site-sidebar .side-button { height: 64px; }
+  .dash-frame .blocks > a.block { height: 64px; }
+  .side-slot, .site-sidebar a.side-button { flex-basis: 64px; }
   /* A label too long for the column ends in an ellipsis, not a hidden
      second line. */
   .dash-frame .blocks > a.block { white-space: nowrap; text-overflow: ellipsis; }
@@ -660,7 +671,9 @@
   .dash-frame .banner { font-size: 46px; padding-bottom: 0.25rem; }
   .dash-frame .ctl-nav .btn { height: 44px; font-size: 18px; padding-bottom: 0.4rem; margin-top: 0.35rem; margin-bottom: 0.35rem; }
   .dash-frame .seg-row-head { margin-top: 10px; }
-  .dash-frame .blocks > a.block, .site-sidebar .side-button { height: 48px; padding-top: 0.4rem; }
+  .dash-frame .blocks > a.block { height: 48px; }
+  .side-slot, .site-sidebar a.side-button { flex-basis: 48px; }
+  .dash-frame .blocks > a.block, .site-sidebar .side-button { padding-top: 0.4rem; }
 }
 @media (max-height: 600px) {
   html.sized { font-size: 15px; }
@@ -681,7 +694,9 @@
   .dash-frame .ctl-nav .btn { height: 36px; min-width: 160px; font-size: 15px; padding-bottom: 0.3rem; margin-top: 0.25rem; margin-bottom: 0.25rem; }
   .dash-frame .seg-row-head { margin-top: 6px; }
   .dash-frame { --divider: 4px; }
-  .dash-frame .blocks > a.block, .site-sidebar .side-button { height: 40px; padding-top: 0.3rem; }
+  .dash-frame .blocks > a.block { height: 40px; }
+  .side-slot, .site-sidebar a.side-button { flex-basis: 44px; }
+  .dash-frame .blocks > a.block, .site-sidebar .side-button { padding-top: 0.3rem; }
   /* Fillers lose their padding so they, not the page blocks, give way. */
   .dash-frame .blocks > div.block { padding-top: 0; padding-bottom: 0; }
   .dash-frame .block-10 { padding-top: 0.1rem; }

@@ -32,10 +32,18 @@ type Page struct {
 	Controls            []Placed
 	Panels              []Panel
 	Cols                [][]Section
+	// ColWidths are the columns' widths, CSS lengths, one per column: the
+	// least a column takes on its row before it wraps below; "" is the
+	// stylesheet's, DefaultColumnWidth.
+	ColWidths []string
 }
 
 // Panel is a column left of a page's sidebar: either sections, like a page
 // column, or a second sidebar of buttons.
+// MinPanelButton is the least height of a sidebar panel's button, in px (a
+// touch target): its buttons share the panel's height down to this.
+const MinPanelButton = 44
+
 type Panel struct {
 	Sections []Section
 	Buttons  []Button
