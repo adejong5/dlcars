@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html/template"
 	"strings"
 	"testing"
 	"time"
@@ -119,5 +120,36 @@ func TestChartDrawLeaderGone(t *testing.T) {
 	}
 	if d := srv.draws.Load(); d != 1 {
 		t.Errorf("drawn %d times, want once", d)
+	}
+}
+
+// A drawing that panics still releases the requests waiting for it, with
+// an error, and leaves nothing behind for the next requests to wait on.
+func TestChartDrawPanics(t *testing.T) {
+	srv := exampleServer(t)
+	c := &chartCall{done: make(chan struct{})}
+	srv.chartMu.Lock()
+	srv.drawing["x"] = c
+	srv.chartMu.Unlock()
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Error("the panic didn't reach the request")
+			}
+		}()
+		srv.drawShared(c, "x", func() (template.HTML, error) { panic("broken") })
+	}()
+	select {
+	case <-c.done:
+	default:
+		t.Fatal("the waiters weren't released")
+	}
+	if c.err == nil {
+		t.Error("the waiters got no error")
+	}
+	srv.chartMu.Lock()
+	defer srv.chartMu.Unlock()
+	if len(srv.drawing) != 0 {
+		t.Errorf("left behind: %v", srv.drawing)
 	}
 }

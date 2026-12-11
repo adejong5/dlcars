@@ -279,14 +279,25 @@ func (s *Server) drawChart(ctx context.Context, site, id string, sp *chart.Spec,
 		c := &chartCall{done: make(chan struct{})}
 		s.drawing[key+"|"+stamp] = c
 		s.chartMu.Unlock()
+		return s.drawShared(c, key+"|"+stamp, func() (template.HTML, error) {
+			return s.renderChart(ctx, cs, sp, id, w, h, alert, key, stamp, fresh)
+		})
+	}
+}
 
-		c.svg, c.err = s.renderChart(ctx, cs, sp, id, w, h, alert, key, stamp, fresh)
+// drawShared makes the drawing c, under call in s.drawing, and releases
+// the requests waiting for it however draw ends: a panic leaves no call
+// behind for the next requests to wait on.
+func (s *Server) drawShared(c *chartCall, call string, draw func() (template.HTML, error)) (template.HTML, error) {
+	c.err = errors.New("the chart's drawing stopped")
+	defer func() {
 		s.chartMu.Lock()
-		delete(s.drawing, key+"|"+stamp)
+		delete(s.drawing, call)
 		s.chartMu.Unlock()
 		close(c.done)
-		return c.svg, c.err
-	}
+	}()
+	c.svg, c.err = draw()
+	return c.svg, c.err
 }
 
 // renderChart draws a chart on an engine and keeps the drawing under key.
