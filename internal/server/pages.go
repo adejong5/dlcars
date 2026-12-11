@@ -27,6 +27,7 @@ type frameData struct {
 	Theme   string // color overlay stylesheet name ("" = the classic base)
 	Base    string // ingress path prefix ("" when standalone)
 	Live    bool   // open the SSE stream (dashboard pages)
+	Page    string // the dashboard page's slug: its stream carries this page's elements only
 	Watch   bool   // reload when the site or its problems change (the Core)
 	Refresh int    // load the page again every this many seconds (pairing); 0 = never
 	Home    bool   // the home block ("LCARS") links to HomeHref
@@ -133,6 +134,9 @@ type index struct {
 	// button (ctl-<id>-<n>, pill-…, side-…, n its number here).
 	looks      map[string][]site.ButtonLook
 	pageBySlug map[string]site.Page
+	// pageOf is the page of each element, cascade, chart and slider, by
+	// id: a page's stream sends only its own.
+	pageOf map[string]string
 	// stateButtons are the entity buttons, by live slot (site.Button's
 	// StateID), and stateSlots their slots by entity.
 	stateButtons map[string]stateButton
@@ -167,6 +171,7 @@ func newIndex(st *site.Site) *index {
 		controlByID:   map[string]site.Control{},
 		looks:         map[string][]site.ButtonLook{},
 		pageBySlug:    map[string]site.Page{},
+		pageOf:        map[string]string{},
 		stateButtons:  map[string]stateButton{},
 		stateSlots:    map[string][]string{},
 	}
@@ -199,12 +204,14 @@ func newIndex(st *site.Site) *index {
 					id := fmt.Sprintf("%s-slider%d", p.Slug, ns)
 					ns++
 					ix.sliderByID[id] = sec.Slider
+					ix.pageOf[id] = p.Slug
 					ix.slidersByEnt[sec.Slider.Entity] = append(ix.slidersByEnt[sec.Slider.Entity], id)
 					continue
 				}
 				if sec.Kind == site.KindChart {
 					id := fmt.Sprintf("%s-chart%d", p.Slug, nch)
 					ix.chartByID[id] = sec.Chart
+					ix.pageOf[id] = p.Slug
 					nch++
 					if chart.IsValue(sec.Chart.Type) {
 						for _, se := range sec.Chart.Series {
@@ -219,6 +226,7 @@ func newIndex(st *site.Site) *index {
 					id := fmt.Sprintf("%s-casc%d", p.Slug, nc)
 					nc++
 					ix.cascadeByID[id] = sec.Elems
+					ix.pageOf[id] = p.Slug
 					for _, e := range sec.Elems {
 						ix.cascadesByEnt[e.Entity] = append(ix.cascadesByEnt[e.Entity], id)
 					}
@@ -227,6 +235,7 @@ func newIndex(st *site.Site) *index {
 				for _, e := range sec.Elems {
 					le := liveElem{ID: fmt.Sprintf("%s-%d", p.Slug, n), Elem: e}
 					ix.elemByID[le.ID] = le
+					ix.pageOf[le.ID] = p.Slug
 					ix.elemsByEntity[e.Entity] = append(ix.elemsByEntity[e.Entity], le)
 					n++
 				}
@@ -426,7 +435,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data := dashData{frameData: frameData{
-		Title: p.Title, Banner: p.Banner, Site: ix.site.Label, Theme: s.cfg.Theme, Base: BasePath(r) + "/" + name, Live: true,
+		Title: p.Title, Banner: p.Banner, Site: ix.site.Label, Theme: s.cfg.Theme, Base: BasePath(r) + "/" + name, Live: true, Page: p.Slug,
 		Home: true, HomeHref: homeHref(r, "../"), Blocks: ix.sidebarBlocks(p.Slug), Controls: s.pageControls(ix, p),
 		ScreenW: p.Screen.W, ScreenH: p.Screen.H, SideHeight: strconv.FormatFloat(site.SidebarHeight(p.Screen), 'f', 2, 64),
 	}, ColWidths: make([]string, len(p.Cols)), RowWidth: strconv.FormatFloat(site.ColumnsWidth(p.Screen, p.Panels), 'f', 2, 64)}
