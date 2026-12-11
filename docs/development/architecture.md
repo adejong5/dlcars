@@ -121,8 +121,8 @@ render as `----` (`view.Placeholder`).
 
 ## The site
 
-`site.WatchAll` polls the folder in `SITE` and each site file in it (its
-size and time, reading it when they move or once a minute), and hands each successfully loaded `Site` to `Server.SetSite` under the file's
+`site.WatchAll` polls the folder in `SITE` and each site file in it, and
+hands each successfully loaded `Site` to `Server.SetSite` under the file's
 name, which builds an immutable index (elements by id and by entity,
 controls, pages) and swaps that site's in atomically. That site's open
 pages receive an SSE `reload` event and refresh. A file that fails to load

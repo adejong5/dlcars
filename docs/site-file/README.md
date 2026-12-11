@@ -39,8 +39,7 @@ covers serving several.
 ## Live reload
 
 The server checks each file every two seconds, and the folder for files
-added or removed. (A file whose size and modified time haven't moved is read
-again once a minute, for network shares that don't update the time.) **Save a change and every open page of that site
+added or removed. **Save a change and every open page of that site
 refreshes itself.** A change with mistakes is rejected: every problem is
 listed with its line number in the Core (`/`), in the log and under
 its site's `errors` in `/healthz`, and the site's last good version keeps
