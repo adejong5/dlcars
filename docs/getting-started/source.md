@@ -28,11 +28,13 @@ both, so they stay yours.
 SITE=examples/site.yaml go run ./cmd/dlcars
 ```
 
-Open `http://localhost:8080/`: the server pairs consoles, so it asks you
-to sign in first, with the admin key it made on its first start: `cat
+Open the admin port, `https://localhost:8443/`: the server pairs
+consoles, so the Core is there, over HTTPS with a certificate the server
+made, which the browser warns about once ([Signing in](core.md#signing-in)).
+Sign in with the admin key it made on its first start: `cat
 data/admin-key` shows it (the log says where it is, never the key). Signed
 in, open
-`http://localhost:8080/site/ops`: the example site, every kind of section,
+`https://localhost:8443/site/ops`: the example site, every kind of section,
 with fabricated values. `.env` starts with `MOCK=true`, so nothing
 connects to Home Assistant. Mock data is all you need to lay out pages;
 `MOCK_FROZEN=true` keeps its values still, for screenshots.
@@ -47,8 +49,9 @@ go run ./cmd/dlcars
 
 With no `SITE` set, the server serves every `.yaml` file in `site/`, each a
 site named after its file: `home.yaml` is at
-`http://localhost:8080/home/ops`. The Core, at `http://localhost:8080/`,
-shows each site loaded and any problem with its line
+`https://localhost:8443/home/ops` on the admin port, or
+`http://localhost:8080/home/ops` for a paired console. The Core, at
+`https://localhost:8443/`, shows each site loaded and any problem with its line
 ([The Duotronic Core](core.md)). Pages reload within a few seconds of each
 save.
 
@@ -92,7 +95,8 @@ go run ./cmd/dlcars check                    # check the site files, and their e
 
 Consoles can open the server's pages on your network,
 `http://<computer>:8080/home/ops`. Each pairs first: it shows a code,
-which you approve on the Core's **Consoles** tab.
+which you approve on the Core's **Consoles** tab, on the admin port
+(`https://<computer>:8443/`).
 [Connecting consoles](consoles.md) has the rest. To choose the admin key
 yourself, set `ADMIN_KEY` in `.env` (`openssl rand -hex 16` makes one).
 

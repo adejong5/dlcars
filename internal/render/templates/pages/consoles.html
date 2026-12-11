@@ -4,7 +4,7 @@
     <tr><td>Address</td><td>{{if .ConsoleBase}}<span class="core-code">{{.ConsoleBase}}/</span>:
       a paired console goes on to its page; each page's own is on <a href="_/pages">Pages</a>{{else}}<span class="font-gold">no console port yet</span>{{end}}</td></tr>
     <tr><td>HTTPS</td><td>{{if .HTTPS}}on{{with .Cert}}: certificate for <span class="core-code">{{.Names}}</span>
-      from {{.Issuer}}, {{if .Expired}}<span class="font-red">expired {{.Expires}}</span>{{else if .Soon}}<span class="font-gold">expires {{.Expires}}</span>{{else}}valid until {{.Expires}}{{end}}{{end}}{{else}}off{{end}}</td></tr>
+      from {{.Issuer}}, {{if .Expired}}<span class="font-red">expired {{.Expires}}</span>{{else if .Soon}}<span class="font-gold">expires {{.Expires}}</span>{{else}}valid until {{.Expires}}{{end}}{{else}}, at the reverse proxy in front{{end}}{{else}}off{{end}}</td></tr>
     <tr><td>Pairing</td><td>{{if .Pairing}}on{{else}}<span class="font-gold">off</span>{{end}}</td></tr>
   </table>
   {{if not .ConsoleBase}}
@@ -15,9 +15,13 @@
   {{end}}
   {{if and .Pairing (not .HTTPS)}}
     <p class="font-gold">The consoles' port serves plain HTTP: anyone on the
-       network can read a console's cookie and use it. Turn on HTTPS
+       network can read a console's cookie and use it, until its token is
+       swapped the next day. Turn on HTTPS
        ({{if .Addon}}the app's <b>HTTPS</b> option{{else}}<span class="core-code">TLS_CERT</span>
-       and <span class="core-code">TLS_KEY</span>{{end}}).</p>
+       and <span class="core-code">TLS_KEY</span>{{end}}){{if .Proxied}}; consoles that come through the
+       reverse proxy in {{if .Addon}}<b>Trusted proxies</b>{{else}}<span class="core-code">TRUSTED_PROXIES</span>{{end}}
+       have its HTTPS, if it serves it{{end}}: see
+       <a href="https://adejong5.github.io/dlcars/getting-started/consoles#http-or-https">HTTP or HTTPS</a>.</p>
   {{end}}
   <p>Setting up a browser or Kiosk Satellite, and what to do when a console
      doesn't connect: <a href="https://adejong5.github.io/dlcars/getting-started/consoles">Connecting consoles</a>.</p>

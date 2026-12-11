@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -15,20 +16,51 @@ import (
 	"time"
 )
 
-// Standalone with pairing, the Core is the admin's: whoever signs in at
-// /_/login with ADMIN_KEY gets a cookie that makes the consoles' port treat
-// them as the admin until it expires or they sign out. In the app, the
-// admin is the sidebar, behind Home Assistant's login, and there is no
-// sign-in.
+// Standalone with pairing, the Core is on an admin port of its own, which
+// serves only HTTPS (decisions/0023): whoever signs in there at /_/login
+// with ADMIN_KEY gets a cookie that makes the admin port theirs until it
+// expires or they sign out. The consoles' port has no admin side. In the
+// app, the admin is the sidebar, behind Home Assistant's login, and there
+// is no sign-in.
 
 const (
 	adminCookie    = "dlcars_admin"
 	adminCookieAge = 30 * 24 * time.Hour
-	// adminPlainAge is a session's length over plain HTTP, where its cookie
-	// can be read off the network: the cookie lasts until the browser
-	// closes, and the session at most this long.
-	adminPlainAge = 12 * time.Hour
 )
+
+type adminPortKey struct{}
+
+// onAdminPort reports whether a request came to the admin port.
+func onAdminPort(r *http.Request) bool {
+	on, _ := r.Context().Value(adminPortKey{}).(bool)
+	return on
+}
+
+// AdminHandler serves the admin port: the Core, the consoles' approval and
+// the sites' pages, to whoever signed in with ADMIN_KEY. cmd/dlcars serves
+// it over HTTPS only, so the key and the session never cross the network
+// readable.
+func (s *Server) AdminHandler() http.Handler {
+	route := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Path
+		switch {
+		case strings.HasPrefix(p, "/_/static/"), p == "/_/login", p == "/_/logout":
+			s.mux.ServeHTTP(w, r)
+		case p == "/healthz":
+			writeJSON(w, http.StatusOK, map[string]any{"status": "ok"}) // no details before signing in
+		case s.signedIn(r):
+			s.mux.ServeHTTP(w, r.WithContext(withRole(r.Context(), roleAdmin)))
+		default:
+			s.signIn(w, r)
+		}
+	})
+	mark := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), adminPortKey{}, true)))
+		})
+	}
+	return s.logRequests(http.NewCrossOriginProtection().Handler(mark(securityHeaders(route))))
+}
 
 // signInDelay slows guessing the admin key.
 var signInDelay = time.Second
@@ -111,7 +143,7 @@ func (s *Server) adminMAC(e string) string {
 
 // signedIn reports whether a request carries an admin session that holds.
 func (s *Server) signedIn(r *http.Request) bool {
-	if s.cfg.AdminKey == "" {
+	if s.cfg.AdminKey == "" || !onAdminPort(r) {
 		return false
 	}
 	c, err := r.Cookie(adminCookie)
@@ -149,16 +181,15 @@ type loginData struct {
 	frameData
 	Next    string
 	Problem string
-	Plain   bool // the page came over plain HTTP
 }
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
-	if s.cfg.AdminKey == "" {
+	if s.cfg.AdminKey == "" || !onAdminPort(r) {
 		http.NotFound(w, r)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	d := loginData{frameData: s.coreFrame(r, "", "Sign in", "SIGN IN"), Next: localPath(r.FormValue("next")), Plain: r.TLS == nil}
+	d := loginData{frameData: s.coreFrame(r, "", "Sign in", "SIGN IN"), Next: localPath(r.FormValue("next"))}
 	d.Blocks, d.Home = fillerBlocks(), false
 	status := http.StatusOK
 	if r.Method == http.MethodPost {
@@ -177,11 +208,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if subtle.ConstantTimeCompare([]byte(r.PostFormValue("key")), []byte(s.cfg.AdminKey)) == 1 {
-			if d.Plain {
-				setCookie(w, r, adminCookie, s.adminToken(time.Now().Add(adminPlainAge)), 0)
-			} else {
-				setCookie(w, r, adminCookie, s.adminToken(time.Now().Add(adminCookieAge)), adminCookieAge)
-			}
+			setCookie(w, r, adminCookie, s.adminToken(time.Now().Add(adminCookieAge)), adminCookieAge)
 			s.log.Info("admin signed in", "addr", clientAddr(r))
 			http.Redirect(w, r, d.Next, http.StatusSeeOther)
 			return

@@ -60,3 +60,4 @@ schema:
   keyfile: str
   ha_token: password?
   allowed_hosts: str?
+  trusted_proxies: str?

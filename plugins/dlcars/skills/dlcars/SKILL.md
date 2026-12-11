@@ -87,10 +87,14 @@ everything needed; then use sensible defaults and say what you chose.
 6. **Look at it.** If the server isn't running, start it (`go run
    ./cmd/dlcars` from the clone; `MOCK=true` shows fabricated data,
    `MOCK=false` with Home Assistant configured shows real values) and open
-   `http://localhost:8080/<site>/<slug>`. The server pairs consoles, so a
-   new browser first signs in at `http://localhost:8080/_/login` with the
-   admin key: `ADMIN_KEY` from `.env`, or the key the server made, in
-   `data/admin-key`. Don't turn pairing off to skip it. Pages refresh on each save. With a browser
+   the page on the admin port, `https://localhost:8443/<site>/<slug>`. The
+   server pairs consoles, so the admin port is HTTPS with a certificate the
+   server made: the browser warns about it once (a browser tool has to be
+   told to accept it), then asks for the admin key: `ADMIN_KEY` from
+   `.env`, or the key the server made, in `data/admin-key`. Or open
+   `http://localhost:8080/<site>/<slug>` as a console: it shows a code to
+   approve on the admin port's **Consoles** tab. Don't turn pairing off to
+   skip either. Pages refresh on each save. With a browser
    tool, take a screenshot of each page at its `screen` size and look for crowding,
    scrolling and `----`. The Core at `/` (in the app: Duotronic Core in Home Assistant's sidebar)
    lists the problems and warnings with their lines, and its Pages tab

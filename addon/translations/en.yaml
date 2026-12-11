@@ -17,6 +17,9 @@ configuration:
   allowed_hosts:
     name: Allowed host names
     description: Optional, with pairing off. Host names the console port answers to besides IP addresses and local names (.local, .lan, .home.arpa, .internal), separated by commas, such as lcars.example.com; * for any. Other names are refused, so a web page elsewhere can't reach the port through its own name.
+  trusted_proxies:
+    name: Trusted proxies
+    description: Optional. The addresses of reverse proxies in front of the console port that serve HTTPS, separated by commas, such as 172.30.33.5; or ranges, such as 172.30.32.0/23. From them, and only them, the browser's address and HTTPS are taken from X-Forwarded-For and X-Forwarded-Proto.
   ha_token:
     name: Home Assistant token
     description: Optional, and safer. A long-lived access token of a Home Assistant user without administrator rights, to read states and press buttons as that user instead of with the app's own administrator access. LCARdS's alerts aimed at single consoles need an administrator's token.

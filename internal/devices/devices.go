@@ -43,6 +43,20 @@ type Device struct {
 	// name when it was chosen.
 	User     string `json:"user,omitempty"`
 	UserName string `json:"user_name,omitempty"`
+	// Token is the hash of the console's token since it was swapped
+	// (Swap); "" while it is the token it paired with, whose hash is Hash.
+	// Hash stays the console's id. Next is the hash of the token it was
+	// last sent, which replaces Token once the console uses it.
+	Token string `json:"token,omitempty"`
+	Next  string `json:"next,omitempty"`
+}
+
+// tokenHash is the hash of the token the device uses now.
+func (d Device) tokenHash() string {
+	if d.Token != "" {
+		return d.Token
+	}
+	return d.Hash
 }
 
 // Seen is what the server last saw of a device, since it started.
@@ -103,6 +117,8 @@ type Store struct {
 	mu       sync.Mutex
 	devices  []Device
 	byHash   map[string]int      // hash → index in devices
+	byToken  map[string]int      // the hash of a token in use (Token, or Hash) or sent (Next) → index in devices
+	replaced map[string]replaced // the hash of a token swapped out → the console it was
 	requests map[string]*Request // request id (the waiting console's cookie) → request
 	seen     map[string]Seen
 	issued   map[string]time.Time // hash → when its cookie was last set
@@ -111,7 +127,8 @@ type Store struct {
 
 // Open loads the store at path; a missing file is an empty store.
 func Open(path string) (*Store, error) {
-	s := &Store{path: path, now: time.Now, byHash: map[string]int{}, requests: map[string]*Request{},
+	s := &Store{path: path, now: time.Now, byHash: map[string]int{}, byToken: map[string]int{},
+		replaced: map[string]replaced{}, requests: map[string]*Request{},
 		seen: map[string]Seen{}, issued: map[string]time.Time{}, live: map[string]map[*context.CancelFunc]struct{}{}}
 	data, err := os.ReadFile(path)
 	switch {
@@ -156,9 +173,13 @@ func newUUID() string {
 }
 
 func (s *Store) index() {
-	s.byHash = map[string]int{}
+	s.byHash, s.byToken = map[string]int{}, map[string]int{}
 	for i, d := range s.devices {
 		s.byHash[d.Hash] = i
+		s.byToken[d.tokenHash()] = i
+		if d.Next != "" {
+			s.byToken[d.Next] = i
+		}
 	}
 }
 
@@ -209,11 +230,20 @@ func (s *Store) Device(token string) (Device, bool) {
 	if token == "" {
 		return Device{}, false
 	}
+	h := Hash(token)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	i, ok := s.byHash[Hash(token)]
+	i, ok := s.byToken[h]
 	if !ok {
+		if x, ok := s.replaced[h]; ok && s.now().Before(x.until) {
+			if j, ok := s.byHash[x.hash]; ok {
+				return s.devices[j], true // a request sent before the swap
+			}
+		}
 		return Device{}, false
+	}
+	if d := s.devices[i]; h == d.Next {
+		s.confirm(i)
 	}
 	return s.devices[i], true
 }
@@ -539,5 +569,10 @@ func (s *Store) Revoke(hash string) error {
 	delete(s.live, hash)
 	delete(s.seen, hash)
 	delete(s.issued, hash)
+	for h, x := range s.replaced {
+		if x.hash == hash {
+			delete(s.replaced, h)
+		}
+	}
 	return nil
 }

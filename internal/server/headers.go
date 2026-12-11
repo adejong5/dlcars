@@ -23,15 +23,15 @@ func adminPath(p string) bool {
 }
 
 // securityHeaders sets what every response carries: no type sniffing, no
-// <base> or plugin content from elsewhere, and on the admin's pages no
-// framing by other origins (X-Frame-Options for browsers too old for
-// frame-ancestors).
+// <base> or plugin content from elsewhere, and on the admin's pages, and
+// everything on the admin port, no framing by other origins
+// (X-Frame-Options for browsers too old for frame-ancestors).
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
 		csp := "base-uri 'self'; object-src 'none'"
-		if adminPath(r.URL.Path) {
+		if adminPath(r.URL.Path) || onAdminPort(r) {
 			csp += "; frame-ancestors 'self'"
 			h.Set("X-Frame-Options", "SAMEORIGIN")
 		}

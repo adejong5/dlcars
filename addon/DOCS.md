@@ -69,6 +69,10 @@ a console doesn't connect.
 - **Allowed host names:** optional, with pairing off: host names the
   console port answers to besides IP addresses and local names such as
   `homeassistant.local`, separated by commas.
+- **Trusted proxies:** optional: the addresses of reverse proxies in front
+  of the console port that serve HTTPS, separated by commas. From them, the
+  server takes the browser's address and HTTPS from `X-Forwarded-For` and
+  `X-Forwarded-Proto`.
 - **Home Assistant token:** see below.
 
 ## Connection

@@ -32,3 +32,5 @@ ENTRYPOINT ["/dlcars"]
 # user. The site file is mounted in at run time (see decisions/0005).
 FROM addon
 USER 65534:65534
+# The admin port: the Core, over HTTPS (decisions/0023).
+EXPOSE 8443

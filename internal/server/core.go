@@ -82,6 +82,7 @@ type coreData struct {
 	ConsoleBase string // where consoles open pages; "" = no console port yet
 	Pairing     bool
 	PlainHTTP   bool // consoles pair over plain HTTP
+	Proxied     bool // TRUSTED_PROXIES: consoles may come through a proxy's HTTPS
 	Paired      int
 	Waiting     int
 }
@@ -138,7 +139,8 @@ func (s *Server) handleCore(w http.ResponseWriter, r *http.Request) {
 
 		ConsoleBase: s.consoleBase(r, info),
 		Pairing:     s.devices != nil,
-		PlainHTTP:   s.devices != nil && !s.cfg.TLS(),
+		PlainHTTP:   s.devices != nil && !s.consolesSecure(r),
+		Proxied:     len(s.cfg.TrustedProxies) > 0,
 	}
 	d.Watch = true
 	pages := map[string]*index{}
@@ -186,7 +188,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	d := statusData{
 		frameData: s.coreFrame(r, tabStatus, "Status", "STATUS"),
 		HA:        s.haState(),
-		HTTPS:     r.TLS != nil,
+		HTTPS:     secure(r),
 		Time:      time.Now().Format("2 Jan 2006 15:04"),
 	}
 	d.Watch = true
@@ -296,6 +298,19 @@ func (s *Server) leaf() *x509.Certificate {
 	return s.cert()
 }
 
+// consolesSecure reports whether consoles reach the server over HTTPS: its
+// own, or a reverse proxy's. On the consoles' port, that's whether this
+// request did; on the admin port or in the app's sidebar, whether the
+// port serves HTTPS itself. Consoles behind a reverse proxy
+// (TRUSTED_PROXIES) may have its HTTPS, which the admin can't see from
+// there: the warning says so.
+func (s *Server) consolesSecure(r *http.Request) bool {
+	if onAdminPort(r) || (s.cfg.Addon && isAdmin(r)) {
+		return s.cfg.TLS()
+	}
+	return secure(r)
+}
+
 // consoleBase is where consoles open the pages, "https://kiosk.example.com:8080":
 // "" when the app has no console port. The host is the one this page
 // was opened with, unless the consoles' port serves HTTPS with a
@@ -303,25 +318,28 @@ func (s *Server) leaf() *x509.Certificate {
 // consoles' port itself, it's where this page came from.
 func (s *Server) consoleBase(r *http.Request, info ha.AddonInfo) string {
 	var host, port string
-	secure := r.TLS != nil
-	if s.cfg.Addon && isAdmin(r) {
+	https := secure(r)
+	switch {
+	case onAdminPort(r):
+		host, port, https = hostOnly(r.Host), strconv.Itoa(s.cfg.Port()), s.cfg.TLS()
+	case s.cfg.Addon && isAdmin(r):
 		if info.ConsolePort == 0 {
 			return ""
 		}
-		host, port, secure = hostOnly(forwardedHost(r)), strconv.Itoa(info.ConsolePort), s.cfg.TLS()
-	} else {
+		host, port, https = hostOnly(forwardedHost(r)), strconv.Itoa(info.ConsolePort), s.cfg.TLS()
+	default:
 		host = hostOnly(r.Host)
 		if _, p, err := net.SplitHostPort(r.Host); err == nil {
 			port = p
 		}
 	}
 	scheme := "http://"
-	if secure {
+	if https {
 		scheme = "https://"
 		host = certHost(s.leaf(), host)
 	}
 	switch {
-	case (secure && port == "443") || (!secure && port == "80") || port == "":
+	case (https && port == "443") || (!https && port == "80") || port == "":
 		if strings.Contains(host, ":") {
 			return scheme + "[" + host + "]"
 		}

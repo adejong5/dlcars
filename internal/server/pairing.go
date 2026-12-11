@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/adejong5/dlcars/internal/devices"
@@ -28,6 +29,7 @@ const (
 	// The device cookie's lifetime; browsers that cap it (Chrome: 400 days)
 	// get it again each day the console is used (devices.Store.Reissue).
 	deviceCookieAge = 10 * 365 * 24 * time.Hour
+	devicePlainAge  = 30 * 24 * time.Hour // over plain HTTP (deviceAge)
 	// pairRefresh is how often a waiting console asks whether it's approved.
 	pairRefresh = 3
 	// ingressProxy is the address of the Supervisor's ingress proxy, the
@@ -79,12 +81,21 @@ func (s *Server) SetDevices(st *devices.Store) {
 }
 
 // ConsoleHandler serves the consoles' port: with pairing on, only paired
-// consoles see pages. Without it, the app's consoles see the pages but
-// not the admin side, which is in the sidebar; standalone, the one port is
+// consoles see pages, and the admin side is elsewhere (the app's sidebar,
+// or the admin port: AdminHandler). Without pairing, the app's consoles
+// see the pages but not the admin side; standalone, the one port is
 // everything, as Handler is. Without pairing it answers only the local
 // network's names for it (localHosts). It never takes an ingress prefix:
 // only the sidebar's port is behind the proxy.
+//
+// Requests from TRUSTED_PROXIES are taken as the browser made them
+// (proxy.go).
 func (s *Server) ConsoleHandler() http.Handler {
+	proxies, _ := s.cfg.Proxies() // checked when the server starts
+	return fromProxies(proxies, s.consoleHandler())
+}
+
+func (s *Server) consoleHandler() http.Handler {
 	switch {
 	case s.devices != nil:
 		return s.logRequests(http.NewCrossOriginProtection().Handler(securityHeaders(s.guard(s.mux))))
@@ -128,26 +139,8 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		case p == "/healthz":
 			writeJSON(w, http.StatusOK, map[string]any{"status": "ok"}) // no details
 			return
-		case p == "/_/login" || p == "/_/logout":
-			next.ServeHTTP(w, r)
-			return
-		case s.signedIn(r):
-			// The admin's browser can be a paired console too: its pages
-			// are then the console's, followed and moved like any other's.
-			if r.Method == http.MethodGet && r.Header.Get("HX-Request") == "" && s.collect(w, r) {
-				return
-			}
-			ctx := withRole(r.Context(), roleAdmin)
-			if d, ok := s.cookieDevice(w, r); ok {
-				var done func()
-				ctx, done = s.devices.Track(ctx, d.Hash)
-				defer done()
-				ctx = context.WithValue(ctx, deviceKey, d)
-			}
-			next.ServeHTTP(w, r.WithContext(ctx))
-			return
-		case p == "/_/consoles" || strings.HasPrefix(p, "/_/consoles/"):
-			s.signIn(w, r)
+		case p == "/_/login" || p == "/_/logout" || p == "/_/consoles" || strings.HasPrefix(p, "/_/consoles/"):
+			http.NotFound(w, r) // the admin port's (AdminHandler)
 			return
 		}
 		if d, ok := s.cookieDevice(w, r); ok {
@@ -170,13 +163,36 @@ func (s *Server) cookieDevice(w http.ResponseWriter, r *http.Request) (devices.D
 	}
 	d, ok := s.devices.Device(c.Value)
 	if !ok {
+		if name, ok := s.devices.Replaced(c.Value); ok && s.copyWarned.allow(time.Now()) {
+			s.log.Warn("a console's old cookie was used after it was swapped for a new one: it may have been copied off the network; revoke the console if it now shows a code",
+				"console", name, "addr", clientAddr(r))
+		}
 		return devices.Device{}, false
 	}
 	s.devices.Saw(d.Hash, clientAddr(r), r.UserAgent())
 	if s.devices.Reissue(d.Hash) {
-		setCookie(w, r, deviceCookie, c.Value, deviceCookieAge)
+		token := c.Value
+		if !secure(r) {
+			// Over plain HTTP, a new token each day (devices.Swap).
+			if t, err := s.devices.Swap(d.Hash); err != nil {
+				s.log.Error("swap a console's token", "console", d.Name, "err", err)
+			} else {
+				token = t
+			}
+		}
+		setCookie(w, r, deviceCookie, token, deviceAge(r))
 	}
 	return d, true
+}
+
+// deviceAge is the device cookie's lifetime: over plain HTTP, where its
+// token is swapped each day the console is used, a month, so a copy of an
+// unused console's cookie doesn't outlive the console's use.
+func deviceAge(r *http.Request) time.Duration {
+	if secure(r) {
+		return deviceCookieAge
+	}
+	return devicePlainAge
 }
 
 // crossSite reports whether a request comes from another site's page: its
@@ -248,7 +264,7 @@ func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
 		Code:      req.Code,
 		Full:      err != nil,
 		Addon:     s.cfg.Addon,
-		AdminKey:  s.cfg.AdminKey != "",
+		AdminPort: s.cfg.AdminPort(),
 	}
 	if err := s.render.Page(w, "pair", d); err != nil {
 		s.log.Error("render pairing", "err", err)
@@ -267,7 +283,7 @@ func (s *Server) collect(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	s.devices.Reissue(devices.Hash(token))
-	setCookie(w, r, deviceCookie, token, deviceCookieAge)
+	setCookie(w, r, deviceCookie, token, deviceAge(r))
 	setCookie(w, r, pairCookie, "", -1)
 	s.log.Info("console paired", "name", name, "addr", clientAddr(r))
 	http.Redirect(w, r, r.URL.RequestURI(), http.StatusSeeOther)
@@ -276,18 +292,25 @@ func (s *Server) collect(w http.ResponseWriter, r *http.Request) bool {
 
 type pairData struct {
 	frameData
-	Code     string
-	Full     bool // every place for a waiting code is taken: no code yet
-	Addon    bool // approve in Home Assistant's sidebar
-	AdminKey bool // approve at /_/consoles on this port
+	Code      string
+	Full      bool // every place for a waiting code is taken: no code yet
+	Addon     bool // approve in Home Assistant's sidebar
+	AdminPort int  // standalone: approve on the admin port
+}
+
+// onceAMinute lets something through at most once a minute: a warning
+// that could otherwise fill the log.
+type onceAMinute struct{ last atomic.Int64 }
+
+func (o *onceAMinute) allow(now time.Time) bool {
+	n, l := now.Unix(), o.last.Load()
+	return n-l >= 60 && o.last.CompareAndSwap(l, n)
 }
 
 // warnFull logs, at most once a minute, that a console was turned away
 // because the codes waiting fill the list, with the address waiting most.
 func (s *Server) warnFull() {
-	now := time.Now().Unix()
-	last := s.fullWarned.Load()
-	if now-last < 60 || !s.fullWarned.CompareAndSwap(last, now) {
+	if !s.fullWarned.allow(time.Now()) {
 		return
 	}
 	count := map[string]int{}
@@ -306,7 +329,7 @@ func (s *Server) warnFull() {
 // closes with age 0, or clears it with a negative age: kept from scripts and from other sites' requests, and sent only
 // over HTTPS when the page came over it.
 func setCookie(w http.ResponseWriter, r *http.Request, name, value string, age time.Duration) {
-	c := &http.Cookie{Name: name, Value: value, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil}
+	c := &http.Cookie{Name: name, Value: value, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: secure(r)}
 	switch {
 	case age == 0: // until the browser closes
 	case age < 0:
@@ -348,6 +371,7 @@ type consolesData struct {
 	Addon       bool
 	ConsoleBase string // where consoles open pages; "" = no console port yet
 	HTTPS       bool
+	Proxied     bool // as coreData's
 	Cert        *certView
 	SignedIn    bool // with the admin key: offer to sign out
 }
@@ -475,9 +499,10 @@ func (s *Server) handleConsoles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := s.consolesView(r)
-	d.Addon, d.HTTPS, d.SignedIn = s.cfg.Addon, s.cfg.TLS(), s.signedIn(r)
+	d.Addon, d.HTTPS, d.SignedIn = s.cfg.Addon, s.consolesSecure(r), s.signedIn(r)
+	d.Proxied = len(s.cfg.TrustedProxies) > 0
 	d.ConsoleBase = s.consoleBase(r, s.addon(r))
-	if d.HTTPS {
+	if s.cfg.TLS() {
 		d.Cert = newCertView(s.leaf(), time.Now())
 	}
 	if err := s.render.Page(w, "consoles", d); err != nil {

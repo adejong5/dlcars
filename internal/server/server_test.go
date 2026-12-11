@@ -323,7 +323,7 @@ func TestDebugAPIIsTheAdmins(t *testing.T) {
 		}
 	}
 
-	signed := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}, tls: true}
+	signed := &exchange{t: t, h: srv.AdminHandler(), cookies: map[string]string{}, tls: true}
 	signed.do("POST", "/_/login", url.Values{"key": {srv.cfg.AdminKey}, "next": {"/"}}, nil)
 	if code := do(signed, "POST", "/_/api/call", body); code != http.StatusOK {
 		t.Errorf("signed-in admin: %d", code)
@@ -665,4 +665,27 @@ func TestSecurityHeaders(t *testing.T) {
 		}
 	}
 	mustContain(t, get(t, srv.Handler(), "/ex/ops", nil), `"allowEval":false`, `"allowScriptTags":false`)
+
+	// The admin port's pages are all the admin's, a site's included, and
+	// so is its sign-in page before anyone signs in.
+	store, _ := devices.Open(t.TempDir() + "/devices.json")
+	srv.SetDevices(store)
+	srv.cfg.AdminKey = "correct horse battery staple"
+	cookie := ""
+	for _, path := range []string{"/_/login", "/", "/ex/ops", "/_/static/htmx.min.js"} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Host = "192.168.1.100:8443"
+		req.TLS = &tls.ConnectionState{}
+		if cookie != "" {
+			req.AddCookie(&http.Cookie{Name: adminCookie, Value: cookie})
+		}
+		rr := httptest.NewRecorder()
+		srv.AdminHandler().ServeHTTP(rr, req)
+		csp := rr.Header().Get("Content-Security-Policy")
+		if rr.Header().Get("X-Content-Type-Options") != "nosniff" || !strings.Contains(csp, "object-src 'none'") ||
+			!strings.Contains(csp, "frame-ancestors 'self'") || rr.Header().Get("X-Frame-Options") != "SAMEORIGIN" {
+			t.Errorf("admin port %s: %v", path, rr.Header())
+		}
+		cookie = srv.adminToken(time.Now().Add(time.Hour)) // signed in from here on
+	}
 }
