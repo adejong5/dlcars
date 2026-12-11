@@ -126,3 +126,26 @@ func TestMemoryLimit(t *testing.T) {
 		t.Errorf("the next call: %d %v", n, err)
 	}
 }
+
+// The first engine compiles the script; the engines that replace it load
+// the same bytecode, each with fresh state.
+func TestBytecode(t *testing.T) {
+	p := New("test", script, 1, time.Second, 64<<20)
+	defer p.Close()
+	if n, err := count(p); err != nil || n != 1 {
+		t.Fatalf("got %d, %v", n, err)
+	}
+	code := p.code
+	if len(code) == 0 {
+		t.Fatal("the script wasn't compiled")
+	}
+	if err := p.Do(func(*quickjs.VM) error { return errors.New("broken") }); err == nil {
+		t.Fatal("no error")
+	}
+	if n, err := count(p); err != nil || n != 1 {
+		t.Errorf("a replacement engine: got %d, %v; want a fresh one", n, err)
+	}
+	if &p.code[0] != &code[0] {
+		t.Error("the script was compiled again")
+	}
+}
