@@ -36,6 +36,10 @@ type Page struct {
 
 // Panel is a column left of a page's sidebar: either sections, like a page
 // column, or a second sidebar of buttons.
+// MinPanelButton is the least height of a sidebar panel's button, in px (a
+// touch target): its buttons share the panel's height down to this.
+const MinPanelButton = 44
+
 type Panel struct {
 	Sections []Section
 	Buttons  []Button

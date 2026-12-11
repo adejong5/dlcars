@@ -1263,6 +1263,23 @@ func build(f *fileYAML, errs *Errors) *Site {
 	for slug := range slugs {
 		pageSlugs[slug] = true
 	}
+	// A sidebar panel's buttons share its height, as tall as the screen less
+	// the body's top padding; on the shortest page's screen they must fit.
+	for i, pn := range panels {
+		if len(pn.Buttons) == 0 || len(s.Pages) == 0 {
+			continue
+		}
+		short := s.Pages[0]
+		for _, p := range s.Pages {
+			if p.Screen.H < short.Screen.H {
+				short = p
+			}
+		}
+		if fit := (short.Screen.H - 10) / MinPanelButton; len(pn.Buttons) > fit {
+			b.warn(f.Panels[i].line, "a sidebar panel of %d buttons: page %q's %v screen holds %d, each at least %dpx; the rest are cut off. Take some out, or move them to a second panel",
+				len(pn.Buttons), short.Slug, short.Screen, fit, MinPanelButton)
+		}
+	}
 	for _, pn := range panels {
 		for _, bt := range pn.Buttons {
 			if bt.Page != "" && !pageSlugs[bt.Page] {
