@@ -42,7 +42,14 @@ func TestExampleSite(t *testing.T) {
 		t.Errorf("first control (file order, domain from entity) = %+v", got)
 	}
 
-	light := ops.Cols[2][0]
+	if got := ops.ColWidths; len(got) != 2 || got[0] != "300px" || got[1] != "" {
+		t.Errorf("ops column widths = %q", got)
+	}
+	if len(s.Warnings) != 0 {
+		t.Errorf("the example's columns wrap: %+v", s.Warnings)
+	}
+
+	light := ops.Cols[1][0]
 	if light.Kind != KindControls || light.Color != "var(--gold)" || light.PillCols != 3 || len(light.Groups) != 2 {
 		t.Errorf("lighting bezel = %+v", light)
 	}

@@ -64,21 +64,23 @@ pages:
   - slug: ops
     title: Operations
     controls: [shields, red_alert]
-    columns:
-      - - heading: Security
-          type: cells
-          pill_cols: 1
-          items:
-            - { entity: sensor.grid_power, name: Grid, float_precision: 1 }
-            - { entity: binary_sensor.airlock_2, name: Airlock 2, preset: [opened, blink_on] }
-            - { entity: binary_sensor.shuttle_bay, name: Shuttle Bay, preset: opened }
-      - - heading: Motion
-          type: cells
-          items:
-            - { entity: binary_sensor.deck_1_motion, name: Deck 1, preset: motion }
-            - { entity: binary_sensor.deck_2_motion, name: Deck 2, preset: motion }
-            - { entity: binary_sensor.deck_3_motion, name: Deck 3, preset: motion }
-            - { entity: binary_sensor.cargo_1_motion, name: Cargo 1, preset: motion }
+    columns:                   # each at least 400px wide unless it says; they share what's left
+      - width: 300             # a narrower column, so the next fits beside it
+        sections:
+          - heading: Security
+            type: cells
+            pill_cols: 1
+            items:
+              - { entity: sensor.grid_power, name: Grid, float_precision: 1 }
+              - { entity: binary_sensor.airlock_2, name: Airlock 2, preset: [opened, blink_on] }
+              - { entity: binary_sensor.shuttle_bay, name: Shuttle Bay, preset: opened }
+          - heading: Motion
+            type: cells
+            items:
+              - { entity: binary_sensor.deck_1_motion, name: Deck 1, preset: motion }
+              - { entity: binary_sensor.deck_2_motion, name: Deck 2, preset: motion }
+              - { entity: binary_sensor.deck_3_motion, name: Deck 3, preset: motion }
+              - { entity: binary_sensor.cargo_1_motion, name: Cargo 1, preset: motion }
       - - heading: Lighting
           type: controls
           pill_cols: 3
@@ -96,29 +98,33 @@ pages:
     title: Thermal
     screen: 1280x800           # laid out for a smaller console (default 1920x1080)
     controls: [stations]
-    columns:
-      - - heading: Decks
-          type: meters
-          items:
-            - { entity: sensor.deck_1_temperature, name: Deck 1, preset: room_temp_f }
-            - { entity: sensor.deck_2_temperature, name: Deck 2, preset: room_temp_f }
-            - { entity: sensor.cargo_humidity, name: Cargo, preset: percent }
-        - heading: Environment
-          type: controls
-          pill_cols: 1
-          color: ice
-          groups: [[climate, airlock]]
-      - - heading: Core
-          type: readouts
-          color: butterscotch
-          items:
-            - { entity: sensor.warp_core_temperature, name: Warp Core, min: 0, max: 200, unit: "°F" }
-            - { entity: sensor.impulse_load, name: Impulse, preset: percent }
-        - heading: Reserves
-          type: bars
-          items:
-            - { entity: sensor.shuttle_1_battery, name: Shuttle 1, preset: battery }
-            - { entity: sensor.uplink_download, name: Uplink, max: 500, unit: " Mb/s", float_precision: 1, color: african-violet }
+    columns:                   # two 300px columns fit side by side at 1280 wide
+      - width: 300
+        sections:
+          - heading: Decks
+            type: meters
+            items:
+              - { entity: sensor.deck_1_temperature, name: Deck 1, preset: room_temp_f }
+              - { entity: sensor.deck_2_temperature, name: Deck 2, preset: room_temp_f }
+              - { entity: sensor.cargo_humidity, name: Cargo, preset: percent }
+          - heading: Environment
+            type: controls
+            pill_cols: 1
+            color: ice
+            groups: [[climate, airlock]]
+      - width: 300
+        sections:
+          - heading: Core
+            type: readouts
+            color: butterscotch
+            items:
+              - { entity: sensor.warp_core_temperature, name: Warp Core, min: 0, max: 200, unit: "°F" }
+              - { entity: sensor.impulse_load, name: Impulse, preset: percent }
+          - heading: Reserves
+            type: bars
+            items:
+              - { entity: sensor.shuttle_1_battery, name: Shuttle 1, preset: battery }
+              - { entity: sensor.uplink_download, name: Uplink, max: 500, unit: " Mb/s", float_precision: 1, color: african-violet }
 
   - slug: systems
     title: Systems

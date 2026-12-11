@@ -32,6 +32,10 @@ type Page struct {
 	Controls            []Placed
 	Panels              []Panel
 	Cols                [][]Section
+	// ColWidths are the columns' widths, CSS lengths, one per column: the
+	// least a column takes on its row before it wraps below; "" is the
+	// stylesheet's, DefaultColumnWidth.
+	ColWidths []string
 }
 
 // Panel is a column left of a page's sidebar: either sections, like a page

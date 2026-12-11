@@ -884,13 +884,47 @@
           "type": "string"
         },
         "columns": {
-          "description": "Columns left to right; each is a list of sections top to bottom.",
+          "description": "Columns left to right; each is a list of sections top to bottom, or { width, sections } (Column widths).",
           "items": {
-            "items": {
-              "$ref": "#/definitions/section"
-            },
-            "minItems": 1,
-            "type": "array"
+            "oneOf": [
+              {
+                "items": {
+                  "$ref": "#/definitions/section"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "sections": {
+                    "description": "Its sections, top to bottom.",
+                    "items": {
+                      "$ref": "#/definitions/section"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "width": {
+                    "description": "The least the column takes on its row before it wraps below: a number of pixels, or a length in px, rem, em or vh; default 400.",
+                    "oneOf": [
+                      {
+                        "exclusiveMinimum": 0,
+                        "type": "number"
+                      },
+                      {
+                        "pattern": "^\\d+(\\.\\d+)?(px|rem|em|vh)$",
+                        "type": "string"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "sections"
+                ],
+                "type": "object"
+              }
+            ]
           },
           "minItems": 1,
           "type": "array"

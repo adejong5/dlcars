@@ -1,0 +1,107 @@
+package site
+
+import (
+	"math"
+	"strings"
+	"testing"
+)
+
+// The width of the columns' row, as Chromium lays out a page of cells with
+// 0 to 3 section panels (tools/oldcheck checks every page it draws the same
+// way). Below about 150px the content's least width narrows the sidebar and
+// holds the row wider than the stylesheets' sizes add up to: ColumnsWidth
+// is then the least it can be.
+var measured = []struct {
+	screen Screen
+	panels int
+	row    float64
+}{
+	{Screen{480, 320}, 0, 396.34},
+	{Screen{800, 480}, 0, 647.00},
+	{Screen{1024, 600}, 0, 868.75},
+	{Screen{1280, 720}, 0, 1092.20},
+	{Screen{1280, 800}, 0, 1092.20},
+	{Screen{1366, 768}, 0, 1177.34},
+	{Screen{1600, 900}, 0, 1379.00},
+	{Screen{1920, 1080}, 0, 1643.39},
+	{Screen{2560, 1440}, 0, 2296.19},
+	{Screen{480, 320}, 1, 242.59},
+	{Screen{800, 480}, 1, 417.00},
+	{Screen{1024, 600}, 1, 598.75},
+	{Screen{1280, 720}, 1, 822.20},
+	{Screen{1280, 800}, 1, 822.20},
+	{Screen{1366, 768}, 1, 867.34},
+	{Screen{1600, 900}, 1, 1019.00},
+	{Screen{1920, 1080}, 1, 1283.39},
+	{Screen{2560, 1440}, 1, 1936.19},
+	{Screen{480, 320}, 2, 97.53},
+	{Screen{800, 480}, 2, 187.00},
+	{Screen{1024, 600}, 2, 328.75},
+	{Screen{1280, 720}, 2, 552.20},
+	{Screen{1280, 800}, 2, 552.20},
+	{Screen{1366, 768}, 2, 557.34},
+	{Screen{1600, 900}, 2, 659.00},
+	{Screen{1920, 1080}, 2, 923.39},
+	{Screen{2560, 1440}, 2, 1576.19},
+	{Screen{480, 320}, 3, 97.53},
+	{Screen{800, 480}, 3, 103.94},
+	{Screen{1024, 600}, 3, 108.41},
+	{Screen{1280, 720}, 3, 282.20},
+	{Screen{1280, 800}, 3, 282.20},
+	{Screen{1366, 768}, 3, 247.34},
+	{Screen{1600, 900}, 3, 299.00},
+	{Screen{1920, 1080}, 3, 563.39},
+	{Screen{2560, 1440}, 3, 1216.19},
+}
+
+func TestColumnsWidth(t *testing.T) {
+	for _, m := range measured {
+		panels := make([]Panel, m.panels)
+		got := ColumnsWidth(m.screen, panels)
+		if m.row < 150 {
+			if got > m.row {
+				t.Errorf("%v, %d panels: %.2f, want at most the measured %.2f", m.screen, m.panels, got, m.row)
+			}
+			continue
+		}
+		if math.Abs(got-m.row) > 3 {
+			t.Errorf("%v, %d panels: %.2f, measured %.2f", m.screen, m.panels, got, m.row)
+		}
+	}
+}
+
+// A column is a list of sections or { width, sections }; check warns about
+// a page whose columns wrap on its screen.
+func TestColumnWidths(t *testing.T) {
+	src := `
+pages:
+  - slug: a
+    title: A
+    screen: 1366x768
+    columns:
+      - { width: 600, sections: [{ type: cells, items: [{ entity: sensor.a }] }] }
+      - { width: 12rem, sections: [{ type: cells, items: [{ entity: sensor.b }] }] }
+      - [{ type: cells, items: [{ entity: sensor.c }] }]
+`
+	s := mustParse(t, src)
+	if got := s.Pages[0].ColWidths; len(got) != 3 || got[0] != "600px" || got[1] != "12rem" || got[2] != "" {
+		t.Fatalf("widths: %q", got)
+	}
+	// 600 + 204 + 400 and their gaps don't fit 1177px.
+	if len(s.Warnings) != 1 || !strings.Contains(s.Warnings[0].Msg, "don't fit side by side on its 1366x768 screen") {
+		t.Errorf("warnings: %+v", s.Warnings)
+	}
+	fits := strings.Replace(src, "- [{ type: cells, items: [{ entity: sensor.c }] }]", "- { width: 200, sections: [{ type: cells, items: [{ entity: sensor.c }] }] }", 1)
+	if s := mustParse(t, fits); len(s.Warnings) != 0 {
+		t.Errorf("600 + 204 + 200 warned: %+v", s.Warnings)
+	}
+	for _, c := range []struct{ src, want string }{
+		{"pages:\n  - slug: a\n    title: A\n    columns:\n      - { width: wide, sections: [{ type: cells, items: [{ entity: sensor.a }] }] }\n", "width: write a number of pixels"},
+		{"pages:\n  - slug: a\n    title: A\n    columns:\n      - { width: 200 }\n", "a column needs sections"},
+		{"pages:\n  - slug: a\n    title: A\n    columns:\n      - { grow: 2, sections: [{ type: cells, items: [{ entity: sensor.a }] }] }\n", `unknown setting "grow" in a column`},
+	} {
+		if _, err := Parse("t.yaml", []byte(c.src)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%v, want %q", err, c.want)
+		}
+	}
+}
