@@ -42,8 +42,8 @@
   {{if .Buttons}}<section class="site-panel site-sidebar">
     {{range .Buttons}}
       {{- if .Toggle}}<span class="side-slot" sse-swap="side-{{.Toggle.ID}}-{{.Toggle.Look}}">{{template "side-toggle" .Toggle}}</span>
-      {{- else if .Href}}<a class="side-button{{if .Here}} here{{end}}" href="{{.Href}}" style="{{css (printf "background-color:%s" .Color)}}">{{.Label}}</a>
-      {{- else}}<div class="side-button side-label" style="{{css (printf "background-color:%s" .Color)}}">{{.Label}}</div>{{end}}
+      {{- else if .Href}}<a class="side-button{{if .Here}} here{{end}}" href="{{.Href}}" style="{{css (printf "background-color:%s" .Color)}}{{with .TextColor}}{{css (printf ";color:%s" .)}}{{end}}">{{.Label}}</a>
+      {{- else}}<div class="side-button side-label" style="{{css (printf "background-color:%s" .Color)}}{{with .TextColor}}{{css (printf ";color:%s" .)}}{{end}}">{{.Label}}</div>{{end}}
     {{end}}
   </section>
   {{- else}}<section class="site-panel dash-live">

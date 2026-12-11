@@ -258,8 +258,28 @@
       "additionalProperties": false,
       "properties": {
         "color": {
-          "$ref": "#/definitions/color",
-          "description": "A page link or label's color; default the sidebar blocks' colors in turn."
+          "description": "A page link or label's color; default the sidebar blocks' colors in turn. A control button: its colors here, as the control's color; default the control's.",
+          "oneOf": [
+            {
+              "$ref": "#/definitions/color"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "active": {
+                  "$ref": "#/definitions/color"
+                },
+                "inactive": {
+                  "$ref": "#/definitions/color"
+                },
+                "unavailable": {
+                  "$ref": "#/definitions/color"
+                }
+              },
+              "type": "object"
+            }
+          ]
         },
         "control": {
           "description": "A control id: the button presses it and shows its name, and its state if the control says so.",
@@ -314,6 +334,30 @@
             "action"
           ],
           "type": "object"
+        },
+        "text_color": {
+          "description": "A page link or label's text color; default the theme's. A control button: its text colors here, as the control's text_color; default the control's.",
+          "oneOf": [
+            {
+              "$ref": "#/definitions/color"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "active": {
+                  "$ref": "#/definitions/color"
+                },
+                "inactive": {
+                  "$ref": "#/definitions/color"
+                },
+                "unavailable": {
+                  "$ref": "#/definitions/color"
+                }
+              },
+              "type": "object"
+            }
+          ]
         }
       },
       "type": "object"
@@ -454,6 +498,30 @@
     "control": {
       "additionalProperties": false,
       "properties": {
+        "color": {
+          "description": "Its color when lit, as Home Assistant's tile card's color; or its colors in each state, as LCARdS's state map: { active: red, inactive: gray, unavailable: black }. Default the theme's (Colors).",
+          "oneOf": [
+            {
+              "$ref": "#/definitions/color"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "active": {
+                  "$ref": "#/definitions/color"
+                },
+                "inactive": {
+                  "$ref": "#/definitions/color"
+                },
+                "unavailable": {
+                  "$ref": "#/definitions/color"
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
         "entity": {
           "description": "The entity whose state lights it, and that a toggle acts on.",
           "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
@@ -516,6 +584,30 @@
         "tap_action": {
           "$ref": "#/definitions/tap_action",
           "description": "What a press does, as Home Assistant's and LCARdS's tap_action: toggle (the default), perform-action or none (Pressing)."
+        },
+        "text_color": {
+          "description": "Its text color: one color for every state, or { active, inactive, unavailable }, as LCARdS's. Default the theme's.",
+          "oneOf": [
+            {
+              "$ref": "#/definitions/color"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "active": {
+                  "$ref": "#/definitions/color"
+                },
+                "inactive": {
+                  "$ref": "#/definitions/color"
+                },
+                "unavailable": {
+                  "$ref": "#/definitions/color"
+                }
+              },
+              "type": "object"
+            }
+          ]
         }
       },
       "required": [
@@ -527,6 +619,30 @@
     "control_place": {
       "additionalProperties": false,
       "properties": {
+        "color": {
+          "description": "Its colors here, as the control's color; default the control's.",
+          "oneOf": [
+            {
+              "$ref": "#/definitions/color"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "active": {
+                  "$ref": "#/definitions/color"
+                },
+                "inactive": {
+                  "$ref": "#/definitions/color"
+                },
+                "unavailable": {
+                  "$ref": "#/definitions/color"
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
         "control": {
           "description": "The control id.",
           "pattern": "^[a-z0-9_]+$",
@@ -554,6 +670,30 @@
               },
               "minItems": 1,
               "type": "array"
+            }
+          ]
+        },
+        "text_color": {
+          "description": "Its text colors here, as the control's text_color; default the control's.",
+          "oneOf": [
+            {
+              "$ref": "#/definitions/color"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "active": {
+                  "$ref": "#/definitions/color"
+                },
+                "inactive": {
+                  "$ref": "#/definitions/color"
+                },
+                "unavailable": {
+                  "$ref": "#/definitions/color"
+                }
+              },
+              "type": "object"
             }
           ]
         }

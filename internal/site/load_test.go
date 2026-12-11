@@ -812,7 +812,6 @@ func TestPanelProblems(t *testing.T) {
 		{"unknown page", "panels:\n  - buttons:\n      - { tap_action: { action: navigate, navigation_path: /c } }\n", "navigation_path /c is not one of the pages", 3},
 		{"control and page", "panels:\n  - buttons:\n      - { control: shields, tap_action: { action: navigate, navigation_path: /a } }\n", "a control or a page link, not both", 3},
 		{"control label", "panels:\n  - buttons:\n      - control: shields\n        name: S\n", "shows its control's name", 4},
-		{"control color", "panels:\n  - buttons:\n      - control: shields\n        color: gold\n", "shows its state's color", 4},
 		{"bad color", "panels:\n  - buttons:\n      - { name: X, color: goldd }\n", `color "goldd"`, 3},
 	}
 	for _, c := range cases {
@@ -1073,6 +1072,52 @@ pages:
 	} {
 		if _, err := Parse("test.yaml", []byte(c.src)); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want %q", c.name, err, c.want)
+		}
+	}
+}
+
+// A control's color: one color, its color lit, or { active, inactive,
+// unavailable }; its text_color the same, one color every state's; a
+// place's adds to them.
+func TestControlColors(t *testing.T) {
+	s := mustParse(t, `
+controls:
+  a: { name: A, entity: light.a, color: red, text_color: white }
+  b: { name: B, entity: light.b, color: { inactive: "#123456", unavailable: black }, text_color: { unavailable: red } }
+panels:
+  - buttons:
+      - { control: a, color: { inactive: gray }, text_color: { active: black } }
+      - { name: Label, color: bluey, text_color: ice }
+pages:
+  - slug: p
+    title: P
+    controls: [{ control: b, color: sunflower }]
+    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]
+`)
+	white := StateColors{"white", "white", "white"}
+	if l := s.Controls[0].Look; l.Color != (StateColors{Active: "var(--red)"}) || l.Text != white {
+		t.Errorf("a: %+v", l)
+	}
+	if l := s.Pages[0].Panels[0].Buttons[0].Look; l.Color != (StateColors{"var(--red)", "var(--gray)", ""}) || l.Text != (StateColors{"black", "white", "white"}) {
+		t.Errorf("a in the panel: %+v", l)
+	}
+	if bt := s.Pages[0].Panels[0].Buttons[1]; bt.Color != "var(--bluey)" || bt.TextColor != "var(--ice)" {
+		t.Errorf("label: %+v", bt)
+	}
+	if l := s.Pages[0].Controls[0].Look; l.Color != (StateColors{"var(--sunflower)", "#123456", "black"}) || l.Text != (StateColors{Unavailable: "var(--red)"}) {
+		t.Errorf("b on the page: %+v", l)
+	}
+	for _, c := range []struct{ src, want string }{
+		{"controls:\n  a: { name: A, entity: light.a, color: { on: red } }\n", `unknown setting "on"`},
+		{"controls:\n  a: { name: A, entity: light.a, color: { active: \"theme:colors.ui.primary\" } }\n", "needs LCARdS running in the browser"},
+		{"controls:\n  a: { name: A, entity: light.a, color: {} }\n", "color: one color, or active, inactive and unavailable"},
+		{"controls:\n  a: { name: A, entity: light.a, text_color: {} }\n", "text_color: one color, or active, inactive and unavailable"},
+		{"panels:\n  - buttons:\n      - { name: L, color: { active: red } }\n", "a page link or a label has one color"},
+		{"panels:\n  - buttons:\n      - { name: L, text_color: { active: red } }\n", "a page link or a label has one color"},
+	} {
+		src := c.src + "pages:\n  - slug: p\n    title: P\n    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]\n"
+		if _, err := Parse("t.yaml", []byte(src)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%v, want %q", err, c.want)
 		}
 	}
 }

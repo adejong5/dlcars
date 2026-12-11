@@ -58,11 +58,12 @@ type panelView struct {
 // buttonView is one sidebar button: a control (Toggle), a page link (Href),
 // or a label. Color is the CSS color of a link or label.
 type buttonView struct {
-	Label  string
-	Color  string
-	Href   string
-	Here   bool
-	Toggle *serverToggle
+	Label     string
+	Color     string
+	TextColor string
+	Href      string
+	Here      bool
+	Toggle    *serverToggle
 }
 
 // blockLink is one sidebar block. N is its number (3-9), which picks its color;
@@ -421,7 +422,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 func (s *Server) panelButtons(ix *index, p site.Page, pn site.Panel) []buttonView {
 	var bs []buttonView
 	for i, b := range pn.Buttons {
-		bv := buttonView{Label: b.Label, Color: b.Color}
+		bv := buttonView{Label: b.Label, Color: b.Color, TextColor: b.TextColor}
 		if bv.Color == "" {
 			bv.Color = fmt.Sprintf("var(--block-%d-fill)", 4+i%5)
 		}
@@ -500,18 +501,59 @@ type serverToggle struct {
 	State               string
 	ShowName, ShowState bool
 	On                  bool
+	Unavailable         bool   // its entity is unavailable, unknown or missing
+	Colors              string // the look's colors, as the theme's variables: an inline style
+}
+
+// lit is a toggle's state as its class names it: on, off or unavailable.
+func (t serverToggle) Lit() string {
+	switch {
+	case t.On:
+		return "on"
+	case t.Unavailable:
+		return "unavailable"
+	}
+	return "off"
 }
 
 func (s *Server) toggleView(c site.Control, l site.ButtonLook, n int) serverToggle {
-	st, _ := s.src.State(c.Entity)
+	st, ok := s.src.State(c.Entity)
+	if !ok {
+		st.State = "unavailable"
+	}
 	return newToggle(c, l, n, st, c.Active(st.State))
 }
 
 // newToggle is c's button in look l (number n), its entity in st, lit or
 // not (on: the state the press is about to make, after an action).
 func newToggle(c site.Control, l site.ButtonLook, n int, st ha.State, on bool) serverToggle {
-	return serverToggle{ID: c.ID, Look: n, Label: c.Label, State: stateContent(l.StateContent, st, on),
-		ShowName: l.ShowName, ShowState: l.ShowState, On: on}
+	gone := !on && unavailable(st.State)
+	state := stateContent(l.StateContent, st, on)
+	if gone {
+		state = "UNAVAILABLE"
+	}
+	return serverToggle{ID: c.ID, Look: n, Label: c.Label, State: state,
+		ShowName: l.ShowName, ShowState: l.ShowState, On: on, Unavailable: gone, Colors: lookColors(l)}
+}
+
+// unavailable reports whether a state is Home Assistant's unavailable or
+// unknown, which LCARdS colors as unavailable.
+func unavailable(state string) bool { return state == "unavailable" || state == "unknown" }
+
+// lookColors sets a look's colors as the theme's variables, which every
+// kind of button reads: a quick control, a controls section's, a panel's.
+func lookColors(l site.ButtonLook) string {
+	var vs []string
+	for _, v := range [][2]string{
+		{"--active-color", l.Color.Active}, {"--active-text", l.Text.Active},
+		{"--inactive-color", l.Color.Inactive}, {"--inactive-text", l.Text.Inactive},
+		{"--unavailable-color", l.Color.Unavailable}, {"--unavailable-text", l.Text.Unavailable},
+	} {
+		if v[1] != "" {
+			vs = append(vs, v[0]+":"+v[1])
+		}
+	}
+	return strings.Join(vs, ";")
 }
 
 // stateContent is what a button's state shows, as Home Assistant's tile

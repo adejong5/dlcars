@@ -100,3 +100,47 @@ func TestStateContent(t *testing.T) {
 		}
 	}
 }
+
+// A control's colors reach every kind of its button, as the theme's
+// variables, and a place can set its own.
+func TestButtonColors(t *testing.T) {
+	st, err := site.Parse("t.yaml", []byte(`
+controls:
+  floods: { name: Floods, entity: light.bridge, color: red }
+  motion: { name: Motion, entity: light.bridge, color: { active: mars, inactive: "#334455" }, text_color: white }
+  gone: { name: Gone, entity: light.gone, show_state: true, color: { unavailable: "#111111" } }
+panels:
+  - buttons:
+      - { control: floods, color: { inactive: gray } }
+      - { name: Label, text_color: ice }
+pages:
+  - slug: a
+    title: A
+    controls: [floods, motion, gone]
+    columns:
+      - - type: controls
+          groups: [[{ control: motion, color: sunflower }]]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := exampleServer(t)
+	srv.src.CallService("light", "turn_on", nil, map[string]any{"entity_id": "light.bridge"})
+	srv.SetSite("t", "t.yaml", st)
+	mustContain(t, get(t, srv.Handler(), "/t/a", nil),
+		`class="btn toggle-on" style="--active-color:var(--red)"`,
+		`style="--active-color:var(--mars);--active-text:white;--inactive-color:#334455;--inactive-text:white;--unavailable-text:white"`,
+		`class="side-button side-toggle toggle-on" style="--active-color:var(--red);--inactive-color:var(--gray)"`,
+		`class="pill pill-toggle pill-on" style="--active-color:var(--sunflower);--active-text:white;--inactive-color:#334455;--inactive-text:white;--unavailable-text:white"`,
+		`;color:var(--ice)">Label</div>`)
+
+	// Unavailable or unknown, a button is neither lit nor off, and says so.
+	gone := st.Controls[2]
+	for _, state := range []string{"unavailable", "unknown"} {
+		frag, err := srv.render.FragmentHTML("toggle", newToggle(gone, gone.Look, 0, ha.State{State: state}, false))
+		if err != nil {
+			t.Fatal(err)
+		}
+		mustContain(t, frag, `class="btn toggle-unavailable" style="--unavailable-color:#111111" aria-pressed="false">Gone &middot; UNAVAILABLE</button>`)
+	}
+}

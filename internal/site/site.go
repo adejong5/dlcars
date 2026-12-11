@@ -60,6 +60,8 @@ type Button struct {
 	Look    ButtonLook // a control button's
 	Page    string
 	Color   string
+	// TextColor is a link's or label's text color; "" the theme's.
+	TextColor string
 }
 
 // Sections returns every column of sections the page shows, left to right:
@@ -181,6 +183,15 @@ type Control struct {
 type ButtonLook struct {
 	ShowName, ShowState bool
 	StateContent        []string // nil: "state"
+	// Color and Text are its background and text colors in each state;
+	// "" is the theme's (--active-color, --active-text and so on).
+	Color, Text StateColors
+}
+
+// StateColors are a button's colors lit, not lit, and while its entity is
+// unavailable or unknown: CSS colors, "" the theme's.
+type StateColors struct {
+	Active, Inactive, Unavailable string
 }
 
 // DefaultButtonLook is a control's look when it sets none: its name, as Home

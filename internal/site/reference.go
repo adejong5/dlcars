@@ -37,7 +37,9 @@ var (
 	tCtlRef  = map[string]any{"type": "string", "pattern": idRe.String()}
 	// tCtlPlace is a control in a place: its id, or its id with how it
 	// looks there.
-	tCtlPlace     = map[string]any{"oneOf": []any{tCtlRef, map[string]any{"$ref": "#/definitions/control_place"}}}
+	tCtlPlace = map[string]any{"oneOf": []any{tCtlRef, map[string]any{"$ref": "#/definitions/control_place"}}}
+	tCtlColor = map[string]any{"oneOf": []any{tColor, map[string]any{"type": "object", "additionalProperties": false, "minProperties": 1,
+		"properties": map[string]any{"active": tColor, "inactive": tColor, "unavailable": tColor}}}}
 	tBool         = map[string]any{"type": "boolean"}
 	tDur          = map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?\s*[a-zA-Z]+$`}
 	tStateContent = map[string]any{"oneOf": []any{
@@ -104,7 +106,8 @@ var buttonSettings = []setting{
 			"action":          tEnum([]string{"navigate", "none"}),
 			"navigation_path": map[string]any{"type": "string", "pattern": `^/[a-z0-9][a-z0-9-]*$`}}}},
 	{"name", false, "The button's text; for a page link, default the page's title. A button with no control or page link shows only its name.", tStr},
-	{"color", false, "A page link or label's [color](colors.md); default the sidebar blocks' colors in turn.", tColor},
+	{"color", false, "A page link or label's [color](colors.md); default the sidebar blocks' colors in turn. A control button: its colors here, as the control's `color`; default the control's.", tCtlColor},
+	{"text_color", false, "A page link or label's text [color](colors.md); default the theme's. A control button: its text colors here, as the control's `text_color`; default the control's.", tCtlColor},
 	{"show_name", false, "A control button: `false` hides its name here; default the control's ([What a button shows](controls.md#what-a-button-shows)).", tBool},
 	{"show_state", false, "A control button: `true` shows its state here, `false` hides it; default the control's.", tBool},
 	{"state_content", false, "A control button: what its state shows here; default the control's.", tStateContent},
@@ -337,6 +340,8 @@ var controlSettings = []setting{
 	{"show_name", false, "`false` hides the name, as Home Assistant's button card; default `true` ([What a button shows](#what-a-button-shows)).", tBool},
 	{"show_state", false, "`true` shows the state after the name, as Home Assistant's button card; default `false`, or `true` with `state_content`.", tBool},
 	{"state_content", false, "What the state shows, as Home Assistant's tile card: `state` (ON or OFF) or an attribute's name, such as `brightness`, or a list of them; default `state`.", tStateContent},
+	{"color", false, "Its [color](colors.md) when lit, as Home Assistant's tile card's `color`; or its colors in each state, as LCARdS's state map: `{ active: red, inactive: gray, unavailable: black }`. Default the theme's ([Colors](#colors)).", tCtlColor},
+	{"text_color", false, "Its text [color](colors.md): one color for every state, or `{ active, inactive, unavailable }`, as LCARdS's. Default the theme's.", tCtlColor},
 }
 
 // placeSettings are a control's settings in a place: a page's controls or
@@ -346,6 +351,8 @@ var placeSettings = []setting{
 	{"show_name", false, "`false` hides its name here; default the control's.", tBool},
 	{"show_state", false, "`true` shows its state here, `false` hides it; default the control's.", tBool},
 	{"state_content", false, "What its state shows here; default the control's.", tStateContent},
+	{"color", false, "Its colors here, as the control's `color`; default the control's.", tCtlColor},
+	{"text_color", false, "Its text colors here, as the control's `text_color`; default the control's.", tCtlColor},
 }
 
 // SchemaJSON returns the site file's JSON Schema (draft-07, which YAML editor

@@ -123,7 +123,8 @@ pages:
 | `control` |  | A [control](controls.md) id: the button presses it and shows its name, and its state if the control says so. |
 | `tap_action` |  | A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page. |
 | `name` |  | The button's text; for a page link, default the page's title. A button with no control or page link shows only its name. |
-| `color` |  | A page link or label's [color](colors.md); default the sidebar blocks' colors in turn. |
+| `color` |  | A page link or label's [color](colors.md); default the sidebar blocks' colors in turn. A control button: its colors here, as the control's `color`; default the control's. |
+| `text_color` |  | A page link or label's text [color](colors.md); default the theme's. A control button: its text colors here, as the control's `text_color`; default the control's. |
 | `show_name` |  | A control button: `false` hides its name here; default the control's ([What a button shows](controls.md#what-a-button-shows)). |
 | `show_state` |  | A control button: `true` shows its state here, `false` hides it; default the control's. |
 | `state_content` |  | A control button: what its state shows here; default the control's. |
