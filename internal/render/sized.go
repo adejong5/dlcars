@@ -11,7 +11,6 @@ package render
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -20,27 +19,28 @@ import (
 )
 
 // SizedDir is the static directory, relative to the page's base, that serves
-// the stylesheets resolved for a w×h screen.
-func SizedDir(w, h int) string { return fmt.Sprintf("_/static/%dx%d/", w, h) }
+// the stylesheets resolved for a w×h screen, under this release's directory
+// (StaticDir).
+func SizedDir(w, h int) string { return fmt.Sprintf("%s%dx%d/", StaticDir(), w, h) }
 
 // maxScreen bounds the sizes served; the site file sets the real limits.
 const maxScreen = 10000
 
 var sizeSeg = regexp.MustCompile(`^([1-9][0-9]{1,4})x([1-9][0-9]{1,4})$`)
 
-// sizedCache holds resolved sheets by "WxH/name". Sizes come from the URL, so
-// the cache stops growing at sizedCacheMax entries and later ones are
-// resolved on every request.
+// sizedCache holds resolved sheets by "WxH/name", gzipped too. Sizes come
+// from the URL, so the cache stops growing at sizedCacheMax entries and
+// later ones are resolved on every request.
 var (
 	sizedMu    sync.Mutex
-	sizedCache = map[string][]byte{}
+	sizedCache = map[string]*asset{}
 )
 
 const sizedCacheMax = 64
 
-// serveSized answers /_/static/WxH/name: a stylesheet resolved for that
-// size, or, for any other file (the fonts the sheets name), the file itself.
-func serveSized(w http.ResponseWriter, r *http.Request, static fs.FS, size, name string) bool {
+// serveSized answers /_/static/WxH/name.css: a stylesheet resolved for that
+// size. current says the request is under this release's directory.
+func serveSized(w http.ResponseWriter, r *http.Request, size, name string, current bool) bool {
 	m := sizeSeg.FindStringSubmatch(size)
 	if m == nil || strings.Contains(name, "/") {
 		return false
@@ -52,28 +52,27 @@ func serveSized(w http.ResponseWriter, r *http.Request, static fs.FS, size, name
 	}
 	key := size + "/" + name
 	sizedMu.Lock()
-	out, ok := sizedCache[key]
+	a, ok := sizedCache[key]
 	sizedMu.Unlock()
 	if !ok {
-		raw, err := fs.ReadFile(static, name)
-		if err != nil {
+		raw, found := assets[name]
+		if !found {
 			http.NotFound(w, r)
 			return true
 		}
-		css, err := ResolveCSS(string(raw), sw, sh)
+		css, err := ResolveCSS(string(raw.data), sw, sh)
 		if err != nil {
 			http.Error(w, name+": "+err.Error(), http.StatusInternalServerError)
 			return true
 		}
-		out = []byte(css)
+		a = newAsset([]byte(css), raw.ctype)
 		sizedMu.Lock()
 		if len(sizedCache) < sizedCacheMax {
-			sizedCache[key] = out
+			sizedCache[key] = a
 		}
 		sizedMu.Unlock()
 	}
-	w.Header().Set("Content-Type", "text/css; charset=utf-8")
-	w.Write(out)
+	serveAsset(w, r, a, current)
 	return true
 }
 

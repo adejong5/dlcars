@@ -30,6 +30,7 @@ var funcs = template.FuncMap{
 	"css":         func(s string) template.CSS { return template.CSS(s) },
 	"themesheets": ThemeSheets,
 	"sizeddir":    SizedDir,
+	"staticdir":   StaticDir,
 }
 
 // BaseTheme is the theme of the base stylesheet alone. The other themes are
@@ -156,18 +157,23 @@ func (r *Renderer) FragmentHTML(name string, data any) (string, error) {
 }
 
 // Static serves the embedded theme assets under /_/static/, and under
-// /_/static/WxH/ the stylesheets resolved for a WxH screen (sized.go).
+// /_/static/WxH/ the stylesheets resolved for a WxH screen (sized.go). Each
+// is also served under a release's directory, /_/static/v<hash>/ (assets.go).
 func Static() http.Handler {
-	sub, err := fs.Sub(staticFS, "static")
-	if err != nil {
-		panic(err) // embedded; cannot fail at runtime
-	}
-	files := http.StripPrefix("/_/static/", http.FileServer(http.FS(sub)))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rest := strings.TrimPrefix(r.URL.Path, "/_/static/")
-		if size, name, ok := strings.Cut(rest, "/"); ok && serveSized(w, r, sub, size, name) {
+		current := false
+		if dir, after, ok := strings.Cut(rest, "/"); ok && versionSeg.MatchString(dir) {
+			rest, current = after, dir == "v"+version
+		}
+		if size, name, ok := strings.Cut(rest, "/"); ok && serveSized(w, r, size, name, current) {
 			return
 		}
-		files.ServeHTTP(w, r)
+		a, ok := assets[rest]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		serveAsset(w, r, a, current)
 	})
 }

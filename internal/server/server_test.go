@@ -72,7 +72,7 @@ func TestComponentDemoRenders(t *testing.T) {
 		t.Fatalf("GET /components status %d", rr.Code)
 	}
 	body := rr.Body.String()
-	for _, s := range []string{`<base href="/">`, `class="pill-gauge"`, `class="bar-chart"`, `class="readout"`, `href="_/static/lcars.compat.css"`, "components.compat.css"} {
+	for _, s := range []string{`<base href="/">`, `class="pill-gauge"`, `class="bar-chart"`, `class="readout"`, `href="` + render.StaticDir() + `lcars.compat.css"`, "components.compat.css"} {
 		if !strings.Contains(body, s) {
 			t.Fatalf("demo page missing %q", s)
 		}
@@ -90,7 +90,7 @@ func TestThemeOverlay(t *testing.T) {
 	h := New(config.Config{Mock: true, Theme: "nemesis-blue"}, log, ha.NewMock(), rnd).Handler()
 	rr := httptest.NewRecorder()
 	h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/", nil))
-	if !strings.Contains(rr.Body.String(), `href="_/static/theme-nemesis-blue.css"`) {
+	if !strings.Contains(rr.Body.String(), `href="`+render.StaticDir()+`theme-nemesis-blue.css"`) {
 		t.Fatal("theme overlay link missing")
 	}
 
@@ -369,7 +369,7 @@ func TestDashboardScreen(t *testing.T) {
 		return rr.Body.String()
 	}
 	dash := get("/ex/ops")
-	for _, want := range []string{`href="_/static/1920x1080/lcars.compat.css"`, `href="_/static/1920x1080/components.compat.css"`,
+	for _, want := range []string{`href="` + render.SizedDir(1920, 1080) + `lcars.compat.css"`, `href="` + render.SizedDir(1920, 1080) + `components.compat.css"`,
 		"html { width: 1920px; height: 1080px;", `<html lang="en" class="sized">`} {
 		if !strings.Contains(dash, want) {
 			t.Errorf("/ops missing %q", want)
@@ -379,7 +379,7 @@ func TestDashboardScreen(t *testing.T) {
 		t.Error("/ops has no scaling script for 1920x1080")
 	}
 	pages := get("/_/pages")
-	if !strings.Contains(pages, `href="_/static/lcars.compat.css"`) || strings.Contains(pages, "var W =") || strings.Contains(pages, `class="sized"`) {
+	if !strings.Contains(pages, `href="`+render.StaticDir()+`lcars.compat.css"`) || strings.Contains(pages, "var W =") || strings.Contains(pages, `class="sized"`) {
 		t.Error("the Core's pages should use the plain stylesheets and no scaling")
 	}
 	if !strings.Contains(pages, "<td>1920x1080</td>") {
