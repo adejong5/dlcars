@@ -149,3 +149,28 @@ func TestBytecode(t *testing.T) {
 		t.Error("the script was compiled again")
 	}
 }
+
+// An engine left unused for idleAfter is closed, and the next call starts
+// a fresh one; an engine in steady use is kept.
+func TestIdleEngine(t *testing.T) {
+	defer func(d time.Duration) { idleAfter = d }(idleAfter)
+	idleAfter = 100 * time.Millisecond
+	p := New("test", script, 1, time.Second, 64<<20)
+	defer p.Close()
+	for want := 1; want <= 6; want++ {
+		if n, err := count(p); err != nil || n != want {
+			t.Fatalf("call %d in steady use: got %d, %v", want, n, err)
+		}
+		time.Sleep(idleAfter / 3)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for len(p.free) > 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if len(p.free) != 0 || len(p.slots) != 1 {
+		t.Fatalf("after idling: %d free, %d slots; want the engine closed and its slot back", len(p.free), len(p.slots))
+	}
+	if n, err := count(p); err != nil || n != 1 {
+		t.Errorf("after idling: got %d, %v; want a fresh engine", n, err)
+	}
+}
