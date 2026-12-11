@@ -18,9 +18,6 @@ import (
 	"github.com/adejong5/dlcars/internal/view"
 )
 
-// MaxPages is how many pages fit the frame's numbered sidebar blocks (03–09).
-const MaxPages = 7
-
 // reserved slugs are server routes a page cannot shadow. The rest of the
 // server's are under /_/, which no slug can name.
 var reserved = map[string]bool{"healthz": true}
@@ -123,6 +120,7 @@ type fileYAML struct {
 	Presets  orderedMap[itemYAML] `yaml:"presets"`
 	Controls orderedMap[ctlYAML]  `yaml:"controls"`
 	Panels   []panelYAML          `yaml:"panels"`
+	Sidebar  []buttonYAML         `yaml:"sidebar"`
 	Pages    []pageYAML           `yaml:"pages"`
 	line     int
 	keys     map[string]int // setting → its line
@@ -1205,14 +1203,16 @@ func (c *columnYAML) UnmarshalYAML(n *yaml.Node) error {
 
 // buttonYAML is one button of a sidebar panel.
 type buttonYAML struct {
-	Name         *string         `yaml:"name"`
-	Control      string          `yaml:"control"`
-	ShowName     *bool           `yaml:"show_name"`
-	ShowState    *bool           `yaml:"show_state"`
-	StateContent stringList      `yaml:"state_content"`
-	TapAction    *actionYAML     `yaml:"tap_action"`
-	Color        *stateColorYAML `yaml:"color"`
-	TextColor    *stateColorYAML `yaml:"text_color"`
+	Name         *string           `yaml:"name"`
+	Control      string            `yaml:"control"`
+	ShowName     *bool             `yaml:"show_name"`
+	ShowState    *bool             `yaml:"show_state"`
+	StateContent stringList        `yaml:"state_content"`
+	TapAction    *actionYAML       `yaml:"tap_action"`
+	Color        *stateColorYAML   `yaml:"color"`
+	TextColor    *stateColorYAML   `yaml:"text_color"`
+	Entity       string            `yaml:"entity"`
+	States       map[string]string `yaml:"states"`
 	line         int
 	keys         map[string]int
 }
@@ -1302,9 +1302,6 @@ func build(f *fileYAML, errs *Errors) *Site {
 		panels = append(panels, pn)
 	}
 
-	if len(f.Pages) > MaxPages {
-		b.add(f.Pages[MaxPages].line, "too many pages: the sidebar has blocks for %d", MaxPages)
-	}
 	slugs := map[string]int{}
 	for _, py := range f.Pages {
 		p := Page{Slug: py.Slug, Title: py.Title, Banner: py.Banner, Screen: DefaultScreen, Panels: panels}
@@ -1373,6 +1370,57 @@ func build(f *fileYAML, errs *Errors) *Site {
 	for slug := range slugs {
 		pageSlugs[slug] = true
 	}
+	// The frame's sidebar: a block for each page, or the site file's
+	// buttons, each at least MinButton tall on every page's screen.
+	if f.Sidebar != nil {
+		line := at(f.keys, "sidebar", f.line)
+		if len(f.Sidebar) == 0 {
+			b.add(line, "sidebar needs buttons: page links, controls, entities and labels; leave it out for a block for each page")
+		}
+		s.Sidebar = []Button{}
+		for _, by := range f.Sidebar {
+			s.Sidebar = append(s.Sidebar, b.button(by, ctlIDs))
+		}
+		linked := map[string]bool{}
+		for _, bs := range append(panelButtons(panels), s.Sidebar) {
+			for _, bt := range bs {
+				linked[bt.Page] = true
+			}
+		}
+		for _, p := range s.Pages {
+			if !linked[p.Slug] {
+				b.warn(line, "page %q has no link in the sidebar or a sidebar panel, so a console can reach it only by its address: add { tap_action: { action: navigate, navigation_path: /%s } }", p.Slug, p.Slug)
+			}
+		}
+	}
+	if len(s.Pages) > 0 {
+		short := s.Pages[0]
+		for _, p := range s.Pages {
+			if SidebarFits(p.Screen) < SidebarFits(short.Screen) {
+				short = p
+			}
+		}
+		fit := SidebarFits(short.Screen)
+		switch {
+		case s.Sidebar != nil && len(s.Sidebar) > fit:
+			b.add(f.Sidebar[fit].line, "the sidebar has %d buttons: page %q's %v screen holds %d, each at least %dpx. Take some out, or move them to a sidebar panel",
+				len(s.Sidebar), short.Slug, short.Screen, fit, MinButton)
+		case s.Sidebar == nil && len(s.Pages) > fit:
+			b.add(f.Pages[fit].line, "too many pages: the sidebar has a block for each, and page %q's %v screen holds %d, each at least %dpx. Take some out, or write the sidebar (sidebar:) and link the pages from sidebar panels",
+				short.Slug, short.Screen, fit, MinButton)
+		}
+	}
+	// Entity buttons have live slots of their own, numbered across the
+	// panels and the sidebar.
+	k := 0
+	for _, bs := range append(panelButtons(panels), s.Sidebar) {
+		for j := range bs {
+			if bs[j].Entity != "" {
+				bs[j].StateID = fmt.Sprintf("state-%d", k)
+				k++
+			}
+		}
+	}
 	// A sidebar panel's buttons share its height, as tall as the screen less
 	// the body's top padding; on the shortest page's screen they must fit.
 	for i, pn := range panels {
@@ -1385,13 +1433,13 @@ func build(f *fileYAML, errs *Errors) *Site {
 				short = p
 			}
 		}
-		if fit := (short.Screen.H - 10) / MinPanelButton; len(pn.Buttons) > fit {
+		if fit := (short.Screen.H - 10) / MinButton; len(pn.Buttons) > fit {
 			b.warn(f.Panels[i].line, "a sidebar panel of %d buttons: page %q's %v screen holds %d, each at least %dpx; the rest are cut off. Take some out, or move them to a second panel",
-				len(pn.Buttons), short.Slug, short.Screen, fit, MinPanelButton)
+				len(pn.Buttons), short.Slug, short.Screen, fit, MinButton)
 		}
 	}
-	for _, pn := range panels {
-		for _, bt := range pn.Buttons {
+	for _, bs := range append(panelButtons(panels), s.Sidebar) {
+		for _, bt := range bs {
 			if bt.Page != "" && !pageSlugs[bt.Page] {
 				b.add(bt.Line, "button: navigation_path /%s is not one of the pages%s", bt.Page, suggest(bt.Page, pageSlugs))
 			}
@@ -1401,10 +1449,25 @@ func build(f *fileYAML, errs *Errors) *Site {
 	return s
 }
 
+// panelButtons is each sidebar panel's buttons.
+func panelButtons(panels []Panel) [][]Button {
+	var bs [][]Button
+	for _, pn := range panels {
+		if pn.Buttons != nil {
+			bs = append(bs, pn.Buttons)
+		}
+	}
+	return bs
+}
+
+// entityLook is an entity button's look before its settings: its name and
+// its state.
+var entityLook = ButtonLook{ShowName: true, ShowState: true}
+
 // button builds one sidebar button; page links are checked once the pages
 // are known.
 func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
-	bt := Button{Line: by.line, Control: by.Control}
+	bt := Button{Line: by.line, Control: by.Control, Entity: by.Entity, States: by.States}
 	if by.Name != nil {
 		bt.Label = *by.Name
 	}
@@ -1434,12 +1497,25 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 	if line, ok := by.keys["name"]; ok && by.Control != "" {
 		b.add(line, "a control button shows its control's name; set it under controls")
 	}
-	if by.Control != "" {
+	if by.Entity != "" {
+		if !entityRe.MatchString(by.Entity) {
+			b.add(at(by.keys, "entity", by.line), "entity %q: a Home Assistant entity id, like binary_sensor.deck_motion", by.Entity)
+		}
+		if by.Control != "" || by.TapAction != nil {
+			b.add(by.line, "a button shows an entity's state, presses a control or links to a page: one of them")
+		}
+	} else if line, ok := by.keys["states"]; ok {
+		b.add(line, "states are the words for an entity button's states: give it an entity")
+	}
+	switch {
+	case by.Control != "":
 		bt.Look = b.buttonLook(b.looks[by.Control], by.ShowName, by.ShowState, by.StateContent, by.Color, by.TextColor, by.keys)
-	} else {
+	case by.Entity != "":
+		bt.Look = b.buttonLook(entityLook, by.ShowName, by.ShowState, by.StateContent, by.Color, by.TextColor, by.keys)
+	default:
 		for _, k := range []string{"show_name", "show_state", "state_content"} {
 			if line, ok := by.keys[k]; ok {
-				b.add(line, "%s is for a control button: a page link or a label shows its name", k)
+				b.add(line, "%s is for a control or an entity button: a page link or a label shows its name", k)
 			}
 		}
 	}
@@ -1450,13 +1526,13 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 		v   *stateColorYAML
 		dst *string
 	}{{by.Color, &bt.Color}, {by.TextColor, &bt.TextColor}} {
-		if c.v == nil || by.Control != "" {
+		if c.v == nil || by.Control != "" || by.Entity != "" {
 			continue
 		}
 		if c.v.one != nil {
 			*c.dst = b.color(c.v.line, *c.v.one)
 		} else {
-			b.add(c.v.line, "a page link or a label has one color; active, inactive and unavailable are for a control button")
+			b.add(c.v.line, "a page link or a label has one color; active, inactive and unavailable are for a control or an entity button")
 		}
 	}
 	return bt

@@ -18,6 +18,9 @@ type Site struct {
 	Overlay  *AlertOverlay // how they show an alert; nil: LCARdS's defaults
 	Pages    []Page
 	Controls []Control // in file order
+	// Sidebar is the frame's sidebar as the site file writes it, top to
+	// bottom; nil: a block for each page.
+	Sidebar []Button
 	// Warnings are what loading the file set aside: Home Assistant's
 	// layout settings.
 	Warnings []Problem
@@ -38,30 +41,52 @@ type Page struct {
 	ColWidths []string
 }
 
+// MinButton is the least height of a sidebar button, a panel's or the
+// frame's, and of a page block, in px (a touch target): they share their
+// sidebar's height down to this.
+const MinButton = 44
+
 // Panel is a column left of a page's sidebar: either sections, like a page
 // column, or a second sidebar of buttons.
-// MinPanelButton is the least height of a sidebar panel's button, in px (a
-// touch target): its buttons share the panel's height down to this.
-const MinPanelButton = 44
-
 type Panel struct {
 	Sections []Section
 	Buttons  []Button
 }
 
-// Button is one block of a sidebar panel: a control (Control, a control id),
-// a link to a page (Page, its slug), or a block that only shows its Label.
-// Label and Color are set ("" = the page's title, the theme's panel colors
-// in turn) for a link or a label; a control shows its own label and state.
+// Button is one block of a sidebar, a panel's or the frame's: a control
+// (Control, a control id), a link to a page (Page, its slug), an entity's
+// state (Entity), or a block that only shows its Label. A link or a label
+// has a Label and Color ("" = the page's title, the sidebar blocks' colors
+// in turn); a control shows its own label and state.
 type Button struct {
 	Line    int
 	Label   string
 	Control string
-	Look    ButtonLook // a control button's
-	Page    string
-	Color   string
+	// Look is a control button's, or an entity button's.
+	Look  ButtonLook
+	Page  string
+	Color string
 	// TextColor is a link's or label's text color; "" the theme's.
 	TextColor string
+	// Entity is the entity whose state the button shows; pressing it does
+	// nothing. States are words for its states, and StateID names its
+	// live slot.
+	Entity  string
+	States  map[string]string
+	StateID string
+}
+
+// Buttons is every sidebar's buttons: each sidebar panel's (every page has
+// the same panels), then the frame's, if the site file writes it.
+func (s *Site) Buttons() [][]Button {
+	var bs [][]Button
+	if len(s.Pages) > 0 {
+		bs = panelButtons(s.Pages[0].Panels)
+	}
+	if s.Sidebar != nil {
+		bs = append(bs, s.Sidebar)
+	}
+	return bs
 }
 
 // Sections returns every column of sections the page shows, left to right:

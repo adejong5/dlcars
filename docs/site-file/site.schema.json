@@ -258,7 +258,7 @@
       "additionalProperties": false,
       "properties": {
         "color": {
-          "description": "A page link or label's color; default the sidebar blocks' colors in turn. A control button: its colors here, as the control's color; default the control's.",
+          "description": "A page link or label's color; default the sidebar blocks' colors in turn. A control button: its colors here, as the control's color; default the control's. An entity button: its colors, as a control's color; off, default the sidebar blocks' colors in turn.",
           "oneOf": [
             {
               "$ref": "#/definitions/color"
@@ -286,20 +286,25 @@
           "pattern": "^[a-z0-9_]+$",
           "type": "string"
         },
+        "entity": {
+          "description": "An entity whose state the button shows, as a control button shows its own; pressing it does nothing (Entity buttons).",
+          "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+          "type": "string"
+        },
         "name": {
-          "description": "The button's text; for a page link, default the page's title. A button with no control or page link shows only its name.",
+          "description": "The button's text; for a page link, default the page's title, and for an entity button the entity's friendly name. A button with no control, page link or entity shows only its name.",
           "type": "string"
         },
         "show_name": {
-          "description": "A control button: false hides its name here; default the control's (What a button shows).",
+          "description": "A control or entity button: false hides its name here; default the control's (What a button shows), and an entity button's shown.",
           "type": "boolean"
         },
         "show_state": {
-          "description": "A control button: true shows its state here, false hides it; default the control's.",
+          "description": "A control or entity button: true shows its state here, false hides it; default the control's, and an entity button's shown.",
           "type": "boolean"
         },
         "state_content": {
-          "description": "A control button: what its state shows here; default the control's.",
+          "description": "A control or entity button: what its state shows here; default the control's, and an entity button's state.",
           "oneOf": [
             {
               "pattern": "^[a-z0-9_]+$",
@@ -314,6 +319,13 @@
               "type": "array"
             }
           ]
+        },
+        "states": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "An entity button: words for its states, as an item's: { on: MOTION, off: CLEAR }; default the state, its _ as spaces.",
+          "type": "object"
         },
         "tap_action": {
           "additionalProperties": false,
@@ -336,7 +348,7 @@
           "type": "object"
         },
         "text_color": {
-          "description": "A page link or label's text color; default the theme's. A control button: its text colors here, as the control's text_color; default the control's.",
+          "description": "A page link or label's text color; default the theme's. A control or entity button: its text colors, as a control's text_color; default the control's.",
           "oneOf": [
             {
               "$ref": "#/definitions/color"
@@ -2093,11 +2105,10 @@
       "type": "object"
     },
     "pages": {
-      "description": "The pages, in nav order; at most 7.",
+      "description": "The pages, in nav order. Without sidebar, each has a block in the sidebar, and a site has as many as fit (How many pages).",
       "items": {
         "$ref": "#/definitions/page"
       },
-      "maxItems": 7,
       "type": "array"
     },
     "panels": {
@@ -2116,6 +2127,14 @@
         "pattern": "^[a-z0-9_]+$"
       },
       "type": "object"
+    },
+    "sidebar": {
+      "description": "The frame's sidebar, top to bottom, in place of a block for each page: buttons, as a sidebar panel's (The sidebar).",
+      "items": {
+        "$ref": "#/definitions/button"
+      },
+      "minItems": 1,
+      "type": "array"
     },
     "site": {
       "description": "The installation's name, shown in the frame and in default banners.",

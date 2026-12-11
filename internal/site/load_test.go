@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -286,7 +287,7 @@ func TestProblems(t *testing.T) {
 		{"overlay template", "alert_overlay:\n  alert_button: { text: { sub_text: { content: \"{{ states('sensor.x') }}\" } } }\n", "a template needs a browser running LCARdS", 2},
 		{"overlay seconds", "alert_overlay:\n  auto_dismiss_seconds: 0.5\n", "a whole number of seconds", 2},
 		{"overlay true", "alert_overlay: true\n", "alert_overlay: false turns the overlay off", 1},
-		{"too many pages", "pages:\n" + strings.Repeat("  - { slug: p, title: P, columns: [[{ type: cells, items: [{ entity: sensor.x }] }]] }\n", 8), "too many pages", 9},
+		{"too many pages", "pages:\n" + strings.Repeat("  - { slug: p, title: P, screen: 800x480, columns: [[{ type: cells, items: [{ entity: sensor.x }] }]] }\n", 7), `too many pages: the sidebar has a block for each, and page "p"'s 800x480 screen holds 6`, 8},
 	}
 	for _, c := range cases {
 		_, err := Parse("test.yaml", []byte(c.src))
@@ -1066,7 +1067,7 @@ pages:
 		{"state_content hidden", "controls:\n  a: { name: A, entity: light.a, show_state: false, state_content: brightness }\n", "with show_state: false nothing shows it"},
 		{"a time", "controls:\n  a: { name: A, entity: light.a, state_content: last_changed }\n", "a button shows no times"},
 		{"not an attribute", "controls:\n  a: { name: A, entity: light.a, state_content: Bright Ness }\n", `state_content "Bright Ness"`},
-		{"on a page link", "panels:\n  - buttons:\n      - { name: A, tap_action: { action: navigate, navigation_path: /a }, show_state: true }\n" + page, "show_state is for a control button"},
+		{"on a page link", "panels:\n  - buttons:\n      - { name: A, tap_action: { action: navigate, navigation_path: /a }, show_state: true }\n" + page, "show_state is for a control or an entity button"},
 		{"unknown in a place", "controls:\n  a: { name: A, entity: light.a }\npages:\n  - slug: a\n    title: A\n    controls: [{ control: a, show_icon: true }]\n    columns:\n      - - type: cells\n          items: [{ entity: sensor.x }]\n", `unknown setting "show_icon" in a control's place`},
 		{"undefined in a place", "controls:\n  a: { name: A, entity: light.a }\npages:\n  - slug: a\n    title: A\n    controls: [{ control: b }]\n    columns:\n      - - type: cells\n          items: [{ entity: sensor.x }]\n", `control "b" is not defined`},
 	} {
@@ -1122,7 +1123,7 @@ pages:
 	}
 }
 
-// A sidebar panel's buttons share its height down to MinPanelButton: check
+// A sidebar panel's buttons share its height down to MinButton: check
 // warns when the shortest page's screen can't hold them.
 func TestPanelButtonsFit(t *testing.T) {
 	site := func(n int, screen string) string {
@@ -1173,5 +1174,79 @@ pages:
 	}
 	if _, err := Parse("t.yaml", []byte("pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: readouts\n          items: [{ entity: sensor.a, min: 5 }]\n")); err == nil || !strings.Contains(err.Error(), "give max too") {
 		t.Errorf("min without max: %v", err)
+	}
+}
+
+// The sidebar: buttons as a panel's, entity buttons among them with a
+// control's settings, a warning for each page nothing links, and no more
+// buttons than the shortest screen holds.
+func TestSidebar(t *testing.T) {
+	s := mustParse(t, `
+controls:
+  porch: { name: Porch, entity: light.porch }
+panels:
+  - buttons:
+      - { entity: sensor.deck_temperature, state_content: [state, battery_level] }
+      - { tap_action: { action: navigate, navigation_path: /c } }
+sidebar:
+  - { tap_action: { action: navigate, navigation_path: /a } }
+  - { entity: binary_sensor.motion, name: Motion, states: { "on": MOTION }, show_name: false, color: { active: red }, text_color: white }
+  - { control: porch }
+  - { name: 47-0251 }
+pages:
+  - slug: a
+    title: A
+    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]
+  - slug: b
+    title: B
+    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]
+  - slug: c
+    title: C
+    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]
+`)
+	if len(s.Sidebar) != 4 || s.Sidebar[0].Page != "a" || s.Sidebar[2].Control != "porch" || s.Sidebar[3].Label != "47-0251" {
+		t.Fatalf("sidebar: %+v", s.Sidebar)
+	}
+	motion := s.Sidebar[1]
+	if motion.StateID != "state-1" || motion.States["on"] != "MOTION" || motion.Label != "Motion" ||
+		motion.Look.ShowName || !motion.Look.ShowState || motion.Look.Color != (StateColors{Active: "var(--red)"}) || motion.Look.Text != (StateColors{"white", "white", "white"}) {
+		t.Errorf("motion: %+v", motion)
+	}
+	deck := s.Pages[0].Panels[0].Buttons[0]
+	if deck.StateID != "state-0" || !deck.Look.ShowName || !slices.Equal(deck.Look.StateContent, []string{"state", "battery_level"}) {
+		t.Errorf("deck: %+v", deck)
+	}
+	// c is linked from the panel; b from nothing.
+	if len(s.Warnings) != 1 || !strings.Contains(s.Warnings[0].Msg, `page "b" has no link in the sidebar or a sidebar panel`) {
+		t.Errorf("warnings: %+v", s.Warnings)
+	}
+	got := strings.Join(Format("site.yaml", "warning: ", CheckEntities(s, map[string]string{"light.porch": "on", "sensor.a": "1", "binary_sensor.motion": "off"})), "\n")
+	if want := `site.yaml:6: warning: button: entity sensor.deck_temperature is not in Home Assistant`; got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+	if s := mustParse(t, "pages:\n  - slug: a\n    title: A\n    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]\n"); s.Sidebar != nil {
+		t.Errorf("no sidebar: %+v", s.Sidebar)
+	}
+
+	page := "pages:\n  - slug: a\n    title: A\n    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]\n"
+	for _, c := range []struct{ src, want string }{
+		{"sidebar: []\n", "sidebar needs buttons"},
+		{"controls:\n  c: { name: C, entity: light.c }\nsidebar:\n  - { entity: light.c, control: c }\n", "one of them"},
+		{"sidebar:\n  - { entity: light.c, tap_action: { action: navigate, navigation_path: /a } }\n", "one of them"},
+		{"sidebar:\n  - { name: X, states: { \"on\": A } }\n", "give it an entity"},
+		{"sidebar:\n  - { entity: Motion }\n", `entity "Motion"`},
+		{"sidebar:\n  - { tap_action: { action: navigate, navigation_path: /nope } }\n", "/nope is not one of the pages"},
+		{"sidebar:\n  - { name: X, color: { active: red } }\n", "a page link or a label has one color"},
+		{"sidebar:\n  - { entity: sensor.a, show_state: false, state_content: [state] }\n", "with show_state: false nothing shows it"},
+		{"sidebar:\n" + strings.Repeat("  - { name: X }\n", 7) + "pages:\n  - { slug: a, title: A, screen: 800x480, columns: [[{ type: cells, items: [{ entity: sensor.a }] }]] }\n",
+			`t.yaml:8: the sidebar has 7 buttons: page "a"'s 800x480 screen holds 6, each at least 44px`},
+	} {
+		src := c.src
+		if !strings.Contains(src, "pages:") {
+			src += page
+		}
+		if _, err := Parse("t.yaml", []byte(src)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q: %v, want %q", c.src, err, c.want)
+		}
 	}
 }

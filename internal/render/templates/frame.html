@@ -40,11 +40,7 @@
        buttons. */}}
   {{range .SitePanels}}
   {{if .Buttons}}<section class="site-panel site-sidebar">
-    {{range .Buttons}}
-      {{- if .Toggle}}<span class="side-slot" sse-swap="side-{{.Toggle.ID}}-{{.Toggle.Look}}">{{template "side-toggle" .Toggle}}</span>
-      {{- else if .Href}}<a class="side-button{{if .Here}} here{{end}}" href="{{.Href}}" style="{{css (printf "background-color:%s" .Color)}}{{with .TextColor}}{{css (printf ";color:%s" .)}}{{end}}">{{.Label}}</a>
-      {{- else}}<div class="side-button side-label" style="{{css (printf "background-color:%s" .Color)}}{{with .TextColor}}{{css (printf ";color:%s" .)}}{{end}}">{{.Label}}</div>{{end}}
-    {{end}}
+    {{template "side-buttons" .Buttons}}
   </section>
   {{- else}}<section class="site-panel dash-live">
     {{range .Sections}}{{template "dash-section" .}}{{end}}
@@ -77,10 +73,15 @@
     </div>
     <div class="frame-body">
       <div class="sidebar">
-        <div class="blocks">
-          {{range .Blocks}}{{if .Href}}<a class="block block-{{.N}}{{if .Here}} here{{end}}" href="{{.Href}}">{{printf "%02d" .N}}<span class="block-code">{{slice .Code 2}}</span></a>{{else}}<div class="block block-{{.N}}">&nbsp;</div>{{end}}{{end}}
-        </div>
-        <div class="block block-10">10</div>
+        {{- /* The page blocks, or the sidebar the site file writes, which
+             takes their place with a panel's buttons. data-side is its
+             height as the server reckons it (tools/oldcheck). */}}
+        {{if .SideButtons}}<div class="blocks site-sidebar side-blocks"{{with .SideHeight}} data-side="{{.}}"{{end}}>
+          {{template "side-buttons" .SideButtons}}
+        {{else}}<div class="blocks"{{with .SideHeight}} data-side="{{.}}"{{end}}>
+          {{range .Blocks}}{{if .Href}}<a class="block block-{{.Color}}{{if .Here}} here{{end}}" href="{{.Href}}">{{printf "%02d" .N}}<span class="block-code">{{slice .Code 2}}</span></a>{{else}}<div class="block block-{{.Color}}">&nbsp;</div>{{end}}{{end}}
+        {{end}}</div>
+        <div class="block block-10">{{.CloseN}}</div>
       </div>
       <div class="body-main">
         <div class="seg-row seg-row-body"><div class="seg seg-1"></div><div class="seg seg-2"></div><div class="seg seg-3"></div><div class="seg seg-4"></div><div class="seg seg-5"></div></div>
