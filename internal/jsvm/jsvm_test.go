@@ -164,7 +164,7 @@ func TestIdleEngine(t *testing.T) {
 		time.Sleep(idleAfter / 3)
 	}
 	deadline := time.Now().Add(5 * time.Second)
-	for len(p.free) > 0 && time.Now().Before(deadline) {
+	for len(p.slots) == 0 && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	if len(p.free) != 0 || len(p.slots) != 1 {

@@ -101,13 +101,14 @@ func (p *Pool) release(e *engine) {
 }
 
 // closeIdle closes the free engines unused for idleAfter, and looks again
-// when the next of the others will have been.
+// when the next of the others will have been. The others go back to the
+// free list before any is closed, so a call doesn't wait on the closing.
 func (p *Pool) closeIdle() {
 	p.idleMu.Lock()
 	defer p.idleMu.Unlock()
-	var kept []*engine
+	var stale []*engine
 	var next time.Duration
-	for len(p.free) > 0 {
+	for n := len(p.free); n > 0; n-- {
 		var e *engine
 		select {
 		case e = <-p.free:
@@ -116,19 +117,20 @@ func (p *Pool) closeIdle() {
 		if e == nil {
 			break
 		}
-		if unused := time.Since(e.used); unused >= idleAfter {
-			p.discard(e)
-		} else {
-			kept = append(kept, e)
-			if wait := idleAfter - unused; next == 0 || wait < next {
-				next = wait
-			}
+		unused := time.Since(e.used)
+		if unused >= idleAfter {
+			stale = append(stale, e)
+			continue
 		}
-	}
-	for _, e := range kept {
+		if wait := idleAfter - unused; next == 0 || wait < next {
+			next = wait
+		}
 		p.free <- e
 	}
-	if len(kept) > 0 {
+	for _, e := range stale {
+		p.discard(e)
+	}
+	if next > 0 {
 		p.idle.Reset(next)
 	} else {
 		p.idle = nil
