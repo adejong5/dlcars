@@ -66,8 +66,10 @@ things:
 - **A second sidebar**: a mapping with `buttons`, top to bottom, as wide as
   the frame's sidebar. A button presses a control, links to a page (with
   Home Assistant's `tap_action: { action: navigate }`), or only shows its
-  name. Names share the height the other buttons leave, so a few of them
-  fill the column the way the frame's own panels do.
+  name. Its buttons share the panel's height, so they fill it top to
+  bottom however many there are, down to 44px each: `dlcars check` warns
+  when a panel has more buttons than the shortest page's `screen` holds
+  (17 at 768px tall).
 
 ```yaml
 panels:
@@ -94,7 +96,7 @@ pages:
 |---|---|---|
 | `control` |  | A [control](controls.md) id: the button presses it and shows its name, and its state if the control says so. |
 | `tap_action` |  | A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page. |
-| `name` |  | The button's text; for a page link, default the page's title. A button with no control or page link shows only its name, and shares the panel's spare height with the other names. |
+| `name` |  | The button's text; for a page link, default the page's title. A button with no control or page link shows only its name. |
 | `color` |  | A page link or label's [color](colors.md); default the sidebar blocks' colors in turn. |
 | `show_name` |  | A control button: `false` hides its name here; default the control's ([What a button shows](controls.md#what-a-button-shows)). |
 | `show_state` |  | A control button: `true` shows its state here, `false` hides it; default the control's. |

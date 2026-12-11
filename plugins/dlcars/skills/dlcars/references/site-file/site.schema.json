@@ -267,7 +267,7 @@
           "type": "string"
         },
         "name": {
-          "description": "The button's text; for a page link, default the page's title. A button with no control or page link shows only its name, and shares the panel's spare height with the other names.",
+          "description": "The button's text; for a page link, default the page's title. A button with no control or page link shows only its name.",
           "type": "string"
         },
         "show_name": {

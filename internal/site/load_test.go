@@ -1070,6 +1070,28 @@ pages:
 	}
 }
 
+// A sidebar panel's buttons share its height down to MinPanelButton: check
+// warns when the shortest page's screen can't hold them.
+func TestPanelButtonsFit(t *testing.T) {
+	site := func(n int, screen string) string {
+		var bs strings.Builder
+		for i := 0; i < n; i++ {
+			fmt.Fprintf(&bs, "      - { name: B%d }\n", i)
+		}
+		return "panels:\n  - buttons:\n" + bs.String() +
+			"pages:\n  - slug: a\n    title: A\n    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]\n" +
+			"  - slug: b\n    title: B\n    screen: " + screen + "\n    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]\n"
+	}
+	// 768 - 10 holds 17 buttons of 44px.
+	if s := mustParse(t, site(17, "1366x768")); len(s.Warnings) != 0 {
+		t.Errorf("17 at 768: %+v", s.Warnings)
+	}
+	s := mustParse(t, site(18, "1366x768"))
+	if len(s.Warnings) != 1 || !strings.Contains(s.Warnings[0].Msg, `a sidebar panel of 18 buttons: page "b"'s 1366x768 screen holds 17`) {
+		t.Errorf("18 at 768: %+v", s.Warnings)
+	}
+}
+
 // A readout shows any state: max is optional, states give its words, and
 // check warns only about max or segments on an entity that isn't a number.
 func TestReadoutStates(t *testing.T) {

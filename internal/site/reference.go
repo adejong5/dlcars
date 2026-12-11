@@ -97,7 +97,7 @@ var buttonSettings = []setting{
 		map[string]any{"type": "object", "additionalProperties": false, "required": []string{"action"}, "properties": map[string]any{
 			"action":          tEnum([]string{"navigate", "none"}),
 			"navigation_path": map[string]any{"type": "string", "pattern": `^/[a-z0-9][a-z0-9-]*$`}}}},
-	{"name", false, "The button's text; for a page link, default the page's title. A button with no control or page link shows only its name, and shares the panel's spare height with the other names.", tStr},
+	{"name", false, "The button's text; for a page link, default the page's title. A button with no control or page link shows only its name.", tStr},
 	{"color", false, "A page link or label's [color](colors.md); default the sidebar blocks' colors in turn.", tColor},
 	{"show_name", false, "A control button: `false` hides its name here; default the control's ([What a button shows](controls.md#what-a-button-shows)).", tBool},
 	{"show_state", false, "A control button: `true` shows its state here, `false` hides it; default the control's.", tBool},
