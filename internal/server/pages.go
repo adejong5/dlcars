@@ -262,6 +262,14 @@ func newIndex(st *site.Site) *index {
 	return ix
 }
 
+// shows reports whether the site shows an entity anywhere a change of it
+// is streamed: an element, a cascade, a pie, donut or gauge, a slider, an
+// entity button or a control.
+func (ix *index) shows(id string) bool {
+	return len(ix.elemsByEntity[id]) > 0 || len(ix.cascadesByEnt[id]) > 0 || len(ix.chartsByEnt[id]) > 0 ||
+		len(ix.slidersByEnt[id]) > 0 || len(ix.stateSlots[id]) > 0 || len(ix.controlsByEnt[id]) > 0
+}
+
 // sameLook reports whether two buttons look the same: what they show and
 // their colors.
 func sameLook(a, b site.ButtonLook) bool {

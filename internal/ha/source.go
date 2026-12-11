@@ -17,9 +17,10 @@ type Source interface {
 	// to its own store. data and target may be nil.
 	CallService(domain, service string, data, target map[string]any) error
 
-	// Subscribe returns a channel of changed entity_ids and a cancel func, used
-	// by the SSE endpoint to push updates.
-	Subscribe() (<-chan string, func())
+	// Subscribe returns the changes of the entities want accepts (every
+	// entity when want is nil) and a cancel func, used by the SSE endpoint
+	// to push updates. Changes are coalesced, never dropped (Changes).
+	Subscribe(want func(id string) bool) (*Changes, func())
 }
 
 // RangeHinter is implemented by sources that fabricate data (the mock). Told

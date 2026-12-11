@@ -237,10 +237,16 @@ func (s *Server) handleAlert(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// isAlertEntity reports whether id is one of the helpers LCARdS's alert
+// mode follows: the mode, its message, or an Alert Mode Lab setting.
+func isAlertEntity(id string) bool {
+	return id == alertEntity || id == alertMessage || strings.HasPrefix(id, alertLabPrefix)
+}
+
 // alertEvent is the event a site's stream sends for a changed entity: one
 // of the alert's, for a site that follows it; "" otherwise.
 func (s *Server) alertEvent(siteName, id string) string {
-	if id != alertEntity && id != alertMessage && !strings.HasPrefix(id, alertLabPrefix) {
+	if !isAlertEntity(id) {
 		return ""
 	}
 	ix, ok := s.siteIndex(siteName)

@@ -92,8 +92,11 @@ nor a page can be named, so they never take a site's or page's name
 ## Home Assistant data
 
 `ha.Source` is the interface the server depends on: `State(id)`, `All()`,
-`CallService(domain, service, data, target)`, and `Subscribe()` for change
-events. Two implementations:
+`CallService(domain, service, data, target)`, and `Subscribe(want)` for change
+events: each subscriber, a page's stream, keeps a set of the entities it
+wants that changed since it last took them, so a burst (Home Assistant
+restarting) is coalesced, never dropped. A page's stream wants the entities
+its site shows and the alert helpers. Two implementations:
 
 - **Live:** one WebSocket connection to Home Assistant (or the Supervisor in
   the app), seeded with `get_states` and kept current by `state_changed`

@@ -13,7 +13,7 @@ import (
 type Store struct {
 	mu      sync.RWMutex
 	m       map[string]State
-	subs    map[int]chan string // subscriber id → channel of changed entity_ids
+	subs    map[int]*Changes // subscriber id → its changes
 	nextSub int
 }
 
@@ -46,20 +46,18 @@ func (s *Store) Set(st State) {
 	old, existed := s.m[st.EntityID]
 	s.m[st.EntityID] = st
 	changed := !existed || old.State != st.State || !reflect.DeepEqual(old.Attributes, st.Attributes)
-	var targets []chan string
+	var targets []*Changes
 	if changed && len(s.subs) > 0 {
-		targets = make([]chan string, 0, len(s.subs))
-		for _, ch := range s.subs {
-			targets = append(targets, ch)
+		targets = make([]*Changes, 0, len(s.subs))
+		for _, c := range s.subs {
+			targets = append(targets, c)
 		}
 	}
 	s.mu.Unlock()
 
-	for _, ch := range targets {
-		select {
-		case ch <- st.EntityID:
-		default: // subscriber lagging; it reconciles via the fallback poll
-		}
+	// want runs outside the store's lock, so it may read states.
+	for _, c := range targets {
+		c.add(st.EntityID)
 	}
 }
 
@@ -75,22 +73,63 @@ func (s *Store) All() []State {
 	return out
 }
 
-// Subscribe returns a channel that receives the entity_id of each changed
-// entity, plus a cancel func to unsubscribe. The channel is buffered and sends
-// are dropped if a subscriber falls behind (clients reconcile via the fallback
-// poll). The channel is never closed, to avoid racing a concurrent Set.
-func (s *Store) Subscribe() (<-chan string, func()) {
-	ch := make(chan string, 64)
+// Changes is a subscriber's changed entities: C is ready when there are
+// any, and Take returns them. A change waits in the set until it is taken,
+// and an entity that changes again before then is in it once, so a burst
+// (Home Assistant restarting, say) costs the subscriber one pass over the
+// latest states and loses nothing.
+type Changes struct {
+	C <-chan struct{}
+
+	want    func(id string) bool // nil: every entity
+	wake    chan struct{}        // C, with one slot
+	mu      sync.Mutex
+	pending map[string]struct{}
+}
+
+func (c *Changes) add(id string) {
+	if c.want != nil && !c.want(id) {
+		return
+	}
+	c.mu.Lock()
+	c.pending[id] = struct{}{}
+	c.mu.Unlock()
+	select {
+	case c.wake <- struct{}{}:
+	default: // already woken
+	}
+}
+
+// Take returns the entities changed since the last Take, sorted, and empties
+// the set.
+func (c *Changes) Take() []string {
+	c.mu.Lock()
+	ids := make([]string, 0, len(c.pending))
+	for id := range c.pending {
+		ids = append(ids, id)
+	}
+	clear(c.pending)
+	c.mu.Unlock()
+	sort.Strings(ids)
+	return ids
+}
+
+// Subscribe returns the changes of the entities want accepts (every entity
+// when want is nil), and a cancel func to unsubscribe. want is asked once per
+// change, without the store's lock held.
+func (s *Store) Subscribe(want func(id string) bool) (*Changes, func()) {
+	wake := make(chan struct{}, 1)
+	c := &Changes{C: wake, want: want, wake: wake, pending: map[string]struct{}{}}
 	s.mu.Lock()
 	if s.subs == nil {
-		s.subs = make(map[int]chan string)
+		s.subs = make(map[int]*Changes)
 	}
 	id := s.nextSub
 	s.nextSub++
-	s.subs[id] = ch
+	s.subs[id] = c
 	s.mu.Unlock()
 
-	return ch, func() {
+	return c, func() {
 		s.mu.Lock()
 		delete(s.subs, id)
 		s.mu.Unlock()
