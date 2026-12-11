@@ -24,11 +24,11 @@ doesn't use is an error. A chart has `sources` instead, in LCARdS's words
 | `unit` | ✓ | ✓ | ✓ | ✓ | ✓ | Appended to the value; write `" ms"` for a space. |
 | `float_precision` | ✓ | ✓ | ✓ | ✓ | ✓ | Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state. |
 | `min` | | | | ✓ | ✓ | The bottom of the scale; default 0. |
-| `max` | | | ✓ | ✓ | ✓ | The top of the scale. Required (directly or from a preset) on bars, meters and readouts. |
+| `max` | | | ✓ | ✓ | ✓ | The top of the scale. Required (directly or from a preset) on bars and meters; on a readout, it colors a number ([Readouts of any state](#readouts-of-any-state)). |
 | `segment_count` | | | | ✓ | | Meter segments, 2–64; default 16. |
 | `segments` | | | | ✓ | ✓ | Colors by value, as Home Assistant's gauge card takes them: a list of `{ from, color }`, each [color](colors.md) from its value up to the next one's; default the theme's level colors, spread from `min` to `max`. |
 | `color` | | | ✓ | | | The bar's [color](colors.md). |
-| `states` | ✓ | ✓ | | | | Display words for states: `{ on: OPEN, off: CLOSED }`. |
+| `states` | ✓ | ✓ | | | ✓ | Display words for states: `{ on: OPEN, off: CLOSED }`. |
 | `animations` | ✓ | ✓ | | | | LCARdS's [animations](items.md#animations), each played while its condition holds: `[{ trigger: on_entity_change, preset: blink, while: { state: "on" } }]`. They move the value; its colors stay. |
 <!-- end generated -->
 
@@ -135,6 +135,27 @@ items:
 ```
 
 A meter's number of segments is `segment_count`.
+
+## Readouts of any state
+
+A readout shows any state, not only a number: a motion sensor, a door, a
+person's zone. Leave out `max` and `segments`, and `states` gives the
+words, as on cells (the `motion` and `opened` [presets](presets.md) set
+them):
+
+```yaml
+- heading: Motion
+  type: readouts
+  items:
+    - { entity: binary_sensor.deck_motion, name: Deck 2, preset: motion }   # MOTION or CLEAR
+    - { entity: person.demo, name: Captain }                                # home
+```
+
+`on` and `off` show in the theme's on and off colors, as a control's
+button does, and any other state in the section's `color`. A number shows
+in the section's color too, until `max` or `segments` color it by value;
+`dlcars check` warns about a readout with them on an entity that isn't a
+number. Unknown and unavailable show `----`.
 
 In mock mode (`MOCK=true`), an entity shown on a bar, meter or readout gets
 values inside that item's `min`–`max`, so fills sit partway and move.
