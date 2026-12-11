@@ -183,7 +183,7 @@ func TestAdminSignIn(t *testing.T) {
 	store, _ := devices.Open(t.TempDir() + "/devices.json")
 	srv.SetDevices(store)
 	srv.cfg.AdminKey = "correct horse battery staple"
-	admin := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}, tls: true}
+	admin := &exchange{t: t, h: srv.AdminHandler(), cookies: map[string]string{}, tls: true}
 
 	// Signed out: the admin page sends the browser to sign in, and back.
 	rr := admin.do("GET", "/_/consoles", nil, nil)
@@ -232,27 +232,41 @@ func TestAdminSignIn(t *testing.T) {
 		"forged":  strconv.FormatInt(time.Now().Add(time.Hour).Unix(), 10) + ".AAAA",
 		"expired": srv.adminToken(time.Now().Add(-time.Minute)),
 	} {
-		x := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{adminCookie: v}}
+		x := &exchange{t: t, h: srv.AdminHandler(), cookies: map[string]string{adminCookie: v}, tls: true}
 		if rr := x.do("GET", "/_/consoles", nil, nil); rr.Code != http.StatusSeeOther {
 			t.Errorf("%s session: %d", name, rr.Code)
 		}
 	}
 	token := admin.cookies[adminCookie]
 	srv.cfg.AdminKey = "another horse battery staple"
-	x := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{adminCookie: token}}
+	x := &exchange{t: t, h: srv.AdminHandler(), cookies: map[string]string{adminCookie: token}, tls: true}
 	if rr := x.do("GET", "/_/consoles", nil, nil); rr.Code != http.StatusSeeOther {
 		t.Errorf("session outlived its ADMIN_KEY: %d", rr.Code)
 	}
 	srv.cfg.AdminKey = "correct horse battery staple"
 
-	// Signing out: / is a console's again, and pairs.
+	// The consoles' port has no admin side, whatever the cookie.
+	console := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{adminCookie: admin.cookies[adminCookie]}, tls: true}
+	for _, p := range []string{"/_/login", "/_/consoles", "/_/consoles/waiting"} {
+		if rr := console.do("GET", p, nil, nil); rr.Code != http.StatusNotFound {
+			t.Errorf("consoles' port %s: %d", p, rr.Code)
+		}
+	}
+	if rr := console.do("POST", "/_/login", url.Values{"key": {srv.cfg.AdminKey}, "next": {"/"}}, nil); rr.Code != http.StatusNotFound || console.cookies[adminCookie] != admin.cookies[adminCookie] {
+		t.Errorf("sign-in on the consoles' port: %d", rr.Code)
+	}
+	mustContain(t, console.do("GET", "/", nil, nil).Body.String(), "PAIR THIS CONSOLE")
+
+	// Signing out: the admin port asks to sign in again.
 	if rr := admin.do("POST", "/_/logout", nil, nil); rr.Code != http.StatusSeeOther {
 		t.Errorf("sign out: %d", rr.Code)
 	}
 	if _, ok := admin.cookies[adminCookie]; ok {
 		t.Error("admin cookie kept after signing out")
 	}
-	mustContain(t, admin.do("GET", "/", nil, nil).Body.String(), "PAIR THIS CONSOLE")
+	if rr := admin.do("GET", "/", nil, nil); rr.Code != http.StatusSeeOther {
+		t.Errorf("signed out: / %d", rr.Code)
+	}
 
 	// Without ADMIN_KEY there's no sign-in.
 	srv.cfg.AdminKey = ""
@@ -382,84 +396,6 @@ func TestConsoleAdoptsTheOnlySite(t *testing.T) {
 	}
 }
 
-// A browser that is both a paired console and signed in as the admin is
-// both: it opens every site, and the page it opens, or the admin picks for
-// it, is its place, which its pages follow.
-func TestAdminsOwnConsole(t *testing.T) {
-	srv := exampleServer(t)
-	srv.SetSite("deck", "deck.yaml", &site.Site{Label: "DECK", Pages: []site.Page{{Slug: "one", Title: "One", Banner: "DECK • ONE"}}})
-	store, _ := devices.Open(t.TempDir() + "/devices.json")
-	srv.SetDevices(store)
-	srv.cfg.AdminKey = "correct horse battery staple"
-	srv.cfg.AllowPlainAdmin = true
-	saved := signInDelay
-	defer func() { signInDelay = saved }()
-	signInDelay = 0
-	phone := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}}
-	hx := map[string]string{"HX-Request": "true"}
-
-	code := codeRe.FindStringSubmatch(phone.do("GET", "/", nil, nil).Body.String())[1]
-	phone.do("POST", "/_/login", url.Values{"key": {srv.cfg.AdminKey}, "next": {"/_/consoles"}}, nil)
-	mustContain(t, phone.do("POST", "/_/consoles/approve", url.Values{"code": {code}, "name": {"Phone"}, "site": {"deck"}}, hx).Body.String(), "Phone is paired")
-	phone.do("GET", "/deck/one", nil, nil) // collects its token
-	devs, _ := store.Devices()
-	hash := devs[0].Hash
-
-	// The admin's / is the Core; another site's page opens, and becomes its
-	// place.
-	mustContain(t, phone.do("GET", "/", nil, nil).Body.String(), "Sites")
-	mustContain(t, phone.do("GET", "/ex/ops", nil, nil).Body.String(), "EXAMPLE • OPERATIONS", `hx-trigger="sse:goto"`)
-	if d, _ := store.Lookup(hash); d.Site != "ex" || d.Page != "ops" {
-		t.Errorf("place %s/%s, want ex/ops", d.Site, d.Page)
-	}
-	// Its page's stream is the console's, so moving it from the Consoles
-	// page reaches it.
-	rr := phone.do("POST", "/_/consoles/place", url.Values{"hash": {hash}, "place": {"deck/one"}}, hx)
-	mustContain(t, rr.Body.String(), "Phone shows deck · One")
-	if rr := phone.do("GET", "/ex/_/goto", nil, hx); rr.Header().Get("HX-Redirect") != "/deck/one" {
-		t.Errorf("goto → %q", rr.Header().Get("HX-Redirect"))
-	}
-}
-
-// Over plain HTTP the sign-in page warns that the key can be read off the
-// network, and the session lasts until the browser closes, at most
-// adminPlainAge; the Core says the port is plain HTTP until it has HTTPS.
-func TestAdminSignInPlainHTTP(t *testing.T) {
-	srv := exampleServer(t)
-	store, _ := devices.Open(t.TempDir() + "/devices.json")
-	srv.SetDevices(store)
-	srv.cfg.AdminKey = "correct horse battery staple"
-	srv.cfg.AllowPlainAdmin = true
-	plain := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}}
-	mustContain(t, plain.do("GET", "/_/login", nil, nil).Body.String(), "This page came over plain HTTP", "until it closes, at most 12 hours")
-	if body := (&exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}, tls: true}).do("GET", "/_/login", nil, nil).Body.String(); strings.Contains(body, "plain HTTP") || !strings.Contains(body, "for 30 days") {
-		t.Errorf("over HTTPS: %s", body)
-	}
-
-	rr := plain.do("POST", "/_/login", url.Values{"key": {srv.cfg.AdminKey}, "next": {"/"}}, nil)
-	var c *http.Cookie
-	for _, x := range rr.Result().Cookies() {
-		if x.Name == adminCookie {
-			c = x
-		}
-	}
-	if c == nil || c.MaxAge != 0 || !c.Expires.IsZero() || c.Secure {
-		t.Fatalf("plain HTTP admin cookie %+v", c)
-	}
-	e, _, _ := strings.Cut(c.Value, ".")
-	exp, _ := strconv.ParseInt(e, 10, 64)
-	if left := time.Until(time.Unix(exp, 0)); left > adminPlainAge || left < adminPlainAge-time.Minute {
-		t.Errorf("plain HTTP session lasts %v", left)
-	}
-
-	mustContain(t, plain.do("GET", "/", nil, nil).Body.String(), "serves plain HTTP", "and the admin key as")
-	srv.cfg.TLSCert, srv.cfg.TLSKey = "cert.pem", "key.pem"
-	secure := &exchange{t: t, h: srv.ConsoleHandler(), cookies: plain.cookies, tls: true}
-	if body := secure.do("GET", "/", nil, nil).Body.String(); strings.Contains(body, "serves plain HTTP") {
-		t.Error("the Core warns with HTTPS set up")
-	}
-}
-
 // A console turned away because the codes waiting fill the list is told it
 // gets its code shortly, and gets no cookie for a code it doesn't have.
 func TestPairingFull(t *testing.T) {
@@ -489,7 +425,6 @@ func TestSignInLimit(t *testing.T) {
 	store, _ := devices.Open(t.TempDir() + "/devices.json")
 	srv.SetDevices(store)
 	srv.cfg.AdminKey = "9f86d081884c7d659a2feaa0c55ad015"
-	srv.cfg.AllowPlainAdmin = true
 	saved := signInDelay
 	defer func() { signInDelay = saved }()
 	signInDelay = 0
@@ -497,8 +432,9 @@ func TestSignInLimit(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/_/login", strings.NewReader(url.Values{"key": {key}, "next": {"/"}}.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.RemoteAddr = addr + ":5000"
+		req.TLS = &tls.ConnectionState{}
 		rr := httptest.NewRecorder()
-		srv.ConsoleHandler().ServeHTTP(rr, req)
+		srv.AdminHandler().ServeHTTP(rr, req)
 		return rr.Code
 	}
 	for range wrongKeysPerDevice {
@@ -599,4 +535,38 @@ func TestPairingOnlyForPageLoads(t *testing.T) {
 	if n := len(store.Requests()); n != 3 {
 		t.Errorf("%d codes started, want 3", n)
 	}
+}
+
+// The admin port is the admin's alone: before signing in only the sign-in
+// page, stylesheets and a bare health check; after, the Core, whose
+// addresses are the consoles' port's.
+func TestAdminPort(t *testing.T) {
+	srv := exampleServer(t)
+	store, _ := devices.Open(t.TempDir() + "/devices.json")
+	srv.SetDevices(store)
+	srv.cfg.AdminKey = "correct horse battery staple"
+	srv.cfg.Addr, srv.cfg.AdminAddr = ":8080", ":8443"
+	admin := &exchange{t: t, h: srv.AdminHandler(), cookies: map[string]string{}, tls: true}
+	for _, p := range []string{"/", "/ex/ops", "/_/pages", "/_/sse"} {
+		if rr := admin.do("GET", p, nil, nil); rr.Code != http.StatusSeeOther {
+			t.Errorf("signed out %s: %d", p, rr.Code)
+		}
+	}
+	if body := admin.do("GET", "/healthz", nil, nil).Body.String(); strings.Contains(body, "site") {
+		t.Errorf("health check signed out: %s", body)
+	}
+	if rr := admin.do("GET", "/_/static/components.compat.css", nil, nil); rr.Code != http.StatusOK {
+		t.Errorf("stylesheet: %d", rr.Code)
+	}
+	saved := signInDelay
+	defer func() { signInDelay = saved }()
+	signInDelay = 0
+	admin.do("POST", "/_/login", url.Values{"key": {srv.cfg.AdminKey}, "next": {"/"}}, nil)
+	body := admin.do("GET", "/_/consoles", nil, nil).Body.String()
+	mustContain(t, body, "http://example.com:8080/", "serves plain HTTP")
+	mustContain(t, admin.do("GET", "/ex/ops", nil, nil).Body.String(), "OPERATIONS")
+
+	// A console is told where to approve it.
+	kiosk := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}}
+	mustContain(t, kiosk.do("GET", "/", nil, nil).Body.String(), ":8443/")
 }

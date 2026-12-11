@@ -26,6 +26,10 @@ type Config struct {
 	// IngressAddr is the app's sidebar listener, which only Home
 	// Assistant's ingress proxy may use; "" standalone.
 	IngressAddr string
+	// AdminAddr is the admin port, standalone with pairing: the Core,
+	// sign-in and approving consoles, always over HTTPS; "" in the app,
+	// whose sidebar is the admin's.
+	AdminAddr string
 
 	// Pairing makes consoles pair before they see a page (internal/devices).
 	Pairing     bool
@@ -43,9 +47,6 @@ type Config struct {
 	// proxies in front of the consoles' port: a request from one is taken
 	// to come from its X-Forwarded-For, over its X-Forwarded-Proto.
 	TrustedProxies []string
-	// AllowPlainAdmin lets the admin sign in over plain HTTP from another
-	// machine, where the key crosses the network readable.
-	AllowPlainAdmin bool
 
 	HASSL  bool // connect with wss:// instead of ws://
 	Addon  bool // running as a HA app: reach HA via the Supervisor proxy
@@ -134,9 +135,9 @@ func load(optionsPath string) Config {
 	if opts.Pairing != nil {
 		pairing = *opts.Pairing
 	}
-	ingress := ""
+	ingress, admin := "", ":"+getenv("ADMIN_PORT", "8443")
 	if addon {
-		ingress = ":" + getenv("INGRESS_PORT", "8099")
+		ingress, admin = ":"+getenv("INGRESS_PORT", "8099"), ""
 	}
 
 	dev := getbool("DEV", false)
@@ -147,6 +148,7 @@ func load(optionsPath string) Config {
 
 		SupervisorToken: os.Getenv("SUPERVISOR_TOKEN"),
 		IngressAddr:     ingress,
+		AdminAddr:       admin,
 		Pairing:         getbool("PAIRING", pairing),
 		DevicesPath:     getenv("DEVICES", defaultDevices(addon)),
 		AdminKey:        os.Getenv("ADMIN_KEY"),
@@ -154,7 +156,6 @@ func load(optionsPath string) Config {
 		TLSCert:         cert,
 		TLSKey:          key,
 		TrustedProxies:  hostList(getenv("TRUSTED_PROXIES", opts.Proxies)),
-		AllowPlainAdmin: getbool("ALLOW_PLAIN_ADMIN", false),
 
 		HASSL: getbool("HA_SSL", false),
 		Addon: addon,
@@ -172,14 +173,19 @@ func load(optionsPath string) Config {
 	}
 }
 
-// Port is the HTTP port from Addr (8080 if it can't be read).
-func (c Config) Port() int {
-	if i := strings.LastIndexByte(c.Addr, ':'); i >= 0 {
-		if p, err := strconv.Atoi(c.Addr[i+1:]); err == nil {
+// Port is the consoles' port from Addr (8080 if it can't be read).
+func (c Config) Port() int { return port(c.Addr, 8080) }
+
+// AdminPort is the admin port from AdminAddr (8443 if it can't be read).
+func (c Config) AdminPort() int { return port(c.AdminAddr, 8443) }
+
+func port(addr string, def int) int {
+	if i := strings.LastIndexByte(addr, ':'); i >= 0 {
+		if p, err := strconv.Atoi(addr[i+1:]); err == nil {
 			return p
 		}
 	}
-	return 8080
+	return def
 }
 
 // defaultSite is where the site files are unless SITE says otherwise: the

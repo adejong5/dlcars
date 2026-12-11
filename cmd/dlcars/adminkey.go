@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/adejong5/dlcars/internal/config"
@@ -35,7 +36,7 @@ func ensureAdminKey(cfg *config.Config, log *slog.Logger) error {
 			return fmt.Errorf("the admin key in %s is shorter than %d characters: delete the file for a new one, or set ADMIN_KEY", file, minAdminKey)
 		}
 		cfg.AdminKey = key
-		log.Info("pairing consoles: sign in at /_/consoles with the admin key", "file", file)
+		log.Info("pairing consoles: sign in on the admin port, https://<this machine>:"+strconv.Itoa(cfg.AdminPort())+"/, with the admin key", "file", file)
 		return nil
 	case !errors.Is(err, os.ErrNotExist):
 		return fmt.Errorf("read the admin key: %w", err)
@@ -52,6 +53,6 @@ func ensureAdminKey(cfg *config.Config, log *slog.Logger) error {
 		return fmt.Errorf("save the admin key: %w; make the folder writable, or set ADMIN_KEY", err)
 	}
 	cfg.AdminKey = key
-	log.Warn("pairing consoles: made an admin key; sign in at /_/consoles with the key in this file (in a container: sudo cat data/admin-key, beside compose.yaml)", "file", file)
+	log.Warn("pairing consoles: made an admin key; sign in on the admin port, https://<this machine>:"+strconv.Itoa(cfg.AdminPort())+"/, with the key in this file (in a container: sudo cat data/admin-key, beside compose.yaml)", "file", file)
 	return nil
 }

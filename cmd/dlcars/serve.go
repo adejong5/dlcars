@@ -174,12 +174,6 @@ func serve(cfg config.Config) {
 		default:
 			log.Warn("consoles pair over plain HTTP: anyone on the network can read a console's cookie, which works until its token is swapped the next day; set up HTTPS")
 		}
-		if cfg.IngressAddr == "" && !cfg.TLS() && len(cfg.TrustedProxies) == 0 && !cfg.AllowPlainAdmin {
-			log.Warn("the admin can sign in only over HTTPS, or from a browser on this machine (in a container, not even the host's): set up HTTPS, name a reverse proxy in TRUSTED_PROXIES, or set ALLOW_PLAIN_ADMIN=true")
-		}
-		if cfg.AllowPlainAdmin && !cfg.TLS() && cfg.IngressAddr == "" {
-			log.Warn("ALLOW_PLAIN_ADMIN: the admin key can be signed in with over plain HTTP, where anyone on the network can read it")
-		}
 	}
 	var certs *certFiles
 	if cfg.TLS() {
@@ -188,6 +182,28 @@ func serve(cfg config.Config) {
 			os.Exit(1)
 		}
 		srv.SetCertificate(certs.leaf)
+	}
+	// Standalone with pairing, the admin port: always HTTPS, with
+	// TLS_CERT's certificate, or else the server's own.
+	var adminTLS *tls.Config
+	if cfg.Pairing && cfg.AdminAddr != "" {
+		adminTLS = &tls.Config{MinVersion: tls.VersionTLS12}
+		if certs != nil {
+			adminTLS.GetCertificate = certs.get
+		} else {
+			dir := filepath.Dir(cfg.DevicesPath)
+			c, made, err := adminCert(dir)
+			if err != nil {
+				log.Error("the admin port's certificate", "err", err)
+				os.Exit(1)
+			}
+			adminTLS.Certificates = []tls.Certificate{c}
+			msg := "admin port: a certificate of the server's own, which browsers warn about; check the fingerprint the browser shows against this one"
+			if made {
+				msg = "admin port: made a certificate of the server's own, which browsers warn about; check the fingerprint the browser shows against this one"
+			}
+			log.Info(msg, "sha256", fingerprint(c.Certificate[0]), "file", filepath.Join(dir, adminCertName))
+		}
 	}
 
 	// Load the site files, then keep watching them (decisions/0020): a
@@ -245,6 +261,11 @@ func serve(cfg config.Config) {
 	if cfg.IngressAddr != "" {
 		servers = append(servers, newServer(cfg.IngressAddr, srv.IngressHandler()))
 	}
+	if adminTLS != nil {
+		admin := newServer(cfg.AdminAddr, srv.AdminHandler())
+		admin.TLSConfig = adminTLS
+		servers = append(servers, admin)
+	}
 
 	// Start the data source: the mock drift loop, or the live HA connection.
 	go startSource(ctx)
@@ -253,7 +274,7 @@ func serve(cfg config.Config) {
 		go func() {
 			var err error
 			if hs.TLSConfig != nil {
-				log.Info("listening", "addr", hs.Addr, "https", true, "pairing", cfg.Pairing, "mock", cfg.Mock)
+				log.Info("listening", "addr", hs.Addr, "https", true, "pairing", cfg.Pairing && hs == console, "admin", hs.TLSConfig == adminTLS, "mock", cfg.Mock)
 				err = hs.ListenAndServeTLS("", "")
 			} else {
 				log.Info("listening", "addr", hs.Addr, "pairing", cfg.Pairing && hs == console, "mock", cfg.Mock)
@@ -314,7 +335,7 @@ func checkConsoleSecurity(cfg config.Config) error {
 	case cfg.AdminKey != "" && len(cfg.AdminKey) < minAdminKey:
 		return fmt.Errorf("ADMIN_KEY must be at least %d characters; make one with: openssl rand -hex 16", minAdminKey)
 	case cfg.Pairing && cfg.IngressAddr == "" && cfg.AdminKey == "":
-		return errors.New("PAIRING needs ADMIN_KEY: the admin key, to sign in at /_/consoles and approve consoles")
+		return errors.New("PAIRING needs ADMIN_KEY: the admin key, to sign in on the admin port and approve consoles")
 	}
 	_, err := cfg.Proxies()
 	return err

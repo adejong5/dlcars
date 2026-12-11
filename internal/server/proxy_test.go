@@ -2,6 +2,7 @@ package server
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"net/url"
 	"strings"
@@ -42,102 +43,46 @@ func TestTrustedProxies(t *testing.T) {
 	srv := exampleServer(t)
 	store, _ := devices.Open(t.TempDir() + "/devices.json")
 	srv.SetDevices(store)
-	srv.cfg.AdminKey = "correct horse battery staple"
 	srv.cfg.TrustedProxies = []string{"10.0.0.2"}
-	saved := signInDelay
-	defer func() { signInDelay = saved }()
-	signInDelay = 0
-	forwarded := map[string]string{"X-Forwarded-For": "198.51.100.7", "X-Forwarded-Proto": "https"}
-
-	// Through the proxy: sign-in is allowed, its cookie only over HTTPS.
-	viaProxy := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}, addr: "10.0.0.2:40000", hdr: forwarded}
-	rr := viaProxy.do("POST", "/_/login", url.Values{"key": {srv.cfg.AdminKey}, "next": {"/_/consoles"}}, nil)
-	if rr.Code != http.StatusSeeOther {
-		t.Fatalf("sign-in through the proxy: %d", rr.Code)
+	pairCookieOf := func(rr *httptest.ResponseRecorder) *http.Cookie {
+		for _, c := range rr.Result().Cookies() {
+			if c.Name == pairCookie {
+				return c
+			}
+		}
+		t.Fatal("no pairing cookie")
+		return nil
 	}
-	if c := rr.Result().Cookies(); len(c) != 1 || !c[0].Secure || c[0].MaxAge != int(adminCookieAge.Seconds()) {
-		t.Errorf("admin cookie through the proxy %+v", c)
+	ask := func(addr string, hdr map[string]string) *http.Cookie {
+		x := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}, addr: addr, hdr: hdr}
+		return pairCookieOf(x.do("GET", "/", nil, nil))
 	}
-	mustContain(t, viaProxy.do("GET", "/_/consoles", nil, nil).Body.String(), "at the reverse proxy in front")
-
-	// A console through it is waiting from the browser's address.
-	console := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}, addr: "10.0.0.2:40001", hdr: forwarded}
-	console.do("GET", "/", nil, nil)
-	if q := store.Requests(); len(q) != 1 || q[0].Addr != "198.51.100.7" {
-		t.Errorf("waiting %+v", q)
+	waitingFrom := func() map[string]bool {
+		addrs := map[string]bool{}
+		for _, q := range store.Requests() {
+			addrs[q.Addr] = true
+		}
+		return addrs
 	}
 
+	// Through the proxy: the browser's address, and its HTTPS.
+	if c := ask("10.0.0.2:40000", map[string]string{"X-Forwarded-For": "198.51.100.7", "X-Forwarded-Proto": "https"}); !c.Secure {
+		t.Error("the pairing cookie through an HTTPS proxy isn't Secure")
+	}
+	if !waitingFrom()["198.51.100.7"] {
+		t.Errorf("waiting %v", waitingFrom())
+	}
+	// A proxy that reached the browser over plain HTTP says so.
+	if c := ask("10.0.0.2:40001", map[string]string{"X-Forwarded-For": "198.51.100.8", "X-Forwarded-Proto": "http"}); c.Secure {
+		t.Error("the pairing cookie through a plain-HTTP proxy is Secure")
+	}
 	// The same headers from elsewhere are the sender's say: plain HTTP,
 	// from its own address.
-	direct := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}, addr: "192.168.1.9:40000", hdr: forwarded}
-	if rr := direct.do("POST", "/_/login", url.Values{"key": {srv.cfg.AdminKey}, "next": {"/"}}, nil); rr.Code != http.StatusForbidden {
-		t.Errorf("forged headers signed in: %d", rr.Code)
+	if c := ask("192.168.1.9:40000", map[string]string{"X-Forwarded-For": "198.51.100.9", "X-Forwarded-Proto": "https"}); c.Secure {
+		t.Error("forged X-Forwarded-Proto taken")
 	}
-	direct.do("GET", "/", nil, nil)
-	addrs := map[string]bool{}
-	for _, q := range store.Requests() {
-		addrs[q.Addr] = true
-	}
-	if !addrs["192.168.1.9"] {
-		t.Errorf("forged X-Forwarded-For taken: %v", addrs)
-	}
-
-	// A proxy that reached the browser over plain HTTP says so.
-	plainProxy := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}, addr: "10.0.0.2:40002",
-		hdr: map[string]string{"X-Forwarded-For": "198.51.100.8", "X-Forwarded-Proto": "http"}}
-	if rr := plainProxy.do("GET", "/_/login", nil, nil); rr.Code != http.StatusForbidden {
-		t.Errorf("plain HTTP through the proxy: %d", rr.Code)
-	}
-}
-
-// Over plain HTTP the admin signs in only from the server's own machine,
-// unless ALLOW_PLAIN_ADMIN: the key isn't even checked, and a session
-// cookie from before is refused.
-func TestPlainSignInRefused(t *testing.T) {
-	srv := exampleServer(t)
-	store, _ := devices.Open(t.TempDir() + "/devices.json")
-	srv.SetDevices(store)
-	srv.cfg.AdminKey = "correct horse battery staple"
-	saved := signInDelay
-	defer func() { signInDelay = saved }()
-	signInDelay = 0
-
-	lan := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}, addr: "192.168.1.9:40000"}
-	rr := lan.do("GET", "/_/login", nil, nil)
-	if rr.Code != http.StatusForbidden {
-		t.Errorf("sign-in page over plain HTTP: %d", rr.Code)
-	}
-	mustContain(t, rr.Body.String(), "TLS_CERT", "TRUSTED_PROXIES", "ALLOW_PLAIN_ADMIN=true")
-	if strings.Contains(rr.Body.String(), `type="password"`) {
-		t.Error("the refusal asks for the key")
-	}
-	rr = lan.do("POST", "/_/login", url.Values{"key": {srv.cfg.AdminKey}, "next": {"/"}}, nil)
-	if rr.Code != http.StatusForbidden || lan.cookies[adminCookie] != "" {
-		t.Errorf("signed in over plain HTTP: %d %v", rr.Code, lan.cookies)
-	}
-	// A session from before doesn't hold over plain HTTP either.
-	lan.cookies[adminCookie] = srv.adminToken(time.Now().Add(time.Hour))
-	if rr := lan.do("GET", "/_/consoles", nil, nil); rr.Code != http.StatusSeeOther {
-		t.Errorf("a session over plain HTTP: %d", rr.Code)
-	}
-
-	// From the server's own machine, the key never leaves it.
-	for _, addr := range []string{"127.0.0.1:40000", "[::1]:40000"} {
-		local := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}, addr: addr}
-		rr := local.do("GET", "/_/login", nil, nil)
-		if rr.Code != http.StatusOK || strings.Contains(rr.Body.String(), "plain HTTP") {
-			t.Errorf("%s: sign-in page %d", addr, rr.Code)
-		}
-		if rr := local.do("POST", "/_/login", url.Values{"key": {srv.cfg.AdminKey}, "next": {"/"}}, nil); rr.Code != http.StatusSeeOther {
-			t.Errorf("%s: sign-in %d", addr, rr.Code)
-		}
-	}
-
-	// ALLOW_PLAIN_ADMIN accepts the risk, and the page says what it is.
-	srv.cfg.AllowPlainAdmin = true
-	mustContain(t, lan.do("GET", "/_/login", nil, nil).Body.String(), "anyone on the network can read the admin key")
-	if rr := lan.do("POST", "/_/login", url.Values{"key": {srv.cfg.AdminKey}, "next": {"/"}}, nil); rr.Code != http.StatusSeeOther {
-		t.Errorf("ALLOW_PLAIN_ADMIN: sign-in %d", rr.Code)
+	if w := waitingFrom(); !w["192.168.1.9"] || w["198.51.100.9"] {
+		t.Errorf("forged X-Forwarded-For taken: %v", w)
 	}
 }
 
@@ -150,7 +95,7 @@ func TestConsoleTokenSwap(t *testing.T) {
 		store, _ := devices.Open(path)
 		srv.SetDevices(store)
 		srv.cfg.AdminKey = "correct horse battery staple"
-		admin := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}, tls: true}
+		admin := &exchange{t: t, h: srv.AdminHandler(), cookies: map[string]string{}, tls: true}
 		admin.do("POST", "/_/login", url.Values{"key": {srv.cfg.AdminKey}, "next": {"/"}}, nil)
 		console := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}, tls: overTLS}
 		code := codeRe.FindStringSubmatch(console.do("GET", "/", nil, nil).Body.String())[1]

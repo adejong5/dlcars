@@ -82,6 +82,7 @@ type coreData struct {
 	ConsoleBase string // where consoles open pages; "" = no console port yet
 	Pairing     bool
 	PlainHTTP   bool // consoles pair over plain HTTP
+	Proxied     bool // TRUSTED_PROXIES: consoles may come through a proxy's HTTPS
 	Paired      int
 	Waiting     int
 }
@@ -139,6 +140,7 @@ func (s *Server) handleCore(w http.ResponseWriter, r *http.Request) {
 		ConsoleBase: s.consoleBase(r, info),
 		Pairing:     s.devices != nil,
 		PlainHTTP:   s.devices != nil && !s.consolesSecure(r),
+		Proxied:     len(s.cfg.TrustedProxies) > 0,
 	}
 	d.Watch = true
 	pages := map[string]*index{}
@@ -298,11 +300,13 @@ func (s *Server) leaf() *x509.Certificate {
 
 // consolesSecure reports whether consoles reach the server over HTTPS: its
 // own, or a reverse proxy's. On the consoles' port, that's whether this
-// request did; in the app's sidebar, whether HTTPS is on or a proxy is
-// named in front of the console port.
+// request did; on the admin port or in the app's sidebar, whether the
+// port serves HTTPS itself. Consoles behind a reverse proxy
+// (TRUSTED_PROXIES) may have its HTTPS, which the admin can't see from
+// there: the warning says so.
 func (s *Server) consolesSecure(r *http.Request) bool {
-	if s.cfg.Addon && isAdmin(r) {
-		return s.cfg.TLS() || len(s.cfg.TrustedProxies) > 0
+	if onAdminPort(r) || (s.cfg.Addon && isAdmin(r)) {
+		return s.cfg.TLS()
 	}
 	return secure(r)
 }
@@ -315,12 +319,15 @@ func (s *Server) consolesSecure(r *http.Request) bool {
 func (s *Server) consoleBase(r *http.Request, info ha.AddonInfo) string {
 	var host, port string
 	https := secure(r)
-	if s.cfg.Addon && isAdmin(r) {
+	switch {
+	case onAdminPort(r):
+		host, port, https = hostOnly(r.Host), strconv.Itoa(s.cfg.Port()), s.cfg.TLS()
+	case s.cfg.Addon && isAdmin(r):
 		if info.ConsolePort == 0 {
 			return ""
 		}
 		host, port, https = hostOnly(forwardedHost(r)), strconv.Itoa(info.ConsolePort), s.cfg.TLS()
-	} else {
+	default:
 		host = hostOnly(r.Host)
 		if _, p, err := net.SplitHostPort(r.Host); err == nil {
 			port = p

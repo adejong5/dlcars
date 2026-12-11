@@ -1,7 +1,8 @@
 # 0015 — The Core in tabs, the server's routes under `/_/`, and an admin sign-in
 
 - **Status:** Accepted; pages at `/<slug>` superseded by
-  [0020](0020-several-sites-and-console-places.md)
+  [0020](0020-several-sites-and-console-places.md); sign-in on the
+  consoles' port by [0023](0023-admin-port-always-https.md)
 - **Date:** 2026-12-06
 - **Builds on:** [0008](0008-site-file.md), [0009](0009-addon-core-and-console-port.md),
   [0014](0014-console-pairing-and-https.md)

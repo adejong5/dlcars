@@ -9,13 +9,13 @@ opens, whether that address is HTTP or HTTPS, and whether it pairs first.
 |---|---|---|
 | The consoles' port | The **console port**, off until set under **Network** | `PORT` (default 8080) |
 | Pairing | **Pair consoles**, on by default | On unless `PAIRING=false` |
-| Approving a console | The **Consoles** tab of the Core in the sidebar | `/_/consoles`, signed in with the admin key |
+| Approving a console | The **Consoles** tab of the Core in the sidebar | The **Consoles** tab of the Core on the admin port, `https://<server>:8443/`, signed in with the admin key |
 | HTTPS | **HTTPS**, with a certificate in `/ssl` | `TLS_CERT` and `TLS_KEY`, or a reverse proxy named in `TRUSTED_PROXIES` |
 
 In short: pick the address (below), set up HTTPS if anyone else uses your
 network, open the address on the console, and approve the code it shows.
-Running it yourself, approving needs the admin key, which is typed in only
-over HTTPS or on the server's own machine unless you allow otherwise
+Running it yourself, you approve consoles on the admin port, which always
+serves HTTPS, even when the consoles' port doesn't
 ([Signing in](core.md#signing-in)).
 
 ## The address
@@ -49,14 +49,13 @@ you pair: a console that moves from an IP address to a name pairs again.
 | Address | `http://192.168.1.100:8080/` | `https://kiosk.example.com:8080/` |
 | Setup | None | A DNS name, a certificate for it, and a DNS record on your network |
 | The pairing cookie | Readable by anyone who can watch your network, who can then use it as the console until its token is next swapped ([Over plain HTTP](#over-plain-http)) | Encrypted, and the browser sends it only over HTTPS |
-| Signing in with the admin key | Only from the server's own machine, unless `ALLOW_PLAIN_ADMIN=true` ([Signing in](core.md#signing-in)) | From anywhere |
 | Old devices | Any browser | The device must trust the certificate's authority and speak TLS 1.2 |
 
 HTTP is fine for a network only you use. Use HTTPS with pairing anywhere
 else: pairing without it keeps out a stranger who opens the address, but not
 one who listens
 ([ADR 0014](../../decisions/0014-console-pairing-and-https.md),
-[ADR 0023](../../decisions/0023-no-admin-key-over-plain-http.md)).
+[ADR 0023](../../decisions/0023-admin-port-always-https.md)).
 
 ### Setting up HTTPS
 
@@ -91,8 +90,8 @@ another authority.
 ### Behind a reverse proxy
 
 If a reverse proxy you already run serves HTTPS and passes requests on to
-Duotronic LCARS over plain HTTP, the server sees every request come from
-the proxy, over HTTP. Tell it which addresses are proxies:
+the consoles' port over plain HTTP, the server sees every request come
+from the proxy, over HTTP. Tell it which addresses are proxies:
 
 - Set `TRUSTED_PROXIES` (the app's **Trusted proxies**) to the proxy's
   address as Duotronic LCARS sees it, or a range such as `172.18.0.0/16`;
@@ -104,8 +103,8 @@ the proxy, over HTTP. Tell it which addresses are proxies:
 
 From those addresses, and only those, the server takes the browser's
 address and HTTPS from the headers: consoles then pair and are listed with
-their own addresses, cookies are sent only over HTTPS, and the admin can
-sign in. Anyone else sending the same headers is ignored. Name only the
+their own addresses, and cookies are sent only over HTTPS. Anyone else
+sending the same headers is ignored. Name only the
 proxy: a range that holds other machines lets them claim to be anyone.
 Without a proxy named, every console has the proxy's address, and only 3
 codes can wait from one address at a time.
@@ -139,12 +138,11 @@ the console and, with more than one site, the site it shows:
 
 - **App:** open **Duotronic Core** in Home Assistant's sidebar, then the
   **Consoles** tab.
-- **Running it yourself:** open `/_/consoles` on the console port and sign
-  in with the admin key: `ADMIN_KEY`, or the key the server made on its
-  first start, in `data/admin-key`. Over plain HTTP that works only on the
-  server's own machine, unless `ALLOW_PLAIN_ADMIN=true`:
-  [Signing in](core.md#signing-in) has where you can sign in, for how
-  long, and why.
+- **Running it yourself:** open the admin port, `https://<server>:8443/`,
+  sign in with the admin key (`ADMIN_KEY`, or the key the server made on
+  its first start, in `data/admin-key`), and open the **Consoles** tab.
+  [Signing in](core.md#signing-in) has the port's certificate and how long
+  you stay signed in.
 
 The console opens its site's first page within a few seconds and keeps a
 cookie that lets it in from then on. **Consoles** lists the paired
@@ -193,10 +191,6 @@ To change what a console shows from elsewhere, choose a page for it under
 within a second, and one without goes there the next time it opens `/`.
 The list has every site's pages, so this also moves a console to another
 site.
-
-A browser signed in with the admin key that is also a paired console is
-both: it opens every site's pages, and the page it opens, of any site,
-becomes its place, so it can be moved like any other console.
 
 ## Without pairing
 
@@ -262,8 +256,9 @@ Assistant.
 | A console stays on its status page | Its site has no pages, or it was paired before there were several sites | Add pages, or choose a page for it under **Shows** |
 | A new code every time the console starts | The browser doesn't keep cookies | Turn off clearing cookies on exit and private browsing |
 | Over plain HTTP, a paired console shows a code again, and the log says its old cookie was used | Its cookie was copied, and the copy got the console's new token first ([Over plain HTTP](#over-plain-http)) | Revoke the console, pair it again, and set up HTTPS |
-| Sign-in says it isn't allowed over plain HTTP | The admin key would cross the network readable | Use HTTPS, a reverse proxy named in `TRUSTED_PROXIES`, or `ALLOW_PLAIN_ADMIN=true` ([Signing in](core.md#signing-in)) |
-| Through a reverse proxy, sign-in is refused, or every console has the same address | The proxy isn't in `TRUSTED_PROXIES`, or doesn't send `X-Forwarded-Proto: https` | [Behind a reverse proxy](#behind-a-reverse-proxy) |
+| The console port's `/_/consoles` or `/_/login` says 404 page not found | The Core is on the admin port while consoles pair | Open `https://<server>:8443/` ([Signing in](core.md#signing-in)) |
+| The admin port warns about its certificate | It is the server's own, which no authority vouches for | Compare the fingerprint with the log's, then accept it; or set `TLS_CERT` ([Signing in](core.md#signing-in)) |
+| Through a reverse proxy, every console has the same address, or cookies aren't kept to HTTPS | The proxy isn't in `TRUSTED_PROXIES`, or doesn't send `X-Forwarded-For` and `X-Forwarded-Proto` | [Behind a reverse proxy](#behind-a-reverse-proxy) |
 | Kiosk Satellite: "Enter a path under /local/ or an http or https URL." | Its Home Assistant URL is the Duotronic LCARS address, or the field still starts with `/local/` | Set its URL to Home Assistant's; enter the whole address alone |
 | Kiosk Satellite: "Could not reach the server." | The address has no port (so 443), the name doesn't resolve on the tablet, or the tablet doesn't trust the certificate | Add the port; open the address in Chrome on the tablet to see which |
 | The app stops at start, logging `HTTPS … no such file or directory` | The certificate's files have other names | Set **Certificate file** and **Key file** |

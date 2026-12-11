@@ -13,43 +13,47 @@ Core shows the result within a few seconds, without being reloaded.
   else to set up. It isn't on the console port: there, `/` takes a
   paired console to its page, and `/_/status` is its own
   [status](#what-a-console-sees).
-- **Running it yourself:** open `/` on the server's port, such as
-  `https://kiosk.example.com:8080/`, and sign in with the admin key
-  ([Signing in](#signing-in)). With `PAIRING=false` there is no sign-in:
-  anyone who can reach the port can open the Core.
+- **Running it yourself:** open the admin port, `https://<server>:8443/`
+  (`ADMIN_PORT`), and sign in with the admin key
+  ([Signing in](#signing-in)). The consoles' port has no Core while
+  consoles pair. With `PAIRING=false` there is no admin port and no
+  sign-in: the Core is on the consoles' port, open to anyone who can
+  reach it.
 
 ## Signing in
 
-Running it yourself, the Core is behind the admin key: `ADMIN_KEY`, or
-the key the server made on its first start, in `admin-key` beside the
-paired consoles (`data/admin-key`; the log says where, never the key).
-Anyone with the key can pair a console of their own and press every
-button, so it is only typed in where no one else can read it:
+Running it yourself, the Core is on a port of its own, the admin port
+(`ADMIN_PORT`, default 8443), behind the admin key: `ADMIN_KEY`, or the
+key the server made on its first start, in `admin-key` beside the paired
+consoles (`data/admin-key`; the log says where, never the key). Anyone
+with the key can pair a console of their own and press every button, so
+the admin port serves only HTTPS: the key, and the session after it,
+never cross the network readable.
 
-| How the browser reaches the server | Sign-in | You need |
+The admin port's certificate is one of these:
+
+| | Browsers | Set up |
 |---|---|---|
-| Over HTTPS, the server's own (`TLS_CERT`, `TLS_KEY`) | Allowed | A certificate ([Setting up HTTPS](consoles.md#setting-up-https)) |
-| Over HTTPS, at a reverse proxy in front of the server | Allowed | The proxy's address in `TRUSTED_PROXIES` ([Behind a reverse proxy](consoles.md#behind-a-reverse-proxy)) |
-| Over plain HTTP, from a browser on the server's own machine (`http://localhost:8080/`) | Allowed | Nothing: running from source, or a container with host networking |
-| Over plain HTTP, from anywhere else | Refused | HTTPS, or `ALLOW_PLAIN_ADMIN=true` |
+| The server's own, made on its first start and kept in `data/` beside the admin key (`admin-cert.pem`) | Warn that no authority vouches for it, once per browser, or again from time to time | Nothing |
+| Yours, the one the consoles' port serves (`TLS_CERT`, `TLS_KEY`) | Open it without a warning at the certificate's name | [Setting up HTTPS](consoles.md#setting-up-https) |
 
-A container on Docker's usual bridge network sees even its own host's
-browser come from the network's gateway, not from `localhost`, so it
-needs HTTPS or `ALLOW_PLAIN_ADMIN` too. Refused, the sign-in page says
-why and doesn't ask for the key.
+With the server's own certificate, the log gives its fingerprint at start
+(`admin port: … sha256=…`). The first time you open the admin port, compare
+it with the one your browser shows for the certificate before you accept
+it: a match means you reached the server, not someone in between. The
+warning is the price of needing no setup: the connection is encrypted all
+the same, but only a certificate from an authority, or one you compare
+once, proves whose it is.
 
-`ALLOW_PLAIN_ADMIN=true` lets you sign in over plain HTTP from anywhere.
-Use it only on a network no one else uses or can listen on: anyone who
-can watch the traffic reads the key as it is sent, and can use it for as
-long as it stays the key. The sign-in page and the log say so.
+In a container, publish the admin port too (`compose.yaml` does,
+[Running it in a container](running.md)). A reverse proxy in front of
+the admin port has to connect to it over HTTPS, trusting the server's
+certificate or using yours.
 
-| | Signed in for | Ends early |
-|---|---|---|
-| HTTPS | 30 days | Signing out on the **Consoles** tab, or a new `ADMIN_KEY`, which signs everyone out |
-| Plain HTTP | Until the browser closes, at most 12 hours | The same |
-
-After 3 wrong keys in a minute from one device, or 6 from all of them,
-sign-in waits until the minute is over.
+The browser stays signed in for 30 days, or until you sign out on the
+**Consoles** tab; changing `ADMIN_KEY` signs everyone out. After 3 wrong
+keys in a minute from one device, or 6 from all of them, sign-in waits
+until the minute is over.
 
 **LCARS**, the top-left panel, opens the first tab. **Consoles**, **Pages**
 and **Components** are blocks down the sidebar. Every Core page except `/` is

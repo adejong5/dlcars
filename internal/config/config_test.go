@@ -96,7 +96,7 @@ func TestAddonOptions(t *testing.T) {
 // The app pairs consoles by default, takes HTTPS from the ssl folder, and
 // reaches Home Assistant directly with a user's token.
 func TestAddonSecurityOptions(t *testing.T) {
-	for _, k := range []string{"HA_TOKEN", "HA_HOST", "PAIRING", "TLS_CERT", "TLS_KEY", "DEVICES", "INGRESS_PORT", "ADMIN_KEY", "TRUSTED_PROXIES", "ALLOW_PLAIN_ADMIN"} {
+	for _, k := range []string{"HA_TOKEN", "HA_HOST", "PAIRING", "TLS_CERT", "TLS_KEY", "DEVICES", "INGRESS_PORT", "ADMIN_KEY", "TRUSTED_PROXIES", "ADMIN_PORT"} {
 		t.Setenv(k, "")
 		os.Unsetenv(k)
 	}
@@ -152,12 +152,12 @@ func TestAddonSecurityOptions(t *testing.T) {
 	if c = load(opts); c.Pairing {
 		t.Errorf("PAIRING=false: %+v", c)
 	}
-	if c.AllowPlainAdmin {
-		t.Error("plain HTTP admin sign-in allowed by default")
+	if c.AdminAddr != ":8443" || c.AdminPort() != 8443 {
+		t.Errorf("admin port %q", c.AdminAddr)
 	}
-	t.Setenv("ALLOW_PLAIN_ADMIN", "true")
-	if c = load(opts); !c.AllowPlainAdmin {
-		t.Error("ALLOW_PLAIN_ADMIN=true")
+	t.Setenv("ADMIN_PORT", "9443")
+	if c = load(opts); c.AdminPort() != 9443 {
+		t.Errorf("ADMIN_PORT=9443: %q", c.AdminAddr)
 	}
 }
 

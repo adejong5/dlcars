@@ -15,10 +15,13 @@
   {{end}}
   {{if and .Pairing (not .HTTPS)}}
     <p class="font-gold">The consoles' port serves plain HTTP: anyone on the
-       network can read a console's cookie and use it. Turn on HTTPS
+       network can read a console's cookie and use it, until its token is
+       swapped the next day. Turn on HTTPS
        ({{if .Addon}}the app's <b>HTTPS</b> option{{else}}<span class="core-code">TLS_CERT</span>
-       and <span class="core-code">TLS_KEY</span>{{end}}, or a reverse proxy that serves it, named in
-       {{if .Addon}}<b>Trusted proxies</b>{{else}}<span class="core-code">TRUSTED_PROXIES</span>{{end}}).</p>
+       and <span class="core-code">TLS_KEY</span>{{end}}){{if .Proxied}}; consoles that come through the
+       reverse proxy in {{if .Addon}}<b>Trusted proxies</b>{{else}}<span class="core-code">TRUSTED_PROXIES</span>{{end}}
+       have its HTTPS, if it serves it{{end}}: see
+       <a href="https://adejong5.github.io/dlcars/getting-started/consoles#http-or-https">HTTP or HTTPS</a>.</p>
   {{end}}
   <p>Setting up a browser or Kiosk Satellite, and what to do when a console
      doesn't connect: <a href="https://adejong5.github.io/dlcars/getting-started/consoles">Connecting consoles</a>.</p>

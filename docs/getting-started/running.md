@@ -88,15 +88,12 @@ The log never shows the key itself. It's in `data/admin-key`:
 sudo cat data/admin-key
 ```
 
-Open `http://<machine>:8080/`. The admin key is typed in only over HTTPS,
-so over plain HTTP the sign-in page says it isn't allowed, and how to
-allow it ([Signing in](core.md#signing-in)). Either:
-
-- **Serve HTTPS** (below, or a reverse proxy named in `TRUSTED_PROXIES`),
-  and open `https://<name>:8080/`; or
-- **On a network only you use**, add `ALLOW_PLAIN_ADMIN=true` to `.env`
-  and `docker compose up -d` again. Anyone who can watch your network can
-  then read the key as you sign in.
+Open the admin port, `https://<machine>:8443/`, and sign in with the key.
+It always serves HTTPS, so the key never crosses your network readable.
+Until you give the server a certificate (below), it uses one of its own,
+which your browser warns about: the log's `admin port` line gives its
+fingerprint, to compare with the one the browser shows before you accept
+it ([Signing in](core.md#signing-in)).
 
 Signed in, the Core shows your site, its pages and their addresses
 ([The Duotronic Core](core.md)). To choose your own key, set `ADMIN_KEY`
@@ -115,11 +112,11 @@ with its line, and the consoles keep the last version that loaded.
 > [!NOTE]
 > **Serve HTTPS before you pair consoles**
 >
-> Over plain HTTP, each console's cookie, and with `ALLOW_PLAIN_ADMIN` the
-> admin key as you sign in, cross your network readable by anyone watching
-> it. Put a certificate chain and key in `certs/` (readable by user 65534),
-> and uncomment `TLS_CERT`, `TLS_KEY` and the `certs` volume in
-> `compose.yaml`. [Setting up HTTPS](consoles.md#setting-up-https) covers
+> Over plain HTTP, each console's cookie crosses your network readable by
+> anyone watching it. Put a certificate chain and key in `certs/` (readable
+> by user 65534), and uncomment `TLS_CERT`, `TLS_KEY` and the `certs`
+> volume in `compose.yaml`: both ports then serve it, and the admin port
+> stops warning. [Setting up HTTPS](consoles.md#setting-up-https) covers
 > getting a certificate; [Behind a reverse
 > proxy](consoles.md#behind-a-reverse-proxy) covers using one you already
 > run.

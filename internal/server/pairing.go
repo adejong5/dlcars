@@ -81,8 +81,9 @@ func (s *Server) SetDevices(st *devices.Store) {
 }
 
 // ConsoleHandler serves the consoles' port: with pairing on, only paired
-// consoles see pages. Without it, the app's consoles see the pages but
-// not the admin side, which is in the sidebar; standalone, the one port is
+// consoles see pages, and the admin side is elsewhere (the app's sidebar,
+// or the admin port: AdminHandler). Without pairing, the app's consoles
+// see the pages but not the admin side; standalone, the one port is
 // everything, as Handler is. Without pairing it answers only the local
 // network's names for it (localHosts). It never takes an ingress prefix:
 // only the sidebar's port is behind the proxy.
@@ -138,26 +139,8 @@ func (s *Server) guard(next http.Handler) http.Handler {
 		case p == "/healthz":
 			writeJSON(w, http.StatusOK, map[string]any{"status": "ok"}) // no details
 			return
-		case p == "/_/login" || p == "/_/logout":
-			next.ServeHTTP(w, r)
-			return
-		case s.signedIn(r):
-			// The admin's browser can be a paired console too: its pages
-			// are then the console's, followed and moved like any other's.
-			if r.Method == http.MethodGet && r.Header.Get("HX-Request") == "" && s.collect(w, r) {
-				return
-			}
-			ctx := withRole(r.Context(), roleAdmin)
-			if d, ok := s.cookieDevice(w, r); ok {
-				var done func()
-				ctx, done = s.devices.Track(ctx, d.Hash)
-				defer done()
-				ctx = context.WithValue(ctx, deviceKey, d)
-			}
-			next.ServeHTTP(w, r.WithContext(ctx))
-			return
-		case p == "/_/consoles" || strings.HasPrefix(p, "/_/consoles/"):
-			s.signIn(w, r)
+		case p == "/_/login" || p == "/_/logout" || p == "/_/consoles" || strings.HasPrefix(p, "/_/consoles/"):
+			http.NotFound(w, r) // the admin port's (AdminHandler)
 			return
 		}
 		if d, ok := s.cookieDevice(w, r); ok {
@@ -281,7 +264,7 @@ func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
 		Code:      req.Code,
 		Full:      err != nil,
 		Addon:     s.cfg.Addon,
-		AdminKey:  s.cfg.AdminKey != "",
+		AdminPort: s.cfg.AdminPort(),
 	}
 	if err := s.render.Page(w, "pair", d); err != nil {
 		s.log.Error("render pairing", "err", err)
@@ -309,10 +292,10 @@ func (s *Server) collect(w http.ResponseWriter, r *http.Request) bool {
 
 type pairData struct {
 	frameData
-	Code     string
-	Full     bool // every place for a waiting code is taken: no code yet
-	Addon    bool // approve in Home Assistant's sidebar
-	AdminKey bool // approve at /_/consoles on this port
+	Code      string
+	Full      bool // every place for a waiting code is taken: no code yet
+	Addon     bool // approve in Home Assistant's sidebar
+	AdminPort int  // standalone: approve on the admin port
 }
 
 // onceAMinute lets something through at most once a minute: a warning
@@ -327,9 +310,7 @@ func (o *onceAMinute) allow(now time.Time) bool {
 // warnFull logs, at most once a minute, that a console was turned away
 // because the codes waiting fill the list, with the address waiting most.
 func (s *Server) warnFull() {
-	now := time.Now().Unix()
-	last := s.fullWarned.Load()
-	if now-last < 60 || !s.fullWarned.CompareAndSwap(last, now) {
+	if !s.fullWarned.allow(time.Now()) {
 		return
 	}
 	count := map[string]int{}
@@ -390,6 +371,7 @@ type consolesData struct {
 	Addon       bool
 	ConsoleBase string // where consoles open pages; "" = no console port yet
 	HTTPS       bool
+	Proxied     bool // as coreData's
 	Cert        *certView
 	SignedIn    bool // with the admin key: offer to sign out
 }
@@ -518,6 +500,7 @@ func (s *Server) handleConsoles(w http.ResponseWriter, r *http.Request) {
 	}
 	d := s.consolesView(r)
 	d.Addon, d.HTTPS, d.SignedIn = s.cfg.Addon, s.consolesSecure(r), s.signedIn(r)
+	d.Proxied = len(s.cfg.TrustedProxies) > 0
 	d.ConsoleBase = s.consoleBase(r, s.addon(r))
 	if s.cfg.TLS() {
 		d.Cert = newCertView(s.leaf(), time.Now())

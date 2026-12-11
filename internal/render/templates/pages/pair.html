@@ -6,9 +6,8 @@
   {{else}}
   <p>This console isn't paired yet. To pair it, approve this code
      {{if .Addon}}in Home Assistant: <b>Duotronic Core</b> in the sidebar →
-     <b>Consoles</b>{{else if .AdminKey}}on this server's
-     <span class="core-code">/_/consoles</span> page{{else}}on the server's
-     Consoles page{{end}}, and give the console a name.</p>
+     <b>Consoles</b>{{else}}on the <b>Consoles</b> tab of the server's
+     Core, at <span class="core-code">https://</span>its address<span class="core-code">:{{.AdminPort}}/</span>{{end}}, and give the console a name.</p>
   <div class="pair-code">{{.Code}}</div>
   <p>This page checks every few seconds and opens as soon as the code is
      approved. The code changes after 15 minutes.</p>

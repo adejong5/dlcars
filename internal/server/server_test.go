@@ -323,7 +323,7 @@ func TestDebugAPIIsTheAdmins(t *testing.T) {
 		}
 	}
 
-	signed := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}, tls: true}
+	signed := &exchange{t: t, h: srv.AdminHandler(), cookies: map[string]string{}, tls: true}
 	signed.do("POST", "/_/login", url.Values{"key": {srv.cfg.AdminKey}, "next": {"/"}}, nil)
 	if code := do(signed, "POST", "/_/api/call", body); code != http.StatusOK {
 		t.Errorf("signed-in admin: %d", code)
