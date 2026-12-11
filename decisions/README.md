@@ -35,6 +35,7 @@ provisional default we agreed to start with but expect to revisit) ·
 | [0021](0021-follow-lcards-alert-mode.md) | Sites follow LCARdS's alert mode, recolored by LCARdS's own transform | Accepted |
 | [0022](0022-item-animations-follow-lcards.md) | An item's animations are LCARdS's, drawn in CSS | Accepted |
 | [0023](0023-admin-port-always-https.md) | The admin on a port of its own, always HTTPS; consoles' tokens swapped daily over plain HTTP | Accepted |
+| [0024](0024-scripts-only-from-files.md) | Pages run scripts only from the server's own files | Accepted |
 
 Related: [the documentation](../docs/README.md), including
 [designing dashboards](../docs/design/dashboards.md) and
