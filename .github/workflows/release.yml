@@ -1,11 +1,13 @@
 name: Release
 
-# On a version tag (vX.Y.Z), publish:
+# On a version tag (vX.Y.Z), or a beta's (vX.Y.Z-beta.N), publish:
 # - ghcr.io/adejong5/dlcars: the standalone image (the Dockerfile's default
 #   target), one multi-arch tag for amd64, arm64, arm/v7 and arm/v6, run by
 #   compose.yaml and `docker run`;
 # - ghcr.io/adejong5/{arch}-dlcars: the app images (the "addon" target),
 #   one per arch, as the Supervisor expects.
+# A beta's images get its version only, never latest, and its version is
+# the beta app's (addon-beta/config.yaml), not the app's.
 # The Dockerfile cross-compiles with Go in a stage on the runner's own
 # platform, so no emulation is needed.
 on:
@@ -21,21 +23,26 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       v: ${{ steps.ver.outputs.v }}
+      latest: ${{ steps.ver.outputs.latest }}
     steps:
       - uses: actions/checkout@v5
 
-      # The app installs the image tagged with addon/config.yaml's version,
+      # The app installs the image tagged with its config.yaml's version,
       # so a tag that doesn't match it would publish an app that can't
-      # install.
+      # install. A version with a pre-release part (-beta.1) is the beta
+      # app's.
       - name: Tag matches the app version
         id: ver
         run: |
           v="${GITHUB_REF_NAME#v}"
-          if ! grep -qx "version: \"$v\"" addon/config.yaml; then
-            echo "::error file=addon/config.yaml::version is not \"$v\" (the tag is $GITHUB_REF_NAME)"
+          app=addon latest=true
+          case "$v" in *-*) app=addon-beta latest=false ;; esac
+          if ! grep -qx "version: \"$v\"" "$app/config.yaml"; then
+            echo "::error file=$app/config.yaml::version is not \"$v\" (the tag is $GITHUB_REF_NAME)"
             exit 1
           fi
           echo "v=$v" >> "$GITHUB_OUTPUT"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
 
   image:
     needs: version
@@ -55,10 +62,12 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/adejong5/dlcars
+          # A pre-release gets {{version}} only: metadata-action makes no
+          # X.Y for one.
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest
+            type=raw,value=latest,enable=${{ needs.version.outputs.latest }}
 
       - uses: docker/build-push-action@v6
         with:
@@ -104,4 +113,4 @@ jobs:
             io.hass.version=${{ needs.version.outputs.v }}
           tags: |
             ghcr.io/adejong5/${{ matrix.arch }}-dlcars:${{ needs.version.outputs.v }}
-            ghcr.io/adejong5/${{ matrix.arch }}-dlcars:latest
+            ${{ needs.version.outputs.latest == 'true' && format('ghcr.io/adejong5/{0}-dlcars:latest', matrix.arch) || '' }}

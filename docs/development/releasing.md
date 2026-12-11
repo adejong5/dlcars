@@ -22,6 +22,27 @@ The Supervisor installs the app image tagged with `addon/config.yaml`'s
 `version`, so the two must match; the workflow stops before publishing if
 they don't.
 
+## A beta
+
+A beta is installed as its own app, **Duotronic Core (beta)**, from the
+`addon-beta` folder: beside the stable app, with its own config folder and
+paired consoles, so no one on the stable app is offered it. It uses the
+same images.
+
+1. Set `version` in `addon-beta/config.yaml` to the beta's, `X.Y.Z-beta.N`.
+   The rest of the folder follows `addon/`: a test (`TestBetaApp` in
+   `internal/config`) fails when its options, ports, translations or
+   documentation drift.
+2. Push main, and once CI passes, tag `vX.Y.Z-beta.N` and push the tag. The
+   workflow checks the tag against `addon-beta/config.yaml`, and pushes
+   each image as `X.Y.Z-beta.N` only: never `latest` or `X.Y`, so
+   `compose.yaml` keeps pulling the last release.
+3. Make the GitHub release a pre-release (`gh release create --prerelease`).
+
+The stable app's `version` changes only at the release itself. Between
+betas, `addon-beta` may stay at the last beta: the Supervisor offers it
+until the next.
+
 New packages on the registry start private: after the first release, make
 `dlcars` and each `{arch}-dlcars` package public (the package's settings
 on GitHub), or pulls fail.
@@ -92,6 +113,8 @@ Pages needs turning on once, with **GitHub Actions** as the source
 | `translations/en.yaml` | Labels for the options and the console port. |
 | `README.md` | The app store listing. |
 | `DOCS.md` | The app's Documentation tab. |
+
+`addon-beta/` holds the same files for the beta app ([A beta](#a-beta)).
 
 How the app fits together is in
 [ADR 0005](../../decisions/0005-server-side-ha-and-deployment.md) and

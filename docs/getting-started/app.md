@@ -119,6 +119,16 @@ Assistant.
 Home Assistant offers each new version under **Settings → Updates**. Your
 site files and paired consoles are kept.
 
+### Trying a beta
+
+The same repository has **Duotronic Core (beta)**, the next version before
+its release. It installs beside the stable app, with its own site folder
+(`/addon_configs/<repository>_dlcars_beta/sites/`), its own paired consoles
+and its own entry in the sidebar; expect rough edges. Only one of the two
+can have the console port: give the beta another, or turn the stable
+app's off while you try it. Copy your site files across to see them in
+the beta.
+
 ## Next
 
 - [Your first site](first-site.md): put your entities on a page.

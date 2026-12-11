@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -178,5 +179,44 @@ func TestProxies(t *testing.T) {
 		if _, err := (Config{TrustedProxies: []string{bad}}).Proxies(); err == nil {
 			t.Errorf("%q accepted", bad)
 		}
+	}
+}
+
+// The beta app (addon-beta) is the app (addon) but for its name, version,
+// stage and the like: the options, ports and folders are the same, and so
+// are its translations and its documentation, after a warning and with its
+// own config folder.
+func TestBetaApp(t *testing.T) {
+	read := func(p string) string {
+		b, err := os.ReadFile(filepath.Join("../..", p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	differs := []string{"name:", "version:", "slug:", "stage:", "description:", "panel_title:"}
+	lines := func(s string) []string {
+		var out []string
+		for _, l := range strings.Split(s, "\n") {
+			if strings.HasPrefix(l, "#") || slices.ContainsFunc(differs, func(p string) bool { return strings.HasPrefix(l, p) }) {
+				continue
+			}
+			out = append(out, l)
+		}
+		return out
+	}
+	if a, b := lines(read("addon/config.yaml")), lines(read("addon-beta/config.yaml")); !slices.Equal(a, b) {
+		t.Errorf("addon-beta/config.yaml differs from addon/config.yaml beyond %v", differs)
+	}
+	if read("addon/translations/en.yaml") != read("addon-beta/translations/en.yaml") {
+		t.Error("addon-beta/translations/en.yaml differs from addon's")
+	}
+	docs, beta := read("addon/DOCS.md"), read("addon-beta/DOCS.md")
+	_, rest, ok := strings.Cut(beta, "\n\n")
+	if !ok || !strings.HasPrefix(beta, "> [!WARNING]") || rest != strings.ReplaceAll(docs, "_dlcars/", "_dlcars_beta/") {
+		t.Error("addon-beta/DOCS.md isn't a warning followed by addon/DOCS.md, with its own config folder")
+	}
+	if !strings.Contains(read("addon-beta/config.yaml"), "\nslug: dlcars_beta\n") {
+		t.Error("the beta app's slug isn't dlcars_beta")
 	}
 }
