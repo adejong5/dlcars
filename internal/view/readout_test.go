@@ -48,12 +48,13 @@ func TestRenderReadoutUnavailable(t *testing.T) {
 func TestRenderReadoutStates(t *testing.T) {
 	sp := ReadoutSpec{Label: "Motion", States: map[string]string{"on": "MOTION", "off": "CLEAR"}}
 	for raw, want := range map[string]Readout{
-		"on":     {Label: "Motion", Value: "MOTION", Color: "var(--active-color)", OK: true},
-		"off":    {Label: "Motion", Value: "CLEAR", Color: "var(--inactive-color)", OK: true},
-		"home":   {Label: "Motion", Value: "home", OK: true},
-		"12.6":   {Label: "Motion", Value: "13", OK: true},
-		"":       {Label: "Motion", Value: Placeholder},
-		"bogus ": {Label: "Motion", Value: "bogus", OK: true},
+		"on":       {Label: "Motion", Value: "MOTION", Color: "var(--active-color)", OK: true},
+		"off":      {Label: "Motion", Value: "CLEAR", Color: "var(--inactive-color)", OK: true},
+		"home":     {Label: "Motion", Value: "home", OK: true},
+		"not_home": {Label: "Motion", Value: "not home", OK: true},
+		"12.6":     {Label: "Motion", Value: "13", OK: true},
+		"":         {Label: "Motion", Value: Placeholder},
+		"bogus ":   {Label: "Motion", Value: "bogus", OK: true},
 	} {
 		if got := RenderReadout(sp, raw, true); got != want {
 			t.Errorf("%q: %+v, want %+v", raw, got, want)

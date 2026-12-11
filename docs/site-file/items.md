@@ -149,8 +149,10 @@ them):
     - { entity: person.demo, name: Captain }                                # home
 ```
 
-`on` and `off` show in the theme's on and off colors, as a control's
-button does, and any other state in the section's `color`. A number shows
+A state without a word shows as Home Assistant has it, its underscores as
+spaces: `not_home` is NOT HOME. `on` and `off` show in the theme's on and
+off colors, as a control's button does, and any other state in the
+section's `color`. A number shows
 in the section's color too, until `max` or `segments` color it by value;
 `dlcars check` warns about a readout with them on an entity that isn't a
 number. Unknown and unavailable show `----`.

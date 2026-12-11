@@ -32,9 +32,9 @@ type ReadoutSpec struct {
 // RenderReadout builds a Readout from a raw state string. Pure.
 //
 // A number shows with its color by value (Colors). Any other state shows
-// as it is, or its word in States, in the theme's on or off color for on
-// and off, else the section's; the unit stays. Unknown, unavailable or
-// missing is the placeholder.
+// as StateText words it, or its word in States, in the theme's on or off
+// color for on and off, else the section's; the unit stays. Unknown,
+// unavailable or missing is the placeholder.
 func RenderReadout(sp ReadoutSpec, raw string, known bool) Readout {
 	ro := Readout{Label: sp.Label, Unit: sp.Unit, Value: Placeholder}
 	if len(sp.Colors) > 0 {
@@ -47,7 +47,7 @@ func RenderReadout(sp ReadoutSpec, raw string, known bool) Readout {
 	ro.OK = true
 	f, num := Num(s)
 	if !num {
-		ro.Value = s
+		ro.Value = StateText(s)
 		switch s {
 		case "on":
 			ro.Color = "var(--active-color)"
@@ -75,3 +75,8 @@ func RenderReadout(sp ReadoutSpec, raw string, known bool) Readout {
 	}
 	return ro
 }
+
+// StateText is a state as words: Home Assistant's state value with its
+// underscores as spaces (not_home is "not home", above_horizon "above
+// horizon"), as the page's capitals show it.
+func StateText(state string) string { return strings.ReplaceAll(state, "_", " ") }
