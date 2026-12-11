@@ -499,6 +499,7 @@
   background-position: center;
 }
 .picture-none { height: 6rem; } /* an image not fetched yet */
+.picture-link { display: block; color: inherit; text-decoration: none; }
 /* An inline picture: its drawing in the page, as wide as its box, its
    height from its viewBox or the picture's; currentColor is the theme's
    text on black. */

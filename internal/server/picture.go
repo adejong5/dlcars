@@ -13,8 +13,12 @@ import (
 
 // pictureView is a picture for the "picture" template: its image's address
 // under the site, and how it is shown. Title is the picture frame's.
+// An entity's picture is in a slot of its own, ID, refreshed with the
+// entity (picture-slot).
 type pictureView struct {
+	ID              string // an entity's picture's slot, which the stream refreshes
 	Title, Src, Alt string
+	Href, Link      string        // the page a press goes to, and its title
 	SVG             template.HTML // an inline picture's drawing, in place of Src
 	Frame           string        // none, picture or bracket
 	Height, Width   string        // CSS lengths; "" for the image's own shape and the column's width

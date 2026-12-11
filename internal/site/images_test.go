@@ -94,7 +94,7 @@ func TestPictureProblems(t *testing.T) {
 	images := map[string][]byte{"deck.svg": []byte(testSVG), "fake.svg": []byte("<html></html>"), "fake.png": []byte(testSVG),
 		"big.svg": append([]byte("<svg>"), make([]byte, maxImage)...), "plans/x.svg": []byte(testSVG)}
 	for _, c := range []struct{ section, want string }{
-		{`{ type: picture }`, "needs an image"},
+		{`{ type: picture }`, "needs an image (a file in the images folder beside the site file, like deck-plan.svg) or an image_entity"},
 		{`{ type: picture, image: nope.svg }`, "no such file"},
 		{`{ type: picture, image: /local/../deck.svg }`, "or in Home Assistant's www folder, like /local/deck-plan.svg"},
 		{`{ type: picture, image: "/local/deck%20plan.svg" }`, "or in Home Assistant's www folder"},
@@ -115,7 +115,13 @@ func TestPictureProblems(t *testing.T) {
 		{`{ type: picture, image: deck.svg, height: tall }`, "height: write a number"},
 		{`{ type: picture, image: deck.svg, width: wide }`, "width: write a number"},
 		{`{ type: picture, image: deck.svg, color: gold }`, `"color" does not apply to a picture section`},
-		{`{ type: picture, image: deck.svg, tap_action: { action: none } }`, `unknown setting "tap_action"`},
+		{`{ type: picture, image: deck.svg, tap_action: { action: toggle } }`, "a picture's tap_action is navigate, to a page (or none)"},
+		{`{ type: picture, image: deck.svg, tap_action: { action: navigate, navigation_path: /nowhere } }`, "picture: navigation_path /nowhere is not one of the pages"},
+		{`{ type: picture, image: deck.svg, tap_action: { action: navigate, navigation_path: plan } }`, `navigation_path "plan": a page's slug after a /`},
+		{`{ type: picture, image: deck.svg, tap_action: { action: navigate, navigation_path: /plan, perform_action: light.toggle } }`, "perform_action is for a control's perform-action"},
+		{`{ type: picture, image: deck.svg, image_entity: image.door }`, "not both"},
+		{`{ type: picture, image_entity: light.bridge }`, `image_entity "light.bridge": an image, camera or person entity`},
+		{`{ type: picture, image_entity: camera.drive, inline: true }`, "an entity's picture is shown as an image"},
 	} {
 		_, err := LoadFile(pictureSite(t, images, c.section))
 		if err == nil || !strings.Contains(err.Error(), c.want) {
@@ -234,5 +240,27 @@ func TestCheckLocalImages(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %v", got)
+	}
+}
+
+// A picture shows an entity's picture instead of a file, and a press can
+// open a page; check finds an entity Home Assistant doesn't have.
+func TestPictureEntity(t *testing.T) {
+	s, err := LoadFile(pictureSite(t, nil,
+		`{ type: picture, image_entity: camera.drive, tap_action: { action: navigate, navigation_path: /plan } }`,
+		`{ type: picture, image_entity: person.ada, tap_action: { action: none } }`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	secs := s.Pages[0].Cols[0]
+	if p := secs[0].Picture; p.Entity != "camera.drive" || p.Page != "plan" || p.Image != nil {
+		t.Errorf("camera: %+v", p)
+	}
+	if p := secs[1].Picture; p.Entity != "person.ada" || p.Page != "" {
+		t.Errorf("person: %+v", p)
+	}
+	ps := CheckEntities(s, map[string]string{"camera.drive": "idle"})
+	if len(ps) != 1 || !strings.Contains(ps[0].Msg, "person.ada") || ps[0].Line != 7 {
+		t.Errorf("check: %v", ps)
 	}
 }

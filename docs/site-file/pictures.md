@@ -1,7 +1,7 @@
 # Pictures
 
 A `picture` section shows an image file: a deck plan, a floor plan, a logo,
-a schematic. With no `heading` and no `frame`, it is the image alone, with
+a schematic; or an entity's picture, such as a camera's. With no `heading` and no `frame`, it is the image alone, with
 nothing drawn round it.
 
 ```yaml
@@ -16,20 +16,22 @@ nothing drawn round it.
 ```
 
 Its settings are Home Assistant's picture card's where it has them (`type:
-picture`, `image`, `alt_text`), so a picture card copied from a dashboard
+picture`, `image`, `image_entity`, `alt_text`, `tap_action`), so a picture card copied from a dashboard
 showing a file in Home Assistant's `www` folder (`image: /local/deck.svg`)
 works as it is.
 
 <!-- generated: picture-section -->
 | Setting | Required | Meaning |
 |---|---|---|
-| `image` | yes | The image: a file in the `images` folder beside the site file, like `deck-plan.svg` or `plans/deck.svg`, or in Home Assistant's `www` folder, like `/local/deck-plan.svg`. SVG, PNG, JPEG, GIF or WebP, up to 4 MB. |
+| `image` |  | The image: a file in the `images` folder beside the site file, like `deck-plan.svg` or `plans/deck.svg`, or in Home Assistant's `www` folder, like `/local/deck-plan.svg`. SVG, PNG, JPEG, GIF or WebP, up to 4 MB. |
+| `image_entity` |  | Instead of `image`, an `image`, `camera` or `person` entity whose picture it shows, as Home Assistant does: an image entity's and a person's when it changes, a camera's every 10 seconds. |
 | `alt_text` |  | What the image shows, for a screen reader; without it the picture is decoration. |
 | `frame` |  | What is drawn round it: `none` (the default), `picture` (the image frame, the `heading` its title) or `bracket` (a bracket on each side). |
 | `height` |  | The picture's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; the image fits it as `fit` says. Default the image's own shape at the picture's width. |
 | `width` |  | The picture's width, in the same units as `height`; default its column's. It never grows past its column. |
 | `fit` |  | With a `height`: `contain` shows the whole image (the default), `cover` fills the box and crops the image, `fill` stretches the image to the box. |
 | `inline` |  | `true` draws an SVG from the `images` folder in the page, where it takes the theme's colors: `currentColor` and `var(--…)` in its styles ([Theme colors](#theme-colors)). Up to 256 KB. |
+| `tap_action` |  | A press opens a page, as Home Assistant's: `{ action: navigate, navigation_path: /engineering }`; or `{ action: none }`, the default. |
 <!-- end generated -->
 
 ## Image files
@@ -152,6 +154,43 @@ drawings on a page keep to themselves. It must have a `viewBox`, or a width
 and height in pixels, and be at most 256 KB, as every page that shows it
 carries it. Only an SVG in the `images` folder is drawn inline, which
 `check` sees as the site loads.
+
+## Entity pictures
+
+`image_entity` shows an entity's picture instead of a file: an `image`
+entity's (a doorbell's snapshot, a weather map), a `camera`'s latest frame
+or a `person`'s photo, as Home Assistant's picture entity card does.
+
+```yaml
+- heading: Front door
+  type: picture
+  image_entity: camera.front_door
+  frame: picture
+  height: 12rem
+  fit: cover
+```
+
+The server fetches the picture from Home Assistant, so a console needs to
+reach only the server. An image entity's picture and a person's show anew
+when the entity changes; a camera's shows a new still every 10 seconds (a
+console doesn't play a camera's stream). While the entity is unavailable
+the picture is empty. A person's photo shows if Home Assistant holds it
+(one uploaded in its person settings); one from elsewhere doesn't.
+
+## Pressing
+
+`tap_action` makes the picture a link to a page, as a panel button's:
+
+```yaml
+- type: picture
+  image: deck-plan.svg
+  tap_action:
+    action: navigate
+    navigation_path: /engineering
+```
+
+`navigation_path` is a page's slug after a `/`. `action: none`, the
+default, makes a press do nothing; a picture doesn't call services.
 
 ## Alt text
 

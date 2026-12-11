@@ -1489,6 +1489,18 @@
           },
           "then": {
             "additionalProperties": false,
+            "oneOf": [
+              {
+                "required": [
+                  "image"
+                ]
+              },
+              {
+                "required": [
+                  "image_entity"
+                ]
+              }
+            ],
             "properties": {
               "alt_text": true,
               "fit": true,
@@ -1496,13 +1508,12 @@
               "heading": true,
               "height": true,
               "image": true,
+              "image_entity": true,
               "inline": true,
+              "tap_action": true,
               "type": true,
               "width": true
-            },
-            "required": [
-              "image"
-            ]
+            }
           }
         }
       ],
@@ -1624,6 +1635,11 @@
           "description": "The image: a file in the images folder beside the site file, like deck-plan.svg or plans/deck.svg, or in Home Assistant's www folder, like /local/deck-plan.svg. SVG, PNG, JPEG, GIF or WebP, up to 4 MB.",
           "type": "string"
         },
+        "image_entity": {
+          "description": "Instead of image, an image, camera or person entity whose picture it shows, as Home Assistant does: an image entity's and a person's when it changes, a camera's every 10 seconds.",
+          "pattern": "^(image|camera|person)\\.[a-z0-9_]+$",
+          "type": "string"
+        },
         "inline": {
           "description": "true draws an SVG from the images folder in the page, where it takes the theme's colors: currentColor and var(--…) in its styles (Theme colors). Up to 256 KB.",
           "type": "boolean"
@@ -1729,6 +1745,26 @@
             "type": "object"
           },
           "type": "array"
+        },
+        "tap_action": {
+          "additionalProperties": false,
+          "description": "A press opens a page, as Home Assistant's: { action: navigate, navigation_path: /engineering }; or { action: none }, the default.",
+          "properties": {
+            "action": {
+              "enum": [
+                "navigate",
+                "none"
+              ]
+            },
+            "navigation_path": {
+              "pattern": "^/[a-z0-9][a-z0-9-]*$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "type": "object"
         },
         "text": {
           "description": "LCARdS's text fields: the name and value labels, where they go and how they look, and fields of your own.",

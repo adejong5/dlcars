@@ -318,6 +318,8 @@ var mockStates = map[string][]string{
 	"media_player":        {"playing", "paused", "idle"},
 	"valve":               {"open", "closed"},
 	"humidifier":          {"on", "off"},
+	"camera":              {"idle", "streaming"},
+	"person":              {"home", "not_home"},
 }
 
 // mockAttributes are a fresh entity's attributes: those a slider shows, for
@@ -348,6 +350,11 @@ func mockAttributes(rnd *rand.Rand, id, state string) map[string]any {
 			pct = 0
 		}
 		return map[string]any{"current_valve_position": pct}
+	case "camera", "image":
+		// as Home Assistant's: its proxy, with a browser's token
+		return map[string]any{"entity_picture": "/api/" + domainOf(id) + "_proxy/" + id + "?token=mock"}
+	case "person":
+		return map[string]any{"entity_picture": "/local/" + strings.TrimPrefix(id, "person.") + ".svg"}
 	}
 	return map[string]any{}
 }

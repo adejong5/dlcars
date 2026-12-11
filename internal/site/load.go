@@ -168,6 +168,8 @@ type sectionYAML struct {
 	Frame      string        `yaml:"frame"`
 	Fit        string        `yaml:"fit"`
 	Inline     bool          `yaml:"inline"`
+	ImageEnt   string        `yaml:"image_entity"`
+	TapAction  *actionYAML   `yaml:"tap_action"`
 	YAxis      []axisYAML    `yaml:"yaxis"`
 	StateBands []bandYAML    `yaml:"state_bands"`
 	Style      *styleYAML    `yaml:"style"`
@@ -1467,6 +1469,11 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 			}
 		}
 	}
+	for _, pc := range s.pictures() {
+		if pc.Page != "" && !pageSlugs[pc.Page] {
+			b.add(pc.Line, "picture: navigation_path /%s is not one of the pages%s", pc.Page, suggest(pc.Page, pageSlugs))
+		}
+	}
 	s.Warnings = b.warns
 	if len(img.byName) > 0 {
 		s.Images = img.byName
@@ -1726,7 +1733,7 @@ var sectionFields = map[string][]string{
 	KindControls: {"heading", "groups", "pill_cols", "color"},
 	KindChart:    {"heading", "chart_type", "graph_span", "height", "yaxis", "state_bands", "style", "sources"},
 	KindSlider:   {"heading", "height", "width", "entity", "preset", "component", "control", "style", "text", "ranges_attribute", "state_attribute"},
-	KindPicture:  {"heading", "image", "alt_text", "frame", "height", "width", "fit", "inline"},
+	KindPicture:  {"heading", "image", "image_entity", "alt_text", "frame", "height", "width", "fit", "inline", "tap_action"},
 }
 
 // itemFields are the item settings each section kind uses: for a chart, its

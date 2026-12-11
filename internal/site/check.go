@@ -31,6 +31,12 @@ func CheckEntities(s *Site, states map[string]string) []Problem {
 	for _, p := range s.Pages {
 		for _, col := range p.Sections() {
 			for _, sec := range col {
+				if pc := sec.Picture; pc != nil && pc.Entity != "" && !seen[fmt.Sprint(pc.Line, pc.Entity)] {
+					seen[fmt.Sprint(pc.Line, pc.Entity)] = true
+					if _, ok := states[pc.Entity]; !ok {
+						missing(pc.Line, "picture entity", pc.Entity)
+					}
+				}
 				if sl := sec.Slider; sl != nil && !seen[fmt.Sprint(sl.Line, sl.Entity)] {
 					seen[fmt.Sprint(sl.Line, sl.Entity)] = true
 					if _, ok := states[sl.Entity]; !ok {

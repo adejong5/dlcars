@@ -16,7 +16,7 @@ cluster of controls. Its `type` sets how it looks.
 | `controls` | a bezel of toggle pills | `heading`, `groups`, `pill_cols`, `color` |
 | `chart` | a [chart](charts.md) of its sources | `heading`, `chart_type`, `graph_span`, `height`, `yaxis`, `state_bands`, `style`, `sources` |
 | `slider` | an LCARdS [slider](sliders.md) that shows and sets an entity's value | `heading`, `height`, `width`, `entity`, `preset`, `component`, `control`, `style`, `text`, `ranges_attribute`, `state_attribute` |
-| `picture` | an image file, bare or in a frame ([Pictures](pictures.md)) | `heading`, `image`, `alt_text`, `frame`, `height`, `width`, `fit`, `inline` |
+| `picture` | an image file, bare or in a frame ([Pictures](pictures.md)) | `heading`, `image`, `image_entity`, `alt_text`, `frame`, `height`, `width`, `fit`, `inline`, `tap_action` |
 <!-- end generated -->
 
 [Components](../design/components.md) has a picture of each.

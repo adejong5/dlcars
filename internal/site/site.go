@@ -143,11 +143,14 @@ type Section struct {
 }
 
 // Picture is a picture section: an image file from the images folder beside
-// the site file or from Home Assistant's www folder, bare or in a frame.
+// the site file or from Home Assistant's www folder, or an entity's
+// picture, bare or in a frame.
 type Picture struct {
 	Line   int    // where the section is in the site file
 	Image  *Image // from the images folder; nil for Local's
 	Local  string // a file in Home Assistant's www folder, /local/...: the server fetches it
+	Entity string // an image, camera or person entity whose picture it shows, instead of a file
+	Page   string // the page a press goes to (tap_action navigate); "": none
 	Alt    string
 	Frame  string // one of PictureFrames
 	Height string // CSS length; "": the image's own shape at the box's width
@@ -162,6 +165,8 @@ type Picture struct {
 var (
 	PictureFrames = []string{"none", "picture", "bracket"}
 	PictureFits   = []string{"contain", "cover", "fill"}
+	// PictureDomains are the entities whose picture a picture shows.
+	PictureDomains = []string{"image", "camera", "person"}
 )
 
 // Image is an image file a site shows, read when the site loads.

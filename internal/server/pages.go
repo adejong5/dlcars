@@ -143,6 +143,12 @@ type index struct {
 	stateSlots   map[string][]string
 	images       map[string]*site.Image // pictures' images from the images folder, by name (_/image/<name>)
 	locals       map[string][]int       // pictures' images in Home Assistant's www folder: path → the sections' lines
+	// picByID are the pictures of entities, by slot id (<page>-pic<n>),
+	// and picsByEnt their slots by entity; cameras are the slots of
+	// cameras', which show a new frame every cameraEvery.
+	picByID   map[string]*site.Picture
+	picsByEnt map[string][]string
+	cameras   []string
 }
 
 // stateButton is an entity button with its color while not lit: the
@@ -176,6 +182,8 @@ func newIndex(st *site.Site) *index {
 		pageOf:        map[string]string{},
 		stateButtons:  map[string]stateButton{},
 		stateSlots:    map[string][]string{},
+		picByID:       map[string]*site.Picture{},
+		picsByEnt:     map[string][]string{},
 		images:        st.Images,
 		locals:        st.LocalImages(),
 	}
@@ -196,13 +204,24 @@ func newIndex(st *site.Site) *index {
 				}
 			}
 		}
-		n, nc, nch, ns := 0, 0, 0, 0
+		n, nc, nch, ns, npic := 0, 0, 0, 0, 0
 		for _, col := range p.Sections() {
 			for _, sec := range col {
 				for _, g := range sec.Groups {
 					for _, pl := range g {
 						addLook(pl.ID, pl.Look)
 					}
+				}
+				if pc := sec.Picture; pc != nil && pc.Entity != "" {
+					id := fmt.Sprintf("%s-pic%d", p.Slug, npic)
+					npic++
+					ix.picByID[id] = pc
+					ix.pageOf[id] = p.Slug
+					ix.picsByEnt[pc.Entity] = append(ix.picsByEnt[pc.Entity], id)
+					if entityDomain(pc.Entity) == "camera" {
+						ix.cameras = append(ix.cameras, id)
+					}
+					continue
 				}
 				if sec.Slider != nil {
 					id := fmt.Sprintf("%s-slider%d", p.Slug, ns)
@@ -271,7 +290,8 @@ func newIndex(st *site.Site) *index {
 // entity button or a control.
 func (ix *index) shows(id string) bool {
 	return len(ix.elemsByEntity[id]) > 0 || len(ix.cascadesByEnt[id]) > 0 || len(ix.chartsByEnt[id]) > 0 ||
-		len(ix.slidersByEnt[id]) > 0 || len(ix.stateSlots[id]) > 0 || len(ix.controlsByEnt[id]) > 0
+		len(ix.slidersByEnt[id]) > 0 || len(ix.stateSlots[id]) > 0 || len(ix.controlsByEnt[id]) > 0 ||
+		len(ix.picsByEnt[id]) > 0
 }
 
 // sameLook reports whether two buttons look the same: what they show and
@@ -462,7 +482,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 	}
 	// Element ids number the page's sections in Sections order, as the
 	// index does: the panels', then the columns'.
-	n, nc, nch, ns := 0, 0, 0, 0
+	n, nc, nch, ns, npic := 0, 0, 0, 0, 0
 	for ci, col := range p.Sections() {
 		var cv []sectionView
 		for _, sec := range col {
@@ -480,12 +500,23 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 					sv.MidGroups = append(sv.MidGroups, ts)
 				}
 			}
-			if sec.Picture != nil {
-				img := sec.Picture.Image
-				if sec.Picture.Local != "" {
-					img = s.localImage(sec.Picture.Local)
+			if pc := sec.Picture; pc != nil {
+				img := pc.Image
+				if pc.Local != "" {
+					img = s.localImage(pc.Local)
 				}
-				sv.Picture = newPictureView(sec.Heading, sec.Picture, img)
+				sv.Picture = newPictureView(sec.Heading, pc, img)
+				if pc.Entity != "" {
+					sv.Picture.ID = fmt.Sprintf("%s-pic%d", p.Slug, npic)
+					npic++
+					sv.Picture.Src = s.pictureSrc(pc.Entity, time.Now())
+				}
+				if pc.Page != "" {
+					sv.Picture.Href = pc.Page
+					if tp, ok := ix.pageBySlug[pc.Page]; ok {
+						sv.Picture.Link = tp.Title
+					}
+				}
 			} else if sec.Slider != nil {
 				sv.ID = fmt.Sprintf("%s-slider%d", p.Slug, ns)
 				ns++

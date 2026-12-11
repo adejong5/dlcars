@@ -132,7 +132,9 @@ and refresh. A picture's image is served at `_/image/<hash>.<ext>`, named
 for its content, so browsers keep it for a year; one in Home Assistant's
 `www` folder (`/local/…`) the server fetches when its site loads and
 checks for changes every minute (`internal/server/local.go`, through
-`ha.Files`), reloading the pages that show it when it changes
+`ha.Files`), reloading the pages that show it when it changes; an entity's picture
+(`image_entity`) is fetched when a console asks for it, at an address the
+stream changes with the entity (`internal/server/entitypic.go`)
 ([ADR 0025](../../decisions/0025-pictures-from-the-site-folder.md)). A file that fails to load
 is reported through `Server.SetSiteError` and that site's previous version
 keeps serving; a file removed is `Server.RemoveSite`. Paired consoles'

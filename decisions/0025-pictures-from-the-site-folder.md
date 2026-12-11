@@ -65,6 +65,21 @@ server never sees can't be checked or kept small for old hardware.
   drawing might have meant. Only an SVG from the `images` folder, of up to
   256 KB, is drawn inline: one in Home Assistant's `www` folder could
   change unseen by `check`.
+- **`image_entity` shows an entity's picture**: an image entity's, a
+  camera's latest frame or a person's photo. The page names it at
+  `/<site>/_/picture/<entity>?v=<version>`, the version a hash of what
+  could change it (the entity's state and `entity_picture`, and for a
+  camera the 10-second step); the stream sends a picture's slot a new
+  address when its entity changes, and a camera's every 10 seconds. The
+  server fetches it when a console asks, through `ha.Files` with its own
+  token (an image entity's or camera's proxy, a person's
+  `entity_picture` path), keeps the last copy, and asks Home Assistant
+  again with its ETag only once the copy is 10 seconds old (5 for a
+  camera), so consoles asking together cost one fetch. Only the entities
+  a site's pictures name are served; a photo from outside Home Assistant
+  isn't.
+- **A picture's `tap_action` opens a page**, as a panel button's does:
+  `navigate` or `none`, no service calls.
 - **The frames are the stylesheets'.** `frame: picture` is the image frame,
   the heading its title; `frame: bracket` is a bracket on each side. Their
   colors are theme slots, so a theme and an alert mode recolor them.
@@ -83,7 +98,10 @@ server never sees can't be checked or kept small for old hardware.
   links), and an SVG using a feature outside the allowlist draws without
   it. An image keeps everything, in its own colors.
 - Images take the server's memory: up to 4 MB each, once per file however
-  many pictures show it.
+  many pictures show it, and the last copy of each entity's picture.
+- A camera picture is a still, every 10 seconds, not a stream: an old
+  console can't play one, and a stream would hold a connection to Home
+  Assistant per console.
 
 ## Alternatives considered
 
@@ -97,6 +115,10 @@ server never sees can't be checked or kept small for old hardware.
   Rejected: an open page's `<img>` never asks again, so a changed file
   wouldn't show until the page reloaded for another reason, and the page
   couldn't name the image for its content.
+- **Entity pictures fetched by the browser from Home Assistant**, at its
+  `entity_picture` address. Rejected: a console may not reach Home
+  Assistant, and the address carries an access token that changes every
+  few minutes.
 - **Every SVG inline.** Rejected: it would always pass through the
   sanitizer, and lose what it leaves out, for colors most pictures don't
   need; and each page would carry every drawing.

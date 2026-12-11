@@ -121,9 +121,14 @@
   <div class="acc-body">{{.Body}}</div>
 </details>{{end}}
 
-{{/* picture: an image, bare or in a frame. Data: server.pictureView
-     {Title, Src, Alt, Frame, Height, Width, Fit}. */}}
-{{define "picture"}}{{if eq .Frame "picture"}}{{template "image-frame" .}}{{else if eq .Frame "bracket"}}{{template "bracket-frame" .}}{{else}}{{template "picture-image" .}}{{end}}{{end}}
+{{/* picture: an image, bare or in a frame, and a link to a page when
+     Href is set. Data: server.pictureView {ID, Title, Src, Alt, Href,
+     Link, Frame, Height, Width, Fit}. */}}
+{{define "picture"}}{{if .Href}}<a class="picture-link" href="{{.Href}}"{{if not .Alt}} aria-label="{{.Link}}"{{end}}>{{end}}{{if eq .Frame "picture"}}{{template "image-frame" .}}{{else if eq .Frame "bracket"}}{{template "bracket-frame" .}}{{else}}{{template "picture-slot" .}}{{end}}{{if .Href}}</a>{{end}}{{end}}
+
+{{/* picture-slot: the image, in a slot the stream refreshes when it is an
+     entity's (ID). */}}
+{{define "picture-slot"}}{{if .ID}}<div class="picture-slot" sse-swap="{{.ID}}">{{template "picture-image" .}}</div>{{else}}{{template "picture-image" .}}{{end}}{{end}}
 
 {{/* picture-image: the image alone. Without a height, an <img> as wide as
      its box (or Width) at its own shape; with one, a box of that height the
@@ -137,7 +142,7 @@
      Data: as picture's. */}}
 {{define "image-frame"}}<div class="picture-frame">
   <div class="pf-title"><div class="pf-label"><h4>{{.Title}}</h4></div></div>
-  <div class="pf-body"><div class="pf-holder">{{template "picture-image" .}}</div></div>
+  <div class="pf-body"><div class="pf-holder">{{template "picture-slot" .}}</div></div>
   <div class="pf-base"><div class="pf-b1"></div><div class="pf-b2"></div><div class="pf-b3"></div><div class="pf-b4"></div><div class="pf-b5"></div></div>
 </div>{{end}}
 
@@ -151,7 +156,7 @@
     <div class="bf-col"><i class="bf-e" style="flex-grow:1"></i><i class="bf-1" style="flex-grow:6"></i><i class="bf-e" style="flex-grow:4"></i><i class="bf-3" style="flex-grow:4.5"></i></div>
     <div class="bf-col"><i class="bf-e" style="flex-grow:3.5"></i><i class="bf-2" style="flex-grow:4.5"></i><i class="bf-3" style="flex-grow:4"></i><i class="bf-e" style="flex-grow:3"></i></div>
   </div><div class="bf-cap bf-bottom"></div></div>
-  <div class="bf-body">{{template "picture-image" .}}</div>
+  <div class="bf-body">{{template "picture-slot" .}}</div>
   <div class="bf-side bf-right"><div class="bf-cap bf-top"></div><div class="bf-bars">
     <div class="bf-col"><i class="bf-e" style="flex-grow:6"></i><i class="bf-2" style="flex-grow:4.5"></i><i class="bf-e" style="flex-grow:2"></i><i class="bf-1" style="flex-grow:3"></i></div>
     <div class="bf-col"><i class="bf-e" style="flex-grow:1"></i><i class="bf-3" style="flex-grow:4"></i><i class="bf-1" style="flex-grow:2.5"></i><i class="bf-e" style="flex-grow:3.5"></i><i class="bf-1" style="flex-grow:4.5"></i></div>

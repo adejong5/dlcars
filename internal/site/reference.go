@@ -104,12 +104,15 @@ var pageSettings = []setting{
 
 // buttonSettings are a sidebar's buttons' settings, a panel's or the
 // frame's.
+// tNavigate is a tap_action that links to a page: a panel button's or a
+// picture's.
+var tNavigate = map[string]any{"type": "object", "additionalProperties": false, "required": []string{"action"}, "properties": map[string]any{
+	"action":          tEnum([]string{"navigate", "none"}),
+	"navigation_path": map[string]any{"type": "string", "pattern": `^/[a-z0-9][a-z0-9-]*$`}}}
+
 var buttonSettings = []setting{
 	{"control", false, "A [control](controls.md) id: the button presses it and shows its name, and its state if the control says so.", tCtlRef},
-	{"tap_action", false, "A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page.",
-		map[string]any{"type": "object", "additionalProperties": false, "required": []string{"action"}, "properties": map[string]any{
-			"action":          tEnum([]string{"navigate", "none"}),
-			"navigation_path": map[string]any{"type": "string", "pattern": `^/[a-z0-9][a-z0-9-]*$`}}}},
+	{"tap_action", false, "A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page.", tNavigate},
 	{"entity", false, "An entity whose state the button shows, as a control button shows its own; pressing it does nothing ([Entity buttons](pages.md#entity-buttons)).",
 		map[string]any{"type": "string", "pattern": entityRe.String()}},
 	{"states", false, "An entity button: words for its states, as an item's: `{ on: MOTION, off: CLEAR }`; default the state, its `_` as spaces.",
@@ -189,13 +192,15 @@ var sliderSettings = []setting{
 // pictureSettings are a picture section's own settings ([Pictures](pictures.md)),
 // Home Assistant's picture card's where it has them.
 var pictureSettings = []setting{
-	{"image", true, "The image: a file in the `" + ImageDir + "` folder beside the site file, like `deck-plan.svg` or `plans/deck.svg`, or in Home Assistant's `www` folder, like `/local/deck-plan.svg`. SVG, PNG, JPEG, GIF or WebP, up to 4 MB.", tStr},
+	{"image", false, "The image: a file in the `" + ImageDir + "` folder beside the site file, like `deck-plan.svg` or `plans/deck.svg`, or in Home Assistant's `www` folder, like `/local/deck-plan.svg`. SVG, PNG, JPEG, GIF or WebP, up to 4 MB.", tStr},
+	{"image_entity", false, "Instead of `image`, an `image`, `camera` or `person` entity whose picture it shows, as Home Assistant does: an image entity's and a person's when it changes, a camera's every 10 seconds.", map[string]any{"type": "string", "pattern": `^(image|camera|person)\.[a-z0-9_]+$`}},
 	{"alt_text", false, "What the image shows, for a screen reader; without it the picture is decoration.", tStr},
 	{"frame", false, "What is drawn round it: `none` (the default), `picture` (the image frame, the `heading` its title) or `bracket` (a bracket on each side).", tEnum(PictureFrames)},
 	{"height", false, "The picture's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; the image fits it as `fit` says. Default the image's own shape at the picture's width.", tLength},
 	{"width", false, "The picture's width, in the same units as `height`; default its column's. It never grows past its column.", tLength},
 	{"fit", false, "With a `height`: `contain` shows the whole image (the default), `cover` fills the box and crops the image, `fill` stretches the image to the box.", tEnum(PictureFits)},
 	{"inline", false, "`true` draws an SVG from the `" + ImageDir + "` folder in the page, where it takes the theme's colors: `currentColor` and `var(--…)` in its styles ([Theme colors](#theme-colors)). Up to 256 KB.", tBool},
+	{"tap_action", false, "A press opens a page, as Home Assistant's: `{ action: navigate, navigation_path: /engineering }`; or `{ action: none }`, the default.", tNavigate},
 }
 
 // sliderControlSettings are a slider's control settings, LCARdS's.
@@ -463,7 +468,7 @@ func SchemaJSON() []byte {
 			then["required"] = []string{"entity"}
 			allowed["style"] = map[string]any{"type": "object"}
 		case KindPicture:
-			then["required"] = []string{"image"}
+			then["oneOf"] = []any{map[string]any{"required": []string{"image"}}, map[string]any{"required": []string{"image_entity"}}}
 		default:
 			defs["item_"+k] = itemDef(itemFields[k])
 			allowed["items"] = map[string]any{"items": map[string]any{"$ref": "#/definitions/item_" + k}}

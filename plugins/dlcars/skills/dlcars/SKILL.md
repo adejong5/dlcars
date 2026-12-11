@@ -156,7 +156,10 @@ everything needed; then use sensible defaults and say what you chose.
     `cover`, `fill`) boxes it. Prefer SVG; ask the user for the file.
     `inline: true` draws an SVG from the `images` folder in the page, so
     `currentColor` and `style="fill: var(--orange)"` follow the theme and
-    alerts; scripts, links and animations are left out.
+    alerts; scripts, links and animations are left out. Instead of
+    `image`, `image_entity` shows an `image.`, `camera.` (a still every
+    10 seconds) or `person.` entity's picture. `tap_action` is
+    `{ action: navigate, navigation_path: /page }` or `none`, nothing else.
 - **Settings depend on the type.** `references/site-file/items.md` has the
   table (a chart's sources are in `charts.md`): `segment_count` only on
   meters, `segments` (colors) on meters and readouts, `color` on bar items,

@@ -16,6 +16,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -231,13 +232,43 @@ func changed(stamps map[string]fileStamp) bool {
 // picture builds a picture section.
 func (b *builder) picture(sy sectionYAML) *Picture {
 	p := &Picture{Line: sy.line, Alt: sy.AltText, Frame: "none", Fit: "contain"}
-	if line, ok := sy.keys["image"]; ok {
-		p.Image = b.image(line, sy.Image)
+	_, hasImage := sy.keys["image"]
+	entLine, hasEnt := sy.keys["image_entity"]
+	switch {
+	case hasImage && hasEnt:
+		b.add(entLine, "a picture shows an image or an image_entity's picture, not both")
+	case hasImage:
+		p.Image = b.image(sy.keys["image"], sy.Image)
 		if strings.HasPrefix(sy.Image, LocalPrefix) && imageName(sy.Image) == "" {
 			p.Local = sy.Image
 		}
-	} else {
-		b.add(sy.line, "a picture section needs an image: a file in the %s folder beside the site file, like deck-plan.svg", ImageDir)
+	case hasEnt:
+		p.Entity = sy.ImageEnt
+		if !entityRe.MatchString(sy.ImageEnt) || !contains(PictureDomains, domain(sy.ImageEnt)) {
+			b.add(entLine, "image_entity %q: an image, camera or person entity, like image.front_door or camera.driveway", sy.ImageEnt)
+		}
+	default:
+		b.add(sy.line, "a picture section needs an image (a file in the %s folder beside the site file, like deck-plan.svg) or an image_entity", ImageDir)
+	}
+	if a := sy.TapAction; a != nil {
+		switch a.Action {
+		case "navigate":
+			path, ok := strings.CutPrefix(a.NavigationPath, "/")
+			if !ok || !slugRe.MatchString(path) {
+				b.add(at(a.keys, "navigation_path", a.line), "navigation_path %q: a page's slug after a /, like /climate", a.NavigationPath)
+			}
+			p.Page = path
+		case "none":
+		case "":
+			b.add(a.line, "tap_action needs an action: navigate, with navigation_path, to link the picture to a page")
+		default:
+			b.add(at(a.keys, "action", a.line), "a picture's tap_action is navigate, to a page (or none)")
+		}
+		for _, k := range []string{"perform_action", "service", "data", "service_data", "target"} {
+			if l, ok := a.keys[k]; ok {
+				b.add(l, "%s is for a control's perform-action: a picture links to a page", k)
+			}
+		}
 	}
 	if line, ok := sy.keys["frame"]; ok {
 		if contains(PictureFrames, sy.Frame) {
@@ -260,6 +291,8 @@ func (b *builder) picture(sy sectionYAML) *Picture {
 	}
 	if line, ok := sy.keys["inline"]; ok && sy.Inline {
 		switch {
+		case p.Entity != "":
+			b.add(line, "inline: a page draws an SVG from the %s folder; an entity's picture is shown as an image", ImageDir)
 		case p.Local != "":
 			b.add(line, "inline: a page draws an SVG from the %s folder beside the site file, which check sees as the site loads; Home Assistant's www folder can change it unseen", ImageDir)
 		case p.Image != nil && p.Image.Type != "image/svg+xml":
@@ -290,17 +323,28 @@ func (b *builder) picture(sy sectionYAML) *Picture {
 	return p
 }
 
+// pictures are the site's pictures, page by page (a panel's on each page).
+func (s *Site) pictures() []*Picture {
+	var out []*Picture
+	for _, p := range s.Pages {
+		for _, col := range p.Sections() {
+			for _, sec := range col {
+				if sec.Picture != nil {
+					out = append(out, sec.Picture)
+				}
+			}
+		}
+	}
+	return out
+}
+
 // LocalImages are the pictures' images in Home Assistant's www folder, each
 // with the lines of the sections that show it.
 func (s *Site) LocalImages() map[string][]int {
 	out := map[string][]int{}
-	for _, p := range s.Pages {
-		for _, col := range p.Sections() {
-			for _, sec := range col {
-				if pc := sec.Picture; pc != nil && pc.Local != "" {
-					out[pc.Local] = append(out[pc.Local], pc.Line)
-				}
-			}
+	for _, pc := range s.pictures() {
+		if pc.Local != "" && !slices.Contains(out[pc.Local], pc.Line) {
+			out[pc.Local] = append(out[pc.Local], pc.Line)
 		}
 	}
 	return out
