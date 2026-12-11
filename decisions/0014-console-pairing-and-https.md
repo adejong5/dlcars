@@ -1,9 +1,9 @@
 # 0014 — Consoles pair with a code; the console port serves HTTPS
 
 - **Status:** Accepted; the standalone admin's HTTP Basic login superseded
-  by [0015](0015-server-routes-under-underscore.md); the admin key and
-  console tokens over plain HTTP by
-  [0023](0023-admin-port-always-https.md)
+  by [0015](0015-server-routes-under-underscore.md); the admin key over
+  plain HTTP and its 12-hour session there, and console tokens over plain
+  HTTP, by [0023](0023-admin-port-always-https.md)
 - **Date:** 2026-12-06
 - **Builds on:** [0005](0005-server-side-ha-and-deployment.md),
   [0006](0006-live-updates.md), [0009](0009-addon-core-and-console-port.md)

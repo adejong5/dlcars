@@ -49,8 +49,9 @@ go run ./cmd/dlcars
 
 With no `SITE` set, the server serves every `.yaml` file in `site/`, each a
 site named after its file: `home.yaml` is at
-`http://localhost:8080/home/ops`. The Core, at `http://localhost:8080/`,
-shows each site loaded and any problem with its line
+`https://localhost:8443/home/ops` on the admin port, or
+`http://localhost:8080/home/ops` for a paired console. The Core, at
+`https://localhost:8443/`, shows each site loaded and any problem with its line
 ([The Duotronic Core](core.md)). Pages reload within a few seconds of each
 save.
 

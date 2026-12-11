@@ -21,7 +21,7 @@ HTML they can show.
 | **Runs on** | Home Assistant OS or Supervised | Any machine with Docker: a server, a NAS, a Raspberry Pi | A computer with Go |
 | **Connecting to Home Assistant** | Automatic | A long-lived access token | A long-lived access token |
 | **Site files** | In the app's folder, edited with the Studio Code Server, Samba share or SSH app | A folder next to `compose.yaml` | `site/` in the clone |
-| **The Duotronic Core** | In Home Assistant's sidebar | `http://<server>:8080/` | `http://localhost:8080/` |
+| **The Duotronic Core** | In Home Assistant's sidebar | `https://<server>:8443/` | `https://localhost:8443/` |
 | **Suits** | Most people: nothing else to run | Home Assistant Container or Core, or a separate machine for the consoles | Building sites on your computer, with an AI agent, or working on Duotronic LCARS |
 
 All three serve the same pages from the same site files. In a container or

@@ -41,8 +41,7 @@ func onAdminPort(r *http.Request) bool {
 // it over HTTPS only, so the key and the session never cross the network
 // readable.
 func (s *Server) AdminHandler() http.Handler {
-	inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r = r.WithContext(context.WithValue(r.Context(), adminPortKey{}, true))
+	route := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
 		switch {
 		case strings.HasPrefix(p, "/_/static/"), p == "/_/login", p == "/_/logout":
@@ -55,7 +54,12 @@ func (s *Server) AdminHandler() http.Handler {
 			s.signIn(w, r)
 		}
 	})
-	return s.logRequests(http.NewCrossOriginProtection().Handler(inner))
+	mark := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), adminPortKey{}, true)))
+		})
+	}
+	return s.logRequests(http.NewCrossOriginProtection().Handler(mark(securityHeaders(route))))
 }
 
 // signInDelay slows guessing the admin key.
