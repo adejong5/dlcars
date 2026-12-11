@@ -246,7 +246,7 @@ func localPath(next string) string {
 func fillerBlocks() []blockLink {
 	var ps []blockLink
 	for n := 3; n <= 9; n++ {
-		ps = append(ps, blockLink{N: n, Code: fmt.Sprintf("%02d", n)})
+		ps = append(ps, blockLink{N: n, Color: n, Code: fmt.Sprintf("%02d", n)})
 	}
 	return ps
 }

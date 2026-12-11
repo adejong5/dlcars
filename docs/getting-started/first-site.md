@@ -25,8 +25,9 @@ is the example, for the app too.
 ## 2. Name it and plan the pages
 
 Set `site:` to the name the pages show, such as your installation's; the
-file's name stays the site's address. Decide on a few pages (up to seven),
-each answering one question: security, climate, network, maintenance.
+file's name stays the site's address. Decide on a few pages ([as many as
+fit](../site-file/pages.md#how-many-pages) the sidebar), each answering one
+question: security, climate, network, maintenance.
 [Designing dashboards](../design/dashboards.md) covers how to group things;
 [layout strategies](../design/lcars.md#4-layout-strategies) compares
 grouping by area and by function.

@@ -47,11 +47,11 @@ func coreBlocks(here string, admin bool) []blockLink {
 		if t.href == tabConsoles && !admin {
 			continue
 		}
-		ps = append(ps, blockLink{N: n, Code: fmt.Sprintf("%02d-%s", n, t.name), Href: t.href, Here: t.href == here})
+		ps = append(ps, blockLink{N: n, Color: n, Code: fmt.Sprintf("%02d-%s", n, t.name), Href: t.href, Here: t.href == here})
 		n++
 	}
 	for ; n <= 9; n++ {
-		ps = append(ps, blockLink{N: n, Code: fmt.Sprintf("%02d", n)})
+		ps = append(ps, blockLink{N: n, Color: n, Code: fmt.Sprintf("%02d", n)})
 	}
 	return ps
 }

@@ -2,7 +2,9 @@
 
 # Pages
 
-A site has up to seven pages, one per sidebar block (03–09).
+Each page has a block in the frame's sidebar, numbered from 03, and a site
+has as many pages as fit there ([How many pages](#how-many-pages)); or the
+site file writes the sidebar itself ([The sidebar](#the-sidebar)).
 
 ```yaml
 pages:
@@ -91,8 +93,9 @@ things:
   350px on a 1920-wide screen, 260px at 1300 wide.
 - **A second sidebar**: a mapping with `buttons`, top to bottom, as wide as
   the frame's sidebar. A button presses a control, links to a page (with
-  Home Assistant's `tap_action: { action: navigate }`), or only shows its
-  name. Its buttons share the panel's height, so they fill it top to
+  Home Assistant's `tap_action: { action: navigate }`), shows an entity's
+  state ([Entity buttons](#entity-buttons)), or only shows its name. Its
+  buttons share the panel's height, so they fill it top to
   bottom however many there are, down to 44px each: `dlcars check` warns
   when a panel has more buttons than the shortest page's `screen` holds
   (17 at 768px tall).
@@ -122,14 +125,88 @@ pages:
 |---|---|---|
 | `control` |  | A [control](controls.md) id: the button presses it and shows its name, and its state if the control says so. |
 | `tap_action` |  | A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page. |
-| `name` |  | The button's text; for a page link, default the page's title. A button with no control or page link shows only its name. |
-| `color` |  | A page link or label's [color](colors.md); default the sidebar blocks' colors in turn. A control button: its colors here, as the control's `color`; default the control's. |
-| `text_color` |  | A page link or label's text [color](colors.md); default the theme's. A control button: its text colors here, as the control's `text_color`; default the control's. |
-| `show_name` |  | A control button: `false` hides its name here; default the control's ([What a button shows](controls.md#what-a-button-shows)). |
-| `show_state` |  | A control button: `true` shows its state here, `false` hides it; default the control's. |
-| `state_content` |  | A control button: what its state shows here; default the control's. |
+| `entity` |  | An entity whose state the button shows, as a control button shows its own; pressing it does nothing ([Entity buttons](pages.md#entity-buttons)). |
+| `states` |  | An entity button: words for its states, as an item's: `{ on: MOTION, off: CLEAR }`; default the state, its `_` as spaces. |
+| `name` |  | The button's text; for a page link, default the page's title, and for an entity button the entity's friendly name. A button with no control, page link or entity shows only its name. |
+| `color` |  | A page link or label's [color](colors.md); default the sidebar blocks' colors in turn. A control button: its colors here, as the control's `color`; default the control's. An entity button: its colors, as a control's `color`; off, default the sidebar blocks' colors in turn. |
+| `text_color` |  | A page link or label's text [color](colors.md); default the theme's. A control or entity button: its text colors, as a control's `text_color`; default the control's. |
+| `show_name` |  | A control or entity button: `false` hides its name here; default the control's ([What a button shows](controls.md#what-a-button-shows)), and an entity button's shown. |
+| `show_state` |  | A control or entity button: `true` shows its state here, `false` hides it; default the control's, and an entity button's shown. |
+| `state_content` |  | A control or entity button: what its state shows here; default the control's, and an entity button's state. |
 <!-- end generated -->
 
 Every page shows the same panels, and they take their width from every
 page's content: two panels take about 600px of a 1920-wide screen. Narrow
 panels suit one pill across (`pill_cols: 1`) and short names.
+
+## Entity buttons
+
+A button with `entity` shows that entity's state, a sensor's included,
+with no control: `NAME · STATE`, as a control button shows its own.
+Pressing it does nothing.
+
+```yaml
+      - { entity: binary_sensor.deck_motion, name: Deck 2, states: { "on": MOTION, "off": CLEAR } }
+```
+
+- Its state shows as its `states` word, or as the state with spaces for
+  its underscores: `not_home` reads NOT HOME.
+- It's lit, in the theme's on color, while the entity is `on`, and in its
+  unavailable colors while it's unavailable, unknown or missing. In any
+  other state it's off, in the sidebar blocks' colors in turn.
+- It takes a control button's settings: `show_name`, `show_state` and
+  `state_content` ([What a button shows](controls.md#what-a-button-shows)),
+  and `color` and `text_color` with `active`, `inactive` and `unavailable`
+  ([Colors](controls.md#colors)).
+- Without `name`, it shows the entity's friendly name.
+
+## The sidebar
+
+`sidebar` (at the top level) lays the frame's sidebar out instead of a
+block for each page: buttons, the same as a sidebar panel's, top to
+bottom. A one-page site can put the states people glance at most where the
+filler was:
+
+```yaml
+sidebar:
+  - { tap_action: { action: navigate, navigation_path: /main } }   # 03-MAIN, lit on its page
+  - { entity: binary_sensor.sickbay_motion, name: Sickbay, states: { "on": MOTION, "off": CLEAR } }
+  - { entity: binary_sensor.front_door, name: Door, states: { "on": OPEN, "off": CLOSED } }
+  - { control: porch }
+  - { name: 47-0251 }                                               # fills the rest
+```
+
+- Its page links are numbered from 03, as the page blocks are; its other
+  buttons aren't.
+- Its buttons fill the sidebar as a panel's do, down to 44px each, and
+  `dlcars check` refuses more than the shortest page's screen holds (the
+  table below).
+- A page with no link in the sidebar or a sidebar panel can be reached
+  only by its address, and `dlcars check` warns about each. A site that
+  writes its sidebar can have more pages than the sidebar holds, linked
+  from sidebar panels.
+
+## How many pages
+
+Without `sidebar`, the sidebar has a block for each page, from 03; up to
+09, the blocks the pages don't use are filler. The blocks share the
+sidebar's height down to 44px each, so a site has as many pages as fit on
+its shortest page's [screen](#screen-size), and `dlcars check` refuses
+more:
+
+| Screen | Pages |
+|---|---|
+| 1920x1080 | 13 |
+| 1280x800 | 12 |
+| 1366x768 | 11 |
+| 1024x600 | 9 |
+| 800x480 | 6 |
+
+That's with the banner on one line and the quick controls in one row. On a
+narrow screen, or with panels taking the width, the quick controls can
+wrap onto a second row, and the sidebar is shorter by about a block:
+keep the pages, or the sidebar's buttons, one or two under the limit
+there.
+
+Past 09, the blocks take 04's to 08's colors in turn, and the closing
+block the number after the last.

@@ -74,8 +74,10 @@ var topSettings = []setting{
 			"additionalProperties": map[string]any{"$ref": "#/definitions/control"}}},
 	{"panels", false, "Columns left of every page's sidebar, left to right: each a list of [sections](sections.md), or a second sidebar of `buttons` ([Panels](pages.md#panels)).",
 		map[string]any{"type": "array", "items": map[string]any{"$ref": "#/definitions/panel"}}},
-	{"pages", false, fmt.Sprintf("The [pages](pages.md), in nav order; at most %d.", MaxPages),
-		map[string]any{"type": "array", "maxItems": MaxPages, "items": map[string]any{"$ref": "#/definitions/page"}}},
+	{"sidebar", false, "The frame's sidebar, top to bottom, in place of a block for each page: buttons, as a sidebar panel's ([The sidebar](pages.md#the-sidebar)).",
+		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"$ref": "#/definitions/button"}}},
+	{"pages", false, "The [pages](pages.md), in nav order. Without `sidebar`, each has a block in the sidebar, and a site has as many as fit ([How many pages](pages.md#how-many-pages)).",
+		map[string]any{"type": "array", "items": map[string]any{"$ref": "#/definitions/page"}}},
 }
 
 var pageSettings = []setting{
@@ -98,19 +100,24 @@ var pageSettings = []setting{
 		}}}},
 }
 
-// buttonSettings are a sidebar panel's buttons' settings.
+// buttonSettings are a sidebar's buttons' settings, a panel's or the
+// frame's.
 var buttonSettings = []setting{
 	{"control", false, "A [control](controls.md) id: the button presses it and shows its name, and its state if the control says so.", tCtlRef},
 	{"tap_action", false, "A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page.",
 		map[string]any{"type": "object", "additionalProperties": false, "required": []string{"action"}, "properties": map[string]any{
 			"action":          tEnum([]string{"navigate", "none"}),
 			"navigation_path": map[string]any{"type": "string", "pattern": `^/[a-z0-9][a-z0-9-]*$`}}}},
-	{"name", false, "The button's text; for a page link, default the page's title. A button with no control or page link shows only its name.", tStr},
-	{"color", false, "A page link or label's [color](colors.md); default the sidebar blocks' colors in turn. A control button: its colors here, as the control's `color`; default the control's.", tCtlColor},
-	{"text_color", false, "A page link or label's text [color](colors.md); default the theme's. A control button: its text colors here, as the control's `text_color`; default the control's.", tCtlColor},
-	{"show_name", false, "A control button: `false` hides its name here; default the control's ([What a button shows](controls.md#what-a-button-shows)).", tBool},
-	{"show_state", false, "A control button: `true` shows its state here, `false` hides it; default the control's.", tBool},
-	{"state_content", false, "A control button: what its state shows here; default the control's.", tStateContent},
+	{"entity", false, "An entity whose state the button shows, as a control button shows its own; pressing it does nothing ([Entity buttons](pages.md#entity-buttons)).",
+		map[string]any{"type": "string", "pattern": entityRe.String()}},
+	{"states", false, "An entity button: words for its states, as an item's: `{ on: MOTION, off: CLEAR }`; default the state, its `_` as spaces.",
+		map[string]any{"type": "object", "additionalProperties": tStr}},
+	{"name", false, "The button's text; for a page link, default the page's title, and for an entity button the entity's friendly name. A button with no control, page link or entity shows only its name.", tStr},
+	{"color", false, "A page link or label's [color](colors.md); default the sidebar blocks' colors in turn. A control button: its colors here, as the control's `color`; default the control's. An entity button: its colors, as a control's `color`; off, default the sidebar blocks' colors in turn.", tCtlColor},
+	{"text_color", false, "A page link or label's text [color](colors.md); default the theme's. A control or entity button: its text colors, as a control's `text_color`; default the control's.", tCtlColor},
+	{"show_name", false, "A control or entity button: `false` hides its name here; default the control's ([What a button shows](controls.md#what-a-button-shows)), and an entity button's shown.", tBool},
+	{"show_state", false, "A control or entity button: `true` shows its state here, `false` hides it; default the control's, and an entity button's shown.", tBool},
+	{"state_content", false, "A control or entity button: what its state shows here; default the control's, and an entity button's state.", tStateContent},
 }
 
 // sectionKindDocs say what each section kind shows.
