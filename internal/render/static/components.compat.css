@@ -13,6 +13,8 @@
   --active-text: black;               /* text on --active-color */
   --inactive-color: #667;             /* off controls (shown dimmed) */
   --inactive-text: black;             /* text on --inactive-color */
+  --unavailable-color: #2f3749;       /* unavailable or unknown, dimmer than off (LCARdS's gray-dark) */
+  --unavailable-text: #ef1d10;        /* text on it (LCARdS's error color, orange-dark) */
   --highlight-color: var(--space-white); /* values and labels on black */
   --here-color: var(--highlight-color); /* the current page's sidebar block */
   --here-text: black;
@@ -323,6 +325,7 @@
 .ctl-nav .toggle-slot + .toggle-slot { margin-left: var(--gap-wide); }
 .btn.toggle-on { background-color: var(--active-color); color: var(--active-text, black); }
 .btn.toggle-off { background-color: var(--inactive-color, #667); color: var(--inactive-text, black); }
+.btn.toggle-unavailable { background-color: var(--unavailable-color, #2f3749); color: var(--unavailable-text, #ef1d10); }
 .toggle-slot { display: inline-block; }
 
 /* Columns of sections, sized for a 1080p console. Read-only readout groups are
@@ -379,6 +382,7 @@
 }
 .dash-live .pillbox .pill-toggle.pill-on { background-color: var(--active-color); color: var(--active-text, black); }
 .dash-live .pillbox .pill-toggle.pill-off { background-color: var(--inactive-color, #667); color: var(--inactive-text, black); opacity: 0.7; }
+.dash-live .pillbox .pill-toggle.pill-unavailable { background-color: var(--unavailable-color, #2f3749); color: var(--unavailable-text, #ef1d10); }
 .dash-live .pill-toggle:hover { filter: brightness(112%); }
 .dash-live .pill-toggle:active { filter: brightness(85%); }
 
@@ -556,6 +560,7 @@
 .site-sidebar a.side-button.here { background-color: var(--here-color, #f5f6fa) !important; color: var(--here-text, black); }
 .site-sidebar .side-toggle.toggle-on { background-color: var(--active-color); color: var(--active-text, black); }
 .site-sidebar .side-toggle.toggle-off { background-color: var(--inactive-color, #667); color: var(--inactive-text, black); }
+.site-sidebar .side-toggle.toggle-unavailable { background-color: var(--unavailable-color, #2f3749); color: var(--unavailable-text, #ef1d10); }
 
 /* Sidebar: uniform page blocks, short fillers, the closing block at the bottom.
    (px, not rem: the root font size changes with the screen width.) */
