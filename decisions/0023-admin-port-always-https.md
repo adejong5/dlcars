@@ -36,7 +36,9 @@ Core in Home Assistant's sidebar.
   only HTTPS** (`ADMIN_PORT`, default 8443): the Core, sign-in and
   approving consoles. It serves `TLS_CERT`'s certificate, or else one the
   server makes on its first start and keeps beside the admin key, logging
-  its SHA-256 fingerprint at each start. There is no plain-HTTP sign-in,
+  its SHA-256 fingerprint at each start. That one lasts 825 days, the
+  longest iOS and macOS accept for a TLS server's certificate, and a start
+  in its last 30 days makes a new one. There is no plain-HTTP sign-in,
   and no setting that makes one.
 - **The consoles' port has no admin side** while consoles pair: sign-in
   and the Consoles tab answer 404 there. Without pairing it is everything,

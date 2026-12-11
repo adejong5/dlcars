@@ -192,7 +192,7 @@ func serve(cfg config.Config) {
 			adminTLS.GetCertificate = certs.get
 		} else {
 			dir := filepath.Dir(cfg.DevicesPath)
-			c, made, err := adminCert(dir)
+			c, made, err := adminCert(dir, time.Now())
 			if err != nil {
 				log.Error("the admin port's certificate", "err", err)
 				os.Exit(1)

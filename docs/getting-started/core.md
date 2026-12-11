@@ -40,7 +40,10 @@ The admin port's certificate is one of these:
 With the server's own certificate, the log gives its fingerprint at start
 (`admin port: … sha256=…`). The first time you open the admin port, compare
 it with the one your browser shows for the certificate before you accept
-it: a match means you reached the server, not someone in between. The
+it: a match means you reached the server, not someone in between. It
+lasts 825 days, the longest Apple's devices accept; a start in its last
+30 days makes a new one, with a new fingerprint in the log, and browsers
+warn again. The
 warning is the price of needing no setup: the connection is encrypted all
 the same, but only a certificate from an authority, or one you compare
 once, proves whose it is.

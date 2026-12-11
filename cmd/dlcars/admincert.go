@@ -25,24 +25,35 @@ import (
 // keeps beside the admin key: browsers warn about it, since no authority
 // vouches for it, but what crosses the network is encrypted. The log
 // gives its fingerprint, to compare with the one the browser shows.
+//
+// It lasts 825 days, the longest Apple's systems accept for a TLS
+// server's certificate (iOS 13, macOS 10.15 and later), and is made again
+// at a start within adminCertRenew of its end: a new fingerprint, which
+// the log says.
 const (
 	adminCertName    = "admin-cert.pem"
 	adminCertKeyName = "admin-cert-key.pem"
-	adminCertLife    = 10 * 365 * 24 * time.Hour
+	adminCertLife    = 825 * 24 * time.Hour
+	adminCertRenew   = 30 * 24 * time.Hour
 )
 
-// adminCert is the admin port's own certificate in dir: the one made
-// before, or a new one. made reports a new one.
-func adminCert(dir string) (cert tls.Certificate, made bool, err error) {
+// adminCert is the admin port's own certificate in dir at now: the one
+// made before, or a new one if there is none or it ends within
+// adminCertRenew (or lasts longer than Apple accepts). made reports a new
+// one.
+func adminCert(dir string, now time.Time) (cert tls.Certificate, made bool, err error) {
 	certFile, keyFile := filepath.Join(dir, adminCertName), filepath.Join(dir, adminCertKeyName)
 	cert, err = tls.LoadX509KeyPair(certFile, keyFile)
 	switch {
 	case err == nil:
-		return cert, false, nil
+		if leaf := cert.Leaf; leaf != nil && now.Add(adminCertRenew).Before(leaf.NotAfter) &&
+			leaf.NotAfter.Sub(leaf.NotBefore) <= adminCertLife+time.Hour {
+			return cert, false, nil
+		}
 	case !errors.Is(err, os.ErrNotExist):
 		return cert, false, fmt.Errorf("the admin port's certificate %s: %w; delete it and %s for a new one", certFile, err, adminCertKeyName)
 	}
-	certPEM, keyPEM, err := makeAdminCert(time.Now())
+	certPEM, keyPEM, err := makeAdminCert(now)
 	if err != nil {
 		return cert, false, err
 	}
@@ -79,7 +90,7 @@ func makeAdminCert(now time.Time) (certPEM, keyPEM []byte, err error) {
 		SerialNumber:          serial,
 		Subject:               pkix.Name{CommonName: "Duotronic LCARS admin"},
 		NotBefore:             now.Add(-time.Hour),
-		NotAfter:              now.Add(adminCertLife),
+		NotAfter:              now.Add(adminCertLife - time.Hour), // with NotBefore, 825 days
 		KeyUsage:              x509.KeyUsageDigitalSignature,
 		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 		BasicConstraintsValid: true,
