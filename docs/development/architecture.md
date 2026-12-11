@@ -9,7 +9,7 @@ How Duotronic LCARS is built. The reasons behind each choice are in the
 |---|---|
 | `cmd/dlcars` | The commands: `serve` (configuration, the data source, the site folder watcher, the HTTP server) and the site tools `check`, `entities` and `schema`. |
 | `internal/config` | Settings from the environment (and `.env`). |
-| `internal/ha` | Home Assistant state: the store, the live WebSocket client, the mock source, `Fetch` (a one-off read for the commands) and `SelfInfo` (the app's Supervisor info). |
+| `internal/ha` | Home Assistant state: the store, the live WebSocket client, the mock source, `Fetch` (a one-off read for the commands), `SelfInfo` (the app's Supervisor info), and files from its web server (`File`: alert sounds, and pictures' images in its `www` folder). |
 | `internal/site` | The [site file](../site-file/README.md): its model, the YAML loader and checks, entity checks, built-in presets, pictures' image files (`images.go`), site names and the folder and file watchers (`sites.go`), and the reference (schema and docs tables). |
 | `internal/view` | Pure functions turning raw state strings into display values (formatting, thresholds, gauge geometry). |
 | `internal/chart` | A chart section's spec, and its LCARdS chart card config ([Charts](../site-file/charts.md)). |
@@ -129,7 +129,10 @@ folder is read). It hands each successfully loaded `Site` to
 (elements by id and by entity, controls, pages, images) and swaps that
 site's in atomically. That site's open pages receive an SSE `reload` event
 and refresh. A picture's image is served at `_/image/<hash>.<ext>`, named
-for its content, so browsers keep it for a year
+for its content, so browsers keep it for a year; one in Home Assistant's
+`www` folder (`/local/…`) the server fetches when its site loads and
+checks for changes every minute (`internal/server/local.go`, through
+`ha.Files`), reloading the pages that show it when it changes
 ([ADR 0025](../../decisions/0025-pictures-from-the-site-folder.md)). A file that fails to load
 is reported through `Server.SetSiteError` and that site's previous version
 keeps serving; a file removed is `Server.RemoveSite`. Paired consoles'

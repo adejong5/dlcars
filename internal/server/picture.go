@@ -17,13 +17,14 @@ type pictureView struct {
 	Fit             string // contain, cover or fill (CSS's background-size), with a Height
 }
 
-func newPictureView(heading string, p *site.Picture) pictureView {
+// newPictureView is picture p showing img (nil: none yet).
+func newPictureView(heading string, p *site.Picture, img *site.Image) pictureView {
 	v := pictureView{Alt: p.Alt, Frame: p.Frame, Height: p.Height, Width: p.Width, Fit: p.Fit}
 	if p.Frame == "picture" {
 		v.Title = heading
 	}
-	if p.Image != nil {
-		v.Src = "_/image/" + p.Image.Name
+	if img != nil {
+		v.Src = "_/image/" + img.Name
 	}
 	return v
 }
@@ -32,16 +33,17 @@ func newPictureView(heading string, p *site.Picture) pictureView {
 // own, not in a page's <img>, runs no script and loads nothing.
 const imageCSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; sandbox"
 
-// handleImage serves a picture's image, /<site>/_/image/<name>. Its name is
-// its content's hash, so a browser keeps it for a year: a changed file is
+// handleImage serves a picture's image, /<site>/_/image/<name>, from the
+// site's images folder or Home Assistant's www folder. Its name is its
+// content's hash, so a browser keeps it for a year: a changed file is
 // a new name, on a page drawn again.
 func (s *Server) handleImage(w http.ResponseWriter, r *http.Request) {
 	_, ix, ok := s.requestSite(w, r)
 	if !ok {
 		return
 	}
-	img, ok := ix.images[r.PathValue("name")]
-	if !ok {
+	img := s.siteImage(ix, r.PathValue("name"))
+	if img == nil {
 		http.NotFound(w, r)
 		return
 	}

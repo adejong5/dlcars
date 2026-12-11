@@ -498,6 +498,7 @@
   background-repeat: no-repeat;
   background-position: center;
 }
+.picture-none { height: 6rem; } /* an image not fetched yet */
 .fit-contain { background-size: contain; }
 .fit-cover { background-size: cover; }
 .fit-fill { background-size: 100% 100%; }

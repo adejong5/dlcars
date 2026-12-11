@@ -21,8 +21,13 @@ import (
 )
 
 // ImageDir is the folder beside the site files that pictures' images are
-// in: sites/images/ for the sites in sites/.
-const ImageDir = "images"
+// in: sites/images/ for the sites in sites/. LocalPrefix starts the name of
+// an image in Home Assistant's www folder instead, which the server fetches
+// from Home Assistant.
+const (
+	ImageDir    = "images"
+	LocalPrefix = "/local/"
+)
 
 const (
 	maxImage   = 4 << 20 // the largest image file a picture may show
@@ -81,10 +86,14 @@ func (f *imageFiles) close() {
 }
 
 // image is the picture's image file name: an error, or a warning about it,
-// is reported at line.
+// is reported at line. An image in Home Assistant's www folder is nil: the
+// server fetches it.
 func (b *builder) image(line int, name string) *Image {
 	if msg := imageName(name); msg != "" {
 		b.add(line, "%s", msg)
+		return nil
+	}
+	if strings.HasPrefix(name, LocalPrefix) {
 		return nil
 	}
 	r, ok := b.img.read[name]
@@ -110,10 +119,9 @@ func imageName(name string) string {
 		return "image: name a file in the " + ImageDir + " folder beside the site file, like deck-plan.svg"
 	case strings.Contains(name, "://"):
 		return fmt.Sprintf("image %q: a console may not reach other sites; save the file in the %s folder beside the site file and write its name, like %s", name, ImageDir, base)
-	case strings.HasPrefix(name, "/local/"):
-		return fmt.Sprintf("image %q: Home Assistant's www folder isn't read; copy the file into the %s folder beside the site file and write its name, like %s", name, ImageDir, base)
-	case strings.HasPrefix(name, "/") || strings.Contains(name, `\`) || path.Clean(name) != name || name == ".." || strings.HasPrefix(name, "../"):
-		return fmt.Sprintf("image %q: name a file in the %s folder beside the site file, like deck-plan.svg or plans/deck.svg", name, ImageDir)
+	case strings.HasPrefix(name, "/") && !strings.HasPrefix(name, LocalPrefix) || strings.Contains(name, `\`) || path.Clean(name) != name ||
+		name == ".." || strings.HasPrefix(name, "../") || strings.HasPrefix(name, LocalPrefix) && strings.ContainsAny(name, "?#%"):
+		return fmt.Sprintf("image %q: name a file in the %s folder beside the site file, like deck-plan.svg or plans/deck.svg, or in Home Assistant's www folder, like /local/deck-plan.svg", name, ImageDir)
 	case imageTypes[strings.ToLower(path.Ext(name))] == "":
 		return fmt.Sprintf("image %q: use an SVG, PNG, JPEG, GIF or WebP file", name)
 	}
@@ -156,31 +164,49 @@ func (f *imageFiles) load(name string) imageRead {
 	if err != nil {
 		return imageRead{err: fmt.Sprintf("image %q: %v", name, err)}
 	}
+	img, warn, err := NewImage(name, data)
+	if err != nil {
+		return imageRead{err: err.Error()}
+	}
+	if have, ok := f.byName[img.Name]; ok {
+		img = have // the same file under two names
+	}
+	f.byName[img.Name] = img
+	return imageRead{img: img, warn: warn}
+}
+
+// NewImage checks data, an image file called name, is what its extension
+// says and no larger than a picture shows, and names it for its content.
+// warn is what an old console might make of it.
+func NewImage(name string, data []byte) (img *Image, warn string, err error) {
 	ext := strings.ToLower(path.Ext(name))
 	ctype := imageTypes[ext]
-	if !isImage(data, ctype) {
-		return imageRead{err: fmt.Sprintf("image %q isn't the %s file its name says", name, strings.ToUpper(strings.TrimPrefix(ext, ".")))}
+	switch {
+	case ctype == "":
+		return nil, "", fmt.Errorf("image %q: use an SVG, PNG, JPEG, GIF or WebP file", name)
+	case len(data) > maxImage:
+		return nil, "", fmt.Errorf("image %q is %.1f MB: a picture shows a file of up to %d MB, so make it smaller", name, float64(len(data))/(1<<20), maxImage>>20)
+	case !isImage(data, ctype):
+		return nil, "", fmt.Errorf("image %q isn't the %s file its name says", name, strings.ToUpper(strings.TrimPrefix(ext, ".")))
 	}
 	if ext == ".jpeg" {
 		ext = ".jpg"
 	}
 	sum := sha256.Sum256(data)
-	img := &Image{Name: hex.EncodeToString(sum[:8]) + ext, Type: ctype, Data: data}
-	if have, ok := f.byName[img.Name]; ok {
-		img = have // the same file under two names
-	}
-	f.byName[img.Name] = img
-	r := imageRead{img: img}
+	img = &Image{Name: hex.EncodeToString(sum[:8]) + ext, Type: ctype, Data: data}
 	switch {
 	case ctype == "image/webp":
-		r.warn = fmt.Sprintf("image %q is WebP, which Safari before 14 doesn't show (iPads before iOS 14): use PNG or JPEG for an older console", name)
+		warn = fmt.Sprintf("image %q is WebP, which Safari before 14 doesn't show (iPads before iOS 14): use PNG or JPEG for an older console", name)
 	case ctype != "image/svg+xml":
 		if c, _, err := image.DecodeConfig(bytes.NewReader(data)); err == nil && (c.Width > largeImage || c.Height > largeImage) {
-			r.warn = fmt.Sprintf("image %q is %d×%d px, and a console holds it whole in %d MB of memory: scale it down to about the size it is shown at", name, c.Width, c.Height, c.Width*c.Height*4>>20)
+			warn = fmt.Sprintf("image %q is %d×%d px, and a console holds it whole in %d MB of memory: scale it down to about the size it is shown at", name, c.Width, c.Height, c.Width*c.Height*4>>20)
 		}
 	}
-	return r
+	return img, warn, nil
 }
+
+// MaxImage is the largest image file a picture shows.
+const MaxImage = maxImage
 
 // isImage reports whether data is an image of type ctype: for SVG, XML with
 // an svg element, and for the others, what a browser would sniff.
@@ -204,9 +230,12 @@ func changed(stamps map[string]fileStamp) bool {
 
 // picture builds a picture section.
 func (b *builder) picture(sy sectionYAML) *Picture {
-	p := &Picture{Alt: sy.AltText, Frame: "none", Fit: "contain"}
+	p := &Picture{Line: sy.line, Alt: sy.AltText, Frame: "none", Fit: "contain"}
 	if line, ok := sy.keys["image"]; ok {
 		p.Image = b.image(line, sy.Image)
+		if strings.HasPrefix(sy.Image, LocalPrefix) && imageName(sy.Image) == "" {
+			p.Local = sy.Image
+		}
 	} else {
 		b.add(sy.line, "a picture section needs an image: a file in the %s folder beside the site file, like deck-plan.svg", ImageDir)
 	}
@@ -240,4 +269,44 @@ func (b *builder) picture(sy sectionYAML) *Picture {
 		}
 	}
 	return p
+}
+
+// LocalImages are the pictures' images in Home Assistant's www folder, each
+// with the lines of the sections that show it.
+func (s *Site) LocalImages() map[string][]int {
+	out := map[string][]int{}
+	for _, p := range s.Pages {
+		for _, col := range p.Sections() {
+			for _, sec := range col {
+				if pc := sec.Picture; pc != nil && pc.Local != "" {
+					out[pc.Local] = append(out[pc.Local], pc.Line)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// CheckLocalImages fetches each of the site's images in Home Assistant's
+// www folder and returns a warning for each that Home Assistant doesn't
+// serve or that isn't a good image, and what an old console might make of
+// those that are.
+func CheckLocalImages(s *Site, fetch func(path string) ([]byte, error)) []Problem {
+	var ps []Problem
+	for p, lines := range s.LocalImages() {
+		var msg string
+		data, err := fetch(p)
+		if err != nil {
+			msg = fmt.Sprintf("image %q: %v", p, err)
+		} else if _, msg, err = NewImage(p, data); err != nil {
+			msg = err.Error()
+		}
+		if msg != "" {
+			for _, line := range lines {
+				ps = append(ps, Problem{line, msg})
+			}
+		}
+	}
+	sortProblems(ps)
+	return ps
 }

@@ -3,10 +3,12 @@ package site
 import (
 	"bytes"
 	"context"
+	"errors"
 	"image"
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -65,10 +67,10 @@ func TestPicture(t *testing.T) {
 	if bare == nil || hull == nil || again == nil {
 		t.Fatalf("pictures: %+v", secs)
 	}
-	if *bare != (Picture{Image: bare.Image, Frame: "none", Fit: "contain"}) {
+	if *bare != (Picture{Line: 6, Image: bare.Image, Frame: "none", Fit: "contain"}) {
 		t.Errorf("defaults: %+v", bare)
 	}
-	if *hull != (Picture{Image: hull.Image, Alt: "The hull", Frame: "bracket", Height: "240px", Width: "20rem", Fit: "cover"}) {
+	if *hull != (Picture{Line: 7, Image: hull.Image, Alt: "The hull", Frame: "bracket", Height: "240px", Width: "20rem", Fit: "cover"}) {
 		t.Errorf("settings: %+v", hull)
 	}
 	if bare.Image != again.Image {
@@ -94,7 +96,10 @@ func TestPictureProblems(t *testing.T) {
 	for _, c := range []struct{ section, want string }{
 		{`{ type: picture }`, "needs an image"},
 		{`{ type: picture, image: nope.svg }`, "no such file"},
-		{`{ type: picture, image: /local/deck.svg }`, "www folder isn't read; copy the file into the images folder beside the site file and write its name, like deck.svg"},
+		{`{ type: picture, image: /local/../deck.svg }`, "or in Home Assistant's www folder, like /local/deck-plan.svg"},
+		{`{ type: picture, image: "/local/deck%20plan.svg" }`, "or in Home Assistant's www folder"},
+		{`{ type: picture, image: /local/ }`, "or in Home Assistant's www folder"},
+		{`{ type: picture, image: /local/deck.bmp }`, "use an SVG, PNG, JPEG, GIF or WebP file"},
 		{`{ type: picture, image: "https://example.com/deck.svg" }`, "may not reach other sites"},
 		{`{ type: picture, image: ../site.yaml }`, "name a file in the images folder"},
 		{`{ type: picture, image: plans/../deck.svg }`, "name a file in the images folder"},
@@ -116,6 +121,19 @@ func TestPictureProblems(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want %q", c.section, err, c.want)
 		}
+	}
+}
+
+// An image in Home Assistant's www folder is the server's to fetch: the
+// loader reads nothing, and needs no images folder.
+func TestPictureLocal(t *testing.T) {
+	s, err := LoadFile(pictureSite(t, nil, `{ type: picture, image: /local/plans/deck one.svg }`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := s.Pages[0].Cols[0][0].Picture
+	if p.Local != "/local/plans/deck one.svg" || p.Image != nil || s.Images != nil {
+		t.Fatalf("%+v, %v", p, s.Images)
 	}
 }
 
@@ -189,4 +207,32 @@ func TestWatchImages(t *testing.T) {
 		t.Fatal(err)
 	}
 	wait("error | " + testSVG + " | " + changed)
+}
+
+// check warns about each www folder image Home Assistant doesn't serve, or
+// serves as something else, at every section that shows it.
+func TestCheckLocalImages(t *testing.T) {
+	s, err := LoadFile(pictureSite(t, nil,
+		`{ type: picture, image: /local/deck.svg }`, `{ type: picture, image: /local/gone.svg }`,
+		`{ type: picture, image: /local/fake.png }`, `{ type: picture, image: /local/gone.svg }`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := CheckLocalImages(s, func(p string) ([]byte, error) {
+		switch p {
+		case "/local/deck.svg":
+			return []byte(testSVG), nil
+		case "/local/fake.png":
+			return []byte(testSVG), nil
+		}
+		return nil, errors.New("Home Assistant answered 404 Not Found")
+	})
+	want := []Problem{
+		{7, `image "/local/gone.svg": Home Assistant answered 404 Not Found`},
+		{8, `image "/local/fake.png" isn't the PNG file its name says`},
+		{9, `image "/local/gone.svg": Home Assistant answered 404 Not Found`},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %v", got)
+	}
 }

@@ -141,7 +141,8 @@ type index struct {
 	// StateID), and stateSlots their slots by entity.
 	stateButtons map[string]stateButton
 	stateSlots   map[string][]string
-	images       map[string]*site.Image // pictures' images, by name (_/image/<name>)
+	images       map[string]*site.Image // pictures' images from the images folder, by name (_/image/<name>)
+	locals       map[string][]int       // pictures' images in Home Assistant's www folder: path → the sections' lines
 }
 
 // stateButton is an entity button with its color while not lit: the
@@ -176,6 +177,7 @@ func newIndex(st *site.Site) *index {
 		stateButtons:  map[string]stateButton{},
 		stateSlots:    map[string][]string{},
 		images:        st.Images,
+		locals:        st.LocalImages(),
 	}
 	addLook := func(id string, l site.ButtonLook) {
 		if !slices.ContainsFunc(ix.looks[id], func(x site.ButtonLook) bool { return sameLook(x, l) }) {
@@ -479,7 +481,11 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			if sec.Picture != nil {
-				sv.Picture = newPictureView(sec.Heading, sec.Picture)
+				img := sec.Picture.Image
+				if sec.Picture.Local != "" {
+					img = s.localImage(sec.Picture.Local)
+				}
+				sv.Picture = newPictureView(sec.Heading, sec.Picture, img)
 			} else if sec.Slider != nil {
 				sv.ID = fmt.Sprintf("%s-slider%d", p.Slug, ns)
 				ns++

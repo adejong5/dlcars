@@ -189,7 +189,7 @@ var sliderSettings = []setting{
 // pictureSettings are a picture section's own settings ([Pictures](pictures.md)),
 // Home Assistant's picture card's where it has them.
 var pictureSettings = []setting{
-	{"image", true, "The image: a file in the `" + ImageDir + "` folder beside the site file, like `deck-plan.svg` or `plans/deck.svg`. SVG, PNG, JPEG, GIF or WebP, up to 4 MB.", tStr},
+	{"image", true, "The image: a file in the `" + ImageDir + "` folder beside the site file, like `deck-plan.svg` or `plans/deck.svg`, or in Home Assistant's `www` folder, like `/local/deck-plan.svg`. SVG, PNG, JPEG, GIF or WebP, up to 4 MB.", tStr},
 	{"alt_text", false, "What the image shows, for a screen reader; without it the picture is decoration.", tStr},
 	{"frame", false, "What is drawn round it: `none` (the default), `picture` (the image frame, the `heading` its title) or `bracket` (a bracket on each side).", tEnum(PictureFrames)},
 	{"height", false, "The picture's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; the image fits it as `fit` says. Default the image's own shape at the picture's width.", tLength},

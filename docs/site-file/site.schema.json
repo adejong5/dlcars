@@ -1620,7 +1620,7 @@
           ]
         },
         "image": {
-          "description": "The image: a file in the images folder beside the site file, like deck-plan.svg or plans/deck.svg. SVG, PNG, JPEG, GIF or WebP, up to 4 MB.",
+          "description": "The image: a file in the images folder beside the site file, like deck-plan.svg or plans/deck.svg, or in Home Assistant's www folder, like /local/deck-plan.svg. SVG, PNG, JPEG, GIF or WebP, up to 4 MB.",
           "type": "string"
         },
         "items": {

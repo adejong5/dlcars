@@ -23,7 +23,7 @@ each a set of columns of [sections](sections.md), and
 | Home Assistant's entities or glance card, LCARdS's data grid | a `cells` section | Each entity is an item: `entity`, `name`, `unit`. |
 | Home Assistant's gauge card | a `meters` or `readouts` item | Keep `entity`, `name`, `unit`, `min`, `max` and `segments` (`{ from, color }`); `severity` becomes `segments`. |
 | Home Assistant's history graph or statistics graph | a `chart` section | Each entity is a source; `hours_to_show: 24` is `graph_span: 24h`. |
-| Home Assistant's picture card | a [`picture`](pictures.md) section | Keep `type: picture` and `alt_text`; copy the image file into the `images` folder beside the site file, and make `image` its name there. |
+| Home Assistant's picture card | a [`picture`](pictures.md) section | Keep `type: picture`, `alt_text`, and an `image` in Home Assistant's `www` folder (`/local/…`); an image from elsewhere goes in the `images` folder beside the site file. |
 | A heading card, or HA-LCARS's `header` classes | a section's `heading` | |
 
 ## Settings that keep their names

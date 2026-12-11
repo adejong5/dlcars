@@ -59,6 +59,8 @@ type Server struct {
 
 	demoOn atomic.Bool // the component demo's toggle
 
+	local localImages // pictures' images fetched from Home Assistant's www folder
+
 	mu      sync.Mutex
 	sites   map[string]*siteSlot   // by name
 	streams map[chan string]stream // open SSE streams → what they are told of

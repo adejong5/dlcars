@@ -36,7 +36,7 @@ provisional default we agreed to start with but expect to revisit) ·
 | [0022](0022-item-animations-follow-lcards.md) | An item's animations are LCARdS's, drawn in CSS | Accepted |
 | [0023](0023-admin-port-always-https.md) | The admin on a port of its own, always HTTPS; consoles' tokens swapped daily over plain HTTP | Accepted |
 | [0024](0024-scripts-only-from-files.md) | Pages run scripts only from the server's own files | Accepted |
-| [0025](0025-pictures-from-the-site-folder.md) | Pictures show image files from the site folder, served by content | Accepted |
+| [0025](0025-pictures-from-the-site-folder.md) | Pictures show image files the server holds, served by content | Accepted |
 
 Related: [the documentation](../docs/README.md), including
 [designing dashboards](../docs/design/dashboards.md) and

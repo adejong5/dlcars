@@ -20,6 +20,9 @@ type siteSlot struct {
 	name   string
 	ix     *index
 	status siteStatus
+	// status.Warnings are these together: the site file's and its
+	// entities' (SetSiteWarnings), and its /local/ images' (local.go).
+	fileWarnings, imageWarnings []string
 }
 
 // siteStatus is a site file's state as /healthz and the Core report it.
@@ -45,6 +48,9 @@ func (s *Server) SetSite(name, path string, st *site.Site) {
 	sl.ix = ix
 	sl.status.Path, sl.status.Pages, sl.status.Errors = path, len(st.Pages), nil
 	s.signalSite(name)
+	if len(ix.locals) > 0 {
+		s.wantLocal()
+	}
 }
 
 // SetSiteError records why the site's file failed to load: the version
@@ -62,7 +68,8 @@ func (s *Server) SetSiteWarnings(name string, w []string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if sl, ok := s.sites[name]; ok {
-		sl.status.Warnings = w
+		sl.fileWarnings = w
+		sl.status.Warnings = append(append([]string(nil), w...), sl.imageWarnings...)
 		s.signalStatus()
 	}
 }

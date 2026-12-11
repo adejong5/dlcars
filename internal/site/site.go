@@ -143,9 +143,11 @@ type Section struct {
 }
 
 // Picture is a picture section: an image file from the images folder beside
-// the site file, bare or in a frame.
+// the site file or from Home Assistant's www folder, bare or in a frame.
 type Picture struct {
-	Image  *Image
+	Line   int    // where the section is in the site file
+	Image  *Image // from the images folder; nil for Local's
+	Local  string // a file in Home Assistant's www folder, /local/...: the server fetches it
 	Alt    string
 	Frame  string // one of PictureFrames
 	Height string // CSS length; "": the image's own shape at the box's width

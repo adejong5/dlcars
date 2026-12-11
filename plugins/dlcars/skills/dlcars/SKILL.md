@@ -149,8 +149,9 @@ everything needed; then use sensible defaults and say what you chose.
     LCARdS's words. A sensor's slider only shows. Presets hide the name and
     value: `text: { state: { show: true } }`. No `tap_action` or `rules`.
   - `picture` (`references/site-file/pictures.md`) shows an image file
-    from the `images` folder beside the site files (`image: deck-plan.svg`;
-    never a URL or `/local/`), with `alt_text`, and `frame: bracket` or
+    from the `images` folder beside the site files (`image: deck-plan.svg`)
+    or Home Assistant's www folder (`image: /local/deck-plan.svg`; never a
+    URL), with `alt_text`, and `frame: bracket` or
     `frame: picture` round it, or none. `height` with `fit` (`contain`,
     `cover`, `fill`) boxes it. Prefer SVG; ask the user for the file.
 - **Settings depend on the type.** `references/site-file/items.md` has the

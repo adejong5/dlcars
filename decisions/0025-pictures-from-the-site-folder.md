@@ -1,4 +1,4 @@
-# 0025 — Pictures show image files from the site folder, served by content
+# 0025 — Pictures show image files the server holds, served by content
 
 - **Status:** Accepted
 - **Date:** 2026-12-11
@@ -17,12 +17,14 @@ server never sees can't be checked or kept small for old hardware.
 
 ## Decision
 
-- **A `picture` section shows an image file from the `images` folder
-  beside the site files**, named relative to it (`image: deck-plan.svg`).
+- **A `picture` section shows an image file the server holds**: one from
+  the `images` folder beside the site files, named relative to it
+  (`image: deck-plan.svg`), or one from Home Assistant's `www` folder,
+  named as Home Assistant's dashboards name it (`image: /local/deck.svg`).
   The settings are Home Assistant's picture card's where it has them
-  (`type: picture`, `image`, `alt_text`), as 0019 asks; an address that
-  isn't such a file, a URL or `/local/…`, is an error saying to copy the
-  file into the folder.
+  (`type: picture`, `image`, `alt_text`), as 0019 asks, so a picture card
+  showing a `/local/` file pastes in as it is. Any other address, a URL
+  above all, is an error.
 - **Image files load with their site.** The loader reads each named file
   through an `os.Root` on the folder, so no name (`..`, an absolute path, a
   link out of the folder) reads anything outside it, and checks it: SVG,
@@ -34,6 +36,13 @@ server never sees can't be checked or kept small for old hardware.
 - **The watcher follows the files.** It stats every image file a site file
   named, found or not, each time it checks the site file, and loads the
   site again when one changes or arrives.
+- **The server fetches `/local/` images from Home Assistant** when a site
+  that names one loads, as it passes on LCARdS's alert sounds, and asks
+  again every minute with the copy's ETag, so an unchanged file costs a
+  304. The same checks apply. A new or changed file reloads the pages that
+  show it; one Home Assistant doesn't serve, or that fails the checks, is a
+  warning on the site (and in `check`, which fetches each once), and the
+  last good copy, if any, keeps showing.
 - **Each image is served at `/<site>/_/image/<hash>.<ext>`**, named by its
   content's hash, from memory, under the site, so pairing guards it as it
   does the pages. A browser keeps it for a year: a changed file is a new
@@ -54,10 +63,11 @@ server never sees can't be checked or kept small for old hardware.
 - A dashboard's pictures work on a console that reaches only the server,
   and `check` catches a missing, mistyped or oversized file before a
   console does.
-- Pictures from Home Assistant's `www` folder must be copied. Reading
-  `/local/…` through the server, as alert sounds are, would let a pasted
-  card keep its address; that needs a cache and its own errors, and is
-  left for later.
+- A `/local/` image's problems are warnings, not errors: the site file
+  loads before Home Assistant answers, and Home Assistant may be down. Its
+  picture is empty until the file arrives.
+- The server holds a background fetcher, started by the first site that
+  names a `/local/` image.
 - An SVG can't take the theme's colors (`currentColor`, `var(--lcars-…)`):
   that needs it inline in the page, and so a sanitizer for the browsers
   that predate 0024's policy.
@@ -72,4 +82,8 @@ server never sees can't be checked or kept small for old hardware.
   site's images change with it.
 - **Any URL, fetched by the browser.** Rejected: a console may not reach
   it, and nothing could be checked.
+- **`/local/` fetched when a console asks for it**, behind a short cache.
+  Rejected: an open page's `<img>` never asks again, so a changed file
+  wouldn't show until the page reloaded for another reason, and the page
+  couldn't name the image for its content.
 - **SVG inline in the page.** Rejected for now: it needs a sanitizer.

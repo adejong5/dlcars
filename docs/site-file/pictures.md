@@ -17,12 +17,13 @@ nothing drawn round it.
 
 Its settings are Home Assistant's picture card's where it has them (`type:
 picture`, `image`, `alt_text`), so a picture card copied from a dashboard
-needs only its image file copied, and its `image` changed to the file's name.
+showing a file in Home Assistant's `www` folder (`image: /local/deck.svg`)
+works as it is.
 
 <!-- generated: picture-section -->
 | Setting | Required | Meaning |
 |---|---|---|
-| `image` | yes | The image: a file in the `images` folder beside the site file, like `deck-plan.svg` or `plans/deck.svg`. SVG, PNG, JPEG, GIF or WebP, up to 4 MB. |
+| `image` | yes | The image: a file in the `images` folder beside the site file, like `deck-plan.svg` or `plans/deck.svg`, or in Home Assistant's `www` folder, like `/local/deck-plan.svg`. SVG, PNG, JPEG, GIF or WebP, up to 4 MB. |
 | `alt_text` |  | What the image shows, for a screen reader; without it the picture is decoration. |
 | `frame` |  | What is drawn round it: `none` (the default), `picture` (the image frame, the `heading` its title) or `bracket` (a bracket on each side). |
 | `height` |  | The picture's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; the image fits it as `fit` says. Default the image's own shape at the picture's width. |
@@ -32,12 +33,29 @@ needs only its image file copied, and its `image` changed to the file's name.
 
 ## Image files
 
-Images are files in the `images` folder beside the site files: with the
-sites in `sites/`, `sites/images/deck-plan.svg` is `image: deck-plan.svg`,
-and `sites/images/plans/deck.svg` is `image: plans/deck.svg`. In the Home
-Assistant app, the folder is `images` in the app's configuration folder,
-`/addon_configs/<repository>_dlcars/sites/images/`. Every site in the
-folder shares it.
+An image is a file in one of two folders.
+
+- **The `images` folder beside the site files:** with the sites in
+  `sites/`, `sites/images/deck-plan.svg` is `image: deck-plan.svg`, and
+  `sites/images/plans/deck.svg` is `image: plans/deck.svg`. In the Home
+  Assistant app, it is `images` in the app's configuration folder,
+  `/addon_configs/<repository>_dlcars/sites/images/`. Every site in the
+  folder shares it. Replacing an image reloads the pages that show it, as
+  editing the site file does. A file a picture names that isn't there is an
+  error, and the site keeps serving its last good version until the file
+  arrives.
+- **Home Assistant's `www` folder,** as its own dashboards show it:
+  `/config/www/plans/deck.svg` is `image: /local/plans/deck.svg`. The
+  server fetches the file from Home Assistant when the site loads, and
+  serves it to the consoles, so a console needn't reach Home Assistant. It
+  asks Home Assistant every minute whether the file changed, and when it
+  has, the pages showing it reload. A file Home Assistant doesn't serve is
+  a warning in the Core and in `check`, as a missing entity is, and the picture is
+  empty until it arrives; when Home Assistant can't be reached, the last
+  copy keeps showing.
+
+An image from another site (`https://…`) is an error: a console may not
+reach it, and the server shows only what it can check.
 
 - **Types:** SVG, PNG, JPEG, GIF and WebP, up to 4 MB. SVG stays sharp at
   every size, and is usually the smallest. Safari before 14 (iPads before
@@ -46,14 +64,6 @@ folder shares it.
 - **Size:** a console holds a photo in memory whole, four bytes a pixel,
   whatever size it shows it at. `check` warns about an image wider or
   taller than 2560 px: scale it to about the size it is shown at.
-- **Changes:** replacing an image reloads the pages that show it, as
-  editing the site file does. A file a picture names that isn't there is an
-  error, and the site keeps serving its last good version until the file
-  arrives.
-- **Only that folder:** an image from another site (`https://…`) or from
-  Home Assistant's `www` folder (`/local/…`) is an error. A console may not
-  reach either, and the server shows only what it can check. Copy the file
-  into `images`.
 
 The server serves each image at an address made from its content, so a
 console's browser keeps it and asks again only when the file changes.
