@@ -12,7 +12,10 @@ import (
 // Sent Events. Event names are element ids (an entity can appear on several
 // pages with different presentations, so events are keyed by element, not
 // entity). The htmx sse extension swaps each event into the element whose
-// sse-swap matches; events for other pages' elements simply match nothing.
+// sse-swap matches. A page's stream (_/sse?page=<slug>) carries only that
+// page's elements, cascades, charts and sliders; without a page it carries
+// every page's, and the others match nothing. Controls and entity buttons
+// are the site's, and go to every page.
 // This is the primary live-update path; the page's infrequent hx-get poll is
 // the fallback.
 func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
@@ -30,6 +33,7 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 	// paired console's pages also go where the admin moves it.
 	var siteName string
 	var changes <-chan string // nil: never ready
+	page := r.URL.Query().Get("page")
 	if r.PathValue("site") != "" {
 		name, _, ok := s.requestSite(w, r)
 		if !ok {
@@ -91,7 +95,19 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 			if !ok {
 				continue
 			}
+			// mine: the element is on this stream's page, or the stream is
+			// for every page (no page, or one the site no longer has: its
+			// reload is on the way).
+			all := page == ""
+			if !all {
+				_, known := ix.pageBySlug[page]
+				all = !known
+			}
+			mine := func(id string) bool { return all || ix.pageOf[id] == page }
 			for _, le := range ix.elemsByEntity[id] {
+				if !mine(le.ID) {
+					continue
+				}
 				ev := s.renderElem(le)
 				frag, err := s.render.FragmentHTML(string(ev.Kind), ev.fragData())
 				if err != nil {
@@ -103,6 +119,9 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 			}
 			// A cascade re-renders whole when any constituent entity changes.
 			for _, cid := range ix.cascadesByEnt[id] {
+				if !mine(cid) {
+					continue
+				}
 				frag, err := s.render.FragmentHTML("cascade-cols", s.renderCascade(ix.cascadeByID[cid]))
 				if err != nil {
 					continue
@@ -114,6 +133,9 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 			// A pie, donut or gauge redraws with any of its entities: each
 			// console asks for it again at its own size (dash.html).
 			for _, cid := range ix.chartsByEnt[id] {
+				if !mine(cid) {
+					continue
+				}
 				if !emit(cid, "redraw") {
 					return
 				}
@@ -121,6 +143,9 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 			// A slider redraws with its entity, unless it is being dragged
 			// (frame.html).
 			for _, sid := range ix.slidersByEnt[id] {
+				if !mine(sid) {
+					continue
+				}
 				if !emit(sid, "redraw") {
 					return
 				}
