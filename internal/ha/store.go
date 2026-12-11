@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"sort"
 	"sync"
+	"sync/atomic"
 )
 
 // Store is a concurrent-safe in-memory cache of entity states, keyed by
@@ -15,6 +16,7 @@ type Store struct {
 	m       map[string]State
 	subs    map[int]*Changes // subscriber id → its changes
 	nextSub int
+	version atomic.Uint64 // the changes so far
 }
 
 // NewStore returns an empty store.
@@ -46,6 +48,9 @@ func (s *Store) Set(st State) {
 	old, existed := s.m[st.EntityID]
 	s.m[st.EntityID] = st
 	changed := !existed || old.State != st.State || !reflect.DeepEqual(old.Attributes, st.Attributes)
+	if changed {
+		s.version.Add(1)
+	}
 	var targets []*Changes
 	if changed && len(s.subs) > 0 {
 		targets = make([]*Changes, 0, len(s.subs))
@@ -60,6 +65,10 @@ func (s *Store) Set(st State) {
 		c.add(st.EntityID)
 	}
 }
+
+// Version counts the changes Set has made: it moves whenever a state's
+// value or attributes change (a new entity included), and only then.
+func (s *Store) Version() uint64 { return s.version.Load() }
 
 // All returns every state as a snapshot, sorted by entity_id for stable output.
 func (s *Store) All() []State {

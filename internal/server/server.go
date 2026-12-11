@@ -51,6 +51,7 @@ type Server struct {
 	// entities' states, and sliders' by their whole request (drawings.go)
 	chartDrawings  drawings[string, template.HTML]
 	sliderDrawings drawings[[32]byte, *slider.Result]
+	frags          sharedFrags    // the streams' fragments, rendered once (sse.go)
 	devices        *devices.Store // nil: pairing off
 	demoOnce       sync.Once
 	demo           chartSource // the component demo chart's own mock

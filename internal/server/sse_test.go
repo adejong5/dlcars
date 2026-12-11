@@ -141,3 +141,94 @@ func TestSSEBurst(t *testing.T) {
 		}
 	}
 }
+
+// Streams that wake for the same change share one rendering of each
+// fragment; a later change renders afresh, and a fragment rendered for an
+// older version never replaces a newer one.
+func TestSharedFrags(t *testing.T) {
+	var f sharedFrags
+	ix, other := &index{}, &index{}
+	renders := 0
+	render := func(s string) func() (string, error) {
+		return func() (string, error) { renders++; return s, nil }
+	}
+	for range 3 {
+		if got, _ := f.get(ix, "a-0", 7, render("on")); got != "on" {
+			t.Fatalf("got %q", got)
+		}
+	}
+	if renders != 1 {
+		t.Errorf("%d renders for three streams at one version, want 1", renders)
+	}
+	if got, _ := f.get(other, "a-0", 7, render("other site")); got != "other site" || renders != 2 {
+		t.Errorf("another index: %q after %d renders", got, renders)
+	}
+	if got, _ := f.get(ix, "a-0", 8, render("off")); got != "off" || renders != 3 {
+		t.Errorf("a later version: %q after %d renders", got, renders)
+	}
+	if got, _ := f.get(ix, "a-0", 7, render("stale")); got != "stale" || renders != 4 {
+		t.Errorf("a stream behind: %q after %d renders", got, renders)
+	}
+	if got, _ := f.get(ix, "a-0", 8, render("again")); got != "off" || renders != 4 {
+		t.Errorf("the later version again: %q after %d renders; want the kept one", got, renders)
+	}
+	if _, err := f.get(ix, "b-0", 8, func() (string, error) { return "", fmt.Errorf("broken") }); err == nil {
+		t.Error("no error")
+	}
+	if got, _ := f.get(ix, "b-0", 8, render("fixed")); got != "fixed" {
+		t.Errorf("after an error: %q; want it rendered, not kept", got)
+	}
+}
+
+// Two consoles on one page get the same fragment for a change, and each
+// change's own: none is left with an older state.
+func TestSSESharedChanges(t *testing.T) {
+	st, err := site.Parse("t.yaml", []byte(pagesSite))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := exampleServer(t)
+	srv.SetSite("t", "t.yaml", st)
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	var streams []*bufio.Reader
+	for range 2 {
+		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/t/_/sse?boot="+render.BootID()+"&page=a", nil)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		rd := bufio.NewReader(resp.Body)
+		rd.ReadString('\n') // ": connected"
+		streams = append(streams, rd)
+	}
+	// cell reads a stream up to the cell's next fragment.
+	cell := func(rd *bufio.Reader) string {
+		for {
+			line, err := rd.ReadString('\n')
+			if err != nil {
+				t.Fatalf("no fragment for the cell: %v", err)
+			}
+			if strings.TrimSpace(line) == "event: a-0" {
+				data, _ := rd.ReadString('\n')
+				return data
+			}
+		}
+	}
+	var last string
+	for _, service := range []string{"turn_on", "turn_off", "turn_on"} {
+		srv.src.CallService("light", service, nil, map[string]any{"entity_id": "light.bridge"})
+		want := `class="val">` + strings.TrimPrefix(service, "turn_") + `<`
+		first := cell(streams[0])
+		if second := cell(streams[1]); second != first {
+			t.Errorf("%s: the streams differ:\n%s\n%s", service, first, second)
+		}
+		if first == last || !strings.Contains(first, want) {
+			t.Errorf("%s: fragment %s; want it to show %s", service, first, want)
+		}
+		last = first
+	}
+}

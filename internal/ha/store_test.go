@@ -133,3 +133,23 @@ func TestStoreAllSorted(t *testing.T) {
 		t.Fatalf("not sorted by entity_id: %v", all)
 	}
 }
+
+// The version moves with each change, and not when a state is set again
+// unchanged.
+func TestStoreVersion(t *testing.T) {
+	s := NewStore()
+	v := s.Version()
+	s.Set(State{EntityID: "light.bridge", State: "on"})
+	if s.Version() != v+1 {
+		t.Fatalf("a new entity: version %d, want %d", s.Version(), v+1)
+	}
+	s.Set(State{EntityID: "light.bridge", State: "on"})
+	if s.Version() != v+1 {
+		t.Errorf("set again unchanged: version %d, want %d", s.Version(), v+1)
+	}
+	s.Set(State{EntityID: "light.bridge", State: "on", Attributes: map[string]any{"brightness": 51.0}})
+	s.Set(State{EntityID: "light.bridge", State: "off"})
+	if s.Version() != v+3 {
+		t.Errorf("an attribute, then the state: version %d, want %d", s.Version(), v+3)
+	}
+}
