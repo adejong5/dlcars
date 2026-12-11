@@ -105,6 +105,9 @@ func (m *MockSource) Subscribe(want func(id string) bool) (*Changes, func()) {
 	return m.store.Subscribe(want)
 }
 
+// Version counts the changes so far (Store.Version).
+func (m *MockSource) Version() uint64 { return m.store.Version() }
+
 // CallService applies common on/off-style services, and the services a
 // slider sets a value with, to the targeted entities so the mock UI reflects
 // control actions offline. Unrecognized services are accepted as no-ops.

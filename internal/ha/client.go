@@ -93,6 +93,9 @@ func (c *LiveClient) Subscribe(want func(id string) bool) (*Changes, func()) {
 	return c.store.Subscribe(want)
 }
 
+// Version counts the changes so far (Store.Version).
+func (c *LiveClient) Version() uint64 { return c.store.Version() }
+
 // Seeded reports whether the store has been filled from HA's full state.
 func (c *LiveClient) Seeded() bool { return c.seeded.Load() }
 

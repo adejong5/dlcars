@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/adejong5/dlcars/internal/ha"
@@ -98,7 +99,9 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 			}
 		case <-changed:
 			// Each entity changed since the last pass, once, at its latest state.
-			for _, id := range changes.Take() {
+			ids := changes.Take()
+			version := s.src.Version()
+			for _, id := range ids {
 				if ev := s.alertEvent(siteName, id); ev != "" && !emit(ev, ev) {
 					return
 				}
@@ -119,8 +122,10 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 					if !mine(le.ID) {
 						continue
 					}
-					ev := s.renderElem(le)
-					frag, err := s.render.FragmentHTML(string(ev.Kind), ev.fragData())
+					frag, err := s.frags.get(ix, le.ID, version, func() (string, error) {
+						ev := s.renderElem(le)
+						return s.render.FragmentHTML(string(ev.Kind), ev.fragData())
+					})
 					if err != nil {
 						continue
 					}
@@ -133,7 +138,9 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 					if !mine(cid) {
 						continue
 					}
-					frag, err := s.render.FragmentHTML("cascade-cols", s.renderCascade(ix.cascadeByID[cid]))
+					frag, err := s.frags.get(ix, cid, version, func() (string, error) {
+						return s.render.FragmentHTML("cascade-cols", s.renderCascade(ix.cascadeByID[cid]))
+					})
 					if err != nil {
 						continue
 					}
@@ -163,7 +170,10 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 				}
 				// Entity buttons show the state.
 				for _, sid := range ix.stateSlots[id] {
-					if frag, err := s.render.FragmentHTML("side-state", s.stateView(ix.stateButtons[sid])); err == nil {
+					frag, err := s.frags.get(ix, sid, version, func() (string, error) {
+						return s.render.FragmentHTML("side-state", s.stateView(ix.stateButtons[sid]))
+					})
+					if err == nil {
 						if !emit(sid, frag) {
 							return
 						}
@@ -176,10 +186,12 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 				// Each of its looks has slots of its own (ix.looks).
 				for _, c := range ix.controlsByEnt[id] {
 					for n, l := range ix.looks[c.ID] {
-						tv := s.toggleView(c, l, n)
 						suffix := fmt.Sprintf("%s-%d", c.ID, n)
 						for _, v := range [][2]string{{"toggle", "ctl-"}, {"pill-toggle", "pill-"}, {"side-toggle", "side-"}} {
-							if frag, err := s.render.FragmentHTML(v[0], tv); err == nil {
+							frag, err := s.frags.get(ix, v[1]+suffix, version, func() (string, error) {
+								return s.render.FragmentHTML(v[0], s.toggleView(c, l, n))
+							})
+							if err == nil {
 								if !emit(v[1]+suffix, frag) {
 									return
 								}
@@ -190,4 +202,50 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+}
+
+// sharedFrags keeps the fragments the streams send for a change, so that
+// each is rendered once however many consoles show it: every stream that
+// wakes for a change renders the same elements from the same states. Its
+// fragments are for one version of the states (ha.Source.Version) and
+// are dropped when the version moves; a site's reload brings a new index,
+// so a new key.
+type sharedFrags struct {
+	mu      sync.Mutex
+	version uint64
+	m       map[fragKey]string
+}
+
+// fragKey is a fragment's site index and event (the slot it swaps into).
+type fragKey struct {
+	ix    *index
+	event string
+}
+
+// get returns the fragment for event, rendering it unless a stream already
+// has at this version. version is read before render runs, so a fragment
+// kept for it shows its states or later ones; a stream that needs later
+// ones has another change to take and asks again at a later version.
+func (f *sharedFrags) get(ix *index, event string, version uint64, render func() (string, error)) (string, error) {
+	k := fragKey{ix, event}
+	f.mu.Lock()
+	frag, ok := f.m[k]
+	ok = ok && f.version == version
+	f.mu.Unlock()
+	if ok {
+		return frag, nil
+	}
+	frag, err := render()
+	if err != nil {
+		return "", err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if version > f.version || f.m == nil {
+		f.version, f.m = version, make(map[fragKey]string)
+	}
+	if version == f.version {
+		f.m[k] = frag
+	}
+	return frag, nil
 }

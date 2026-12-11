@@ -38,7 +38,8 @@ How Duotronic LCARS is built. The reasons behind each choice are in the
 2. The page opens one Server-Sent Events stream (`_/sse`, so
    `/home/_/sse`). When an entity
    changes, the server renders each element that shows it and sends the
-   fragment; htmx swaps it in place. Each element also polls
+   fragment, rendered once for every stream at those states; htmx swaps it
+   in place. Each element also polls
    `_/cells/{id}` every 60 s as a fallback. A chart is an empty box that asks
    `_/cells/{id}` for its drawing, giving its width and height, when the page
    loads and then every 15 s to 5 minutes depending on its span; the

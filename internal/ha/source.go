@@ -21,6 +21,10 @@ type Source interface {
 	// entity when want is nil) and a cancel func, used by the SSE endpoint
 	// to push updates. Changes are coalesced, never dropped (Changes).
 	Subscribe(want func(id string) bool) (*Changes, func())
+
+	// Version counts the changes so far (Store.Version): while it stays
+	// the same, so does every state.
+	Version() uint64
 }
 
 // RangeHinter is implemented by sources that fabricate data (the mock). Told
