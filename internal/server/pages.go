@@ -141,6 +141,7 @@ type index struct {
 	// StateID), and stateSlots their slots by entity.
 	stateButtons map[string]stateButton
 	stateSlots   map[string][]string
+	images       map[string]*site.Image // pictures' images, by name (_/image/<name>)
 }
 
 // stateButton is an entity button with its color while not lit: the
@@ -174,6 +175,7 @@ func newIndex(st *site.Site) *index {
 		pageOf:        map[string]string{},
 		stateButtons:  map[string]stateButton{},
 		stateSlots:    map[string][]string{},
+		images:        st.Images,
 	}
 	addLook := func(id string, l site.ButtonLook) {
 		if !slices.ContainsFunc(ix.looks[id], func(x site.ButtonLook) bool { return sameLook(x, l) }) {
@@ -397,6 +399,7 @@ type sectionView struct {
 	Elems    []elemView
 	Chart    chartView
 	Slider   sliderView
+	Picture  pictureView
 	Cascade  [][]cascadeCell
 	// Control bezel: each group of toggles renders in one bezel piece. BotGroup
 	// is the last group (bottom/base piece); MidGroups are the earlier ones
@@ -475,7 +478,9 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 					sv.MidGroups = append(sv.MidGroups, ts)
 				}
 			}
-			if sec.Slider != nil {
+			if sec.Picture != nil {
+				sv.Picture = newPictureView(sec.Heading, sec.Picture)
+			} else if sec.Slider != nil {
 				sv.ID = fmt.Sprintf("%s-slider%d", p.Slug, ns)
 				ns++
 				sv.Slider = sliderView{ID: sv.ID, Height: sec.Slider.Height, Width: sec.Slider.Width}
@@ -857,10 +862,6 @@ type galleryData struct {
 	Images []galleryImage
 }
 
-type imageFrameData struct {
-	Title, Src, Alt string
-}
-
 type accordionData struct {
 	Title, Body string
 }
@@ -876,7 +877,8 @@ type indexData struct {
 	Chart     chartView
 	Cascade   [][]cascadeCell
 	NavItems  []navItem
-	Image     imageFrameData
+	Image     pictureView
+	Bracket   pictureView
 	Gallery   galleryData
 	Accordion accordionData
 }
@@ -908,7 +910,8 @@ func (s *Server) handleComponents(w http.ResponseWriter, r *http.Request) {
 		Chart:    chartView{ID: demoChartID, Every: 60},
 		Cascade:  demoCascade(),
 		NavItems: s.demoNav(r),
-		Image:    imageFrameData{Title: "Forward Sensor", Src: "_/static/placeholder.svg", Alt: "placeholder"},
+		Image:    pictureView{Title: "Forward Sensor", Src: "_/static/placeholder.svg", Alt: "placeholder", Frame: "picture"},
+		Bracket:  pictureView{Src: "_/static/placeholder.svg", Alt: "placeholder", Frame: "bracket", Height: "10rem", Fit: "contain"},
 		Gallery: galleryData{Thumbs: true, Images: []galleryImage{
 			{Src: "_/static/placeholder.svg", Alt: "one", Caption: "Deck 1"},
 			{Src: "_/static/placeholder.svg", Alt: "two", Caption: "Deck 2"},

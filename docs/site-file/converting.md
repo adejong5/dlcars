@@ -23,6 +23,7 @@ each a set of columns of [sections](sections.md), and
 | Home Assistant's entities or glance card, LCARdS's data grid | a `cells` section | Each entity is an item: `entity`, `name`, `unit`. |
 | Home Assistant's gauge card | a `meters` or `readouts` item | Keep `entity`, `name`, `unit`, `min`, `max` and `segments` (`{ from, color }`); `severity` becomes `segments`. |
 | Home Assistant's history graph or statistics graph | a `chart` section | Each entity is a source; `hours_to_show: 24` is `graph_span: 24h`. |
+| Home Assistant's picture card | a [`picture`](pictures.md) section | Keep `type: picture` and `alt_text`; copy the image file into the `images` folder beside the site file, and make `image` its name there. |
 | A heading card, or HA-LCARS's `header` classes | a section's `heading` | |
 
 ## Settings that keep their names
@@ -48,7 +49,8 @@ each a set of columns of [sections](sections.md), and
   that open Home Assistant's dialogs (`more-info`, `assist`). A console
   gets server-drawn HTML, so these are errors with the reason.
 - **Card types with no section:** a camera, a map, a media player's
-  controls. Show the entity's state in `cells`, or leave it on Home
+  controls, a picture of an entity (`image_entity`, the picture entity and
+  picture glance cards). Show the entity's state in `cells`, or leave it on Home
   Assistant's own dashboard.
 
 ## A worked example

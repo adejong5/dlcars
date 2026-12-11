@@ -95,6 +95,10 @@
 	--code-ink: var(--lcars-card-mid-color);
 	--cascade-ink: var(--lcars-ui-secondary);
 	--picture-border: var(--lcars-card-top-color);
+	--bracket-elbow: var(--lcars-card-top-color);
+	--bracket-1: var(--lcars-card-mid-color);
+	--bracket-2: var(--lcars-ui-secondary);
+	--bracket-3: var(--lcars-ui-quaternary);
 
 	/* History charts: as LCARdS draws them over HA-LCARS, whose palette
 	   (--lcars-orange, --lcars-blue, --lcars-gray, --lcars-text-gray,

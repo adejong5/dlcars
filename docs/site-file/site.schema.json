@@ -1473,9 +1473,43 @@
               "entity"
             ]
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "picture"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "additionalProperties": false,
+            "properties": {
+              "alt_text": true,
+              "fit": true,
+              "frame": true,
+              "heading": true,
+              "height": true,
+              "image": true,
+              "type": true,
+              "width": true
+            },
+            "required": [
+              "image"
+            ]
+          }
         }
       ],
       "properties": {
+        "alt_text": {
+          "description": "What the image shows, for a screen reader; without it the picture is decoration.",
+          "type": "string"
+        },
         "chart_type": {
           "description": "What the chart draws: line, area, column, bar, scatter, rangeArea, candlestick, boxPlot, rangeBar, heatmap, calendar, themeRiver, polarBar, pie, donut, polarArea, radialBar, gauge, radar, treemap, sunburst, sankey, barRace; default line.",
           "enum": [
@@ -1527,6 +1561,22 @@
           "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
           "type": "string"
         },
+        "fit": {
+          "description": "With a height: contain shows the whole image (the default), cover fills the box and crops the image, fill stretches the image to the box.",
+          "enum": [
+            "contain",
+            "cover",
+            "fill"
+          ]
+        },
+        "frame": {
+          "description": "What is drawn round it: none (the default), picture (the image frame, the heading its title) or bracket (a bracket on each side).",
+          "enum": [
+            "none",
+            "picture",
+            "bracket"
+          ]
+        },
         "graph_span": {
           "description": "How much time it shows, up to now: 30min, 6h, 2d, 1w; default 24h.",
           "pattern": "^\\d+(\\.\\d+)?\\s*[a-zA-Z]+$",
@@ -1553,7 +1603,7 @@
           "type": "array"
         },
         "heading": {
-          "description": "The section's title: a text bar, or for controls the bezel's top piece.",
+          "description": "The section's title: a text bar, or for controls the bezel's top piece, and for a picture in the image frame the frame's title.",
           "type": "string"
         },
         "height": {
@@ -1569,8 +1619,12 @@
             }
           ]
         },
+        "image": {
+          "description": "The image: a file in the images folder beside the site file, like deck-plan.svg or plans/deck.svg. SVG, PNG, JPEG, GIF or WebP, up to 4 MB.",
+          "type": "string"
+        },
         "items": {
-          "description": "Every type but controls, chart and slider: the readouts, each naming an entity (Items).",
+          "description": "Every type but controls, chart, slider and picture: the readouts, each naming an entity (Items).",
           "minItems": 1,
           "type": "array"
         },
@@ -1676,7 +1730,7 @@
           "type": "object"
         },
         "type": {
-          "description": "What the section shows: cells, bars, meters, readouts, cascade, controls, chart, slider. A card copied from LCARdS may keep its own: custom:lcards-chart is chart, custom:lcards-slider is slider.",
+          "description": "What the section shows: cells, bars, meters, readouts, cascade, controls, chart, slider, picture. A card copied from LCARdS may keep its own: custom:lcards-chart is chart, custom:lcards-slider is slider.",
           "enum": [
             "cells",
             "bars",
@@ -1686,6 +1740,7 @@
             "controls",
             "chart",
             "slider",
+            "picture",
             "custom:lcards-chart",
             "custom:lcards-slider"
           ]

@@ -132,6 +132,7 @@ export default defineConfig({
           { text: 'Items', link: '/site-file/items' },
           { text: 'Charts', link: '/site-file/charts' },
           { text: 'Sliders', link: '/site-file/sliders' },
+          { text: 'Pictures', link: '/site-file/pictures' },
           { text: 'Controls', link: '/site-file/controls' },
           { text: 'Presets', link: '/site-file/presets' },
           { text: 'Colors', link: '/site-file/colors' },

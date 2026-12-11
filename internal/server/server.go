@@ -232,6 +232,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /{site}/_/alert", s.handleAlert)
 	s.mux.HandleFunc("POST /{site}/_/alert/dismiss", s.handleAlertDismiss)
 	s.mux.HandleFunc("GET /{site}/_/sound/{path...}", s.handleSound)
+	s.mux.HandleFunc("GET /{site}/_/image/{name}", s.handleImage)
 	s.mux.HandleFunc("POST /{site}/_/sound-status", s.handleSoundStatus)
 	s.mux.HandleFunc("GET /{site}/_/cells/{id}", s.handleCell)
 	s.mux.HandleFunc("POST /{site}/_/action/{id}", s.handleAction)

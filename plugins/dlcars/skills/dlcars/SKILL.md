@@ -148,6 +148,11 @@ everything needed; then use sensible defaults and say what you chose.
     `picard-gauge-column` ...), and `control`, `style` and `text` in
     LCARdS's words. A sensor's slider only shows. Presets hide the name and
     value: `text: { state: { show: true } }`. No `tap_action` or `rules`.
+  - `picture` (`references/site-file/pictures.md`) shows an image file
+    from the `images` folder beside the site files (`image: deck-plan.svg`;
+    never a URL or `/local/`), with `alt_text`, and `frame: bracket` or
+    `frame: picture` round it, or none. `height` with `fit` (`contain`,
+    `cover`, `fill`) boxes it. Prefer SVG; ask the user for the file.
 - **Settings depend on the type.** `references/site-file/items.md` has the
   table (a chart's sources are in `charts.md`): `segment_count` only on
   meters, `segments` (colors) on meters and readouts, `color` on bar items,

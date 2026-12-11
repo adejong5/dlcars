@@ -121,12 +121,39 @@
   <div class="acc-body">{{.Body}}</div>
 </details>{{end}}
 
+{{/* picture: an image, bare or in a frame. Data: server.pictureView
+     {Title, Src, Alt, Frame, Height, Width, Fit}. */}}
+{{define "picture"}}{{if eq .Frame "picture"}}{{template "image-frame" .}}{{else if eq .Frame "bracket"}}{{template "bracket-frame" .}}{{else}}{{template "picture-image" .}}{{end}}{{end}}
+
+{{/* picture-image: the image alone. Without a height, an <img> as wide as
+     its box (or Width) at its own shape; with one, a box of that height the
+     image fills as Fit says (background-size, which ~2015 browsers have and
+     object-fit isn't). A picture with no alt text is decoration. */}}
+{{define "picture-image"}}{{if .Height}}<div class="picture-box fit-{{.Fit}}" {{if .Alt}}role="img" aria-label="{{.Alt}}"{{else}}aria-hidden="true"{{end}} style="{{css (printf "height:%s;background-image:url(%s)" .Height .Src)}}{{with .Width}}{{css (printf ";width:%s" .)}}{{end}}"></div>{{else}}<img class="picture-img" src="{{.Src}}" alt="{{.Alt}}"{{with .Width}} style="{{css (printf "width:%s" .)}}"{{end}}>{{end}}{{end}}
+
 {{/* image-frame: titled, bordered image with the LCARS base blocks.
-     Data: {Title, Src, Alt}. */}}
+     Data: as picture's. */}}
 {{define "image-frame"}}<div class="picture-frame">
   <div class="pf-title"><div class="pf-label"><h4>{{.Title}}</h4></div></div>
-  <div class="pf-body"><div class="pf-holder"><img src="{{.Src}}" alt="{{.Alt}}"></div></div>
+  <div class="pf-body"><div class="pf-holder">{{template "picture-image" .}}</div></div>
   <div class="pf-base"><div class="pf-b1"></div><div class="pf-b2"></div><div class="pf-b3"></div><div class="pf-b4"></div><div class="pf-b5"></div></div>
+</div>{{end}}
+
+{{/* bracket-frame: the image between two LCARS brackets, each an elbow at
+     the top and the bottom turning in toward the image, joined by two
+     columns of blocks (bf-e the elbows' color, bf-1 to bf-3 the others),
+     staggered, the right a different run from the left. Data: as
+     picture's. */}}
+{{define "bracket-frame"}}<div class="bracket-frame">
+  <div class="bf-side bf-left"><div class="bf-cap bf-top"></div><div class="bf-bars">
+    <div class="bf-col"><i class="bf-e" style="flex-grow:1"></i><i class="bf-1" style="flex-grow:6"></i><i class="bf-e" style="flex-grow:4"></i><i class="bf-3" style="flex-grow:4.5"></i></div>
+    <div class="bf-col"><i class="bf-e" style="flex-grow:3.5"></i><i class="bf-2" style="flex-grow:4.5"></i><i class="bf-3" style="flex-grow:4"></i><i class="bf-e" style="flex-grow:3"></i></div>
+  </div><div class="bf-cap bf-bottom"></div></div>
+  <div class="bf-body">{{template "picture-image" .}}</div>
+  <div class="bf-side bf-right"><div class="bf-cap bf-top"></div><div class="bf-bars">
+    <div class="bf-col"><i class="bf-e" style="flex-grow:6"></i><i class="bf-2" style="flex-grow:4.5"></i><i class="bf-e" style="flex-grow:2"></i><i class="bf-1" style="flex-grow:3"></i></div>
+    <div class="bf-col"><i class="bf-e" style="flex-grow:1"></i><i class="bf-3" style="flex-grow:4"></i><i class="bf-1" style="flex-grow:2.5"></i><i class="bf-e" style="flex-grow:3.5"></i><i class="bf-1" style="flex-grow:4.5"></i></div>
+  </div><div class="bf-cap bf-bottom"></div></div>
 </div>{{end}}
 
 {{/* gallery: image grid. Data: {Thumbs bool, Images []{Src, Alt, Caption}}. */}}
@@ -284,7 +311,7 @@
   {{else}}
     {{/* read-only readout → bar heading, no frame */}}
     <div class="dash-sec">
-      {{if .Heading}}<div class="text-bar the-end"><div class="tb-cap"></div><h4>{{.Heading}}</h4><div class="tb-bar"></div><div class="tb-cap tb-end"></div></div>{{end}}
+      {{if and .Heading (ne .Picture.Frame "picture")}}<div class="text-bar the-end"><div class="tb-cap"></div><h4>{{.Heading}}</h4><div class="tb-bar"></div><div class="tb-cap tb-end"></div></div>{{end}}
 
       {{if eq .Kind "cells"}}
         <div class="pillbox{{if .PillCols}} pb-{{.PillCols}}{{end}}">
@@ -321,6 +348,10 @@
 
       {{if eq .Kind "slider"}}
         {{template "slider" .Slider}}
+      {{end}}
+
+      {{if eq .Kind "picture"}}
+        {{template "picture" .Picture}}
       {{end}}
 
       {{if eq .Kind "cascade"}}

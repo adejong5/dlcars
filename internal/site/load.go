@@ -69,8 +69,23 @@ func LoadFile(path string) (*Site, error) {
 	return Parse(path, data)
 }
 
-// Parse checks site YAML; name is used in error messages.
+// Parse checks site YAML; name is the file's path, used in error messages,
+// and its pictures' images are in the images folder beside it.
 func Parse(name string, data []byte) (*Site, error) {
+	st, _, err := parse(name, data)
+	return st, err
+}
+
+// parse is Parse, with the image files the site names (whether it loaded
+// or not) as they were when it read them, for the watcher.
+func parse(name string, data []byte) (*Site, map[string]fileStamp, error) {
+	img := newImageFiles(name)
+	defer img.close()
+	st, err := parseWith(name, data, img)
+	return st, img.stamps, err
+}
+
+func parseWith(name string, data []byte, img *imageFiles) (*Site, error) {
 	errs := &Errors{File: name}
 	var root yaml.Node
 	if err := yaml.Unmarshal(data, &root); err != nil {
@@ -95,7 +110,7 @@ func Parse(name string, data []byte) (*Site, error) {
 		errs.Problems = append(errs.Problems, yamlProblems(err)...)
 		return nil, errs
 	}
-	s := build(&f, errs)
+	s := build(&f, errs, img)
 	if len(errs.Problems) > 0 {
 		sortProblems(errs.Problems)
 		return nil, errs
@@ -147,6 +162,11 @@ type sectionYAML struct {
 	ChartType  string        `yaml:"chart_type"`
 	GraphSpan  string        `yaml:"graph_span"`
 	Height     *lengthYAML   `yaml:"height"`
+	Width      *lengthYAML   `yaml:"width"`
+	Image      string        `yaml:"image"`
+	AltText    string        `yaml:"alt_text"`
+	Frame      string        `yaml:"frame"`
+	Fit        string        `yaml:"fit"`
 	YAxis      []axisYAML    `yaml:"yaxis"`
 	StateBands []bandYAML    `yaml:"state_bands"`
 	Style      *styleYAML    `yaml:"style"`
@@ -1232,6 +1252,7 @@ type builder struct {
 	errs    *Errors
 	warns   []Problem
 	presets map[string]itemYAML
+	img     *imageFiles // pictures' image files
 }
 
 func (b *builder) add(line int, format string, a ...any) {
@@ -1242,8 +1263,8 @@ func (b *builder) warn(line int, format string, a ...any) {
 	b.warns = append(b.warns, Problem{line, fmt.Sprintf(format, a...)})
 }
 
-func build(f *fileYAML, errs *Errors) *Site {
-	b := &builder{errs: errs, presets: map[string]itemYAML{}}
+func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
+	b := &builder{errs: errs, presets: map[string]itemYAML{}, img: img}
 	for _, k := range builtinPresets.Keys {
 		b.presets[k] = builtinPresets.Vals[k]
 	}
@@ -1446,6 +1467,9 @@ func build(f *fileYAML, errs *Errors) *Site {
 		}
 	}
 	s.Warnings = b.warns
+	if len(img.byName) > 0 {
+		s.Images = img.byName
+	}
 	return s
 }
 
@@ -1689,7 +1713,7 @@ func (b *builder) control(id string, line int, c ctlYAML) Control {
 }
 
 // SectionKinds are the section kinds, in documentation order.
-var SectionKinds = []string{KindCells, KindBars, KindMeters, KindReadouts, KindCascade, KindControls, KindChart, KindSlider}
+var SectionKinds = []string{KindCells, KindBars, KindMeters, KindReadouts, KindCascade, KindControls, KindChart, KindSlider, KindPicture}
 
 // sectionFields are the settings each section kind takes (besides kind).
 var sectionFields = map[string][]string{
@@ -1701,6 +1725,7 @@ var sectionFields = map[string][]string{
 	KindControls: {"heading", "groups", "pill_cols", "color"},
 	KindChart:    {"heading", "chart_type", "graph_span", "height", "yaxis", "state_bands", "style", "sources"},
 	KindSlider:   {"heading", "height", "width", "entity", "preset", "component", "control", "style", "text", "ranges_attribute", "state_attribute"},
+	KindPicture:  {"heading", "image", "alt_text", "frame", "height", "width", "fit"},
 }
 
 // itemFields are the item settings each section kind uses: for a chart, its
@@ -1748,6 +1773,10 @@ func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 		sec.Color = b.color(line, sy.Color)
 	}
 
+	if sy.Type == KindPicture {
+		sec.Picture = b.picture(sy)
+		return sec
+	}
 	if sy.Type == KindControls {
 		if len(sy.Groups) == 0 {
 			b.add(sy.line, "a controls section needs groups: a list of lists of control ids")

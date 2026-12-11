@@ -9,6 +9,7 @@ file, checks it, and renders it.
 - [Items](items.md): the readouts in a section and their settings
 - [Charts](charts.md): LCARdS's chart card: history, timelines, pies, gauges, sankeys and more
 - [Sliders](sliders.md): LCARdS's slider card: set a brightness, a position, a volume
+- [Pictures](pictures.md): an image file, bare or in a frame
 - [Controls](controls.md): buttons bound to entities
 - [Presets](presets.md): named bundles of item settings
 - [Colors](colors.md): palette names, HA-LCARS and LCARdS colors, CSS colors

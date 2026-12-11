@@ -46,6 +46,10 @@
   --picture-lower: #ffaa44;
   --picture-accent: var(--sunflower);
   --picture-ink: var(--almond-creme);
+  --bracket-elbow: var(--orange);
+  --bracket-1: #ffaa44;
+  --bracket-2: var(--sunflower);
+  --bracket-3: var(--almond-creme);
 
   /* component roles */
   --active-color: #ffaa44;

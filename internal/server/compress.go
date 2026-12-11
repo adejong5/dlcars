@@ -22,8 +22,9 @@ var gzipWriters = sync.Pool{New: func() any {
 
 // compress gzips a response when the browser takes gzip and the response
 // gains from it: a whole (200) answer of text, SVG, JSON or JavaScript of
-// gzipMin bytes or more. Pages, fragments and chart and slider drawings
-// are; small fragments, sounds and the event stream are not. Static files
+// gzipMin bytes or more. Pages, fragments, chart and slider drawings and
+// pictures' SVG files are; small fragments, sounds, other images and the
+// event stream are not. Static files
 // arrive already gzipped (render.Static) and pass through, as does
 // anything with an ETag or a range, whose bytes are fixed.
 //

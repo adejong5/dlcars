@@ -65,6 +65,16 @@ func TestReferenceCoversLoader(t *testing.T) {
 			t.Errorf("slider setting %q has no reference entry", f)
 		}
 	}
+	for _, s := range pictureSettings {
+		if !contains(sectionFields[KindPicture], s.name) {
+			t.Errorf("picture setting %q is documented but the loader doesn't take it", s.name)
+		}
+	}
+	for _, f := range sectionFields[KindPicture] {
+		if f != "heading" && !slices.ContainsFunc(pictureSettings, func(s setting) bool { return s.name == f }) {
+			t.Errorf("picture setting %q has no reference entry", f)
+		}
+	}
 	controls := yamlFields(&controlYAML{})
 	for _, s := range sliderControlSettings {
 		if !controls[s.name] {
