@@ -118,7 +118,7 @@ func TestNoInlineScripts(t *testing.T) {
 			}
 			s := string(data)
 			for _, tag := range script.FindAllString(s, -1) {
-				if !strings.Contains(tag, ` src="_/static/`) {
+				if !strings.Contains(tag, ` src="{{staticdir}}`) {
 					t.Errorf("%s: inline script %s", f.Name(), tag)
 				}
 			}
