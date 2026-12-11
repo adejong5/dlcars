@@ -10,6 +10,7 @@ import (
 	"html/template"
 	"log/slog"
 	"net/http"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -341,13 +342,24 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-// logRequests emits one structured line per request: method, path, status, dur.
+// logRequests emits one structured line per request: method, path, status,
+// dur. What pages ask for on their own (routine) is logged at DEBUG, so a
+// console's polls, drawings and files don't fill the log (in the app,
+// Home Assistant's, often on an SD card); page loads, actions and failures
+// at INFO, and server errors at WARN.
 func (s *Server) logRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
-		s.log.Info("request",
+		level := slog.LevelInfo
+		switch {
+		case rec.status >= 500:
+			level = slog.LevelWarn
+		case routine(r, rec.status):
+			level = slog.LevelDebug
+		}
+		s.log.Log(r.Context(), level, "request",
 			"method", r.Method,
 			"path", r.URL.Path,
 			"status", rec.status,
@@ -355,6 +367,28 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 			"ua", r.UserAgent(),
 		)
 	})
+}
+
+// routineParts are the server's paths (serverPath) that pages ask for on
+// their own, again and again: files, element polls and chart and slider
+// drawings, the live stream and what its events fetch, alert sounds, the
+// Consoles page's codes, and the health check.
+var routineParts = []string{"/_/static/", "/_/cells/", "/_/sse", "/_/reload", "/_/goto", "/_/alert",
+	"/_/sound/", "/_/consoles/waiting", "/healthz"}
+
+// routine reports whether a request is one a page makes on its own, and was
+// answered without a failure.
+func routine(r *http.Request, status int) bool {
+	if (r.Method != http.MethodGet && r.Method != http.MethodHead) || status >= 400 {
+		return false
+	}
+	p := serverPath(r.URL.Path)
+	for _, part := range routineParts {
+		if strings.HasPrefix(p, part) {
+			return true
+		}
+	}
+	return false
 }
 
 // statusRecorder captures the response status for logging.
