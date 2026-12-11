@@ -1,13 +1,15 @@
 package server
 
 import (
+	"context"
 	"errors"
-
 	"fmt"
-	"github.com/adejong5/dlcars/internal/chart"
-	"github.com/adejong5/dlcars/internal/echarts"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/adejong5/dlcars/internal/chart"
+	"github.com/adejong5/dlcars/internal/echarts"
 )
 
 // The chart drawings kept are bounded: stale ones go when another is kept,
@@ -47,5 +49,75 @@ func TestCheckReadings(t *testing.T) {
 	req.Rows[1] = make([]echarts.Row, maxChartRows)
 	if err := checkReadings(sp, req); err != nil {
 		t.Errorf("at the limit: %v", err)
+	}
+}
+
+// Requests for a chart at the same size while it is being drawn share the
+// one drawing.
+func TestChartDrawnOnce(t *testing.T) {
+	srv := exampleServer(t)
+	ix := exIndex(srv)
+	sp := ix.chartByID["history-chart0"]
+	const n = 8
+	start := make(chan struct{})
+	svgs := make(chan string, n)
+	for range n {
+		go func() {
+			<-start
+			svg, err := srv.drawChart(context.Background(), "ex", "history-chart0", sp, 640, 240, alertGreen)
+			if err != nil {
+				t.Error(err)
+			}
+			svgs <- string(svg)
+		}()
+	}
+	close(start)
+	first := <-svgs
+	for range n - 1 {
+		if <-svgs != first {
+			t.Error("requests got different drawings")
+		}
+	}
+	if d := srv.draws.Load(); d != 1 {
+		t.Errorf("%d concurrent requests drew the chart %d times, want once", n, d)
+	}
+}
+
+// When the request drawing a chart goes away before an engine is free, a
+// request waiting on it draws the chart itself.
+func TestChartDrawLeaderGone(t *testing.T) {
+	srv := exampleServer(t)
+	sp := exIndex(srv).chartByID["history-chart0"]
+	cs := srv.chartSource("history-chart0")
+	key := fmt.Sprintf("%s|%s|%d|%d|%s", "ex", "history-chart0", 640, 240, alertGreen)
+	c := &chartCall{done: make(chan struct{})}
+	srv.chartMu.Lock()
+	srv.drawing[key+"|"+cs.stamp(sp)] = c
+	srv.chartMu.Unlock()
+
+	got := make(chan error, 1)
+	go func() {
+		svg, err := srv.drawChart(context.Background(), "ex", "history-chart0", sp, 640, 240, alertGreen)
+		if err == nil && !strings.Contains(string(svg), "<svg") {
+			err = errors.New("no drawing")
+		}
+		got <- err
+	}()
+	time.Sleep(50 * time.Millisecond) // the request is waiting on c
+	srv.chartMu.Lock()
+	delete(srv.drawing, key+"|"+cs.stamp(sp))
+	srv.chartMu.Unlock()
+	c.err = context.Canceled
+	close(c.done)
+	select {
+	case err := <-got:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(time.Minute): // an engine starts slowly under -race
+		t.Fatal("the waiting request never drew the chart")
+	}
+	if d := srv.draws.Load(); d != 1 {
+		t.Errorf("drawn %d times, want once", d)
 	}
 }

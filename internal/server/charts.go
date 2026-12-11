@@ -236,8 +236,17 @@ func (s *Server) serveChart(w http.ResponseWriter, r *http.Request, site, id str
 	io.WriteString(w, string(svg))
 }
 
+// chartCall is a drawing being made: requests for the same chart at the
+// same size and states wait for it instead of drawing it again.
+type chartCall struct {
+	done chan struct{} // closed when svg and err are set
+	svg  template.HTML
+	err  error
+}
+
 // drawChart draws a chart section w by h pixels, or returns the drawing
-// made a moment ago for the same size and states.
+// made a moment ago for the same size and states. Requests that come while
+// the same drawing is being made share it.
 func (s *Server) drawChart(ctx context.Context, site, id string, sp *chart.Spec, w, h int, alert string) (template.HTML, error) {
 	w, h = fitSize(w, chartWidth), fitSize(h, chartHeight)
 	key := fmt.Sprintf("%s|%s|%d|%d|%s", site, id, w, h, alert)
@@ -247,18 +256,47 @@ func (s *Server) drawChart(ctx context.Context, site, id string, sp *chart.Spec,
 	if chart.IsValue(sp.Type) {
 		fresh = valueEvery * time.Second
 	}
-	s.chartMu.Lock()
-	d, ok := s.drawn[key]
-	s.chartMu.Unlock()
-	if ok && d.stamp == stamp && time.Now().Before(d.until) {
-		return d.svg, nil
-	}
+	for {
+		s.chartMu.Lock()
+		if d, ok := s.drawn[key]; ok && d.stamp == stamp && time.Now().Before(d.until) {
+			s.chartMu.Unlock()
+			return d.svg, nil
+		}
+		if c, ok := s.drawing[key+"|"+stamp]; ok {
+			s.chartMu.Unlock()
+			select {
+			case <-c.done:
+			case <-ctx.Done():
+				return "", ctx.Err()
+			}
+			// The request that was drawing it went away while it waited
+			// for an engine: draw it for this one.
+			if (errors.Is(c.err, context.Canceled) || errors.Is(c.err, context.DeadlineExceeded)) && ctx.Err() == nil {
+				continue
+			}
+			return c.svg, c.err
+		}
+		c := &chartCall{done: make(chan struct{})}
+		s.drawing[key+"|"+stamp] = c
+		s.chartMu.Unlock()
 
+		c.svg, c.err = s.renderChart(ctx, cs, sp, id, w, h, alert, key, stamp, fresh)
+		s.chartMu.Lock()
+		delete(s.drawing, key+"|"+stamp)
+		s.chartMu.Unlock()
+		close(c.done)
+		return c.svg, c.err
+	}
+}
+
+// renderChart draws a chart on an engine and keeps the drawing under key.
+func (s *Server) renderChart(ctx context.Context, cs chartSource, sp *chart.Spec, id string, w, h int, alert, key, stamp string, fresh time.Duration) (template.HTML, error) {
 	req := s.chartRequest(ctx, cs, sp, w, h)
 	if err := checkReadings(sp, req); err != nil {
 		return "", err
 	}
 	req.Vars = s.alertVarsFor(alert)
+	s.draws.Add(1)
 	out, err := s.charts.Render(ctx, req, id, chartPage(id))
 	if err != nil {
 		return "", err
