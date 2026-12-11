@@ -28,6 +28,7 @@ var funcs = template.FuncMap{
 		return template.CSS(fmt.Sprintf("clip-path:inset(0 %.2f%% 0 0)", (1-f)*100))
 	},
 	"css":         func(s string) template.CSS { return template.CSS(s) },
+	"bootid":      BootID,
 	"themesheets": ThemeSheets,
 	"sizeddir":    SizedDir,
 }

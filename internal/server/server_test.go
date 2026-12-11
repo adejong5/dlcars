@@ -341,7 +341,7 @@ func TestSitePagesRender(t *testing.T) {
 			t.Fatalf("GET /%s: %d", slug, rr.Code)
 		}
 		body := rr.Body.String()
-		for _, s := range []string{`class="banner">EXAMPLE • `, `sse-connect="_/sse"`, `hx-trigger="sse:reload"`, `href="` + slug + `"`, `<a class="home" href="../">LCARS</a>`} {
+		for _, s := range []string{`class="banner">EXAMPLE • `, `sse-connect="_/sse?boot=` + render.BootID() + `"`, `hx-trigger="sse:reload"`, `href="` + slug + `"`, `<a class="home" href="../">LCARS</a>`} {
 			if !strings.Contains(body, s) {
 				t.Errorf("/%s missing %q", slug, s)
 			}
@@ -610,7 +610,7 @@ pages:
 	}
 	a := get("/ex/a")
 	mustContain(t, a,
-		`<body hx-ext="sse" sse-connect="_/sse">`,
+		`<body hx-ext="sse" sse-connect="_/sse?boot=`+render.BootID()+`">`,
 		`<section class="site-panel dash-live">`,
 		`id="a-0" sse-swap="a-0"`, // the panel's cell, numbered first
 		`id="a-1" sse-swap="a-1"`, // then the page's own

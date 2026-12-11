@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/adejong5/dlcars/internal/devices"
+	"github.com/adejong5/dlcars/internal/render"
 	"github.com/adejong5/dlcars/internal/site"
 )
 
@@ -143,7 +144,7 @@ func TestPairing(t *testing.T) {
 	if _, ok := kiosk.cookies[pairCookie]; ok {
 		t.Error("pair cookie kept after pairing")
 	}
-	mustContain(t, kiosk.do("GET", "/ex/ops", nil, nil).Body.String(), "OPERATIONS", `sse-connect="_/sse"`)
+	mustContain(t, kiosk.do("GET", "/ex/ops", nil, nil).Body.String(), "OPERATIONS", `sse-connect="_/sse?boot=`+render.BootID()+`"`)
 	// / takes it to its page; its LCARS tab is its status, with its name.
 	if rr := kiosk.do("GET", "/", nil, nil); rr.Code != http.StatusSeeOther || rr.Header().Get("Location") != "/ex/ops" {
 		t.Errorf("a paired console's /: %d %s", rr.Code, rr.Header().Get("Location"))
