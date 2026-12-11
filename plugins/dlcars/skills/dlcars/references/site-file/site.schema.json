@@ -1496,6 +1496,7 @@
               "heading": true,
               "height": true,
               "image": true,
+              "inline": true,
               "type": true,
               "width": true
             },
@@ -1622,6 +1623,10 @@
         "image": {
           "description": "The image: a file in the images folder beside the site file, like deck-plan.svg or plans/deck.svg, or in Home Assistant's www folder, like /local/deck-plan.svg. SVG, PNG, JPEG, GIF or WebP, up to 4 MB.",
           "type": "string"
+        },
+        "inline": {
+          "description": "true draws an SVG from the images folder in the page, where it takes the theme's colors: currentColor and var(--…) in its styles (Theme colors). Up to 256 KB.",
+          "type": "boolean"
         },
         "items": {
           "description": "Every type but controls, chart, slider and picture: the readouts, each naming an entity (Items).",

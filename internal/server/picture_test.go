@@ -120,3 +120,46 @@ func TestPictureImage(t *testing.T) {
 		}
 	}
 }
+
+// An inline picture is its rebuilt SVG in the page, sized and fitted as
+// the picture says, and needs no image request.
+func TestPictureInlinePage(t *testing.T) {
+	dir := t.TempDir()
+	os.Mkdir(filepath.Join(dir, site.ImageDir), 0o755)
+	os.WriteFile(filepath.Join(dir, site.ImageDir, "deck.svg"), []byte(deckSVG), 0o644)
+	path := filepath.Join(dir, "pics.yaml")
+	os.WriteFile(path, []byte(`
+pages:
+  - slug: plan
+    title: Plan
+    columns:
+      - - type: picture
+          image: deck.svg
+          inline: true
+          height: 4rem
+          fit: cover
+          alt_text: Deck "one"
+        - type: picture
+          image: deck.svg
+          inline: true
+          frame: bracket
+`), 0o644)
+	st, err := site.LoadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := exampleServer(t)
+	srv.SetSite("pics", path, st)
+	var name string
+	for n := range st.Images {
+		name = n
+	}
+	p := "d" + name[:8] + "-"
+	body := get(t, srv.Handler(), "/pics/plan", nil)
+	mustContain(t, body,
+		`<svg class="picture-svg `+p+`" viewBox="0 0 10 10" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Deck &#34;one&#34;" style="height:4rem"><rect width="10" height="10" fill="orange"></rect></svg>`,
+		`<div class="bf-body"><svg class="picture-svg `+p+`" viewBox="0 0 10 10" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect`)
+	if strings.Contains(body, "_/image/") {
+		t.Error("an inline picture asks for its image")
+	}
+}

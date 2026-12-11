@@ -2,7 +2,10 @@ package server
 
 import (
 	"bytes"
+	"html"
+	"html/template"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/adejong5/dlcars/internal/site"
@@ -12,9 +15,10 @@ import (
 // under the site, and how it is shown. Title is the picture frame's.
 type pictureView struct {
 	Title, Src, Alt string
-	Frame           string // none, picture or bracket
-	Height, Width   string // CSS lengths; "" for the image's own shape and the column's width
-	Fit             string // contain, cover or fill (CSS's background-size), with a Height
+	SVG             template.HTML // an inline picture's drawing, in place of Src
+	Frame           string        // none, picture or bracket
+	Height, Width   string        // CSS lengths; "" for the image's own shape and the column's width
+	Fit             string        // contain, cover or fill (CSS's background-size), with a Height
 }
 
 // newPictureView is picture p showing img (nil: none yet).
@@ -26,7 +30,43 @@ func newPictureView(heading string, p *site.Picture, img *site.Image) pictureVie
 	if img != nil {
 		v.Src = "_/image/" + img.Name
 	}
+	if p.Inline && img != nil && img.Inline != nil {
+		v.SVG = inlineSVG(img.Inline, p)
+	}
 	return v
+}
+
+// svgAspect is how an inline drawing fills a box of a set height, as fit
+// says: CSS's background-size in SVG's words.
+var svgAspect = map[string]string{"contain": "xMidYMid meet", "cover": "xMidYMid slice", "fill": "none"}
+
+// inlineSVG is a picture's drawing as it goes in the page: the rebuilt SVG
+// (site.InlineSVG, escaped already) with the picture's size and alt text.
+func inlineSVG(svg *site.InlineSVG, p *site.Picture) template.HTML {
+	var b strings.Builder
+	b.WriteString(`<svg class="picture-svg ` + svg.Class + `"` + svg.Attrs)
+	aspect := "xMidYMid meet"
+	if p.Height != "" {
+		aspect = svgAspect[p.Fit]
+	}
+	b.WriteString(` preserveAspectRatio="` + aspect + `"`)
+	if p.Alt != "" {
+		b.WriteString(` role="img" aria-label="` + html.EscapeString(p.Alt) + `"`)
+	} else {
+		b.WriteString(` aria-hidden="true"`)
+	}
+	var style []string
+	if p.Height != "" {
+		style = append(style, "height:"+p.Height)
+	}
+	if p.Width != "" {
+		style = append(style, "width:"+p.Width)
+	}
+	if len(style) > 0 {
+		b.WriteString(` style="` + strings.Join(style, ";") + `"`)
+	}
+	b.WriteString(">" + svg.Body + "</svg>")
+	return template.HTML(b.String())
 }
 
 // imageCSP is an image's own Content-Security-Policy: an SVG opened on its

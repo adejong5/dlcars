@@ -195,6 +195,7 @@ var pictureSettings = []setting{
 	{"height", false, "The picture's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; the image fits it as `fit` says. Default the image's own shape at the picture's width.", tLength},
 	{"width", false, "The picture's width, in the same units as `height`; default its column's. It never grows past its column.", tLength},
 	{"fit", false, "With a `height`: `contain` shows the whole image (the default), `cover` fills the box and crops the image, `fill` stretches the image to the box.", tEnum(PictureFits)},
+	{"inline", false, "`true` draws an SVG from the `" + ImageDir + "` folder in the page, where it takes the theme's colors: `currentColor` and `var(--…)` in its styles ([Theme colors](#theme-colors)). Up to 256 KB.", tBool},
 }
 
 // sliderControlSettings are a slider's control settings, LCARdS's.

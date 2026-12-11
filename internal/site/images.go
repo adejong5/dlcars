@@ -258,6 +258,25 @@ func (b *builder) picture(sy sectionYAML) *Picture {
 		}
 		p.Width = w.css
 	}
+	if line, ok := sy.keys["inline"]; ok && sy.Inline {
+		switch {
+		case p.Local != "":
+			b.add(line, "inline: a page draws an SVG from the %s folder beside the site file, which check sees as the site loads; Home Assistant's www folder can change it unseen", ImageDir)
+		case p.Image != nil && p.Image.Type != "image/svg+xml":
+			b.add(line, "inline: only an SVG is drawn in the page; leave inline out for %s", sy.Image)
+		case p.Image != nil:
+			img := p.Image
+			if img.Inline == nil && img.inlineErr == nil {
+				img.Inline, img.inlineLeft, img.inlineErr = sanitizeSVG(img.Data, "d"+img.Name[:8]+"-")
+			}
+			if img.inlineErr != nil {
+				b.add(line, "inline: image %q %v", sy.Image, img.inlineErr)
+			} else if len(img.inlineLeft) > 0 {
+				b.warn(line, "inline: image %q has what a page doesn't run or show, left out: %s", sy.Image, strings.Join(img.inlineLeft, ", "))
+			}
+			p.Inline = true
+		}
+	}
 	if line, ok := sy.keys["fit"]; ok {
 		switch {
 		case !contains(PictureFits, sy.Fit):

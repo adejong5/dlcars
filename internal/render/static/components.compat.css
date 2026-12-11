@@ -499,6 +499,16 @@
   background-position: center;
 }
 .picture-none { height: 6rem; } /* an image not fetched yet */
+/* An inline picture: its drawing in the page, as wide as its box, its
+   height from its viewBox or the picture's; currentColor is the theme's
+   text on black. */
+.picture-svg {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  color: var(--body-ink);
+}
 .fit-contain { background-size: contain; }
 .fit-cover { background-size: cover; }
 .fit-fill { background-size: 100% 100%; }

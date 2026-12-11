@@ -29,6 +29,7 @@ works as it is.
 | `height` |  | The picture's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; the image fits it as `fit` says. Default the image's own shape at the picture's width. |
 | `width` |  | The picture's width, in the same units as `height`; default its column's. It never grows past its column. |
 | `fit` |  | With a `height`: `contain` shows the whole image (the default), `cover` fills the box and crops the image, `fill` stretches the image to the box. |
+| `inline` |  | `true` draws an SVG from the `images` folder in the page, where it takes the theme's colors: `currentColor` and `var(--…)` in its styles ([Theme colors](#theme-colors)). Up to 256 KB. |
 <!-- end generated -->
 
 ## Image files
@@ -105,6 +106,52 @@ stretches the image to the box.
 The frames take their colors from the theme, and an
 [alert](alerts.md) recolors them with the rest of the page. [Components](../design/components.md)
 shows both.
+
+## Theme colors
+
+An SVG shown as an image keeps the colors it was drawn in. With
+`inline: true`, the page draws the SVG itself, and it takes the page's
+colors as the frames do: the theme's, and an [alert](alerts.md)'s while one
+is on.
+
+```yaml
+- heading: Main engineering
+  type: picture
+  image: engineering.svg
+  inline: true
+  frame: bracket
+```
+
+In the SVG, paint with the page's color variables, in a `style` attribute or
+a `<style>` element (an attribute such as `fill="var(--orange)"` isn't
+read):
+
+```xml
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200">
+  <style>.hull { fill: none; stroke: currentColor; stroke-width: 3; }</style>
+  <path class="hull" d="M20 100 Q60 30 200 40 L360 70 Q390 100 360 130 L200 160 Q60 170 20 100 Z"/>
+  <circle cx="300" cy="100" r="18" style="fill: var(--bracket-elbow)"/>
+  <text x="200" y="105" text-anchor="middle" style="fill: var(--bracket-2)">MAIN ENGINEERING</text>
+</svg>
+```
+
+- `currentColor` is the theme's text on black.
+- `var(--name)` is any of the theme's colors: a palette name
+  (`var(--orange)`, [Colors](colors.md)), or a part of the look, such as
+  the bracket frame's `--bracket-elbow` and `--bracket-1` to `--bracket-3`,
+  or `--active-color`.
+- Text is in the page's LCARS font unless the SVG sets another.
+
+An inline SVG is part of the page, so the server rebuilds it from what a
+drawing needs: shapes, text, gradients, patterns, masks, filters, its own
+styles and references within it. It leaves out scripts, event handlers
+(`onclick`), links and files from elsewhere, `<foreignObject>` and
+animations, and `check` warns about each; an editor's own notes (Inkscape's
+and the like) go without a word. Its ids and classes are renamed, so two
+drawings on a page keep to themselves. It must have a `viewBox`, or a width
+and height in pixels, and be at most 256 KB, as every page that shows it
+carries it. Only an SVG in the `images` folder is drawn inline, which
+`check` sees as the site loads.
 
 ## Alt text
 

@@ -153,6 +153,7 @@ type Picture struct {
 	Height string // CSS length; "": the image's own shape at the box's width
 	Width  string // CSS length; "": its column's
 	Fit    string // how the image fills a box of Height: one of PictureFits
+	Inline bool   // the SVG is drawn in the page (Image.Inline), where it takes the page's CSS
 }
 
 // PictureFrames are a picture's frames: none, the image frame (its heading
@@ -170,6 +171,11 @@ type Image struct {
 	Name string
 	Type string // its content type
 	Data []byte
+	// Inline is an SVG rebuilt to be drawn in the page, for a picture
+	// that asks; nil until one does.
+	Inline     *InlineSVG
+	inlineLeft []string // what rebuilding it left out
+	inlineErr  error
 }
 
 // Slider is a slider section: LCARdS's slider card, drawn on the server

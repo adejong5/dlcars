@@ -167,6 +167,7 @@ type sectionYAML struct {
 	AltText    string        `yaml:"alt_text"`
 	Frame      string        `yaml:"frame"`
 	Fit        string        `yaml:"fit"`
+	Inline     bool          `yaml:"inline"`
 	YAxis      []axisYAML    `yaml:"yaxis"`
 	StateBands []bandYAML    `yaml:"state_bands"`
 	Style      *styleYAML    `yaml:"style"`
@@ -1725,7 +1726,7 @@ var sectionFields = map[string][]string{
 	KindControls: {"heading", "groups", "pill_cols", "color"},
 	KindChart:    {"heading", "chart_type", "graph_span", "height", "yaxis", "state_bands", "style", "sources"},
 	KindSlider:   {"heading", "height", "width", "entity", "preset", "component", "control", "style", "text", "ranges_attribute", "state_attribute"},
-	KindPicture:  {"heading", "image", "alt_text", "frame", "height", "width", "fit"},
+	KindPicture:  {"heading", "image", "alt_text", "frame", "height", "width", "fit", "inline"},
 }
 
 // itemFields are the item settings each section kind uses: for a chart, its

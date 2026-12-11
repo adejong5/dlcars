@@ -47,13 +47,24 @@ server never sees can't be checked or kept small for old hardware.
   content's hash, from memory, under the site, so pairing guards it as it
   does the pages. A browser keeps it for a year: a changed file is a new
   address on the page drawn again. SVG is gzipped like the pages.
-- **Pages show images with `<img>` or a CSS background**, never inline.
-  An SVG drawn that way runs no script and loads nothing from elsewhere in
-  any browser, so no sanitizer is needed. Each image response also carries
-  a `Content-Security-Policy` of `default-src 'none'` with `sandbox`, for
-  an SVG opened on its own. A picture with a height is a box with
-  `background-size` (`contain`, `cover` or `fill`), which the oldest
-  consoles have and `object-fit` isn't.
+- **Pages show images with `<img>` or a CSS background.** An SVG drawn
+  that way runs no script and loads nothing from elsewhere in any browser.
+  Each image response also carries a `Content-Security-Policy` of
+  `default-src 'none'` with `sandbox`, for an SVG opened on its own. A
+  picture with a height is a box with `background-size` (`contain`,
+  `cover` or `fill`), which the oldest consoles have and `object-fit`
+  isn't.
+- **`inline: true` draws an SVG in the page**, so it takes the theme's and
+  an alert's colors (`currentColor`, `var(--…)`). The loader rebuilds it
+  from an allowlist of elements and attributes, with its own serializer:
+  no script, event handler, `javascript:` or outside reference, link or
+  file survives, so the page is safe in the browsers that predate 0024's
+  policy as well. References stay within the drawing, its ids and classes
+  take a prefix of its own, and its `<style>` rules are scoped to it (one
+  with an @-rule is left out). `check` warns about what it left out that a
+  drawing might have meant. Only an SVG from the `images` folder, of up to
+  256 KB, is drawn inline: one in Home Assistant's `www` folder could
+  change unseen by `check`.
 - **The frames are the stylesheets'.** `frame: picture` is the image frame,
   the heading its title; `frame: bracket` is a bracket on each side. Their
   colors are theme slots, so a theme and an alert mode recolor them.
@@ -68,9 +79,9 @@ server never sees can't be checked or kept small for old hardware.
   picture is empty until the file arrives.
 - The server holds a background fetcher, started by the first site that
   names a `/local/` image.
-- An SVG can't take the theme's colors (`currentColor`, `var(--lcars-…)`):
-  that needs it inline in the page, and so a sanitizer for the browsers
-  that predate 0024's policy.
+- An inline SVG loses what a page shouldn't run (scripts, animations,
+  links), and an SVG using a feature outside the allowlist draws without
+  it. An image keeps everything, in its own colors.
 - Images take the server's memory: up to 4 MB each, once per file however
   many pictures show it.
 
@@ -86,4 +97,9 @@ server never sees can't be checked or kept small for old hardware.
   Rejected: an open page's `<img>` never asks again, so a changed file
   wouldn't show until the page reloaded for another reason, and the page
   couldn't name the image for its content.
-- **SVG inline in the page.** Rejected for now: it needs a sanitizer.
+- **Every SVG inline.** Rejected: it would always pass through the
+  sanitizer, and lose what it leaves out, for colors most pictures don't
+  need; and each page would carry every drawing.
+- **Sanitizing by removing what's known to be dangerous.** Rejected: a
+  denylist misses what it doesn't know; an allowlist leaves out only
+  what a drawing rarely needs.

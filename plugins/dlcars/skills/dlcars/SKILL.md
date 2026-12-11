@@ -154,6 +154,9 @@ everything needed; then use sensible defaults and say what you chose.
     URL), with `alt_text`, and `frame: bracket` or
     `frame: picture` round it, or none. `height` with `fit` (`contain`,
     `cover`, `fill`) boxes it. Prefer SVG; ask the user for the file.
+    `inline: true` draws an SVG from the `images` folder in the page, so
+    `currentColor` and `style="fill: var(--orange)"` follow the theme and
+    alerts; scripts, links and animations are left out.
 - **Settings depend on the type.** `references/site-file/items.md` has the
   table (a chart's sources are in `charts.md`): `segment_count` only on
   meters, `segments` (colors) on meters and readouts, `color` on bar items,
