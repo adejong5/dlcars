@@ -127,8 +127,8 @@
 {{define "picture"}}{{if .Href}}<a class="picture-link" href="{{.Href}}"{{if not .Alt}} aria-label="{{.Link}}"{{end}}>{{end}}{{if eq .Frame "picture"}}{{template "image-frame" .}}{{else if eq .Frame "bracket"}}{{template "bracket-frame" .}}{{else}}{{template "picture-slot" .}}{{end}}{{if .Href}}</a>{{end}}{{end}}
 
 {{/* picture-slot: the image, in a slot the stream refreshes when it is an
-     entity's (ID). */}}
-{{define "picture-slot"}}{{if .ID}}<div class="picture-slot" sse-swap="{{.ID}}">{{template "picture-image" .}}</div>{{else}}{{template "picture-image" .}}{{end}}{{end}}
+     entity's (ID); page.js loads a new image before it is swapped in. */}}
+{{define "picture-slot"}}{{if .ID}}<div class="picture-slot" id="{{.ID}}" sse-swap="{{.ID}}">{{template "picture-image" .}}</div>{{else}}{{template "picture-image" .}}{{end}}{{end}}
 
 {{/* picture-image: the image alone. Without a height, an <img> as wide as
      its box (or Width) at its own shape; with one, a box of that height the

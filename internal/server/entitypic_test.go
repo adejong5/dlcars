@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/adejong5/dlcars/internal/ha"
 	"github.com/adejong5/dlcars/internal/render"
 	"github.com/adejong5/dlcars/internal/site"
 )
@@ -29,6 +30,8 @@ pages:
           image_entity: person.ada
           alt_text: Ada
           frame: picture
+        - type: picture
+          image_entity: image.door
   - slug: crew
     title: Crew
     columns:
@@ -50,8 +53,8 @@ func TestEntityPicture(t *testing.T) {
 	h := srv.Handler()
 	body := get(t, h, "/pics/door", nil)
 	mustContain(t, body,
-		`<a class="picture-link" href="crew" aria-label="Crew"><div class="picture-slot" sse-swap="door-pic0"><div class="picture-box fit-cover" aria-hidden="true" style="height:8rem;background-image:url(_/picture/camera.drive?v=`,
-		`<div class="pf-holder"><div class="picture-slot" sse-swap="door-pic1"><img class="picture-img" src="_/picture/person.ada?v=`)
+		`<a class="picture-link" href="crew" aria-label="Crew"><div class="picture-slot" id="door-pic0" sse-swap="door-pic0"><div class="picture-box fit-cover" aria-hidden="true" style="height:8rem;background-image:url(_/picture/camera.drive?v=`,
+		`<div class="pf-holder"><div class="picture-slot" id="door-pic1" sse-swap="door-pic1"><img class="picture-img" src="_/picture/person.ada?v=`)
 	src := regexp.MustCompile(`_/picture/person\.ada\?v=[0-9a-f]{8}`).FindString(body)
 	if src == "" {
 		t.Fatal("no address for the person's picture")
@@ -75,6 +78,13 @@ func TestEntityPicture(t *testing.T) {
 			if rr.Header().Get("Content-Security-Policy") != imageCSP {
 				t.Errorf("%s: no CSP", path)
 			}
+			cache := "private, max-age=31536000"
+			if strings.Contains(path, "camera.") {
+				cache = "private, max-age=20" // a frame is kept only while it shows
+			}
+			if got := rr.Header().Get("Cache-Control"); got != cache {
+				t.Errorf("%s: Cache-Control %q, want %q", path, got, cache)
+			}
 			again := httptest.NewRequest(http.MethodGet, path, nil)
 			again.Header.Set("If-None-Match", rr.Header().Get("ETag"))
 			rr2 := httptest.NewRecorder()
@@ -85,7 +95,8 @@ func TestEntityPicture(t *testing.T) {
 		}
 	}
 
-	// A person who changes gets a new address, on the stream.
+	// An image entity that changes gets a new address on the stream. A
+	// person whose state changes keeps theirs, sent once at most.
 	ts := httptest.NewServer(h)
 	defer ts.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -98,18 +109,58 @@ func TestEntityPicture(t *testing.T) {
 	defer resp.Body.Close()
 	rd := bufio.NewReader(resp.Body)
 	rd.ReadString('\n') // ": connected"
-	srv.src.CallService("person", "turn_on", nil, map[string]any{"entity_id": "person.ada"})
-	for {
-		line, err := rd.ReadString('\n')
-		if err != nil {
-			t.Fatalf("the picture's new address never came: %v", err)
-		}
-		if strings.TrimSpace(line) == "event: door-pic1" {
-			data, _ := rd.ReadString('\n')
-			if !strings.Contains(data, `src="_/picture/person.ada?v=`) || strings.Contains(data, src) {
-				t.Errorf("new address: %s (was %s)", data, src)
+	next := func(want string) string {
+		t.Helper()
+		for {
+			line, err := rd.ReadString('\n')
+			if err != nil {
+				t.Fatalf("%s never came: %v", want, err)
 			}
-			return
+			if ev, ok := strings.CutPrefix(strings.TrimSpace(line), "event: "); ok && strings.HasPrefix(ev, "door-pic") && ev != "door-pic0" { // door-pic0: the camera, every cameraEvery
+				data, _ := rd.ReadString('\n')
+				if ev != want {
+					t.Fatalf("event %s before %s: %s", ev, want, data)
+				}
+				return data
+			}
+		}
+	}
+	set := func(id, state string) {
+		srv.src.CallService(strings.Split(id, ".")[0], "set_value", map[string]any{"value": state}, map[string]any{"entity_id": id})
+	}
+	set("person.ada", "bridge")
+	if data := next("door-pic1"); !strings.Contains(data, src) {
+		t.Errorf("the person's address changed: %s (was %s)", data, src)
+	}
+	set("person.ada", "engineering")
+	img := regexp.MustCompile(`_/picture/image\.door\?v=[0-9a-f]{8}`).FindString(body)
+	set("image.door", "2026-12-11T10:00:00+00:00")
+	if data := next("door-pic2"); !strings.Contains(data, `_/picture/image.door?v=`) || strings.Contains(data, img) {
+		t.Errorf("the image entity's new address: %s (was %s)", data, img)
+	}
+}
+
+// An entity's picture is fetched at its entity_picture, with the token
+// for that entity in it, never the server's; a camera's at a console's
+// size. Its key leaves the token out, as the token changes and the
+// picture doesn't.
+func TestPictureRef(t *testing.T) {
+	for _, c := range []struct {
+		st       ha.State
+		ref, key string
+	}{
+		{ha.State{EntityID: "camera.drive", Attributes: map[string]any{"entity_picture": "/api/camera_proxy/camera.drive?token=abc"}},
+			"/api/camera_proxy/camera.drive?token=abc&" + cameraSize, "/api/camera_proxy/camera.drive?height=720&width=1280"},
+		{ha.State{EntityID: "image.door", Attributes: map[string]any{"entity_picture": "/api/image_proxy/image.door?token=abc"}},
+			"/api/image_proxy/image.door?token=abc", "/api/image_proxy/image.door"},
+		{ha.State{EntityID: "person.ada", Attributes: map[string]any{"entity_picture": "/api/image/serve/1a2b/512x512"}},
+			"/api/image/serve/1a2b/512x512", "/api/image/serve/1a2b/512x512"},
+		{ha.State{EntityID: "person.ada", Attributes: map[string]any{"entity_picture": "https://example.invalid/ada.png"}}, "", ""},
+		{ha.State{EntityID: "person.ada", Attributes: map[string]any{"entity_picture": "//example.invalid/ada.png"}}, "", ""},
+		{ha.State{EntityID: "camera.drive", Attributes: map[string]any{}}, "", ""},
+	} {
+		if ref, key := pictureRef(c.st); ref != c.ref || key != c.key {
+			t.Errorf("%s %v: %q %q, want %q %q", c.st.EntityID, c.st.Attributes, ref, key, c.ref, c.key)
 		}
 	}
 }

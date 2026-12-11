@@ -37,33 +37,49 @@ type entityPics struct {
 	pics map[string]*entityPic
 }
 
+// cameraSize is the size a camera's frame is asked for: Home Assistant
+// scales a larger JPEG down to no less than it (by eighths), for the
+// widest consoles' columns, so a console doesn't fetch and decode a 4K
+// frame every cameraEvery.
+const cameraSize = "width=1280&height=720"
+
 // entityPic is an entity's picture as fetched last; its mu is held while
 // one is fetched, so requests for it wait for that one.
 type entityPic struct {
 	mu   sync.Mutex
-	ref  string // the address it came from
+	key  string // the address it came from, without its token (pictureRef)
 	img  *site.Image
 	etag string
 	at   time.Time
 }
 
-// pictureRef is where Home Assistant serves an entity's picture, from the
-// server's own access: an image entity's or a camera's proxy, which takes
-// the server's token (entity_picture carries one for a browser, which
-// changes), or a person's entity_picture, a path on Home Assistant. "":
-// it has none a console can be given (a person's photo from elsewhere).
-func pictureRef(st ha.State) string {
-	switch entityDomain(st.EntityID) {
-	case "camera":
-		return "/api/camera_proxy/" + st.EntityID
-	case "image":
-		return "/api/image_proxy/" + st.EntityID
-	}
-	ref, _ := st.Attributes["entity_picture"].(string)
+// pictureRef is where Home Assistant serves an entity's picture: its
+// entity_picture, a path on Home Assistant. For an image entity or a
+// camera that is its proxy with a token for that entity alone, which
+// changes every few minutes, so the server's own token is never sent for
+// a file; a camera's is asked for at cameraSize. key is ref without its
+// token: the same picture. "": it has none a console can be given (a
+// person's photo from elsewhere).
+func pictureRef(st ha.State) (ref, key string) {
+	ref, _ = st.Attributes["entity_picture"].(string)
 	if !strings.HasPrefix(ref, "/") || strings.HasPrefix(ref, "//") {
-		return ""
+		return "", ""
 	}
-	return ref
+	if entityDomain(st.EntityID) == "camera" {
+		if strings.Contains(ref, "?") {
+			ref += "&" + cameraSize
+		} else {
+			ref += "?" + cameraSize
+		}
+	}
+	p, q, _ := strings.Cut(ref, "?")
+	vals, _ := url.ParseQuery(q)
+	vals.Del("token")
+	key = p
+	if len(vals) > 0 {
+		key += "?" + vals.Encode()
+	}
+	return ref, key
 }
 
 // pictureSrc is the address a page gives an entity's picture: one that
@@ -74,14 +90,18 @@ func (s *Server) pictureSrc(entity string, now time.Time) string {
 	if !ok || st.State == "unavailable" || st.State == "unknown" {
 		return ""
 	}
-	ref := pictureRef(st)
-	if ref == "" {
+	_, key := pictureRef(st)
+	if key == "" {
 		return ""
 	}
-	pic, _ := st.Attributes["entity_picture"].(string)
-	key := ref + "\x00" + pic + "\x00" + st.State + "\x00" + st.LastUpdated.String()
-	if entityDomain(entity) == "camera" {
-		key += "\x00" + strconv.FormatInt(now.Unix()/int64(cameraEvery/time.Second), 10)
+	// What changes the picture: its address (a token's change doesn't);
+	// an image entity's state, the time its image changed; and for a
+	// camera, the time.
+	switch entityDomain(entity) {
+	case "image":
+		key += "\x00" + st.State
+	case "camera":
+		key += "\x00" + strconv.FormatInt(cameraStep(now), 10)
 	}
 	sum := sha256.Sum256([]byte(key))
 	return "_/picture/" + url.PathEscape(entity) + "?v=" + hex.EncodeToString(sum[:4])
@@ -96,7 +116,7 @@ func (s *Server) entityPicture(ctx context.Context, entity string) (*site.Image,
 	if !ok {
 		return nil, errors.New("no such entity")
 	}
-	ref := pictureRef(st)
+	ref, key := pictureRef(st)
 	if ref == "" {
 		return nil, errors.New("its picture isn't on Home Assistant")
 	}
@@ -121,11 +141,11 @@ func (s *Server) entityPicture(ctx context.Context, entity string) (*site.Image,
 	if entityDomain(entity) == "camera" {
 		fresh = cameraEvery / 2
 	}
-	if p.img != nil && p.ref == ref && time.Since(p.at) < fresh {
+	if p.img != nil && p.key == key && time.Since(p.at) < fresh {
 		return p.img, nil
 	}
 	etag := p.etag
-	if p.ref != ref {
+	if p.key != key {
 		etag = ""
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
@@ -142,7 +162,7 @@ func (s *Server) entityPicture(ctx context.Context, entity string) (*site.Image,
 	if err != nil {
 		return nil, err
 	}
-	p.ref, p.img, p.etag, p.at = ref, img, got.ETag, time.Now()
+	p.key, p.img, p.etag, p.at = key, img, got.ETag, time.Now()
 	return img, nil
 }
 
@@ -168,10 +188,30 @@ func (s *Server) handleEntityPicture(w http.ResponseWriter, r *http.Request) {
 	}
 	h := w.Header()
 	h.Set("Content-Type", img.Type)
-	h.Set("Cache-Control", "private, max-age=31536000")
+	// A camera's frame is kept only while it is shown: long enough for the
+	// page to swap in the frame it has loaded (page.js), not to fill the
+	// browser's cache with one every cameraEvery.
+	if entityDomain(entity) == "camera" {
+		h.Set("Cache-Control", fmt.Sprintf("private, max-age=%d", int(2*cameraEvery/time.Second)))
+	} else {
+		h.Set("Cache-Control", "private, max-age=31536000")
+	}
 	h.Set("ETag", `"`+img.Name+`"`)
 	h.Set("Content-Security-Policy", imageCSP)
 	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(img.Data))
+}
+
+// untilCameraStep is how long until the next cameraEvery step begins, and
+// a camera picture's address changes: a moment after, so the step has
+// turned.
+func untilCameraStep(now time.Time) time.Duration {
+	return time.Unix(0, (cameraStep(now)+1)*int64(cameraEvery)).Sub(now) + 50*time.Millisecond
+}
+
+// cameraStep is the number of the cameraEvery step that now is in: a
+// camera picture's address changes with it.
+func cameraStep(now time.Time) int64 {
+	return now.UnixNano() / int64(cameraEvery)
 }
 
 // entityDomain is an entity id's domain: camera for camera.driveway.
@@ -181,14 +221,20 @@ func entityDomain(id string) string {
 }
 
 // emitPicture sends the picture in slot id its image's address as it is
-// now; false if the stream has gone.
-func (s *Server) emitPicture(emit func(event, frag string) bool, ix *index, id string) bool {
+// now, unless the stream sent it that one last (sent, by slot); false if
+// the stream has gone.
+func (s *Server) emitPicture(emit func(event, frag string) bool, ix *index, id string, sent map[string]string) bool {
 	pc, ok := ix.picByID[id]
 	if !ok {
 		return true
 	}
 	v := newPictureView("", pc, nil)
+	v.ID = id
 	v.Src = s.pictureSrc(pc.Entity, time.Now())
+	if last, ok := sent[id]; ok && last == v.Src {
+		return true
+	}
+	sent[id] = v.Src
 	frag, err := s.render.FragmentHTML("picture-image", v)
 	if err != nil {
 		s.log.Error("render picture", "err", err)

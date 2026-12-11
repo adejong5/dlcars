@@ -31,7 +31,7 @@ server never sees can't be checked or kept small for old hardware.
   PNG, JPEG, GIF or WebP, its content the type its extension says, up to
   4 MB. A missing or bad file is an error like any other, and the site's
   last good version keeps serving. `check` warns about WebP (Safari before
-  14) and about rasters over 2560 px a side, which an old console holds
+  14) and about rasters over 1920 px a side, which an old console holds
   whole in memory.
 - **The watcher follows the files.** It stats every image file a site file
   named, found or not, each time it checks the site file, and loads the
@@ -59,25 +59,38 @@ server never sees can't be checked or kept small for old hardware.
   from an allowlist of elements and attributes, with its own serializer:
   no script, event handler, `javascript:` or outside reference, link or
   file survives, so the page is safe in the browsers that predate 0024's
-  policy as well. References stay within the drawing, its ids and classes
-  take a prefix of its own, and its `<style>` rules are scoped to it (one
-  with an @-rule is left out). `check` warns about what it left out that a
-  drawing might have meant. Only an SVG from the `images` folder, of up to
-  256 KB, is drawn inline: one in Home Assistant's `www` folder could
-  change unseen by `check`.
+  policy as well. A value may name only the CSS functions a drawing needs
+  (`var`, `calc`, colors, transforms, `url(#…)` within the drawing), with
+  no escape or comment to hide another in, so `image-set()` and the like
+  can't fetch from elsewhere. References stay within the drawing, its ids
+  and classes take a prefix of its own, and its `<style>` rules are
+  scoped to it (one with an @-rule, or a selector starting with `~` or
+  `+`, which would reach its siblings, is left out). `check` warns about
+  what it left out that a drawing might have meant, and about a drawing
+  over 64 KB, which every load of its pages carries. Only an SVG from the
+  `images` folder, of up to 256 KB, is drawn inline: one in Home
+  Assistant's `www` folder could change unseen by `check`.
+- **Pages load images only from the server** (`img-src 'self' data:`,
+  beside 0024's policy), so a drawing that slipped past the sanitizer
+  still couldn't fetch from elsewhere.
 - **`image_entity` shows an entity's picture**: an image entity's, a
   camera's latest frame or a person's photo. The page names it at
   `/<site>/_/picture/<entity>?v=<version>`, the version a hash of what
   could change it (the entity's state and `entity_picture`, and for a
-  camera the 10-second step); the stream sends a picture's slot a new
-  address when its entity changes, and a camera's every 10 seconds. The
-  server fetches it when a console asks, through `ha.Files` with its own
-  token (an image entity's or camera's proxy, a person's
-  `entity_picture` path), keeps the last copy, and asks Home Assistant
-  again with its ETag only once the copy is 10 seconds old (5 for a
-  camera), so consoles asking together cost one fetch. Only the entities
-  a site's pictures name are served; a photo from outside Home Assistant
-  isn't.
+  camera the 10-second step, on the clock, so every console's camera
+  changes together); the stream sends a picture's slot a new address
+  when it changes, and the page loads the new image before swapping it
+  in, so the picture neither blanks nor collapses. The server fetches it
+  when a console asks, through `ha.Files`, at the entity's
+  `entity_picture`: for an image entity or a camera, its proxy with a
+  token for that entity alone, so the server's own token is never sent
+  for a file, and file requests don't follow redirects. A camera's frame
+  is asked for at 1280×720, which Home Assistant scales a JPEG down to
+  (no smaller), and kept by a browser for 20 seconds rather than a year.
+  The server keeps the last copy, and asks Home Assistant again with its
+  ETag only once the copy is 10 seconds old (5 for a camera), so
+  consoles asking together cost one fetch. Only the entities a site's
+  pictures name are served; a photo from outside Home Assistant isn't.
 - **A picture's `tap_action` opens a page**, as a panel button's does:
   `navigate` or `none`, no service calls.
 - **The frames are the stylesheets'.** `frame: picture` is the image frame,

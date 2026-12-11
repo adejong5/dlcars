@@ -83,11 +83,12 @@ func TestSanitizeSVGRefused(t *testing.T) {
 // inline draws an SVG from the images folder in the page; it refuses any
 // other image, and says what the SVG's rebuilding left out.
 func TestPictureInline(t *testing.T) {
-	images := map[string][]byte{"deck.svg": []byte(testSVG), "hull.png": pngOf(t, 2, 2),
+	big := `<svg viewBox="0 0 1 1"><!--` + strings.Repeat("x", largeInline) + `--><rect/></svg>`
+	images := map[string][]byte{"deck.svg": []byte(testSVG), "hull.png": pngOf(t, 2, 2), "big.svg": []byte(big),
 		"busy.svg": []byte(`<svg viewBox="0 0 1 1"><script>x()</script><rect onclick="x()"/></svg>`)}
 	s, err := LoadFile(pictureSite(t, images,
 		`{ type: picture, image: deck.svg, inline: true }`, `{ type: picture, image: deck.svg }`,
-		`{ type: picture, image: busy.svg, inline: true }`))
+		`{ type: picture, image: busy.svg, inline: true }`, `{ type: picture, image: big.svg, inline: true }`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +99,8 @@ func TestPictureInline(t *testing.T) {
 	if secs[1].Picture.Inline {
 		t.Error("not asked for")
 	}
-	if len(s.Warnings) != 1 || s.Warnings[0].Msg != `inline: image "busy.svg" has what a page doesn't run or show, left out: <script>, onclick` {
+	if len(s.Warnings) != 2 || s.Warnings[0].Msg != `inline: image "busy.svg" has what a page doesn't run or show, left out: <script>, onclick` ||
+		!strings.HasPrefix(s.Warnings[1].Msg, `inline: image "big.svg" is 64 KB, which every page that shows it carries`) {
 		t.Errorf("warnings: %v", s.Warnings)
 	}
 	for section, want := range map[string]string{
@@ -109,5 +111,39 @@ func TestPictureInline(t *testing.T) {
 		if _, err := LoadFile(pictureSite(t, images, section)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", section, err)
 		}
+	}
+}
+
+// A value names only the CSS functions a drawing needs, so nothing in it
+// fetches from elsewhere however it is spelled, and a style rule can't
+// reach the drawing's siblings.
+func TestSanitizeSVGOutside(t *testing.T) {
+	for _, in := range []string{
+		`<rect style="mask-image:\75 rl(https://example.invalid/a.png)"/>`,
+		`<rect style="mask-image:image-set('https://example.invalid/b.png' 1x)"/>`,
+		`<rect style="mask-image:-webkit-image-set('https://example.invalid/b.png' 1x)"/>`,
+		`<rect style="background:cross-fade(url(#a), url(#b), 50%)"/>`,
+		`<rect style="fill:u/**/rl(https://example.invalid/c.png)"/>`,
+		`<rect fill="paint(stripes)"/>`,
+		`<style>.x { mask-image: -webkit-image-set("https://example.invalid/d.png" 1x); }</style>`,
+		`<style>~ * { display: none; }</style>`,
+		`<style>.x, + * { display: none; }</style>`,
+		`<style>.x { fill: red; } /* note */</style>`,
+	} {
+		svg, left, err := sanitizeSVG([]byte(`<svg viewBox="0 0 1 1">`+in+`</svg>`), "d1-")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(svg.Body, "example.invalid") || strings.Contains(svg.Body, "style>") ||
+			strings.Contains(svg.Body, "style=") || strings.Contains(svg.Body, "paint") || len(left) == 0 {
+			t.Errorf("%s:\nkept %s, left %v", in, svg.Body, left)
+		}
+	}
+	keep := `<g transform="translate(10 20) scale(2)"><rect fill="rgb(1, 2, 3)" style="fill: var(--orange); stroke: hsla(0, 0%, 50%, 0.5); stroke-width: calc(2px + 1px)"/></g>` +
+		`<style>.x:not(.y) &gt; rect { fill: url(#g); transform: rotate(45deg) skewX(10deg); }</style>`
+	svg, left, err := sanitizeSVG([]byte(`<svg viewBox="0 0 1 1">`+keep+`</svg>`), "d1-")
+	if err != nil || len(left) > 0 || !strings.Contains(svg.Body, `transform="translate(10 20) scale(2)"`) ||
+		!strings.Contains(svg.Body, `stroke-width: calc(2px + 1px)`) || !strings.Contains(svg.Body, `.d1- .d1-x:not(.d1-y) &gt; rect { fill: url(#d1-g);`) {
+		t.Errorf("a drawing's own: %v %v\n%s", err, left, svg.Body)
 	}
 }

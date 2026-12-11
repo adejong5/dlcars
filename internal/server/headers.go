@@ -25,14 +25,17 @@ func adminPath(p string) bool {
 // securityHeaders sets what every response carries: no type sniffing, no
 // <base> or plugin content from elsewhere, scripts only from this server's
 // own files (static/page.js and htmx: no page has an inline script or
-// event handler, decisions/0024), and on the admin's pages, and
+// event handler, decisions/0024), images only from this server and data:
+// URIs (a picture's inline drawing loads nothing from elsewhere even if
+// one slips past the sanitizer, decisions/0025), and on the admin's
+// pages, and
 // everything on the admin port, no framing by other origins
 // (X-Frame-Options for browsers too old for frame-ancestors).
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
-		csp := "script-src 'self'; base-uri 'self'; object-src 'none'"
+		csp := "script-src 'self'; img-src 'self' data:; base-uri 'self'; object-src 'none'"
 		if adminPath(r.URL.Path) || onAdminPort(r) {
 			csp += "; frame-ancestors 'self'"
 			h.Set("X-Frame-Options", "SAMEORIGIN")

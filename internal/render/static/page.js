@@ -77,6 +77,36 @@
     });
   }
 
+  // An entity's picture (a .picture-slot, server/entitypic.go) gets its
+  // image's new address on the stream. The image loads first and is
+  // swapped in once it has, so the picture neither goes blank nor
+  // collapses while it loads (a camera's every 10 seconds); one it shows
+  // already changes nothing, and of two arriving together the later wins.
+  function pictureSrc(el) {
+    var img = el.querySelector('img');
+    if (img) return img.getAttribute('src') || '';
+    var box = el.querySelector('.picture-box');
+    var m = box && /url\(["']?([^"')]*)["']?\)/.exec(box.style.backgroundImage);
+    return m ? m[1] : '';
+  }
+  document.addEventListener('htmx:sseBeforeMessage', function (e) {
+    var ev = e.detail, slot = ev && ev.type && document.getElementById(ev.type);
+    if (!slot || !has(slot, 'picture-slot')) return;
+    e.preventDefault();
+    var next = document.createElement('div');
+    next.innerHTML = ev.data;
+    var src = pictureSrc(next);
+    if (src === pictureSrc(slot)) return;
+    slot.pictureNext = src;
+    function swap() {
+      if (slot.pictureNext === src) slot.innerHTML = ev.data;
+    }
+    if (!src) { swap(); return; }
+    var pre = new Image();
+    pre.onload = pre.onerror = swap;
+    pre.src = src;
+  });
+
   // While a slider is dragged it is "sliding", and its redraws wait: they
   // would replace the control under the finger.
   function sliding(el) {

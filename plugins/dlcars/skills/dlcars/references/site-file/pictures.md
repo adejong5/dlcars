@@ -68,7 +68,7 @@ reach it, and the server shows only what it can check.
   an older console.
 - **Size:** a console holds a photo in memory whole, four bytes a pixel,
   whatever size it shows it at. `check` warns about an image wider or
-  taller than 2560 px: scale it to about the size it is shown at.
+  taller than 1920 px: scale it to about the size it is shown at.
 
 The server serves each image at an address made from its content, so a
 console's browser keeps it and asks again only when the file changes.
@@ -151,10 +151,12 @@ drawing needs: shapes, text, gradients, patterns, masks, filters, its own
 styles and references within it. It leaves out scripts, event handlers
 (`onclick`), links and files from elsewhere, `<foreignObject>` and
 animations, and `check` warns about each; an editor's own notes (Inkscape's
-and the like) go without a word. Its ids and classes are renamed, so two
-drawings on a page keep to themselves. It must have a `viewBox`, or a width
-and height in pixels, and be at most 256 KB, as every page that shows it
-carries it. Only an SVG in the `images` folder is drawn inline, which
+and the like) go without a word. Its styles may use `var()`, `calc()`,
+colors (`rgb()`, `hsl()`), transforms and `url(#…)` references within the
+drawing, and no other CSS function. Its ids and classes are renamed, so
+two drawings on a page keep to themselves. It must have a `viewBox`, or a
+width and height in pixels, and be at most 256 KB, as every page that
+shows it carries it; `check` warns from 64 KB. Only an SVG in the `images` folder is drawn inline, which
 `check` sees as the site loads.
 
 ## Entity pictures
@@ -175,7 +177,8 @@ or a `person`'s photo, as Home Assistant's picture entity card does.
 The server fetches the picture from Home Assistant, so a console needs to
 reach only the server. An image entity's picture and a person's show anew
 when the entity changes; a camera's shows a new still every 10 seconds (a
-console doesn't play a camera's stream). While the entity is unavailable
+console doesn't play a camera's stream), which Home Assistant scales down
+to about 1280 px wide. While the entity is unavailable
 the picture is empty. A person's photo shows if Home Assistant holds it
 (one uploaded in its person settings); one from elsewhere doesn't.
 

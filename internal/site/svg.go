@@ -24,6 +24,11 @@ import (
 // page that shows it.
 const maxInline = 256 << 10
 
+// largeInline is the size from which check warns about an SVG drawn in
+// the page: an old console parses it again on every load of every page
+// that shows it.
+const largeInline = 64 << 10
+
 // InlineSVG is an SVG to draw in the page: its root's attributes and its
 // content, each already escaped, and the class that scopes its styles.
 type InlineSVG struct {
@@ -230,7 +235,7 @@ func svgAttrList(t xml.StartElement, isRoot bool, p string, left map[string]bool
 			}
 			continue
 		}
-		if cssUnsafe.MatchString(v) || !localURLs(v) {
+		if !safeCSS(v) {
 			left[name+" that reaches outside the drawing"] = true
 			continue
 		}
@@ -245,6 +250,31 @@ func svgAttrList(t xml.StartElement, isRoot bool, p string, left map[string]bool
 		b.WriteString(" " + name + `="` + html.EscapeString(v) + `"`)
 	}
 	return b.String(), class, w, h, vb
+}
+
+// cssFunc is a CSS function's name, as it opens.
+var cssFunc = regexp.MustCompile(`([-_a-zA-Z0-9]+)\s*\(`)
+
+// cssFuncs are the CSS functions a drawing's values may use: colors, sums,
+// the theme's variables, transforms and references within the drawing
+// (url(#…), localURLs). Any other might fetch something (image-set(),
+// cross-fade(), a function a browser adds later).
+var cssFuncs = toSet(strings.Fields(`var calc rgb rgba hsl hsla url matrix translate translatex translatey
+	scale scalex scaley rotate skewx skewy`))
+
+// safeCSS reports whether v, an attribute's value or a style's
+// declarations, stays within the drawing: no escape or comment to hide a
+// name in, only cssFuncs, and every url() a reference within it.
+func safeCSS(v string) bool {
+	if strings.Contains(v, `\`) || strings.Contains(v, "/*") || cssUnsafe.MatchString(v) || !localURLs(v) {
+		return false
+	}
+	for _, m := range cssFunc.FindAllStringSubmatch(v, -1) {
+		if !cssFuncs[strings.ToLower(m[1])] {
+			return false
+		}
+	}
+	return true
 }
 
 // localURLs reports whether every url() in v is a reference within the
@@ -283,10 +313,11 @@ var (
 
 // scopeCSS rewrites a <style>'s rules to apply only within the drawing:
 // each selector under the drawing's class p, its classes and ids prefixed
-// as the drawing's are. ok is false for a style with an @-rule or a url()
-// to anywhere else, which it leaves out.
+// as the drawing's are. ok is false for a style with an @-rule, a
+// declaration safeCSS refuses, or a selector that reaches past the drawing
+// (one that starts with ~ or +, its siblings), which it leaves out.
 func scopeCSS(css, p string) (string, bool) {
-	if strings.Contains(css, "@") || cssUnsafe.MatchString(css) || !localURLs(css) || strings.ContainsAny(css, `<\`) {
+	if strings.Contains(css, "@") || strings.Contains(css, "/*") || strings.ContainsAny(css, `<\`) {
 		return "", false
 	}
 	var b strings.Builder
@@ -298,11 +329,17 @@ func scopeCSS(css, p string) (string, bool) {
 			}
 			continue
 		}
+		if !safeCSS(decls) {
+			return "", false
+		}
 		var scoped []string
 		for _, s := range strings.Split(sel, ",") {
 			s = strings.TrimSpace(s)
 			if s == "" {
 				continue
+			}
+			if strings.HasPrefix(s, "~") || strings.HasPrefix(s, "+") {
+				return "", false
 			}
 			s = cssClass.ReplaceAllString(s, "."+p+"$1")
 			s = cssID.ReplaceAllString(s, "#"+p+"$1")

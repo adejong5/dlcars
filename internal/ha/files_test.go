@@ -15,7 +15,12 @@ func TestFileFetch(t *testing.T) {
 	var got []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got = append(got, r.URL.EscapedPath()+"?"+r.URL.RawQuery+" "+r.Header.Get("If-None-Match"))
+		if r.Header.Get("Authorization") != "" {
+			t.Errorf("%s: sent credentials", r.URL)
+		}
 		switch {
+		case r.URL.Path == "/local/moved.svg":
+			http.Redirect(w, r, "/local/deck.svg", http.StatusFound)
 		case r.URL.Path == "/local/gone.svg":
 			http.NotFound(w, r)
 		case r.Header.Get("If-None-Match") == `"v1"`:
@@ -38,6 +43,9 @@ func TestFileFetch(t *testing.T) {
 	if _, err := c.File(ctx, "/api/image_proxy/image.door?token=abc", `"v1"`, 100); !errors.Is(err, ErrNotModified) {
 		t.Errorf("with a current ETag: %v", err)
 	}
+	if _, err := c.File(ctx, "/local/moved.svg", "", 100); err == nil || !strings.Contains(err.Error(), "302") {
+		t.Errorf("a redirect is followed: %v", err)
+	}
 	if _, err := c.File(ctx, "/local/gone.svg", "", 100); err == nil || !strings.Contains(err.Error(), "404") {
 		t.Errorf("a file not there: %v", err)
 	}
@@ -49,7 +57,7 @@ func TestFileFetch(t *testing.T) {
 			t.Errorf("%s: fetched", ref)
 		}
 	}
-	want := []string{"/local/deck%20one.svg? ", `/api/image_proxy/image.door?token=abc "v1"`, "/local/gone.svg? ", "/local/deck.svg? "}
+	want := []string{"/local/deck%20one.svg? ", `/api/image_proxy/image.door?token=abc "v1"`, "/local/moved.svg? ", "/local/gone.svg? ", "/local/deck.svg? "}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("sent %q", got)
 	}
@@ -75,7 +83,7 @@ func TestMockFile(t *testing.T) {
 	if f, err := m.File(ctx, "/api/image_proxy/image.door?token=1", "", 1<<20); err != nil || f.Type != "image/png" {
 		t.Errorf("an entity's picture: %v", err)
 	}
-	for _, ref := range []string{"/local/deck.bmp", "/api/states"} {
+	for _, ref := range []string{"/local/deck.bmp", "/api/states", "/api/camera_proxy/camera.drive", "/api/image_proxy/image.door?width=1"} {
 		if _, err := m.File(ctx, ref, "", 1<<20); err == nil {
 			t.Errorf("%s: made up", ref)
 		}

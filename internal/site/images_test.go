@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"image"
 	"image/png"
 	"os"
@@ -162,7 +163,7 @@ func TestPictureWarnings(t *testing.T) {
 	for _, w := range s.Warnings {
 		got = append(got, w.Msg)
 	}
-	if len(got) != 2 || !strings.Contains(got[0], "WebP, which Safari before 14 doesn't show") || !strings.Contains(got[1], "is 2561×2 px") {
+	if len(got) != 2 || !strings.Contains(got[0], "WebP, which Safari before 14 doesn't show") || !strings.Contains(got[1], fmt.Sprintf("is %d×2 px", largeImage+1)) {
 		t.Fatalf("warnings: %q", got)
 	}
 }

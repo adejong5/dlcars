@@ -32,7 +32,7 @@ const (
 
 const (
 	maxImage   = 4 << 20 // the largest image file a picture may show
-	largeImage = 2560    // px: wider or taller, check warns that it is more than any screen needs
+	largeImage = 1920    // px: wider or taller, check warns that it is more than a console's screen needs
 )
 
 // imageTypes are the image files a picture shows, by extension.
@@ -306,6 +306,9 @@ func (b *builder) picture(sy sectionYAML) *Picture {
 				b.add(line, "inline: image %q %v", sy.Image, img.inlineErr)
 			} else if len(img.inlineLeft) > 0 {
 				b.warn(line, "inline: image %q has what a page doesn't run or show, left out: %s", sy.Image, strings.Join(img.inlineLeft, ", "))
+			}
+			if img.inlineErr == nil && len(img.Data) > largeInline {
+				b.warn(line, "inline: image %q is %d KB, which every page that shows it carries and a console parses on each load: make it smaller, or leave inline out unless it needs the theme's colors", sy.Image, len(img.Data)>>10)
 			}
 			p.Inline = true
 		}

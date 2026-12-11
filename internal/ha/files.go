@@ -40,8 +40,13 @@ type File struct {
 var ErrNotModified = errors.New("not modified")
 
 // fileClient fetches files, verifying Home Assistant's certificate over
-// HTTPS as the WebSocket connection does.
-var fileClient = &http.Client{Timeout: 15 * time.Second}
+// HTTPS as the WebSocket connection does. It doesn't follow a redirect:
+// a file is where Home Assistant serves it, and a request for one carries
+// an entity's token in its address.
+var fileClient = &http.Client{
+	Timeout:       15 * time.Second,
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
 
 // File fetches ref from Home Assistant's web server, at HTTPBase.
 func (c *LiveClient) File(ctx context.Context, ref, etag string, max int64) (File, error) {
@@ -52,7 +57,9 @@ func (c *LiveClient) File(ctx context.Context, ref, etag string, max int64) (Fil
 }
 
 // FetchFile is File against Home Assistant's web server at base: a one-off
-// fetch, as the check command makes.
+// fetch, as the check command makes. It sends no credentials: a file that
+// needs them carries its own in ref, as an entity's picture does (its
+// entity_picture's token).
 func FetchFile(ctx context.Context, base, ref, etag string, max int64) (File, error) {
 	if !strings.HasPrefix(ref, "/") || strings.HasPrefix(ref, "//") {
 		return File{}, fmt.Errorf("%s: not a path on Home Assistant's web server", ref)
@@ -102,6 +109,10 @@ func (m *MockSource) File(_ context.Context, ref, etag string, _ int64) (File, e
 	case strings.HasPrefix(p, "/local/"):
 		f = mockPicture(p, path.Ext(p), 0)
 	case strings.HasPrefix(p, "/api/image_proxy/") || strings.HasPrefix(p, "/api/camera_proxy/"):
+		// as Home Assistant's, only with the entity's token
+		if q, _ := url.ParseQuery(strings.SplitN(ref+"?", "?", 2)[1]); q.Get("token") == "" {
+			return File{}, errors.New("Home Assistant answered 401 Unauthorized")
+		}
 		f = mockPicture(p, ".png", int(time.Now().Unix()/60))
 	default:
 		return File{}, errors.New("Home Assistant answered 404 Not Found")
