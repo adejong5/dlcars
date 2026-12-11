@@ -132,7 +132,10 @@ pages:
 		`style="--active-color:var(--mars);--active-text:white;--inactive-color:#334455;--inactive-text:white;--unavailable-text:white"`,
 		`class="side-button side-toggle toggle-on" style="--active-color:var(--red);--inactive-color:var(--gray)"`,
 		`class="pill pill-toggle pill-on" style="--active-color:var(--sunflower);--active-text:white;--inactive-color:#334455;--inactive-text:white;--unavailable-text:white"`,
-		`;color:var(--ice)">Label</div>`)
+		`;color:var(--ice)">Label</div>`,
+		// Its own colors give the panel's floods a look, and live slots,
+		// of its own: the stream redraws each in its colors.
+		`sse-swap="ctl-floods-0"`, `sse-swap="side-floods-1"`)
 
 	// Unavailable or unknown, a button is neither lit nor off, and says so.
 	gone := st.Controls[2]

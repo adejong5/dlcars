@@ -199,9 +199,11 @@ func newIndex(st *site.Site) *index {
 	return ix
 }
 
-// sameLook reports whether two buttons look the same.
+// sameLook reports whether two buttons look the same: what they show and
+// their colors.
 func sameLook(a, b site.ButtonLook) bool {
-	return a.ShowName == b.ShowName && a.ShowState == b.ShowState && slices.Equal(a.StateContent, b.StateContent)
+	return a.ShowName == b.ShowName && a.ShowState == b.ShowState && slices.Equal(a.StateContent, b.StateContent) &&
+		a.Color == b.Color && a.Text == b.Text
 }
 
 // look is the number of a control's look among its looks (ix.looks); 0
