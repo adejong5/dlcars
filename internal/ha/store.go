@@ -55,8 +55,7 @@ func (s *Store) Set(st State) {
 	}
 	s.mu.Unlock()
 
-	// want runs outside the store's lock: it may read the subscriber's own
-	// state, which may in turn set states.
+	// want runs outside the store's lock, so it may read states.
 	for _, c := range targets {
 		c.add(st.EntityID)
 	}

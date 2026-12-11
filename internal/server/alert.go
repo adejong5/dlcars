@@ -237,14 +237,14 @@ func (s *Server) handleAlert(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// alertEvent is the event a site's stream sends for a changed entity: one
-// of the alert's, for a site that follows it; "" otherwise.
 // isAlertEntity reports whether id is one of the helpers LCARdS's alert
 // mode follows: the mode, its message, or an Alert Mode Lab setting.
 func isAlertEntity(id string) bool {
 	return id == alertEntity || id == alertMessage || strings.HasPrefix(id, alertLabPrefix)
 }
 
+// alertEvent is the event a site's stream sends for a changed entity: one
+// of the alert's, for a site that follows it; "" otherwise.
 func (s *Server) alertEvent(siteName, id string) string {
 	if !isAlertEntity(id) {
 		return ""
