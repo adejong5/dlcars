@@ -46,6 +46,7 @@ type Server struct {
 	targets   consoleAlerts     // alerts aimed at single consoles (targets.go)
 	sound     alertSounds       // LCARdS's alert sounds (sound.go)
 	chartMu   sync.Mutex
+	slides    sliderCache           // sliders' drawings (slidercache.go)
 	drawn     map[string]drawnChart // chart id|width|height → its last drawing
 	devices   *devices.Store        // nil: pairing off
 	demoOnce  sync.Once

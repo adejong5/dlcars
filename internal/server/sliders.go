@@ -62,7 +62,7 @@ func (s *Server) sliderRequest(r *http.Request, id string, sl *site.Slider) slid
 // serveSlider answers a slider's request with its drawing and control, or a
 // note when it can't be drawn.
 func (s *Server) serveSlider(w http.ResponseWriter, r *http.Request, id string, sl *site.Slider) {
-	res, err := s.drawSlider(r.Context(), id, s.sliderRequest(r, id, sl))
+	res, err := s.keptSliderDraw(r.Context(), id, s.sliderRequest(r, id, sl))
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err != nil {
 		fmt.Fprint(w, `<span class="chart-empty">NO DATA</span>`)
