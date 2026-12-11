@@ -157,7 +157,9 @@ func hintRanges(h ha.RangeHinter, st *site.Site) {
 					case site.ElemMeter:
 						h.HintRange(e.Entity, e.Meter.Min, e.Meter.Max)
 					case site.ElemReadout:
-						h.HintRange(e.Entity, e.Readout.Min, e.Readout.Max)
+						if e.Readout.Max > e.Readout.Min { // a readout without max shows any state
+							h.HintRange(e.Entity, e.Readout.Min, e.Readout.Max)
+						}
 					}
 				}
 			}

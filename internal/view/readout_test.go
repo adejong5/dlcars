@@ -29,7 +29,7 @@ func TestRenderReadout(t *testing.T) {
 func TestRenderReadoutUnavailable(t *testing.T) {
 	sp := ReadoutSpec{Label: "X", Min: 0, Max: 100, Unit: "%",
 		Colors: EvenColors([]string{"var(--ice)", "var(--mars)"}, 0, 100)}
-	for _, raw := range []string{"", "unknown", "unavailable", "abc"} {
+	for _, raw := range []string{"", "unknown", "unavailable"} {
 		ro := RenderReadout(sp, raw, true)
 		if ro.OK || ro.Value != Placeholder {
 			t.Fatalf("RenderReadout(%q) = %+v, want placeholder", raw, ro)
@@ -40,6 +40,30 @@ func TestRenderReadoutUnavailable(t *testing.T) {
 	}
 	if ro := RenderReadout(sp, "50", false); ro.OK {
 		t.Fatalf("unknown entity should not be OK: %+v", ro)
+	}
+}
+
+// A state that isn't a number shows as it is, or as its word: on and off in
+// the theme's on and off colors, anything else in the section's.
+func TestRenderReadoutStates(t *testing.T) {
+	sp := ReadoutSpec{Label: "Motion", States: map[string]string{"on": "MOTION", "off": "CLEAR"}}
+	for raw, want := range map[string]Readout{
+		"on":       {Label: "Motion", Value: "MOTION", Color: "var(--active-color)", OK: true},
+		"off":      {Label: "Motion", Value: "CLEAR", Color: "var(--inactive-color)", OK: true},
+		"home":     {Label: "Motion", Value: "home", OK: true},
+		"not_home": {Label: "Motion", Value: "not home", OK: true},
+		"12.6":     {Label: "Motion", Value: "13", OK: true},
+		"":         {Label: "Motion", Value: Placeholder},
+		"bogus ":   {Label: "Motion", Value: "bogus", OK: true},
+	} {
+		if got := RenderReadout(sp, raw, true); got != want {
+			t.Errorf("%q: %+v, want %+v", raw, got, want)
+		}
+	}
+	// With colors by value, a state that isn't a number keeps the section's.
+	ranged := ReadoutSpec{Label: "X", Min: 0, Max: 100, Colors: EvenColors([]string{"var(--ice)", "var(--mars)"}, 0, 100)}
+	if got := RenderReadout(ranged, "abc", true); got.Value != "abc" || got.Color != "" || !got.OK {
+		t.Errorf("abc on a ranged readout: %+v", got)
 	}
 }
 
