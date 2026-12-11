@@ -7,7 +7,7 @@ A site has up to seven pages, one per sidebar block (03–09).
 ```yaml
 pages:
   - slug: climate            # URL path; lower-case letters, digits, -
-    title: Climate           # sidebar block and page heading
+    title: Climate           # sidebar block and banner
     banner: CUSTOM BANNER    # optional; default "<SITE> • <TITLE>"
     controls: [hvac]         # ctl-nav: this page's quick actions
     columns:                 # a list of columns, each a list of sections
@@ -26,7 +26,7 @@ pages:
 | Setting | Required | Meaning |
 |---|---|---|
 | `slug` | yes | The page's URL path in its site (`/home/climate` in the site `home`). Lower-case letters, digits and `-`; not `healthz`. |
-| `title` | yes | Shown on the page's sidebar block and as the page heading. |
+| `title` | yes | Shown on the page's sidebar block and in its banner. |
 | `banner` |  | The large banner text. Default: the site name and title in capitals, `EXAMPLE • CLIMATE`. |
 | `screen` |  | The console size the page is laid out for, in pixels: `1280x800`, from `320x240` to `7680x4320`. In a window of another size the page is scaled to fit. Default: `1920x1080`. |
 | `controls` |  | Control ids for the quick-action buttons under the banner ([Controls](controls.md)), or `{ control, show_name, show_state, state_content }` ([What a button shows](controls.md#what-a-button-shows)). Keep it to one or two. |
