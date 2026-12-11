@@ -3,9 +3,11 @@ package render
 import (
 	"bytes"
 	"compress/gzip"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path"
 	"strings"
 	"testing"
 )
@@ -105,5 +107,42 @@ func TestSizedFontsVersioned(t *testing.T) {
 	}
 	if rec := serve(t, "/_/static/", nil); rec.Code != http.StatusNotFound {
 		t.Errorf("directory listing: %d, want 404", rec.Code)
+	}
+}
+
+// Every static file has its type from contentTypes, whatever the host's
+// MIME tables say: the server's image has none.
+func TestStaticTypes(t *testing.T) {
+	for name, a := range assets {
+		if want, ok := contentTypes[path.Ext(name)]; !ok || a.ctype != want {
+			t.Errorf("%s: %q; give its extension a type in contentTypes", name, a.ctype)
+		}
+	}
+	if rec := serve(t, "/"+StaticDir()+"Antonio-Bold.woff2", nil); rec.Header().Get("Content-Type") != "font/woff2" {
+		t.Errorf("font: Content-Type %q", rec.Header().Get("Content-Type"))
+	}
+	if got := contentType("x.bin", []byte("%PDF-1.4")); got != "application/pdf" {
+		t.Errorf("unknown extension: %q, want what its bytes look like", got)
+	}
+}
+
+// The version covers the stylesheets as resolved, so a change to the
+// resolver alone changes it; and only the stylesheets are resolved.
+func TestStaticVersion(t *testing.T) {
+	files := map[string][]byte{"a.css": []byte("a{}"), "b.js": []byte("b")}
+	resolve := func(suffix string) func(string, int, int) (string, error) {
+		return func(css string, w, h int) (string, error) {
+			if css != "a{}" {
+				t.Errorf("resolved %q", css)
+			}
+			return fmt.Sprintf("%s %dx%d %s", css, w, h, suffix), nil
+		}
+	}
+	v1, v2 := staticVersion(files, resolve("one")), staticVersion(files, resolve("two"))
+	if v1 == v2 || !versionSeg.MatchString("v"+v1) {
+		t.Errorf("versions %q and %q", v1, v2)
+	}
+	if v1 != staticVersion(files, resolve("one")) {
+		t.Error("the same files and resolver gave another version")
 	}
 }

@@ -2,9 +2,10 @@ package render
 
 // Static files and their caching. The embedded files have no modification
 // time, so each is given an ETag, its content's hash, instead. Pages link
-// them under a directory named for the hash of every file together
-// (StaticDir, SizedDir), which a browser may keep for a year: a release that
-// changes any file changes the directory. The same files without the
+// them under a directory named for the hash of every file together, and of
+// the stylesheets as sized.go resolves them for a few screens (StaticDir,
+// SizedDir), which a browser may keep for a year: a release that changes
+// any file, or what the resolver makes of one, changes the directory. The same files without the
 // directory, and under a directory of another release, are revalidated on
 // each use. Text files are also kept gzipped, for browsers that accept it.
 
@@ -14,7 +15,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"io/fs"
-	"mime"
 	"net/http"
 	"path"
 	"regexp"
@@ -22,6 +22,36 @@ import (
 	"strings"
 	"time"
 )
+
+// contentTypes are the static files' types, by extension. Go's own table
+// has no fonts, and a server image has no mime.types to add them; the
+// tests check every static file's extension is here.
+var contentTypes = map[string]string{
+	".css":   "text/css; charset=utf-8",
+	".js":    "text/javascript; charset=utf-8",
+	".svg":   "image/svg+xml",
+	".woff":  "font/woff",
+	".woff2": "font/woff2",
+	".txt":   "text/plain; charset=utf-8",
+}
+
+// contentType is a static file's type: by its extension, or else what its
+// bytes look like.
+func contentType(name string, data []byte) string {
+	if t, ok := contentTypes[path.Ext(name)]; ok {
+		return t
+	}
+	return http.DetectContentType(data)
+}
+
+// versionScreens are screens the stylesheets are resolved for in the
+// version, among them one in each of the sheets' height steps and most of
+// their width steps: a change to the resolver changes what it makes of one
+// of them, and so the directory, though no file changed.
+var versionScreens = [][2]int{
+	{1920, 1080}, {1400, 1200}, {1366, 768}, {1280, 1024}, {1024, 600},
+	{900, 1000}, {800, 480}, {700, 900}, {390, 844},
+}
 
 // asset is a static file ready to serve.
 type asset struct {
@@ -42,19 +72,45 @@ func init() {
 		panic(err) // embedded; cannot fail at runtime
 	}
 	sort.Strings(names)
-	all := sha256.New()
+	files := map[string][]byte{}
 	for _, n := range names {
 		data, err := fs.ReadFile(staticFS, n)
 		if err != nil {
 			panic(err)
 		}
 		name := strings.TrimPrefix(n, "static/")
-		assets[name] = newAsset(data, mime.TypeByExtension(path.Ext(name)))
-		all.Write([]byte(name))
-		all.Write([]byte{0})
-		all.Write(data)
+		files[name] = data
+		assets[name] = newAsset(data, contentType(name, data))
 	}
-	version = hex.EncodeToString(all.Sum(nil))[:12]
+	version = staticVersion(files, ResolveCSS)
+}
+
+// staticVersion is the hash of the files, by name, and of each stylesheet
+// as resolve makes it for each of versionScreens.
+func staticVersion(files map[string][]byte, resolve func(css string, w, h int) (string, error)) string {
+	names := make([]string, 0, len(files))
+	for n := range files {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	all := sha256.New()
+	for _, n := range names {
+		all.Write([]byte(n))
+		all.Write([]byte{0})
+		all.Write(files[n])
+		if path.Ext(n) != ".css" {
+			continue
+		}
+		for _, sc := range versionScreens {
+			css, err := resolve(string(files[n]), sc[0], sc[1])
+			if err != nil {
+				css = err.Error()
+			}
+			all.Write([]byte{0})
+			all.Write([]byte(css))
+		}
+	}
+	return hex.EncodeToString(all.Sum(nil))[:12]
 }
 
 // newAsset hashes data and, for text, gzips it.
