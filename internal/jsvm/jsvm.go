@@ -16,8 +16,8 @@ import (
 
 // Pool runs up to n engines. Each is started when first needed. The first
 // compiles the script to QuickJS bytecode, a few hundred milliseconds for a
-// megabyte or two; every engine then loads that bytecode, which takes a
-// tenth of the time, and takes some tens of megabytes. One engine runs one
+// megabyte or two; every engine then loads that bytecode, in a fraction of
+// the time, and takes some tens of megabytes. One engine runs one
 // call at a time, and is replaced after maxCalls of them: QuickJS keeps a
 // little of what each call made (a few kilobytes), which would otherwise add
 // up over weeks.
