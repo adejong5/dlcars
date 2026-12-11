@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -370,16 +369,14 @@ func TestDashboardScreen(t *testing.T) {
 	}
 	dash := get("/ex/ops")
 	for _, want := range []string{`href="_/static/1920x1080/lcars.compat.css"`, `href="_/static/1920x1080/components.compat.css"`,
-		"html { width: 1920px; height: 1080px;", `<html lang="en" class="sized">`} {
+		"html { width: 1920px; height: 1080px;", `<html lang="en" class="sized" data-screen-w="1920" data-screen-h="1080">`,
+		`<script src="_/static/page.js" defer></script>`} {
 		if !strings.Contains(dash, want) {
 			t.Errorf("/ops missing %q", want)
 		}
 	}
-	if !regexp.MustCompile(`var W = +1920 *, H = +1080 *;`).MatchString(dash) {
-		t.Error("/ops has no scaling script for 1920x1080")
-	}
 	pages := get("/_/pages")
-	if !strings.Contains(pages, `href="_/static/lcars.compat.css"`) || strings.Contains(pages, "var W =") || strings.Contains(pages, `class="sized"`) {
+	if !strings.Contains(pages, `href="_/static/lcars.compat.css"`) || strings.Contains(pages, "data-screen-w") || strings.Contains(pages, `class="sized"`) {
 		t.Error("the Core's pages should use the plain stylesheets and no scaling")
 	}
 	if !strings.Contains(pages, "<td>1920x1080</td>") {
@@ -656,7 +653,7 @@ func TestSecurityHeaders(t *testing.T) {
 			rr := httptest.NewRecorder()
 			h.ServeHTTP(rr, req)
 			csp := rr.Header().Get("Content-Security-Policy")
-			if rr.Header().Get("X-Content-Type-Options") != "nosniff" || !strings.Contains(csp, "base-uri 'self'") || !strings.Contains(csp, "object-src 'none'") {
+			if rr.Header().Get("X-Content-Type-Options") != "nosniff" || !strings.Contains(csp, "script-src 'self'") || !strings.Contains(csp, "base-uri 'self'") || !strings.Contains(csp, "object-src 'none'") {
 				t.Errorf("%s: %v", path, rr.Header())
 			}
 			if limited := strings.Contains(csp, "frame-ancestors 'self'") && rr.Header().Get("X-Frame-Options") == "SAMEORIGIN"; limited == framed {

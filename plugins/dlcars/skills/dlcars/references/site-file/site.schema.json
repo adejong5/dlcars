@@ -978,7 +978,7 @@
           "type": "string"
         },
         "title": {
-          "description": "Shown on the page's sidebar block and as the page heading.",
+          "description": "Shown on the page's sidebar block and in its banner.",
           "type": "string"
         }
       },

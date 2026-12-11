@@ -1,0 +1,202 @@
+// The pages' own script, one file so that a Content-Security-Policy can
+// allow scripts from this server alone (script-src 'self', decisions/0024):
+// no page has an inline script or event handler. It runs deferred, after
+// htmx and before the page's first requests.
+//
+// Plain ES5, for old browsers (decisions/0001).
+(function () {
+  // The alert's sound (internal/server/sound.go): an answer that moves the
+  // page to a new alert mode may name one to play. Each step is guarded,
+  // as an old browser may have no Audio, no MP3, or no promise from play;
+  // what came of it goes back to the server for the Consoles tab: played,
+  // blocked (the browser plays sound only after a tap on the page) or
+  // unsupported.
+  function soundSays(status) {
+    if (window.htmx) htmx.ajax('POST', '_/sound-status', { values: { status: status }, swap: 'none' });
+  }
+  var SOUND_TYPES = { mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav', m4a: 'audio/mp4' };
+  document.addEventListener('dlcars-sound', function (e) {
+    var d = e.detail || {}, a, p;
+    var type = SOUND_TYPES[String(d.src).split('?')[0].split('.').pop().toLowerCase()];
+    try { a = new Audio(); } catch (x) { soundSays('unsupported'); return; }
+    if (!a.canPlayType || (type && !a.canPlayType(type))) { soundSays('unsupported'); return; }
+    a.volume = d.volume;
+    a.src = d.src;
+    try { p = a.play(); } catch (x) { soundSays('unsupported'); return; }
+    if (p && p.then) {
+      p.then(function () { soundSays('played'); }, function (err) {
+        soundSays(err && err.name === 'NotAllowedError' ? 'blocked' : 'unsupported');
+      });
+    } else {
+      soundSays('played');
+    }
+  });
+
+  // A chart or a slider is drawn to fit its box: each request for one says
+  // its size, and a slider's overlay where it was touched.
+  function has(el, cls) {
+    return el && el.classList && el.classList.contains(cls);
+  }
+  document.addEventListener('htmx:configRequest', function (e) {
+    var el = e.detail.elt, p = e.detail.parameters;
+    var box = has(el, 'chart') ? el : el.closest && el.closest('.slider');
+    if (!box) return;
+    p.w = box.drawnW = box.clientWidth;
+    p.h = box.drawnH = box.clientHeight;
+    if (el.hasAttribute('data-x')) {
+      p.x = el.getAttribute('data-x');
+      p.y = el.getAttribute('data-y');
+      if (el.hasAttribute('data-prev')) p.prev = el.getAttribute('data-prev');
+    }
+  });
+
+  // A box that changes size once drawn (the page settling as its fonts
+  // arrive, say) is drawn again at its new size. A dashboard is laid out at
+  // its screen's size and scaled to the window, so its boxes change only
+  // while it settles: without a ResizeObserver (Chrome 64, Safari 13.1),
+  // they are looked at again once the page and its fonts have loaded.
+  function check(box) {
+    if (box.drawnW && (Math.abs(box.clientWidth - box.drawnW) > 1 || Math.abs(box.clientHeight - box.drawnH) > 1)) {
+      htmx.trigger(box, 'resized');
+    }
+  }
+  if (window.ResizeObserver) {
+    var resized = new ResizeObserver(function (entries) {
+      for (var i = 0; i < entries.length; i++) check(entries[i].target);
+    });
+    document.addEventListener('DOMContentLoaded', function () {
+      var boxes = document.querySelectorAll('.chart, .slider');
+      for (var i = 0; i < boxes.length; i++) resized.observe(boxes[i]);
+    });
+  } else {
+    window.addEventListener('load', function () {
+      setTimeout(function () {
+        var boxes = document.querySelectorAll('.chart, .slider');
+        for (var i = 0; i < boxes.length; i++) check(boxes[i]);
+      }, 100);
+    });
+  }
+
+  // While a slider is dragged it is "sliding", and its redraws wait: they
+  // would replace the control under the finger.
+  function sliding(el) {
+    return has(el, 'slider') && has(el, 'sliding');
+  }
+  document.addEventListener('htmx:beforeRequest', function (e) {
+    if (sliding(e.detail.elt)) e.preventDefault();
+  });
+  document.addEventListener('htmx:beforeSwap', function (e) {
+    if (sliding(e.detail.target)) e.detail.shouldSwap = false;
+  });
+  // Pointer events where the browser has them (Chrome 55, Safari 13,
+  // Firefox 59); touch and mouse events where it doesn't. A touch is
+  // followed by a copy as mouse events, which are let pass.
+  // Listeners that may cancel a touch's scrolling take ACTIVE, the same
+  // object to add and remove them: a browser older than the option reads
+  // it as "capture", and must remove them as such.
+  var POINTER = !!window.PointerEvent, touched = 0, ACTIVE = { passive: false };
+  var MOVE = { pointer: 'pointermove', touch: 'touchmove', mouse: 'mousemove' };
+  var UP = { pointer: ['pointerup', 'pointercancel'], touch: ['touchend', 'touchcancel'], mouse: ['mouseup'] };
+  function kind(e) {
+    return e.type.indexOf('touch') === 0 ? 'touch' : e.type.indexOf('mouse') === 0 ? 'mouse' : 'pointer';
+  }
+  function down(e) {
+    var t = e.target, k = kind(e);
+    if (k === 'touch') touched = Date.now();
+    else if (k === 'mouse' && Date.now() - touched < 1000) return;
+    if (!has(t, 'slider-range') && !has(t, 'slider-touch')) return;
+    t.closest('.slider').classList.add('sliding');
+    if (has(t, 'slider-touch')) {
+      e.preventDefault();
+      drag(t, e, k);
+    }
+  }
+  function stop() {
+    var all = document.querySelectorAll('.slider.sliding');
+    for (var i = 0; i < all.length; i++) all[i].classList.remove('sliding');
+  }
+  var kinds = POINTER ? ['pointer'] : ['touch', 'mouse'];
+  for (var i = 0; i < kinds.length; i++) {
+    document.addEventListener(kinds[i] === 'pointer' ? 'pointerdown' : kinds[i] === 'touch' ? 'touchstart' : 'mousedown', down, ACTIVE);
+    for (var j = 0; j < UP[kinds[i]].length; j++) document.addEventListener(UP[kinds[i]][j], stop);
+  }
+
+  // A slider's control sends its value with "slide" as it moves, at most
+  // five times a second and once more when it rests, and with "slideend"
+  // when it is let go. (htmx's own throttle would drop the last value.)
+  function slide(t) {
+    var wait = 200 - (Date.now() - (t.sentAt || 0));
+    clearTimeout(t.later);
+    if (wait <= 0) {
+      t.sentAt = Date.now();
+      htmx.trigger(t, 'slide');
+    } else {
+      t.later = setTimeout(function () { slide(t); }, wait);
+    }
+  }
+  function slideEnd(t) {
+    clearTimeout(t.later);
+    htmx.trigger(t, 'slideend');
+  }
+  document.addEventListener('input', function (e) {
+    if (has(e.target, 'slider-range')) slide(e.target);
+  });
+  document.addEventListener('change', function (e) {
+    if (has(e.target, 'slider-range')) slideEnd(e.target);
+  });
+
+  // An upright slider's or a ring's overlay reports where it is touched, as
+  // fractions of its box (the server's LCARdS works out the value). A ring
+  // also sends the last place the server gave it in this drag, which keeps
+  // a drag past an end there.
+  function drag(t, e, k) {
+    var first = true;
+    // A touch's moves go to where it started; a mouse's go anywhere.
+    var on = k === 'mouse' ? document : t;
+    function at(ev) {
+      var p = ev.changedTouches ? ev.changedTouches[0] : ev;
+      var r = t.getBoundingClientRect();
+      t.setAttribute('data-x', ((p.clientX - r.left) / r.width).toFixed(4));
+      t.setAttribute('data-y', ((p.clientY - r.top) / r.height).toFixed(4));
+      var d = document.getElementById(t.getAttribute('data-slider') + '-draw');
+      var f = !first && d && d.getAttribute('data-fraction');
+      if (f) t.setAttribute('data-prev', f);
+      else t.removeAttribute('data-prev');
+      first = false;
+    }
+    function move(ev) {
+      if (k === 'touch') ev.preventDefault();
+      at(ev);
+      slide(t);
+    }
+    function up(ev) {
+      on.removeEventListener(MOVE[k], move, ACTIVE);
+      for (var i = 0; i < UP[k].length; i++) on.removeEventListener(UP[k][i], up);
+      at(ev);
+      slideEnd(t);
+    }
+    if (k === 'pointer') {
+      try { t.setPointerCapture(e.pointerId); } catch (x) {}
+    }
+    on.addEventListener(MOVE[k], move, ACTIVE);
+    for (var i = 0; i < UP[k].length; i++) on.addEventListener(UP[k][i], up);
+    move(e);
+  }
+})();
+
+// Scale the page, laid out at its screen size, to fit the window, centered.
+(function () {
+  var root = document.documentElement;
+  var W = +root.getAttribute('data-screen-w'), H = +root.getAttribute('data-screen-h');
+  if (!W || !H) return;
+  function fit() {
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var s = Math.min(vw / W, vh / H);
+    var t = 'translate(' + Math.max(0, (vw - W * s) / 2) + 'px,' + Math.max(0, (vh - H * s) / 2) + 'px) scale(' + s + ')';
+    document.body.style.webkitTransform = t;
+    document.body.style.transform = t;
+  }
+  fit();
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', fit);
+})();

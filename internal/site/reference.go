@@ -81,7 +81,7 @@ var topSettings = []setting{
 var pageSettings = []setting{
 	{"slug", true, "The page's URL path in its site (`/home/climate` in the site `home`). Lower-case letters, digits and `-`; not " + reservedList() + ".",
 		map[string]any{"type": "string", "pattern": slugRe.String(), "not": map[string]any{"enum": reservedSlugs()}}},
-	{"title", true, "Shown on the page's sidebar block and as the page heading.", tStr},
+	{"title", true, "Shown on the page's sidebar block and in its banner.", tStr},
 	{"banner", false, "The large banner text. Default: the site name and title in capitals, `EXAMPLE • CLIMATE`.", tStr},
 	{"screen", false, fmt.Sprintf("The console size the page is laid out for, in pixels: `1280x800`, from `%v` to `%v`. "+
 		"In a window of another size the page is scaled to fit. Default: `%v`.", MinScreen, MaxScreen, DefaultScreen),
