@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"net/http"
 	"time"
+
+	"github.com/adejong5/dlcars/internal/render"
 )
 
 // handleSSE streams per-element fragment updates to the browser over Server-
@@ -57,6 +59,13 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 
 	fmt.Fprint(w, ": connected\n\n")
 	_ = rc.Flush()
+	// A page from another run of the server, before an update or a
+	// restart, has the old run's CSS, scripts and element ids: it loads
+	// again from this one. Its stream reconnects with the boot id it was
+	// drawn with; a reconnect to this run carries this run's and stays.
+	if r.URL.Query().Get("boot") != render.BootID() && !emit(evReload, evReload) {
+		return
+	}
 
 	for {
 		select {

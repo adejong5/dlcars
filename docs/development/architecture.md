@@ -58,27 +58,29 @@ How Duotronic LCARS is built. The reasons behind each choice are in the
 4. The Core's tabs (`/`, `/_/pages`) open `/_/sse?watch=site`, which
    carries no entity updates, only a `reload` event whenever a site, its
    problems or its warnings change. Dashboard pages reload only when their
-   own site changes. A page on a paired console also gets a `goto` event
-   when the admin moves the console, and asks `_/goto` where to go. A
-   page of a site that follows LCARdS's alert mode gets an `alert` event
-   when `input_select.lcards_alert_mode` changes, and asks `_/alert` for
-   its style block of recolored theme variables and its alert overlay,
-   which a tap or a timer dismisses with a post to `_/alert/dismiss`
-   (`internal/server/alert.go` and `overlay.go`; an alert LCARdS aims at
-   a console, which `internal/ha/lcards.go` hears as an `lcards_event`,
-   is `targets.go`'s; the answer's `HX-Trigger` may name LCARdS's alert
-   sound, which `sound.go` picks and passes on from Home Assistant at
-   `_/sound/...`,
-   [ADR 0021](../../decisions/0021-follow-lcards-alert-mode.md)). The
-   Core (`internal/server/core.go`) is the admin's: `/` and `/_/consoles`
-   show the site files and the pairing page to the app's sidebar, or
-   standalone, on the admin port, to whoever signed in with `ADMIN_KEY`
-   (`AdminHandler` in `internal/server/admin.go`, served only over HTTPS
-   by `cmd/dlcars`,
-   [ADR 0023](../../decisions/0023-admin-port-always-https.md);
-   everyone on the consoles' port, without pairing); a reverse proxy named
-   in `TRUSTED_PROXIES` stands for the browser behind it (`proxy.go`); a paired
-   console's `/` sends it to its place instead, its status is at
+   own site changes. Every page opens its stream with this run of the
+   server's boot id (`render.BootID`), and a stream opened with another's,
+   from a page drawn before an update or a restart, gets `reload` at once,
+   so no console keeps an old page's CSS and scripts. A page on a paired
+   console also gets a `goto` event when the admin moves the console, and
+   asks `_/goto` where to go. A page of a site that follows LCARdS's alert
+   mode gets an `alert` event when `input_select.lcards_alert_mode`
+   changes, and asks `_/alert` for its style block of recolored theme
+   variables and its alert overlay, which a tap or a timer dismisses with a
+   post to `_/alert/dismiss` (`internal/server/alert.go` and `overlay.go`;
+   an alert LCARdS aims at a console, which `internal/ha/lcards.go` hears
+   as an `lcards_event`, is `targets.go`'s; the answer's `HX-Trigger` may
+   name LCARdS's alert sound, which `sound.go` picks and passes on from
+   Home Assistant at `_/sound/...`, [ADR
+   0021](../../decisions/0021-follow-lcards-alert-mode.md)). The Core
+   (`internal/server/core.go`) is the admin's: `/` and `/_/consoles` show
+   the site files and the pairing page to the app's sidebar, or standalone,
+   on the admin port, to whoever signed in with `ADMIN_KEY` (`AdminHandler`
+   in `internal/server/admin.go`, served only over HTTPS by `cmd/dlcars`,
+   [ADR 0023](../../decisions/0023-admin-port-always-https.md); everyone on
+   the consoles' port, without pairing); a reverse proxy named in
+   `TRUSTED_PROXIES` stands for the browser behind it (`proxy.go`); a
+   paired console's `/` sends it to its place instead, its status is at
    `/_/status`, and it has no Consoles tab.
 
 Pages are `/<site>/<page>`, and each site's parts are under
