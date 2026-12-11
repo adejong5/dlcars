@@ -33,7 +33,7 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 	// paired console's pages also go where the admin moves it.
 	var siteName string
 	var changes <-chan string // nil: never ready
-	page := r.FormValue("page")
+	page := r.URL.Query().Get("page")
 	if r.PathValue("site") != "" {
 		name, _, ok := s.requestSite(w, r)
 		if !ok {

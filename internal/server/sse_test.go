@@ -46,13 +46,17 @@ func TestSSEPage(t *testing.T) {
 	ts := httptest.NewServer(srv.Handler())
 	defer ts.Close()
 
-	for query, want := range map[string]string{"&page=a": "a-0", "&page=b": "b-0", "": "a-0 b-0", "&page=gone": "a-0 b-0"} {
+	// events is what a stream with query sends when the light changes, up
+	// to the control's buttons.
+	events := func(query string) []string {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
 		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/t/_/sse?boot="+render.BootID()+query, nil)
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)
 		}
+		defer resp.Body.Close()
 		rd := bufio.NewReader(resp.Body)
 		rd.ReadString('\n') // ": connected"
 		srv.src.CallService("light", "toggle", nil, map[string]any{"entity_id": "light.bridge"})
@@ -72,10 +76,11 @@ func TestSSEPage(t *testing.T) {
 			}
 			got = append(got, ev)
 		}
-		if strings.Join(got, " ") != want {
+		return got
+	}
+	for query, want := range map[string]string{"&page=a": "a-0", "&page=b": "b-0", "": "a-0 b-0", "&page=gone": "a-0 b-0"} {
+		if got := events(query); strings.Join(got, " ") != want {
 			t.Errorf("%q: elements %v, want %s", query, got, want)
 		}
-		resp.Body.Close()
-		cancel()
 	}
 }
