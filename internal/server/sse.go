@@ -120,21 +120,17 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 			// the button. A control may render as a ctl-nav toggle, a section
 			// pill-toggle or a sidebar side-toggle; emit each variant (an
 			// absent one matches nothing).
+			// Each of its looks has slots of its own (ix.looks).
 			for _, c := range ix.controlsByEnt[id] {
-				tv := s.toggleView(c)
-				if frag, err := s.render.FragmentHTML("toggle", tv); err == nil {
-					if !emit("ctl-"+c.ID, frag) {
-						return
-					}
-				}
-				if frag, err := s.render.FragmentHTML("pill-toggle", tv); err == nil {
-					if !emit("pill-"+c.ID, frag) {
-						return
-					}
-				}
-				if frag, err := s.render.FragmentHTML("side-toggle", tv); err == nil {
-					if !emit("side-"+c.ID, frag) {
-						return
+				for n, l := range ix.looks[c.ID] {
+					tv := s.toggleView(c, l, n)
+					suffix := fmt.Sprintf("%s-%d", c.ID, n)
+					for _, v := range [][2]string{{"toggle", "ctl-"}, {"pill-toggle", "pill-"}, {"side-toggle", "side-"}} {
+						if frag, err := s.render.FragmentHTML(v[0], tv); err == nil {
+							if !emit(v[1]+suffix, frag) {
+								return
+							}
+						}
 					}
 				}
 			}

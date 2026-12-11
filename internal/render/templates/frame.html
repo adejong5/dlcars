@@ -222,7 +222,7 @@
   {{range .SitePanels}}
   {{if .Buttons}}<section class="site-panel site-sidebar">
     {{range .Buttons}}
-      {{- if .Toggle}}<span class="side-slot" sse-swap="side-{{.Toggle.ID}}">{{template "side-toggle" .Toggle}}</span>
+      {{- if .Toggle}}<span class="side-slot" sse-swap="side-{{.Toggle.ID}}-{{.Toggle.Look}}">{{template "side-toggle" .Toggle}}</span>
       {{- else if .Href}}<a class="side-button{{if .Here}} here{{end}}" href="{{.Href}}" style="{{css (printf "background-color:%s" .Color)}}">{{.Label}}</a>
       {{- else}}<div class="side-button side-label" style="{{css (printf "background-color:%s" .Color)}}">{{.Label}}</div>{{end}}
     {{end}}
@@ -251,7 +251,7 @@
       <div class="head-main">
         <div class="banner">{{.Banner}}</div>
         {{if .Controls}}<div class="head-ctl"><nav class="ctl-nav">
-          {{range .Controls}}<span class="toggle-slot" id="ctl-{{.ID}}" sse-swap="ctl-{{.ID}}">{{template "toggle" .}}</span>{{end}}
+          {{range .Controls}}<span class="toggle-slot" sse-swap="ctl-{{.ID}}-{{.Look}}">{{template "toggle" .}}</span>{{end}}
         </nav></div>{{end}}
         <div class="seg-row seg-row-head"><div class="seg seg-1"></div><div class="seg seg-2"></div><div class="seg seg-3"></div><div class="seg seg-4"></div><div class="seg seg-5"></div></div>
       </div>

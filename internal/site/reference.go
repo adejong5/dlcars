@@ -35,8 +35,14 @@ var (
 	tNumber  = map[string]any{"type": "number"}
 	tColor   = map[string]any{"$ref": "#/definitions/color"}
 	tCtlRef  = map[string]any{"type": "string", "pattern": idRe.String()}
-	tBool    = map[string]any{"type": "boolean"}
-	tDur     = map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?\s*[a-zA-Z]+$`}
+	// tCtlPlace is a control in a place: its id, or its id with how it
+	// looks there.
+	tCtlPlace     = map[string]any{"oneOf": []any{tCtlRef, map[string]any{"$ref": "#/definitions/control_place"}}}
+	tBool         = map[string]any{"type": "boolean"}
+	tDur          = map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?\s*[a-zA-Z]+$`}
+	tStateContent = map[string]any{"oneOf": []any{
+		map[string]any{"type": "string", "pattern": idRe.String()},
+		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"type": "string", "pattern": idRe.String()}}}}
 )
 
 func tEnum(vals []string) map[string]any { return map[string]any{"enum": vals} }
@@ -78,21 +84,24 @@ var pageSettings = []setting{
 	{"screen", false, fmt.Sprintf("The console size the page is laid out for, in pixels: `1280x800`, from `%v` to `%v`. "+
 		"In a window of another size the page is scaled to fit. Default: `%v`.", MinScreen, MaxScreen, DefaultScreen),
 		map[string]any{"type": "string", "pattern": screenRe.String()}},
-	{"controls", false, "Control ids for the quick-action buttons under the banner ([Controls](controls.md)). Keep it to one or two.",
-		map[string]any{"type": "array", "items": tCtlRef}},
+	{"controls", false, "Control ids for the quick-action buttons under the banner ([Controls](controls.md)), or `{ control, show_name, show_state, state_content }` ([What a button shows](controls.md#what-a-button-shows)). Keep it to one or two.",
+		map[string]any{"type": "array", "items": tCtlPlace}},
 	{"columns", true, "Columns left to right; each is a list of [sections](sections.md) top to bottom.",
 		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"$ref": "#/definitions/section"}}}},
 }
 
 // buttonSettings are a sidebar panel's buttons' settings.
 var buttonSettings = []setting{
-	{"control", false, "A [control](controls.md) id: the button presses it and shows its name and state.", tCtlRef},
+	{"control", false, "A [control](controls.md) id: the button presses it and shows its name, and its state if the control says so.", tCtlRef},
 	{"tap_action", false, "A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page.",
 		map[string]any{"type": "object", "additionalProperties": false, "required": []string{"action"}, "properties": map[string]any{
 			"action":          tEnum([]string{"navigate", "none"}),
 			"navigation_path": map[string]any{"type": "string", "pattern": `^/[a-z0-9][a-z0-9-]*$`}}}},
 	{"name", false, "The button's text; for a page link, default the page's title. A button with no control or page link shows only its name, and shares the panel's spare height with the other names.", tStr},
 	{"color", false, "A page link or label's [color](colors.md); default the sidebar blocks' colors in turn.", tColor},
+	{"show_name", false, "A control button: `false` hides its name here; default the control's ([What a button shows](controls.md#what-a-button-shows)).", tBool},
+	{"show_state", false, "A control button: `true` shows its state here, `false` hides it; default the control's.", tBool},
+	{"state_content", false, "A control button: what its state shows here; default the control's.", tStateContent},
 }
 
 // sectionKindDocs say what each section kind shows.
@@ -113,8 +122,8 @@ var sectionSettings = []setting{
 	{"heading", false, "The section's title: a text bar, or for `controls` the bezel's top piece.", tStr},
 	{"items", false, "Every type but `controls`, `chart` and `slider`: the readouts, each naming an entity ([Items](items.md)).",
 		map[string]any{"type": "array", "minItems": 1}},
-	{"groups", false, "`controls`: lists of control ids, one list per bezel piece (below).",
-		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"type": "array", "minItems": 1, "items": tCtlRef}}},
+	{"groups", false, "`controls`: lists of control ids, one list per bezel piece (below); an id may be `{ control, show_name, show_state, state_content }` ([What a button shows](controls.md#what-a-button-shows)).",
+		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"type": "array", "minItems": 1, "items": tCtlPlace}}},
 	{"pill_cols", false, "`cells` and `controls`: the pill grid, `1` for wide rows or `3` for a dense array; default 2 across.",
 		map[string]any{"enum": []int{1, 3}}},
 	{"color", false, "`controls`: the bezel [color](colors.md); `readouts`: the readout shell color.", tColor},
@@ -319,6 +328,18 @@ var controlSettings = []setting{
 	{"state_classification", false, "When it is lit, as LCARdS's: `{ active, inactive, else }` ([Lit or not](#lit-or-not)).",
 		map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{
 			"active": tStrList, "inactive": tStrList, "else": tEnum([]string{"active", "inactive"})}}},
+	{"show_name", false, "`false` hides the name, as Home Assistant's button card; default `true` ([What a button shows](#what-a-button-shows)).", tBool},
+	{"show_state", false, "`true` shows the state after the name, as Home Assistant's button card; default `false`, or `true` with `state_content`.", tBool},
+	{"state_content", false, "What the state shows, as Home Assistant's tile card: `state` (ON or OFF) or an attribute's name, such as `brightness`, or a list of them; default `state`.", tStateContent},
+}
+
+// placeSettings are a control's settings in a place: a page's controls or
+// a controls section's group.
+var placeSettings = []setting{
+	{"control", true, "The [control](controls.md) id.", tCtlRef},
+	{"show_name", false, "`false` hides its name here; default the control's.", tBool},
+	{"show_state", false, "`true` shows its state here, `false` hides it; default the control's.", tBool},
+	{"state_content", false, "What its state shows here; default the control's.", tStateContent},
 }
 
 // SchemaJSON returns the site file's JSON Schema (draft-07, which YAML editor
@@ -340,8 +361,9 @@ func SchemaJSON() []byte {
 	}
 
 	defs := map[string]any{
-		"page":    object(pageSettings),
-		"control": object(controlSettings),
+		"page":          object(pageSettings),
+		"control":       object(controlSettings),
+		"control_place": object(placeSettings),
 		"tap_action": map[string]any{
 			"description": "What pressing the control does.",
 			"type":        "object", "additionalProperties": false, "required": []string{"action"},

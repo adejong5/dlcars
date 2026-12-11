@@ -783,7 +783,7 @@ func TestPanels(t *testing.T) {
 		{Line: 9, Label: "11-1524"},
 		{Line: 10, Page: "a"},
 		{Line: 11, Page: "b", Label: "Two", Color: "var(--gold)"},
-		{Line: 12, Control: "shields"},
+		{Line: 12, Control: "shields", Look: DefaultButtonLook},
 	}
 	if got := s.Pages[0].Panels[1].Buttons; !reflect.DeepEqual(got, want) {
 		t.Fatalf("buttons:\n got %+v\nwant %+v", got, want)
@@ -1003,6 +1003,69 @@ func TestChartLongHistoryWarning(t *testing.T) {
 		}
 		if warned != c.warn {
 			t.Errorf("%s%s: warned %v, want %v (%v)", c.settings, c.source, warned, c.warn, s.Warnings)
+		}
+	}
+}
+
+// A control's button shows its name unless show_name says not, and its
+// state with show_state or state_content; each place can show it
+// otherwise.
+func TestButtonLooks(t *testing.T) {
+	s := mustParse(t, `
+controls:
+  porch: { name: Porch, entity: light.porch }
+  bridge: { name: Bridge, entity: light.bridge, show_state: true }
+  room: { name: Room, entity: light.room, state_content: [brightness, state] }
+  hall: { name: Hall, entity: light.hall, show_name: false }
+panels:
+  - buttons:
+      - { control: bridge, show_state: false }
+      - { control: porch }
+pages:
+  - slug: a
+    title: A
+    controls: [porch, { control: room, show_name: false, state_content: brightness }]
+    columns:
+      - - type: controls
+          groups: [[hall, { control: porch, show_state: true }]]
+`)
+	looks := map[string]ButtonLook{}
+	for _, c := range s.Controls {
+		looks[c.ID] = c.Look
+	}
+	for id, want := range map[string]ButtonLook{
+		"porch":  {ShowName: true},
+		"bridge": {ShowName: true, ShowState: true},
+		"room":   {ShowName: true, ShowState: true, StateContent: []string{"brightness", "state"}},
+		"hall":   {},
+	} {
+		if !reflect.DeepEqual(looks[id], want) {
+			t.Errorf("control %s: %+v, want %+v", id, looks[id], want)
+		}
+	}
+	p := s.Pages[0]
+	if b := p.Panels[0].Buttons; !reflect.DeepEqual(b[0].Look, ButtonLook{ShowName: true}) || !reflect.DeepEqual(b[1].Look, ButtonLook{ShowName: true}) {
+		t.Errorf("panel buttons: %+v", b)
+	}
+	want := []Placed{{ID: "porch", Look: ButtonLook{ShowName: true}}, {ID: "room", Look: ButtonLook{ShowState: true, StateContent: []string{"brightness"}}}}
+	if !reflect.DeepEqual(p.Controls, want) {
+		t.Errorf("page controls: %+v", p.Controls)
+	}
+	want = []Placed{{ID: "hall", Look: ButtonLook{}}, {ID: "porch", Look: ButtonLook{ShowName: true, ShowState: true}}}
+	if got := p.Cols[0][0].Groups[0]; !reflect.DeepEqual(got, want) {
+		t.Errorf("group: %+v", got)
+	}
+
+	for _, c := range []struct{ name, src, want string }{
+		{"state_content hidden", "controls:\n  a: { name: A, entity: light.a, show_state: false, state_content: brightness }\n", "with show_state: false nothing shows it"},
+		{"a time", "controls:\n  a: { name: A, entity: light.a, state_content: last_changed }\n", "a button shows no times"},
+		{"not an attribute", "controls:\n  a: { name: A, entity: light.a, state_content: Bright Ness }\n", `state_content "Bright Ness"`},
+		{"on a page link", "panels:\n  - buttons:\n      - { name: A, tap_action: { action: navigate, navigation_path: /a }, show_state: true }\n" + page, "show_state is for a control button"},
+		{"unknown in a place", "controls:\n  a: { name: A, entity: light.a }\npages:\n  - slug: a\n    title: A\n    controls: [{ control: a, show_icon: true }]\n    columns:\n      - - type: cells\n          items: [{ entity: sensor.x }]\n", `unknown setting "show_icon" in a control's place`},
+		{"undefined in a place", "controls:\n  a: { name: A, entity: light.a }\npages:\n  - slug: a\n    title: A\n    controls: [{ control: b }]\n    columns:\n      - - type: cells\n          items: [{ entity: sensor.x }]\n", `control "b" is not defined`},
+	} {
+		if _, err := Parse("test.yaml", []byte(c.src)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", c.name, err, c.want)
 		}
 	}
 }

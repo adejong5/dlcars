@@ -1,0 +1,102 @@
+package server
+
+import (
+	"bufio"
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/adejong5/dlcars/internal/ha"
+	"github.com/adejong5/dlcars/internal/site"
+)
+
+// lookSite places one control four ways: on its own settings, without its
+// name, with its brightness, and with its state.
+const lookSite = `
+controls:
+  bridge: { name: Bridge, entity: light.bridge }
+panels:
+  - buttons:
+      - { control: bridge, state_content: brightness }
+pages:
+  - slug: a
+    title: A
+    controls: [bridge, { control: bridge, show_name: false }]
+    columns:
+      - - type: controls
+          groups: [[{ control: bridge, show_state: true }]]
+`
+
+// Each place shows the control as it says, in a slot of its look's own, and
+// a press sends back the pressed button's look.
+func TestButtonLooks(t *testing.T) {
+	st, err := site.Parse("t.yaml", []byte(lookSite))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := exampleServer(t)
+	bridge := map[string]any{"entity_id": "light.bridge"}
+	srv.src.CallService("light", "turn_on", map[string]any{"brightness": 153.0}, bridge)
+	srv.SetSite("t", "t.yaml", st)
+	if ix, _ := srv.siteIndex("t"); len(ix.looks["bridge"]) != 4 {
+		t.Fatalf("looks: %+v", ix.looks["bridge"])
+	}
+	mustContain(t, get(t, srv.Handler(), "/t/a", nil),
+		`sse-swap="ctl-bridge-0"><form hx-post="_/action/bridge?look=0"`, `aria-pressed="true">Bridge</button>`,
+		`sse-swap="ctl-bridge-1"><form hx-post="_/action/bridge?look=1"`, `aria-pressed="true" aria-label="Bridge" title="Bridge">&nbsp;</button>`,
+		`sse-swap="side-bridge-2"`, `>Bridge &middot; 60%</button>`,
+		`sse-swap="pill-bridge-3"`, `>Bridge<span class="val">ON</span></button>`)
+
+	rr := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rr, htmxPost("/t/_/action/bridge?s=pill&look=1"))
+	mustContain(t, rr.Body.String(), `hx-post="_/action/bridge?s=pill&amp;look=1"`, `aria-pressed="false" aria-label="Bridge" title="Bridge"`)
+
+	// A change outside reaches every look's slots.
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/t/_/sse", nil)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	rd := bufio.NewReader(resp.Body)
+	rd.ReadString('\n') // ": connected"
+	srv.src.CallService("light", "turn_on", nil, bridge)
+	want := map[string]bool{"ctl-bridge-0": true, "ctl-bridge-1": true, "side-bridge-2": true, "pill-bridge-3": true}
+	for len(want) > 0 {
+		line, err := rd.ReadString('\n')
+		if err != nil {
+			t.Fatalf("events not sent: %v", want)
+		}
+		delete(want, strings.TrimSpace(strings.TrimPrefix(line, "event: ")))
+	}
+}
+
+// A button's state is ON or OFF, or the attributes state_content names.
+func TestStateContent(t *testing.T) {
+	st := ha.State{State: "on", Attributes: map[string]any{"brightness": 255.0, "effect": "colorloop", "color_temp_kelvin": 3000.4, "rgb_color": []any{255.0, 128.0, 0.0}}}
+	for _, c := range []struct {
+		content []string
+		on      bool
+		want    string
+	}{
+		{nil, true, "ON"},
+		{nil, false, "OFF"},
+		{[]string{"state"}, false, "OFF"},
+		{[]string{"brightness"}, true, "100%"},
+		{[]string{"brightness", "state"}, true, "100% · ON"},
+		{[]string{"effect", "color_temp_kelvin"}, true, "colorloop · 3000.4"},
+		{[]string{"rgb_color"}, true, "255, 128, 0"},
+		{[]string{"hs_color"}, false, "OFF"}, // none it has
+	} {
+		if got := stateContent(c.content, st, c.on); got != c.want {
+			t.Errorf("%v: %q, want %q", c.content, got, c.want)
+		}
+	}
+}
