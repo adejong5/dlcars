@@ -69,6 +69,13 @@ func CheckEntities(s *Site, states map[string]string) []Problem {
 			}
 		}
 	}
+	for _, bs := range s.Buttons() {
+		for _, bt := range bs {
+			if _, ok := states[bt.Entity]; bt.Entity != "" && !ok {
+				missing(bt.Line, "button: entity", bt.Entity)
+			}
+		}
+	}
 	for _, c := range s.Controls {
 		if _, ok := states[c.Entity]; !ok {
 			missing(c.Line, "control "+c.ID+": entity", c.Entity)

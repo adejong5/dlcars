@@ -21,8 +21,9 @@
 //
 // On each dashboard page it also compares the columns' row width with the
 // one the server reckons (data-row, site.ColumnsWidth), which check uses to
-// warn about columns that wrap: a change to the frame's sizes must be made
-// in internal/site/layout.go too.
+// warn about columns that wrap, and the frame's sidebar's height with the
+// server's (data-side, site.SidebarHeight), which caps its buttons: a
+// change to the frame's sizes must be made in internal/site/layout.go too.
 import http from 'http';
 import { spawn, execFileSync } from 'child_process';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'fs';
@@ -209,6 +210,22 @@ const rowWidth = `(function () {
   return [e.offsetWidth, parseFloat(e.getAttribute('data-row')), sb.offsetWidth < bar - 0.5];
 })()`;
 
+// sideHeight is the frame's sidebar between the elbow and the closing
+// block: its height in the browser, the server's (data-side), which sets
+// how many buttons the site file may put there, and whether the upper elbow
+// is taller than its blocks' least heights, which it is when the banner or
+// quick controls need the room (on a narrow screen, or when the quick
+// controls wrap): the sidebar is then shorter than the stylesheets' sizes
+// add up to, and the server's reckoning only the most it can be.
+const sideHeight = `(function () {
+  var e = document.querySelector('.dash-frame .blocks[data-side]');
+  var head = document.querySelector('.dash-frame .sidebar-head');
+  if (!e || !head) return null;
+  var least = 0;
+  for (var i = 0; i < head.children.length; i++) least += parseFloat(getComputedStyle(head.children[i]).minHeight);
+  return [e.getBoundingClientRect().height, parseFloat(e.getAttribute('data-side')), head.getBoundingClientRect().height > least + 0.25];
+})()`;
+
 let cases = 0, failed = 0, rowsOff = 0;
 async function check(base, path, w, h) {
   cases++;
@@ -219,6 +236,11 @@ async function check(base, path, w, h) {
   if (row && (row[2] ? row[0] < row[1] - 3 : Math.abs(row[0] - row[1]) > 3)) {
     rowsOff++;
     console.log(`FAIL  row ${label}: the columns' row is ${row[0]}px, the server reckons ${row[1]}px; update internal/site/layout.go`);
+  }
+  const side = await current.eval(sideHeight);
+  if (side && (side[2] ? side[0] > side[1] + 1 : Math.abs(side[0] - side[1]) > 1)) {
+    rowsOff++;
+    console.log(`FAIL  sidebar ${label}: the sidebar is ${side[0]}px tall, the server reckons ${side[1]}px; update internal/site/layout.go`);
   }
   const modernShot = await current.screenshot();
   for (const o of olds) {
@@ -268,5 +290,5 @@ try {
   rmSync(tmp, { recursive: true, force: true });
 }
 console.log(failed ? `\n${failed} of ${cases * olds.length} layouts differ` : `\nall ${cases * olds.length} layouts match`);
-if (rowsOff) console.log(`${rowsOff} page(s) whose columns' row the server reckons wrongly`);
+if (rowsOff) console.log(`${rowsOff} page(s) whose columns' row or sidebar the server reckons wrongly`);
 process.exitCode = failed || rowsOff ? 1 : 0;

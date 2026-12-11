@@ -38,7 +38,14 @@ type frameData struct {
 	// Core's pages, which fit the window.
 	ScreenW, ScreenH int
 	Blocks           []blockLink
-	Controls         []serverToggle
+	// SideButtons are the frame's sidebar as the site file writes it, in
+	// place of Blocks.
+	SideButtons []buttonView
+	// SideHeight is the sidebar's height as the server reckons it
+	// (site.SidebarHeight), which tools/oldcheck compares with the
+	// browser's; "" off a dashboard.
+	SideHeight string
+	Controls   []serverToggle
 	// SitePanels are the site's panels (dashboards), drawn left of the
 	// sidebar.
 	SitePanels []panelView
@@ -49,30 +56,51 @@ type frameData struct {
 	Overlay  overlayView
 }
 
+// CloseN is the closing block's number: 10, or the one after the last
+// numbered block above it.
+func (d frameData) CloseN() int {
+	n := 9
+	if d.SideButtons != nil {
+		for _, b := range d.SideButtons {
+			n = max(n, b.N)
+		}
+	} else {
+		for _, b := range d.Blocks {
+			n = max(n, b.N)
+		}
+	}
+	return n + 1
+}
+
 // panelView is one of the site's panels: sections, or a sidebar of Buttons.
 type panelView struct {
 	Sections []sectionView
 	Buttons  []buttonView
 }
 
-// buttonView is one sidebar button: a control (Toggle), a page link (Href),
-// or a label. Color is the CSS color of a link or label.
+// buttonView is one sidebar button: a control (Toggle), an entity's state
+// (State), a page link (Href; numbered N in the frame's sidebar, 0 in a
+// panel), or a label. Color is the CSS color of a link or label.
 type buttonView struct {
 	Label     string
 	Color     string
 	TextColor string
 	Href      string
+	N         int
 	Here      bool
 	Toggle    *serverToggle
+	State     *serverToggle
 }
 
-// blockLink is one sidebar block. N is its number (3-9), which picks its color;
-// filler blocks have no Href and render inert.
+// blockLink is one sidebar block. N is its number, from 3; Color picks its
+// color: N's to 9, and then 4 to 8 in turn, as a sidebar's buttons take
+// them. Filler blocks have no Href and render inert.
 type blockLink struct {
-	N    int
-	Code string // block text, e.g. "04-THERMAL"
-	Href string
-	Here bool // this is the current page
+	N     int
+	Color int
+	Code  string // block text, e.g. "04-THERMAL"
+	Href  string
+	Here  bool // this is the current page
 }
 
 // ── Site index ─────────────────────────────────────────────
@@ -105,6 +133,17 @@ type index struct {
 	// button (ctl-<id>-<n>, pill-…, side-…, n its number here).
 	looks      map[string][]site.ButtonLook
 	pageBySlug map[string]site.Page
+	// stateButtons are the entity buttons, by live slot (site.Button's
+	// StateID), and stateSlots their slots by entity.
+	stateButtons map[string]stateButton
+	stateSlots   map[string][]string
+}
+
+// stateButton is an entity button with its color while not lit: the
+// sidebar blocks' colors in turn.
+type stateButton struct {
+	site.Button
+	Off string
 }
 
 // emptySite has no pages: the Core says how to start one.
@@ -128,6 +167,8 @@ func newIndex(st *site.Site) *index {
 		controlByID:   map[string]site.Control{},
 		looks:         map[string][]site.ButtonLook{},
 		pageBySlug:    map[string]site.Page{},
+		stateButtons:  map[string]stateButton{},
+		stateSlots:    map[string][]string{},
 	}
 	addLook := func(id string, l site.ButtonLook) {
 		if !slices.ContainsFunc(ix.looks[id], func(x site.ButtonLook) bool { return sameLook(x, l) }) {
@@ -192,6 +233,19 @@ func newIndex(st *site.Site) *index {
 			}
 		}
 	}
+	for _, b := range st.Sidebar {
+		if b.Control != "" {
+			addLook(b.Control, b.Look)
+		}
+	}
+	for _, bs := range st.Buttons() {
+		for i, b := range bs {
+			if b.StateID != "" {
+				ix.stateButtons[b.StateID] = stateButton{Button: b, Off: blockFill(i)}
+				ix.stateSlots[b.Entity] = append(ix.stateSlots[b.Entity], b.StateID)
+			}
+		}
+	}
 	for _, c := range st.Controls {
 		ix.controlsByEnt[c.Entity] = append(ix.controlsByEnt[c.Entity], c)
 		ix.controlByID[c.ID] = c
@@ -217,18 +271,32 @@ func (ix *index) sidebarBlocks(current string) []blockLink {
 	n := 3
 	for _, p := range ix.site.Pages {
 		ps = append(ps, blockLink{
-			N:    n,
-			Code: fmt.Sprintf("%02d-%s", n, strings.ToUpper(p.Title)),
-			Href: p.Slug,
-			Here: p.Slug == current,
+			N:     n,
+			Color: blockColor(n),
+			Code:  fmt.Sprintf("%02d-%s", n, strings.ToUpper(p.Title)),
+			Href:  p.Slug,
+			Here:  p.Slug == current,
 		})
 		n++
 	}
 	for ; n <= 9; n++ {
-		ps = append(ps, blockLink{N: n, Code: fmt.Sprintf("%02d", n)})
+		ps = append(ps, blockLink{N: n, Color: n, Code: fmt.Sprintf("%02d", n)})
 	}
 	return ps
 }
+
+// blockColor is the color of the page block numbered n: its own to 9,
+// then 4 to 8 in turn (3 and 9 are both the elbow's).
+func blockColor(n int) int {
+	if n <= 9 {
+		return n
+	}
+	return 4 + (n-10)%5
+}
+
+// blockFill is the color of a sidebar's i-th button, a link's or a label's
+// or an entity button's while not lit: the sidebar blocks' colors in turn.
+func blockFill(i int) string { return fmt.Sprintf("var(--block-%d-fill)", 4+i%5) }
 
 // elemView carries one rendered element to the dash template; Kind picks the
 // block, and the matching field is populated.
@@ -358,9 +426,12 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 	data := dashData{frameData: frameData{
 		Title: p.Title, Banner: p.Banner, Site: ix.site.Label, Theme: s.cfg.Theme, Base: BasePath(r) + "/" + name, Live: true,
 		Home: true, HomeHref: homeHref(r, "../"), Blocks: ix.sidebarBlocks(p.Slug), Controls: s.pageControls(ix, p),
-		ScreenW: p.Screen.W, ScreenH: p.Screen.H,
+		ScreenW: p.Screen.W, ScreenH: p.Screen.H, SideHeight: strconv.FormatFloat(site.SidebarHeight(p.Screen), 'f', 2, 64),
 	}, ColWidths: make([]string, len(p.Cols)), RowWidth: strconv.FormatFloat(site.ColumnsWidth(p.Screen, p.Panels), 'f', 2, 64)}
 	copy(data.ColWidths, p.ColWidths) // one per column, as the template indexes them
+	if ix.site.Sidebar != nil {
+		data.SideButtons = s.sidebarButtons(ix, p, ix.site.Sidebar, true)
+	}
 	if ix.site.Follows() {
 		mode := s.openAlert(w, r, name)
 		data.Alert, data.AlertCSS, data.Overlay = true, s.alertCSS(mode), s.overlayFor(r, ix, mode)
@@ -406,7 +477,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 			cv = append(cv, sv)
 		}
 		if ci < len(p.Panels) {
-			data.SitePanels = append(data.SitePanels, panelView{Sections: cv, Buttons: s.panelButtons(ix, p, p.Panels[ci])})
+			data.SitePanels = append(data.SitePanels, panelView{Sections: cv, Buttons: s.sidebarButtons(ix, p, p.Panels[ci].Buttons, false)})
 		} else {
 			data.Cols = append(data.Cols, cv)
 		}
@@ -417,14 +488,17 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// panelButtons builds a panel's sidebar of buttons for page p. A link or label
-// without a color takes the sidebar blocks' colors in turn.
-func (s *Server) panelButtons(ix *index, p site.Page, pn site.Panel) []buttonView {
+// sidebarButtons builds a sidebar of buttons for page p: a panel's, or
+// the frame's (numbered: its page links are numbered from 03, as the page
+// blocks are). A link or label without a color takes the sidebar blocks'
+// colors in turn.
+func (s *Server) sidebarButtons(ix *index, p site.Page, buttons []site.Button, numbered bool) []buttonView {
 	var bs []buttonView
-	for i, b := range pn.Buttons {
+	n := 3
+	for i, b := range buttons {
 		bv := buttonView{Label: b.Label, Color: b.Color, TextColor: b.TextColor}
 		if bv.Color == "" {
-			bv.Color = fmt.Sprintf("var(--block-%d-fill)", 4+i%5)
+			bv.Color = blockFill(i)
 		}
 		switch {
 		case b.Control != "":
@@ -432,10 +506,17 @@ func (s *Server) panelButtons(ix *index, p site.Page, pn site.Panel) []buttonVie
 				tv := s.toggleView(c, b.Look, ix.look(b.Control, b.Look))
 				bv.Toggle = &tv
 			}
+		case b.Entity != "":
+			sv := s.stateView(ix.stateButtons[b.StateID])
+			bv.State = &sv
 		case b.Page != "":
 			bv.Href, bv.Here = b.Page, b.Page == p.Slug
 			if bv.Label == "" {
 				bv.Label = ix.pageBySlug[b.Page].Title
+			}
+			if numbered {
+				bv.N = n
+				n++
 			}
 		}
 		bs = append(bs, bv)
@@ -528,11 +609,45 @@ func (s *Server) toggleView(c site.Control, l site.ButtonLook, n int) serverTogg
 // not (on: the state the press is about to make, after an action).
 func newToggle(c site.Control, l site.ButtonLook, n int, st ha.State, on bool) serverToggle {
 	gone := !on && unavailable(st.State)
-	state := stateContent(l.StateContent, st, on)
+	state := stateContent(l.StateContent, st, onoff(on))
 	if gone {
 		state = "UNAVAILABLE"
 	}
 	return serverToggle{ID: c.ID, Look: n, Label: c.Label, State: state,
+		ShowName: l.ShowName, ShowState: l.ShowState, On: on, Unavailable: gone, Colors: lookColors(l)}
+}
+
+// stateView is an entity button as it is now: lit while on, unavailable
+// while unavailable, unknown or missing, and otherwise off, in the sidebar
+// blocks' color unless its look gives one. Its state shows as its states'
+// word, or as the state with spaces for its underscores. ID is its live
+// slot.
+func (s *Server) stateView(b stateButton) serverToggle {
+	st, ok := s.src.State(b.Entity)
+	if !ok {
+		st.State = "unavailable"
+	}
+	on, gone := st.State == "on", unavailable(st.State)
+	word, ok := b.States[st.State]
+	switch {
+	case ok:
+	case gone:
+		word = "UNAVAILABLE"
+	default:
+		word = view.StateText(st.State)
+	}
+	label := b.Label
+	if label == "" {
+		label = b.Entity
+		if fn, ok := st.Attributes["friendly_name"].(string); ok && fn != "" {
+			label = fn
+		}
+	}
+	l := b.Look
+	if l.Color.Inactive == "" {
+		l.Color.Inactive = b.Off
+	}
+	return serverToggle{ID: b.StateID, Label: label, State: stateContent(l.StateContent, st, word),
 		ShowName: l.ShowName, ShowState: l.ShowState, On: on, Unavailable: gone, Colors: lookColors(l)}
 }
 
@@ -557,20 +672,21 @@ func lookColors(l site.ButtonLook) string {
 }
 
 // stateContent is what a button's state shows, as Home Assistant's tile
-// card's state_content: "state" is ON or OFF, as the button is lit, and
-// an attribute its value (a brightness in percent), joined with " · ".
-// Attributes the entity doesn't have are left out; with none, ON or OFF.
-func stateContent(content []string, st ha.State, on bool) string {
+// card's state_content: "state" is the state's word (a control's ON or
+// OFF, as the button is lit), and an attribute its value (a brightness in
+// percent), joined with " · ". Attributes the entity doesn't have are left
+// out; with none, the word.
+func stateContent(content []string, st ha.State, word string) string {
 	var parts []string
 	for _, c := range content {
 		if c == "state" {
-			parts = append(parts, onoff(on))
+			parts = append(parts, word)
 		} else if v, ok := attrText(c, st.Attributes[c]); ok {
 			parts = append(parts, v)
 		}
 	}
 	if len(parts) == 0 {
-		return onoff(on)
+		return word
 	}
 	return strings.Join(parts, " · ")
 }

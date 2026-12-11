@@ -129,3 +129,61 @@ func ColumnsWrap(p Page) (bool, float64) {
 	}
 	return len(p.Cols) > 1 && need > row, row
 }
+
+// SidebarHeight is the height of the frame's sidebar between the lower
+// elbow and the closing block (.dash-frame .blocks): the page blocks', or
+// the buttons' of a sidebar the site file writes. It is the screen less
+// the upper elbow (the home block and the site block), the divider, the
+// sidebar's top, the closing block and the window's bottom 10px. A page
+// whose banner and quick controls need more room than the upper elbow's
+// blocks (on a screen 525px wide or less, or with its quick controls
+// wrapped onto a second row) has a taller elbow, and a shorter sidebar.
+func SidebarHeight(sc Screen) float64 {
+	rem, w := rootFont(sc), float64(sc.W)
+	divider := 0.5 * rem
+	switch {
+	case sc.H <= 600:
+		divider = 4
+	case sc.W <= 525:
+		divider = 0.3 * rem
+	case sc.W <= 1500:
+		divider = 0.4 * rem
+	}
+	// By width: the site block's height and the sidebar's top, in steps.
+	narrow := func(steps ...[3]float64) (site, top float64) {
+		site, top = steps[0][1], steps[0][2]
+		for _, s := range steps[1:] {
+			if w <= s[0] {
+				site, top = s[1], s[2]
+			}
+		}
+		return site, top
+	}
+	var home, site, top, closing float64
+	switch {
+	case sc.H <= 600:
+		home, closing = 44, 37
+		site, top = narrow([3]float64{0, 60, 40}, [3]float64{525, 40, 38})
+	case sc.H <= 800:
+		home, closing = 64, 44
+		site, top = narrow([3]float64{0, 80, 50}, [3]float64{525, 44, 44})
+	case sc.H <= 1079:
+		home, closing = 100, 46
+		site, top = narrow([3]float64{0, 100, 60}, [3]float64{750, 80, 50}, [3]float64{525, 44, 44})
+	default:
+		// The home block is 11vw, from 90px to 160px.
+		home, closing = 0.11*w, 60
+		if sc.W >= 1455 {
+			home = 160
+		} else if sc.W <= 818 {
+			home = 90
+		}
+		site, top = narrow([3]float64{0, 160, 100}, [3]float64{1500, 130, 100}, [3]float64{1300, 100, 100},
+			[3]float64{750, 80, 100}, [3]float64{525, 44, 44})
+	}
+	return float64(sc.H) - home - site - divider - top - closing - 10
+}
+
+// SidebarFits is how many buttons, or page blocks, the frame's sidebar
+// holds on screen sc, each at least MinButton tall.
+func SidebarFits(sc Screen) int { return int(SidebarHeight(sc) / MinButton) }

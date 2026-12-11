@@ -17,7 +17,7 @@ inside its body (tier 2).
 the page frame                    ← TIER 1: chrome, the same on every page
 ├─ banner                         ← identity: site / page name
 ├─ quick controls (under banner)  ← quick controls for THIS page's system
-├─ left panels (03-09)            ← page-to-page navigation (sibling pages)
+├─ sidebar (03, 04, …)            ← page-to-page navigation (sibling pages)
 └─ main                           ← TIER 2: columns of sections
    ├─ section "Group A"           …bar-headed readouts
    ├─ section "Group B"           …a bezel-framed control cluster
@@ -123,4 +123,5 @@ For organizing a whole home onto pages (by area or by function), see
 Consoles with different jobs, a hallway display and a kitchen tablet, say,
 can each have a site: its own file with its own pages, panels and screen
 size. A console's sidebar lists only its own site's pages, so each site
-answers its consoles' questions in at most seven pages.
+answers its consoles' questions in a few pages, as many as its sidebar
+holds.

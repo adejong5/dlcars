@@ -66,10 +66,11 @@ everything needed; then use sensible defaults and say what you chose.
    - Only read from Home Assistant; don't change it unless asked.
 3. **Propose a plan.** Read `references/design/dashboards.md` and, for a
    whole site, "Layout strategies" in `references/design/lcars.md`. Offer one
-   or two plans: the pages (at most 7, each answering one question), and per
-   page its columns and sections as a small text sketch, naming each
-   section's type and its entities, plus the page's one or two quick
-   controls. Say which you recommend and why.
+   or two plans: the pages (a few, each answering one question, and no
+   more than the sidebar holds on the console's screen: "How many pages" in
+   `references/site-file/pages.md`), and per page its columns and sections
+   as a small text sketch, naming each section's type and its entities,
+   plus the page's one or two quick controls. Say which you recommend and why.
 4. **Write the site file.** Start from the user's file if there is one (keep
    their entities, names and pages unless asked), otherwise from
    `references/examples/site.yaml` with every example entity replaced. Keep

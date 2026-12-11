@@ -111,7 +111,8 @@ so on).
 | `presets` |  | Your own [presets](presets.md): named sets of item settings. |
 | `controls` |  | The [controls](controls.md): buttons, by id, for pages and controls sections to use. |
 | `panels` |  | Columns left of every page's sidebar, left to right: each a list of [sections](sections.md), or a second sidebar of `buttons` ([Panels](pages.md#panels)). |
-| `pages` |  | The [pages](pages.md), in nav order; at most 7. |
+| `sidebar` |  | The frame's sidebar, top to bottom, in place of a block for each page: buttons, as a sidebar panel's ([The sidebar](pages.md#the-sidebar)). |
+| `pages` |  | The [pages](pages.md), in nav order. Without `sidebar`, each has a block in the sidebar, and a site has as many as fit ([How many pages](pages.md#how-many-pages)). |
 <!-- end generated -->
 
 ## A minimal site

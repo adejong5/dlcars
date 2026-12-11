@@ -74,6 +74,22 @@
 {{define "side-toggle"}}<button type="submit" class="side-button side-toggle toggle-{{.Lit}}"{{template "toggle-aria" .}}
     hx-post="_/action/{{.ID}}?s=side&amp;look={{.Look}}" hx-target="closest [sse-swap]" hx-swap="innerHTML">{{template "toggle-text" .}}</button>{{end}}
 
+{{/* side-buttons: a sidebar's buttons, a panel's or the frame's as the
+     site file writes it: controls, entities' states, page links (the
+     frame's numbered) and labels. Data: []buttonView. */}}
+{{define "side-buttons"}}{{range .}}
+  {{- if .Toggle}}<span class="side-slot" sse-swap="side-{{.Toggle.ID}}-{{.Toggle.Look}}">{{template "side-toggle" .Toggle}}</span>
+  {{- else if .State}}<span class="side-slot" sse-swap="{{.State.ID}}">{{template "side-state" .State}}</span>
+  {{- else if .Href}}<a class="side-button{{if .Here}} here{{end}}" href="{{.Href}}" style="{{css (printf "background-color:%s" .Color)}}{{with .TextColor}}{{css (printf ";color:%s" .)}}{{end}}">{{if .N}}{{printf "%02d" .N}}<span class="block-code">-{{.Label}}</span>{{else}}{{.Label}}{{end}}</a>
+  {{- else}}<div class="side-button side-label" style="{{css (printf "background-color:%s" .Color)}}{{with .TextColor}}{{css (printf ";color:%s" .)}}{{end}}">{{.Label}}</div>{{end}}
+{{end}}{{end}}
+
+{{/* side-state: an entity's state as a sidebar button, lit on, in its
+     unavailable colors while unavailable, and off otherwise, as a
+     side-toggle; pressing it does nothing. ID is its slot. Data:
+     serverToggle. */}}
+{{define "side-state"}}<div class="side-button side-state toggle-{{.Lit}}"{{with .Colors}} style="{{css .}}"{{end}}{{if not .ShowName}} aria-label="{{.Label}}{{if .ShowState}} {{.State}}{{end}}" title="{{.Label}}"{{end}}>{{template "toggle-text" .}}</div>{{end}}
+
 {{/* level-meter: segmented vertical gauge (inline SVG, geometry precomputed).
      Lit segments use solid per-segment colors: a gradient's url(#id) breaks
      under <base href> on any non-base page. Data: view.Meter. */}}

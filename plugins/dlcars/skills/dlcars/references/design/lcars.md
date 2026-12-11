@@ -256,7 +256,7 @@ and [HA-LCARS](https://github.com/th3jesta/ha-lcars).
 | **Bar row** | A horizontal bar split into colored segments, along each elbow | `.seg-row` | segmented bar | none |
 | **Segment** | One colored piece of a bar row | `.seg`, `--upper-seg-N`, `--lower-seg-N` | segment, in its design guide; its elbow card's `segment` setting is the whole bar | none |
 | **Sidebar** | The column down the left edge, below the lower elbow | `.sidebar` | sidebar | `middle-left` ("side bar") |
-| **Block** | One colored piece of the sidebar: a page link (03 to 09), an inert filler, or the closing block (10) | `.block`, `--block-N-fill` | block | `button-small` |
+| **Block** | One colored piece of the sidebar: a page link (from 03), an inert filler, or the closing block (10, or the number after the last page link's) | `.block`, `--block-N-fill` | block | `button-small` |
 | **Home block** | The "LCARS" block at the top of the sidebar | `.home`, `--home-fill` | none | none |
 | **Site block** | The "01-SITE" block under it | `.site-block` | none | none |
 | **Banner** | The site and page name, top right | `.banner` | header text | header text |

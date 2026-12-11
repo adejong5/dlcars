@@ -116,6 +116,14 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 			}
+			// Entity buttons show the state.
+			for _, sid := range ix.stateSlots[id] {
+				if frag, err := s.render.FragmentHTML("side-state", s.stateView(ix.stateButtons[sid])); err == nil {
+					if !emit(sid, frag) {
+						return
+					}
+				}
+			}
 			// Controls can change from outside (wall switch, HA app): refresh
 			// the button. A control may render as a ctl-nav toggle, a section
 			// pill-toggle or a sidebar side-toggle; emit each variant (an

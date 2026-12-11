@@ -568,9 +568,14 @@
 .site-sidebar a.side-button, .site-sidebar .side-toggle { cursor: pointer; }
 .site-sidebar a.side-button:hover, .site-sidebar .side-toggle:hover { filter: brightness(115%); }
 .site-sidebar a.side-button.here { background-color: var(--here-color, #f5f6fa) !important; color: var(--here-text, black); }
-.site-sidebar .side-toggle.toggle-on { background-color: var(--active-color); color: var(--active-text, black); }
-.site-sidebar .side-toggle.toggle-off { background-color: var(--inactive-color, #667); color: var(--inactive-text, black); }
-.site-sidebar .side-toggle.toggle-unavailable { background-color: var(--unavailable-color, #2f3749); color: var(--unavailable-text, #ef1d10); }
+.site-sidebar .side-toggle.toggle-on, .site-sidebar .side-state.toggle-on { background-color: var(--active-color); color: var(--active-text, black); }
+.site-sidebar .side-toggle.toggle-off, .site-sidebar .side-state.toggle-off { background-color: var(--inactive-color, #667); color: var(--inactive-text, black); }
+.site-sidebar .side-toggle.toggle-unavailable, .site-sidebar .side-state.toggle-unavailable { background-color: var(--unavailable-color, #2f3749); color: var(--unavailable-text, #ef1d10); }
+/* The frame's sidebar as the site file writes it: a panel's buttons in
+   the page blocks' place, with their gaps. */
+.dash-frame .side-blocks { width: auto; }
+.dash-frame .side-blocks > :first-child { border-top: var(--gap-line); }
+.dash-frame .side-blocks > :last-child, .dash-frame .side-blocks > :last-child > .side-button { border-bottom: 0; }
 
 /* Sidebar: uniform page blocks, short fillers, the closing block at the bottom.
    (px, not rem: the root font size changes with the screen width.) */
@@ -578,12 +583,17 @@
 /* Unused fillers (any of 03-09, as a site has fewer pages) carry a single
    &nbsp; line; its line box and padding set the height rather than the
    look's tall vh heights. Page links keep the rule below. */
-.dash-frame .blocks > .block { height: auto; min-height: 0; max-height: none; }
+.dash-frame .blocks > .block { height: auto; min-height: 0; max-height: none; border-top: 0; border-bottom: var(--gap-line); }
+/* More pages than 03-09 take 04's to 08's colors in turn: a gap above
+   the first block and none below the last, whichever they are. */
+.dash-frame .blocks > .block:first-child { border-top: var(--gap-line); }
+.dash-frame .blocks > .block:last-child { border-bottom: 0; }
 .dash-frame .blocks > a.block { height: 80px; }
 .dash-frame .block-10 { height: 60px; min-height: 0; max-height: none; }
 /* On a shorter screen the column gives way: the fillers shrink first, then
-   the page blocks, so it always fits. */
-.dash-frame .blocks > a.block { flex: 0 1 auto; min-height: 0; overflow: hidden; }
+   the page blocks, down to 44px (site.MinButton; the site file has no
+   more pages than fit). */
+.dash-frame .blocks > a.block { flex: 0 1 auto; min-height: 44px; overflow: hidden; }
 .dash-frame .blocks > div.block { flex: 0 100 auto; overflow: hidden; }
 
 /* Content: main takes the leftover height; slight excess clips instead of
@@ -647,9 +657,9 @@
      second line. */
   .dash-frame .blocks > a.block { white-space: nowrap; text-overflow: ellipsis; }
   /* The black strip across the window's bottom covers the frame's last
-     10px: the label sits 14px above the bottom, and the block is as tall as
-     it needs. */
-  .dash-frame .block-10 { height: auto; padding-top: 0.25rem; padding-bottom: 14px; }
+     10px: the label sits 14px above the bottom, in a block just taller
+     than its line (a fixed height: site.SidebarHeight reckons with it). */
+  .dash-frame .block-10 { height: 46px; padding-top: 0.25rem; padding-bottom: 14px; }
 }
 @media (max-height: 800px) {
   html.sized { font-size: 17px; }
@@ -672,6 +682,7 @@
   .dash-frame .ctl-nav .btn { height: 44px; font-size: 18px; padding-bottom: 0.4rem; margin-top: 0.35rem; margin-bottom: 0.35rem; }
   .dash-frame .seg-row-head { margin-top: 10px; }
   .dash-frame .blocks > a.block { height: 48px; }
+  .dash-frame .block-10 { height: 44px; }
   .side-slot, .site-sidebar a.side-button { flex-basis: 48px; }
   .dash-frame .blocks > a.block, .site-sidebar .side-button { padding-top: 0.4rem; }
 }
@@ -694,12 +705,12 @@
   .dash-frame .ctl-nav .btn { height: 36px; min-width: 160px; font-size: 15px; padding-bottom: 0.3rem; margin-top: 0.25rem; margin-bottom: 0.25rem; }
   .dash-frame .seg-row-head { margin-top: 6px; }
   .dash-frame { --divider: 4px; }
-  .dash-frame .blocks > a.block { height: 40px; }
+  .dash-frame .blocks > a.block { height: 44px; }
   .side-slot, .site-sidebar a.side-button { flex-basis: 44px; }
   .dash-frame .blocks > a.block, .site-sidebar .side-button { padding-top: 0.3rem; }
   /* Fillers lose their padding so they, not the page blocks, give way. */
   .dash-frame .blocks > div.block { padding-top: 0; padding-bottom: 0; }
-  .dash-frame .block-10 { padding-top: 0.1rem; }
+  .dash-frame .block-10 { height: 37px; padding-top: 0.1rem; }
   .dash-frame main { padding-top: 0.25rem; }
 }
 

@@ -231,7 +231,7 @@ button:active { filter: brightness(85%); }
 /* .frame-head is the upper elbow: the sidebar's top (.sidebar-head: the home
    and site blocks) and right of it .head-main (the banner, the quick
    controls, the upper bar row). .frame-body is the lower elbow: the sidebar
-   (.sidebar: page blocks 03-09 and the closing block 10) and right of it
+   (.sidebar: page blocks from 03 and the closing block) and right of it
    .body-main (the lower bar row, the content). The divider between the
    elbows is .frame-body's top margin. */
 .frame {

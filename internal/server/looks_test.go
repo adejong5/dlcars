@@ -95,7 +95,7 @@ func TestStateContent(t *testing.T) {
 		{[]string{"rgb_color"}, true, "255, 128, 0"},
 		{[]string{"hs_color"}, false, "OFF"}, // none it has
 	} {
-		if got := stateContent(c.content, st, c.on); got != c.want {
+		if got := stateContent(c.content, st, onoff(c.on)); got != c.want {
 			t.Errorf("%v: %q, want %q", c.content, got, c.want)
 		}
 	}
