@@ -208,7 +208,7 @@ func demoControlServer(t *testing.T) http.Handler {
 		t.Fatal(err)
 	}
 	srv := New(config.Config{Mock: true}, log, ha.NewMock(), rnd)
-	srv.SetSite("ex", "site.yaml", &site.Site{Label: "TEST", Controls: []site.Control{{ID: "demo", Label: "Demo", Domain: "switch", Entity: "switch.demo"}}})
+	srv.SetSite("ex", "site.yaml", &site.Site{Label: "TEST", Controls: []site.Control{{ID: "demo", Label: "Demo", Domain: "switch", Entity: "switch.demo", Look: site.DefaultButtonLook}}})
 	return srv.Handler()
 }
 
@@ -217,7 +217,7 @@ func TestActionAcceptsHtmx(t *testing.T) {
 
 	rr := httptest.NewRecorder()
 	h.ServeHTTP(rr, htmxPost("/ex/_/action/demo"))
-	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), `hx-post="_/action/demo"`) {
+	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), `hx-post="_/action/demo?look=0"`) {
 		t.Fatalf("htmx action: %d %s", rr.Code, rr.Body.String())
 	}
 
@@ -620,8 +620,8 @@ pages:
 		`<section class="site-panel site-sidebar">`,
 		`<div class="side-button side-label" style="background-color:var(--block-4-fill)">11-1524</div>`,
 		`<a class="side-button" href="b" style="background-color:var(--block-5-fill)">Bee</a>`,
-		`<span class="side-slot" sse-swap="side-shields">`,
-		`hx-post="_/action/shields?s=side"`,
+		`<span class="side-slot" sse-swap="side-shields-0">`,
+		`hx-post="_/action/shields?s=side&amp;look=0"`,
 	)
 	if !strings.Contains(a, "Crew") || strings.Index(a, "site-panel") > strings.Index(a, `class="frame`) {
 		t.Fatal("the panels are not drawn before the frame")

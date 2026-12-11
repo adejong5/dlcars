@@ -29,7 +29,7 @@ type Site struct {
 type Page struct {
 	Slug, Title, Banner string
 	Screen              Screen
-	Controls            []string
+	Controls            []Placed
 	Panels              []Panel
 	Cols                [][]Section
 }
@@ -49,6 +49,7 @@ type Button struct {
 	Line    int
 	Label   string
 	Control string
+	Look    ButtonLook // a control button's
 	Page    string
 	Color   string
 }
@@ -97,7 +98,7 @@ type Section struct {
 	PillCols int    // pill grid: 1 = wide rows, 3 = dense, 0 = default
 	Color    string // bezel / readout color ("" = theme default)
 	Elems    []Elem
-	Groups   [][]string
+	Groups   [][]Placed
 	Chart    *chart.Spec // chart sections: the chart, its series one per elem
 	Slider   *Slider     // slider sections
 }
@@ -161,6 +162,28 @@ type Control struct {
 	// ActiveWhen decides whether a state counts as on; nil = LCARdS's
 	// active states.
 	ActiveWhen func(state string) bool
+	// Look is how its buttons show it, unless a place sets its own.
+	Look ButtonLook
+}
+
+// ButtonLook is what a control button shows, as Home Assistant's button card:
+// its name (ShowName), and its state (ShowState), which is StateContent
+// as Home Assistant's tile card: "state", the button's ON or OFF, or
+// attributes' values, joined with " · ".
+type ButtonLook struct {
+	ShowName, ShowState bool
+	StateContent        []string // nil: "state"
+}
+
+// DefaultButtonLook is a control's look when it sets none: its name, as Home
+// Assistant's button card shows.
+var DefaultButtonLook = ButtonLook{ShowName: true}
+
+// Placed is a control in a place on a page (a page's controls, a
+// controls section), and how it looks there.
+type Placed struct {
+	ID   string
+	Look ButtonLook
 }
 
 // Press is what pressing a control does.
