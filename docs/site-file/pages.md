@@ -27,7 +27,7 @@ pages:
 | `title` | yes | Shown on the page's sidebar block and as the page heading. |
 | `banner` |  | The large banner text. Default: the site name and title in capitals, `EXAMPLE • CLIMATE`. |
 | `screen` |  | The console size the page is laid out for, in pixels: `1280x800`, from `320x240` to `7680x4320`. In a window of another size the page is scaled to fit. Default: `1920x1080`. |
-| `controls` |  | Control ids for the quick-action buttons under the banner ([Controls](controls.md)). Keep it to one or two. |
+| `controls` |  | Control ids for the quick-action buttons under the banner ([Controls](controls.md)), or `{ control, show_name, show_state, state_content }` ([What a button shows](controls.md#what-a-button-shows)). Keep it to one or two. |
 | `columns` | yes | Columns left to right; each is a list of [sections](sections.md) top to bottom, or `{ width, sections }` ([Column widths](pages.md#column-widths)). |
 <!-- end generated -->
 
@@ -116,10 +116,13 @@ pages:
 <!-- generated: buttons -->
 | Setting | Required | Meaning |
 |---|---|---|
-| `control` |  | A [control](controls.md) id: the button presses it and shows its name and state. |
+| `control` |  | A [control](controls.md) id: the button presses it and shows its name, and its state if the control says so. |
 | `tap_action` |  | A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page. |
 | `name` |  | The button's text; for a page link, default the page's title. A button with no control or page link shows only its name, and shares the panel's spare height with the other names. |
 | `color` |  | A page link or label's [color](colors.md); default the sidebar blocks' colors in turn. |
+| `show_name` |  | A control button: `false` hides its name here; default the control's ([What a button shows](controls.md#what-a-button-shows)). |
+| `show_state` |  | A control button: `true` shows its state here, `false` hides it; default the control's. |
+| `state_content` |  | A control button: what its state shows here; default the control's. |
 <!-- end generated -->
 
 Every page shows the same panels, and they take their width from every

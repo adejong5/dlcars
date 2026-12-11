@@ -262,13 +262,38 @@
           "description": "A page link or label's color; default the sidebar blocks' colors in turn."
         },
         "control": {
-          "description": "A control id: the button presses it and shows its name and state.",
+          "description": "A control id: the button presses it and shows its name, and its state if the control says so.",
           "pattern": "^[a-z0-9_]+$",
           "type": "string"
         },
         "name": {
           "description": "The button's text; for a page link, default the page's title. A button with no control or page link shows only its name, and shares the panel's spare height with the other names.",
           "type": "string"
+        },
+        "show_name": {
+          "description": "A control button: false hides its name here; default the control's (What a button shows).",
+          "type": "boolean"
+        },
+        "show_state": {
+          "description": "A control button: true shows its state here, false hides it; default the control's.",
+          "type": "boolean"
+        },
+        "state_content": {
+          "description": "A control button: what its state shows here; default the control's.",
+          "oneOf": [
+            {
+              "pattern": "^[a-z0-9_]+$",
+              "type": "string"
+            },
+            {
+              "items": {
+                "pattern": "^[a-z0-9_]+$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          ]
         },
         "tap_action": {
           "additionalProperties": false,
@@ -438,6 +463,14 @@
           "description": "The button text, as in Home Assistant and LCARdS.",
           "type": "string"
         },
+        "show_name": {
+          "description": "false hides the name, as Home Assistant's button card; default true (What a button shows).",
+          "type": "boolean"
+        },
+        "show_state": {
+          "description": "true shows the state after the name, as Home Assistant's button card; default false, or true with state_content.",
+          "type": "boolean"
+        },
         "state_classification": {
           "additionalProperties": false,
           "description": "When it is lit, as LCARdS's: { active, inactive, else } (Lit or not).",
@@ -463,6 +496,23 @@
           },
           "type": "object"
         },
+        "state_content": {
+          "description": "What the state shows, as Home Assistant's tile card: state (ON or OFF) or an attribute's name, such as brightness, or a list of them; default state.",
+          "oneOf": [
+            {
+              "pattern": "^[a-z0-9_]+$",
+              "type": "string"
+            },
+            {
+              "items": {
+                "pattern": "^[a-z0-9_]+$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          ]
+        },
         "tap_action": {
           "$ref": "#/definitions/tap_action",
           "description": "What a press does, as Home Assistant's and LCARdS's tap_action: toggle (the default), perform-action or none (Pressing)."
@@ -471,6 +521,45 @@
       "required": [
         "name",
         "entity"
+      ],
+      "type": "object"
+    },
+    "control_place": {
+      "additionalProperties": false,
+      "properties": {
+        "control": {
+          "description": "The control id.",
+          "pattern": "^[a-z0-9_]+$",
+          "type": "string"
+        },
+        "show_name": {
+          "description": "false hides its name here; default the control's.",
+          "type": "boolean"
+        },
+        "show_state": {
+          "description": "true shows its state here, false hides it; default the control's.",
+          "type": "boolean"
+        },
+        "state_content": {
+          "description": "What its state shows here; default the control's.",
+          "oneOf": [
+            {
+              "pattern": "^[a-z0-9_]+$",
+              "type": "string"
+            },
+            {
+              "items": {
+                "pattern": "^[a-z0-9_]+$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          ]
+        }
+      },
+      "required": [
+        "control"
       ],
       "type": "object"
     },
@@ -834,10 +923,17 @@
           "type": "array"
         },
         "controls": {
-          "description": "Control ids for the quick-action buttons under the banner (Controls). Keep it to one or two.",
+          "description": "Control ids for the quick-action buttons under the banner (Controls), or { control, show_name, show_state, state_content } (What a button shows). Keep it to one or two.",
           "items": {
-            "pattern": "^[a-z0-9_]+$",
-            "type": "string"
+            "oneOf": [
+              {
+                "pattern": "^[a-z0-9_]+$",
+                "type": "string"
+              },
+              {
+                "$ref": "#/definitions/control_place"
+              }
+            ]
           },
           "type": "array"
         },
@@ -1278,11 +1374,18 @@
           "type": "string"
         },
         "groups": {
-          "description": "controls: lists of control ids, one list per bezel piece (below).",
+          "description": "controls: lists of control ids, one list per bezel piece (below); an id may be { control, show_name, show_state, state_content } (What a button shows).",
           "items": {
             "items": {
-              "pattern": "^[a-z0-9_]+$",
-              "type": "string"
+              "oneOf": [
+                {
+                  "pattern": "^[a-z0-9_]+$",
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/definitions/control_place"
+                }
+              ]
             },
             "minItems": 1,
             "type": "array"

@@ -133,27 +133,27 @@ type pageYAML struct {
 	Title    string       `yaml:"title"`
 	Banner   string       `yaml:"banner"`
 	Screen   string       `yaml:"screen"`
-	Controls []string     `yaml:"controls"`
+	Controls []placeYAML  `yaml:"controls"`
 	Columns  []columnYAML `yaml:"columns"`
 	line     int
 	keys     map[string]int // setting → its line
 }
 
 type sectionYAML struct {
-	Heading    string       `yaml:"heading"`
-	Type       string       `yaml:"type"`
-	PillCols   int          `yaml:"pill_cols"`
-	Color      string       `yaml:"color"`
-	Items      []itemYAML   `yaml:"items"`
-	Groups     [][]string   `yaml:"groups"`
-	ChartType  string       `yaml:"chart_type"`
-	GraphSpan  string       `yaml:"graph_span"`
-	Height     *lengthYAML  `yaml:"height"`
-	YAxis      []axisYAML   `yaml:"yaxis"`
-	StateBands []bandYAML   `yaml:"state_bands"`
-	Style      *styleYAML   `yaml:"style"`
-	Sources    []sourceYAML `yaml:"sources"`
-	Slider     *sliderYAML  `yaml:"-"` // a slider section, decoded on its own
+	Heading    string        `yaml:"heading"`
+	Type       string        `yaml:"type"`
+	PillCols   int           `yaml:"pill_cols"`
+	Color      string        `yaml:"color"`
+	Items      []itemYAML    `yaml:"items"`
+	Groups     [][]placeYAML `yaml:"groups"`
+	ChartType  string        `yaml:"chart_type"`
+	GraphSpan  string        `yaml:"graph_span"`
+	Height     *lengthYAML   `yaml:"height"`
+	YAxis      []axisYAML    `yaml:"yaxis"`
+	StateBands []bandYAML    `yaml:"state_bands"`
+	Style      *styleYAML    `yaml:"style"`
+	Sources    []sourceYAML  `yaml:"sources"`
+	Slider     *sliderYAML   `yaml:"-"` // a slider section, decoded on its own
 	line       int
 	keys       map[string]int
 }
@@ -464,8 +464,37 @@ type ctlYAML struct {
 	Entity              string      `yaml:"entity"`
 	TapAction           *actionYAML `yaml:"tap_action"`
 	StateClassification *classYAML  `yaml:"state_classification"`
+	ShowName            *bool       `yaml:"show_name"`
+	ShowState           *bool       `yaml:"show_state"`
+	StateContent        stringList  `yaml:"state_content"`
 	line                int
 	keys                map[string]int
+}
+
+// placeYAML is a control in a place, a page's controls or a controls
+// section's group: its id, or { control, show_name, show_state,
+// state_content } to show it there otherwise than its own settings say.
+type placeYAML struct {
+	Control      string     `yaml:"control"`
+	ShowName     *bool      `yaml:"show_name"`
+	ShowState    *bool      `yaml:"show_state"`
+	StateContent stringList `yaml:"state_content"`
+	line         int
+	keys         map[string]int
+}
+
+func (p *placeYAML) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind == yaml.ScalarNode {
+		p.Control, p.line = n.Value, n.Line
+		return nil
+	}
+	type plain placeYAML
+	keys, err := strictDecode(n, (*plain)(p), "a control's place")
+	if err != nil {
+		return err
+	}
+	p.line, p.keys = n.Line, keys
+	return nil
 }
 
 // actionYAML is a tap_action, in Home Assistant's and LCARdS's words: the
@@ -1111,12 +1140,15 @@ func (c *columnYAML) UnmarshalYAML(n *yaml.Node) error {
 
 // buttonYAML is one button of a sidebar panel.
 type buttonYAML struct {
-	Name      *string     `yaml:"name"`
-	Control   string      `yaml:"control"`
-	TapAction *actionYAML `yaml:"tap_action"`
-	Color     string      `yaml:"color"`
-	line      int
-	keys      map[string]int
+	Name         *string     `yaml:"name"`
+	Control      string      `yaml:"control"`
+	ShowName     *bool       `yaml:"show_name"`
+	ShowState    *bool       `yaml:"show_state"`
+	StateContent stringList  `yaml:"state_content"`
+	TapAction    *actionYAML `yaml:"tap_action"`
+	Color        string      `yaml:"color"`
+	line         int
+	keys         map[string]int
 }
 
 func (bt *buttonYAML) UnmarshalYAML(n *yaml.Node) error {
@@ -1130,6 +1162,7 @@ func (bt *buttonYAML) UnmarshalYAML(n *yaml.Node) error {
 }
 
 type builder struct {
+	looks   map[string]ButtonLook // each control's own look, by id
 	errs    *Errors
 	warns   []Problem
 	presets map[string]itemYAML
@@ -1176,10 +1209,12 @@ func build(f *fileYAML, errs *Errors) *Site {
 	s.Overlay = b.overlay(f.Overlay)
 
 	ctlIDs := map[string]bool{}
+	b.looks = map[string]ButtonLook{}
 	for _, id := range f.Controls.Keys {
 		c := f.Controls.Vals[id]
 		ctl := b.control(id, f.Controls.Lines[id], c)
 		ctlIDs[id] = true
+		b.looks[id] = ctl.Look
 		s.Controls = append(s.Controls, ctl)
 	}
 
@@ -1206,7 +1241,7 @@ func build(f *fileYAML, errs *Errors) *Site {
 	}
 	slugs := map[string]int{}
 	for _, py := range f.Pages {
-		p := Page{Slug: py.Slug, Title: py.Title, Banner: py.Banner, Screen: DefaultScreen, Controls: py.Controls, Panels: panels}
+		p := Page{Slug: py.Slug, Title: py.Title, Banner: py.Banner, Screen: DefaultScreen, Panels: panels}
 		if py.Screen != "" {
 			if sc, ok := parseScreen(py.Screen); ok {
 				p.Screen = sc
@@ -1235,10 +1270,12 @@ func build(f *fileYAML, errs *Errors) *Site {
 				p.Banner = strings.ToUpper(f.Site) + " • " + p.Banner
 			}
 		}
-		for _, id := range py.Controls {
+		for _, pl := range py.Controls {
+			id := pl.Control
 			if !ctlIDs[id] {
 				b.add(at(py.keys, "controls", py.line), "page %q: control %q is not defined under controls%s", py.Slug, id, suggest(id, ctlIDs))
 			}
+			p.Controls = append(p.Controls, b.placed(pl))
 		}
 		if len(py.Columns) == 0 {
 			b.add(py.line, "page %q has no columns", py.Slug)
@@ -1314,6 +1351,15 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 	if line, ok := by.keys["name"]; ok && by.Control != "" {
 		b.add(line, "a control button shows its control's name; set it under controls")
 	}
+	if by.Control != "" {
+		bt.Look = b.buttonLook(b.looks[by.Control], by.ShowName, by.ShowState, by.StateContent, by.keys)
+	} else {
+		for _, k := range []string{"show_name", "show_state", "state_content"} {
+			if line, ok := by.keys[k]; ok {
+				b.add(line, "%s is for a control button: a page link or a label shows its name", k)
+			}
+		}
+	}
 	if by.Control != "" && !ctlIDs[by.Control] {
 		b.add(at(by.keys, "control", by.line), "control %q is not defined under controls%s", by.Control, suggest(by.Control, ctlIDs))
 	}
@@ -1325,6 +1371,50 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 		}
 	}
 	return bt
+}
+
+// placed is a control in a place: its own look, with what the place sets.
+func (b *builder) placed(pl placeYAML) Placed {
+	return Placed{ID: pl.Control, Look: b.buttonLook(b.looks[pl.Control], pl.ShowName, pl.ShowState, pl.StateContent, pl.keys)}
+}
+
+// timeContent are Home Assistant's tile card's state_content times.
+var timeContent = map[string]bool{"last_changed": true, "last-changed": true, "last_updated": true, "last-updated": true}
+
+// buttonLook is base with the show_name, show_state and state_content written
+// (keys): state_content shows the state unless show_state says not.
+func (b *builder) buttonLook(base ButtonLook, name, state *bool, content stringList, keys map[string]int) ButtonLook {
+	l := base
+	if name != nil {
+		l.ShowName = *name
+	}
+	if state != nil {
+		l.ShowState = *state
+	}
+	line, ok := keys["state_content"]
+	if !ok {
+		return l
+	}
+	switch {
+	case state != nil && !*state:
+		b.add(line, "state_content is what the state shows: with show_state: false nothing shows it")
+	case state == nil:
+		l.ShowState = true
+	}
+	if len(content) == 0 {
+		b.add(line, "state_content needs state, or an attribute's name such as brightness")
+	}
+	for _, c := range content {
+		switch {
+		case c == "state":
+		case timeContent[c]:
+			b.add(line, "state_content %s: a button shows no times; use state or an attribute's name", c)
+		case !idRe.MatchString(c):
+			b.add(line, "state_content %q: state, or an attribute's name such as brightness", c)
+		}
+	}
+	l.StateContent = []string(content)
+	return l
 }
 
 // parseScreen reads a page's screen, WIDTHxHEIGHT, within the size limits.
@@ -1365,6 +1455,7 @@ func (b *builder) control(id string, line int, c ctlYAML) Control {
 		}
 	}
 	ctl.ActiveWhen = class.IsActive
+	ctl.Look = b.buttonLook(DefaultButtonLook, c.ShowName, c.ShowState, c.StateContent, c.keys)
 
 	a := c.TapAction
 	if a == nil {
@@ -1498,13 +1589,15 @@ func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 			if len(g) == 0 {
 				b.add(sy.line, "controls section %q has an empty group", sy.Heading)
 			}
-			for _, id := range g {
-				if !ctlIDs[id] {
-					b.add(at(sy.keys, "groups", sy.line), "control %q is not defined under controls%s", id, suggest(id, ctlIDs))
+			var placed []Placed
+			for _, pl := range g {
+				if !ctlIDs[pl.Control] {
+					b.add(at(sy.keys, "groups", sy.line), "control %q is not defined under controls%s", pl.Control, suggest(pl.Control, ctlIDs))
 				}
+				placed = append(placed, b.placed(pl))
 			}
+			sec.Groups = append(sec.Groups, placed)
 		}
-		sec.Groups = sy.Groups
 		return sec
 	}
 	if sy.Type == KindChart {

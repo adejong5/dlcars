@@ -171,6 +171,6 @@ pages:
 		t.Errorf("%d controls kept up with the entity, want 2", n)
 	}
 	mustContain(t, get(t, srv.Handler(), "/t/a", nil),
-		`<span class="toggle-slot" id="ctl-red" sse-swap="ctl-red"><form hx-post="_/action/red" hx-target="closest [sse-swap]" hx-swap="innerHTML"`,
-		"Red &middot; OFF", "Clear &middot; ON")
+		`<span class="toggle-slot" sse-swap="ctl-red-0"><form hx-post="_/action/red?look=0" hx-target="closest [sse-swap]" hx-swap="innerHTML"`,
+		`aria-pressed="false">Red</button>`, `aria-pressed="true">Clear</button>`)
 }
