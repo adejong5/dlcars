@@ -56,10 +56,10 @@
 
 {{/* toggle-text: a toggle's or side-toggle's text, NAME · STATE, either
      part hidden by its look; with neither, a space keeps the button's
-     height. toggle-aria: whether it is lit, and with its name hidden, the
+     height. toggle-aria: its look's colors, whether it is lit, and with its name hidden, the
      name for screen readers and as a tooltip. */}}
 {{define "toggle-text"}}{{if .ShowName}}{{.Label}}{{end}}{{if and .ShowName .ShowState}} &middot; {{end}}{{if .ShowState}}{{.State}}{{end}}{{if not (or .ShowName .ShowState)}}&nbsp;{{end}}{{end}}
-{{define "toggle-aria"}} aria-pressed="{{if .On}}true{{else}}false{{end}}"{{if not .ShowName}} aria-label="{{.Label}}{{if .ShowState}} {{.State}}{{end}}" title="{{.Label}}"{{end}}{{end}}
+{{define "toggle-aria"}}{{with .Colors}} style="{{css .}}"{{end}} aria-pressed="{{if .On}}true{{else}}false{{end}}"{{if not .ShowName}} aria-label="{{.Label}}{{if .ShowState}} {{.State}}{{end}}" title="{{.Label}}"{{end}}{{end}}
 
 {{/* pill-toggle: the same control as a pillbox pill — an actionable entity
      (light, lock) shown label-left / state-right, gold when on, dim when off.

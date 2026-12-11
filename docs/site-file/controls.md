@@ -33,6 +33,7 @@ The settings are Home Assistant's and LCARdS's: a button card's `name`,
 | `show_name` |  | `false` hides the name, as Home Assistant's button card; default `true` ([What a button shows](#what-a-button-shows)). |
 | `show_state` |  | `true` shows the state after the name, as Home Assistant's button card; default `false`, or `true` with `state_content`. |
 | `state_content` |  | What the state shows, as Home Assistant's tile card: `state` (ON or OFF) or an attribute's name, such as `brightness`, or a list of them; default `state`. |
+| `color` |  | Its [color](colors.md) when lit, as Home Assistant's tile card's `color`; or its colors lit and not, as LCARdS's state map: `{ active: red, inactive: gray }`. Default the theme's ([Colors](#colors)). |
 <!-- end generated -->
 
 ## What a button shows
@@ -121,6 +122,30 @@ controls:
 
 A climate entity in `heat_cool` is not active by LCARdS's list:
 `state_classification: { active: [heat_cool] }` lights it.
+
+## Colors
+
+A control's button takes the theme's colors: gold lit, gray not. `color`
+gives it its own, in any of the [colors](colors.md) a site file takes. One
+color is its color lit, as Home Assistant's tile card's `color`; a mapping
+of `active` and `inactive`, LCARdS's state map, sets either or both:
+
+```yaml
+controls:
+  floods: { name: Floodlights, entity: light.floods, color: red }   # red lit, gray not
+  motion:
+    name: Motion
+    entity: binary_sensor.deck_motion
+    color: { active: mars, inactive: var(--lcars-gray) }
+```
+
+It applies wherever the control's button is placed, and a place can change
+it as it can the other settings ([What a button shows](#what-a-button-shows)):
+`{ control: floods, color: sunflower }`. In an alert, a palette name or a
+theme variable changes with the theme's other colors, and a hex value, a CSS
+color or a named color such as `var(--lcars-red)` stays as it is
+([How the pages change](alerts.md#how-the-pages-change)). The text on the
+button stays black.
 
 ## Which entities
 

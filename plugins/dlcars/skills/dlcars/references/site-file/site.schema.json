@@ -258,8 +258,25 @@
       "additionalProperties": false,
       "properties": {
         "color": {
-          "$ref": "#/definitions/color",
-          "description": "A page link or label's color; default the sidebar blocks' colors in turn."
+          "description": "A page link or label's color; default the sidebar blocks' colors in turn. A control button: its colors here, as the control's color; default the control's.",
+          "oneOf": [
+            {
+              "$ref": "#/definitions/color"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "active": {
+                  "$ref": "#/definitions/color"
+                },
+                "inactive": {
+                  "$ref": "#/definitions/color"
+                }
+              },
+              "type": "object"
+            }
+          ]
         },
         "control": {
           "description": "A control id: the button presses it and shows its name, and its state if the control says so.",
@@ -454,6 +471,27 @@
     "control": {
       "additionalProperties": false,
       "properties": {
+        "color": {
+          "description": "Its color when lit, as Home Assistant's tile card's color; or its colors lit and not, as LCARdS's state map: { active: red, inactive: gray }. Default the theme's (Colors).",
+          "oneOf": [
+            {
+              "$ref": "#/definitions/color"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "active": {
+                  "$ref": "#/definitions/color"
+                },
+                "inactive": {
+                  "$ref": "#/definitions/color"
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
         "entity": {
           "description": "The entity whose state lights it, and that a toggle acts on.",
           "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
@@ -527,6 +565,27 @@
     "control_place": {
       "additionalProperties": false,
       "properties": {
+        "color": {
+          "description": "Its colors here, as the control's color; default the control's.",
+          "oneOf": [
+            {
+              "$ref": "#/definitions/color"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "active": {
+                  "$ref": "#/definitions/color"
+                },
+                "inactive": {
+                  "$ref": "#/definitions/color"
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
         "control": {
           "description": "The control id.",
           "pattern": "^[a-z0-9_]+$",

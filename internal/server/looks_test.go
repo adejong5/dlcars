@@ -100,3 +100,34 @@ func TestStateContent(t *testing.T) {
 		}
 	}
 }
+
+// A control's colors reach every kind of its button, as the theme's
+// variables, and a place can set its own.
+func TestButtonColors(t *testing.T) {
+	st, err := site.Parse("t.yaml", []byte(`
+controls:
+  floods: { name: Floods, entity: light.bridge, color: red }
+  motion: { name: Motion, entity: light.bridge, color: { active: mars, inactive: "#334455" } }
+panels:
+  - buttons:
+      - { control: floods, color: { inactive: gray } }
+pages:
+  - slug: a
+    title: A
+    controls: [floods, motion]
+    columns:
+      - - type: controls
+          groups: [[{ control: motion, color: sunflower }]]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := exampleServer(t)
+	srv.src.CallService("light", "turn_on", nil, map[string]any{"entity_id": "light.bridge"})
+	srv.SetSite("t", "t.yaml", st)
+	mustContain(t, get(t, srv.Handler(), "/t/a", nil),
+		`class="btn toggle-on" style="--active-color:var(--red)"`,
+		`style="--active-color:var(--mars);--inactive-color:#334455"`,
+		`class="side-button side-toggle toggle-on" style="--active-color:var(--red);--inactive-color:var(--gray)"`,
+		`class="pill pill-toggle pill-on" style="--active-color:var(--sunflower);--inactive-color:#334455"`)
+}

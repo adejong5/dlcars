@@ -460,25 +460,57 @@ type itemYAML struct {
 }
 
 type ctlYAML struct {
-	Name                string      `yaml:"name"`
-	Entity              string      `yaml:"entity"`
-	TapAction           *actionYAML `yaml:"tap_action"`
-	StateClassification *classYAML  `yaml:"state_classification"`
-	ShowName            *bool       `yaml:"show_name"`
-	ShowState           *bool       `yaml:"show_state"`
-	StateContent        stringList  `yaml:"state_content"`
+	Name                string          `yaml:"name"`
+	Entity              string          `yaml:"entity"`
+	TapAction           *actionYAML     `yaml:"tap_action"`
+	StateClassification *classYAML      `yaml:"state_classification"`
+	ShowName            *bool           `yaml:"show_name"`
+	ShowState           *bool           `yaml:"show_state"`
+	StateContent        stringList      `yaml:"state_content"`
+	Color               *stateColorYAML `yaml:"color"`
 	line                int
 	keys                map[string]int
+}
+
+// stateColorYAML is a control's color: one color, its color lit, as Home
+// Assistant's tile card's color; or LCARdS's state map, { active,
+// inactive }.
+type stateColorYAML struct {
+	Active, Inactive *string
+	one              bool // written as one color
+	line             int
+	keys             map[string]int
+}
+
+func (c *stateColorYAML) UnmarshalYAML(n *yaml.Node) error {
+	c.line = n.Line
+	if n.Kind == yaml.ScalarNode {
+		v := n.Value
+		c.Active, c.one = &v, true
+		return nil
+	}
+	type plain struct {
+		Active   *string `yaml:"active"`
+		Inactive *string `yaml:"inactive"`
+	}
+	var v plain
+	keys, err := strictDecode(n, &v, "a control's color (one color, or active and inactive)")
+	if err != nil {
+		return err
+	}
+	c.Active, c.Inactive, c.keys = v.Active, v.Inactive, keys
+	return nil
 }
 
 // placeYAML is a control in a place, a page's controls or a controls
 // section's group: its id, or { control, show_name, show_state,
 // state_content } to show it there otherwise than its own settings say.
 type placeYAML struct {
-	Control      string     `yaml:"control"`
-	ShowName     *bool      `yaml:"show_name"`
-	ShowState    *bool      `yaml:"show_state"`
-	StateContent stringList `yaml:"state_content"`
+	Control      string          `yaml:"control"`
+	ShowName     *bool           `yaml:"show_name"`
+	ShowState    *bool           `yaml:"show_state"`
+	StateContent stringList      `yaml:"state_content"`
+	Color        *stateColorYAML `yaml:"color"`
 	line         int
 	keys         map[string]int
 }
@@ -1110,13 +1142,13 @@ func (p *panelYAML) UnmarshalYAML(n *yaml.Node) error {
 
 // buttonYAML is one button of a sidebar panel.
 type buttonYAML struct {
-	Name         *string     `yaml:"name"`
-	Control      string      `yaml:"control"`
-	ShowName     *bool       `yaml:"show_name"`
-	ShowState    *bool       `yaml:"show_state"`
-	StateContent stringList  `yaml:"state_content"`
-	TapAction    *actionYAML `yaml:"tap_action"`
-	Color        string      `yaml:"color"`
+	Name         *string         `yaml:"name"`
+	Control      string          `yaml:"control"`
+	ShowName     *bool           `yaml:"show_name"`
+	ShowState    *bool           `yaml:"show_state"`
+	StateContent stringList      `yaml:"state_content"`
+	TapAction    *actionYAML     `yaml:"tap_action"`
+	Color        *stateColorYAML `yaml:"color"`
 	line         int
 	keys         map[string]int
 }
@@ -1308,7 +1340,7 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 		b.add(line, "a control button shows its control's name; set it under controls")
 	}
 	if by.Control != "" {
-		bt.Look = b.buttonLook(b.looks[by.Control], by.ShowName, by.ShowState, by.StateContent, by.keys)
+		bt.Look = b.buttonLook(b.looks[by.Control], by.ShowName, by.ShowState, by.StateContent, by.Color, by.keys)
 	} else {
 		for _, k := range []string{"show_name", "show_state", "state_content"} {
 			if line, ok := by.keys[k]; ok {
@@ -1319,11 +1351,11 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 	if by.Control != "" && !ctlIDs[by.Control] {
 		b.add(at(by.keys, "control", by.line), "control %q is not defined under controls%s", by.Control, suggest(by.Control, ctlIDs))
 	}
-	if line, ok := by.keys["color"]; ok {
-		if by.Control != "" {
-			b.add(line, "a control button shows its state's color; color applies to a page link or a label")
+	if c := by.Color; c != nil && by.Control == "" {
+		if c.one {
+			bt.Color = b.color(c.line, *c.Active)
 		} else {
-			bt.Color = b.color(line, by.Color)
+			b.add(c.line, "a page link or a label has one color; active and inactive are for a control button")
 		}
 	}
 	return bt
@@ -1331,7 +1363,7 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 
 // placed is a control in a place: its own look, with what the place sets.
 func (b *builder) placed(pl placeYAML) Placed {
-	return Placed{ID: pl.Control, Look: b.buttonLook(b.looks[pl.Control], pl.ShowName, pl.ShowState, pl.StateContent, pl.keys)}
+	return Placed{ID: pl.Control, Look: b.buttonLook(b.looks[pl.Control], pl.ShowName, pl.ShowState, pl.StateContent, pl.Color, pl.keys)}
 }
 
 // timeContent are Home Assistant's tile card's state_content times.
@@ -1339,13 +1371,24 @@ var timeContent = map[string]bool{"last_changed": true, "last-changed": true, "l
 
 // buttonLook is base with the show_name, show_state and state_content written
 // (keys): state_content shows the state unless show_state says not.
-func (b *builder) buttonLook(base ButtonLook, name, state *bool, content stringList, keys map[string]int) ButtonLook {
+func (b *builder) buttonLook(base ButtonLook, name, state *bool, content stringList, color *stateColorYAML, keys map[string]int) ButtonLook {
 	l := base
 	if name != nil {
 		l.ShowName = *name
 	}
 	if state != nil {
 		l.ShowState = *state
+	}
+	if c := color; c != nil {
+		if c.Active != nil {
+			l.Active = b.color(at(c.keys, "active", c.line), *c.Active)
+		}
+		if c.Inactive != nil {
+			l.Inactive = b.color(at(c.keys, "inactive", c.line), *c.Inactive)
+		}
+		if c.Active == nil && c.Inactive == nil {
+			b.add(c.line, "color: one color, its color lit, or active and inactive")
+		}
 	}
 	line, ok := keys["state_content"]
 	if !ok {
@@ -1411,7 +1454,7 @@ func (b *builder) control(id string, line int, c ctlYAML) Control {
 		}
 	}
 	ctl.ActiveWhen = class.IsActive
-	ctl.Look = b.buttonLook(DefaultButtonLook, c.ShowName, c.ShowState, c.StateContent, c.keys)
+	ctl.Look = b.buttonLook(DefaultButtonLook, c.ShowName, c.ShowState, c.StateContent, c.Color, c.keys)
 
 	a := c.TapAction
 	if a == nil {

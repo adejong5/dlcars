@@ -497,6 +497,7 @@ type serverToggle struct {
 	State               string
 	ShowName, ShowState bool
 	On                  bool
+	Colors              string // the look's colors, as the theme's variables: an inline style
 }
 
 func (s *Server) toggleView(c site.Control, l site.ButtonLook, n int) serverToggle {
@@ -508,7 +509,20 @@ func (s *Server) toggleView(c site.Control, l site.ButtonLook, n int) serverTogg
 // not (on: the state the press is about to make, after an action).
 func newToggle(c site.Control, l site.ButtonLook, n int, st ha.State, on bool) serverToggle {
 	return serverToggle{ID: c.ID, Look: n, Label: c.Label, State: stateContent(l.StateContent, st, on),
-		ShowName: l.ShowName, ShowState: l.ShowState, On: on}
+		ShowName: l.ShowName, ShowState: l.ShowState, On: on, Colors: lookColors(l)}
+}
+
+// lookColors sets a look's colors as the theme's variables, which every
+// kind of button reads: a quick control, a controls section's, a panel's.
+func lookColors(l site.ButtonLook) string {
+	var vs []string
+	if l.Active != "" {
+		vs = append(vs, "--active-color:"+l.Active)
+	}
+	if l.Inactive != "" {
+		vs = append(vs, "--inactive-color:"+l.Inactive)
+	}
+	return strings.Join(vs, ";")
 }
 
 // stateContent is what a button's state shows, as Home Assistant's tile

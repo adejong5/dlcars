@@ -173,6 +173,9 @@ type Control struct {
 type ButtonLook struct {
 	ShowName, ShowState bool
 	StateContent        []string // nil: "state"
+	// Active and Inactive are its colors lit and not, CSS colors; "" is
+	// the theme's (--active-color, --inactive-color).
+	Active, Inactive string
 }
 
 // DefaultButtonLook is a control's look when it sets none: its name, as Home
