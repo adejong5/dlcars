@@ -18,6 +18,11 @@
 // where the layouts first diverge is reported (an element whose parent
 // matches), or every moved element with OLDCHECK_VERBOSE=1; screenshots of
 // failing cases, and a diff image, go to out/.
+//
+// On each dashboard page it also compares the columns' row width with the
+// one the server reckons (data-row, site.ColumnsWidth), which check uses to
+// warn about columns that wrap: a change to the frame's sizes must be made
+// in internal/site/layout.go too.
 import http from 'http';
 import { spawn, execFileSync } from 'child_process';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'fs';
@@ -191,12 +196,30 @@ const olds = [];
 for (const b of browsers) olds.push({ name: b.name, page: await launch(executable(b)) });
 console.log(`current: Chromium ${current.version}; old: ${olds.map((o) => `${o.name} (${o.page.version})`).join(', ')}`);
 
-let cases = 0, failed = 0;
+// rowWidth is a dashboard's row of columns: its width in the browser (not
+// scaled), the server's (data-row), and whether the frame's sidebar is
+// narrower than --bar-width, which it is when the content's least width
+// needs the room: the row is then wider than the stylesheets' sizes add up
+// to, and the server's reckoning only the least it can be.
+const rowWidth = `(function () {
+  var e = document.querySelector('.dash-cols[data-row]');
+  var sb = document.querySelector('.frame .sidebar');
+  if (!e || !sb) return null;
+  var bar = parseFloat(getComputedStyle(sb).getPropertyValue('--bar-width'));
+  return [e.offsetWidth, parseFloat(e.getAttribute('data-row')), sb.offsetWidth < bar - 0.5];
+})()`;
+
+let cases = 0, failed = 0, rowsOff = 0;
 async function check(base, path, w, h) {
   cases++;
   const label = `${path} at ${w}x${h}`;
   await current.load(base + path, w, h);
   const modern = await current.eval(capture);
+  const row = await current.eval(rowWidth);
+  if (row && (row[2] ? row[0] < row[1] - 3 : Math.abs(row[0] - row[1]) > 3)) {
+    rowsOff++;
+    console.log(`FAIL  row ${label}: the columns' row is ${row[0]}px, the server reckons ${row[1]}px; update internal/site/layout.go`);
+  }
   const modernShot = await current.screenshot();
   for (const o of olds) {
     await o.page.load(base + path, w, h);
@@ -245,4 +268,5 @@ try {
   rmSync(tmp, { recursive: true, force: true });
 }
 console.log(failed ? `\n${failed} of ${cases * olds.length} layouts differ` : `\nall ${cases * olds.length} layouts match`);
-process.exitCode = failed ? 1 : 0;
+if (rowsOff) console.log(`${rowsOff} page(s) whose columns' row the server reckons wrongly`);
+process.exitCode = failed || rowsOff ? 1 : 0;

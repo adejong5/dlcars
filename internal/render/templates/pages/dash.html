@@ -5,10 +5,12 @@
 {{define "content"}}
   <div class="text-bar"><div class="tb-cap"></div><h3>{{.Title}}</h3><div class="tb-bar"></div><div class="tb-cap tb-end"></div></div>
 
-  <div class="dash-live flexbox dash-cols">
-    {{range .Cols}}
-      <div class="col">
-        {{range .}}{{template "dash-section" .}}{{end}}
+  {{- /* data-row: the row's width as the server reckons it, which
+       tools/oldcheck compares with the browser's. */}}
+  <div class="dash-live flexbox dash-cols" data-row="{{.RowWidth}}">
+    {{range $i, $col := .Cols}}
+      <div class="col"{{with index $.ColWidths $i}} style="{{css (printf "flex-basis:%s" .)}}"{{end}}>
+        {{range $col}}{{template "dash-section" .}}{{end}}
       </div>
     {{end}}
   </div>

@@ -28,7 +28,7 @@ pages:
 | `banner` |  | The large banner text. Default: the site name and title in capitals, `EXAMPLE • CLIMATE`. |
 | `screen` |  | The console size the page is laid out for, in pixels: `1280x800`, from `320x240` to `7680x4320`. In a window of another size the page is scaled to fit. Default: `1920x1080`. |
 | `controls` |  | Control ids for the quick-action buttons under the banner ([Controls](controls.md)). Keep it to one or two. |
-| `columns` | yes | Columns left to right; each is a list of [sections](sections.md) top to bottom. |
+| `columns` | yes | Columns left to right; each is a list of [sections](sections.md) top to bottom, or `{ width, sections }` ([Column widths](pages.md#column-widths)). |
 <!-- end generated -->
 
 A page's address is its site's name, then its slug: the page `climate` in
@@ -51,6 +51,32 @@ desktop browser while you build it.
 On a smaller screen the frame takes less room, but a page still holds less
 than it does at 1920×1080. If a page overflows on its console, it holds too
 much: split it.
+
+## Column widths
+
+Columns sit side by side, each at least 400px wide, and share any width
+left over. Columns that don't fit wrap below the others, and as a page
+doesn't scroll, a wrapped column may be cut off at the bottom. A column
+that needs less, or more, says so with a mapping in place of its list of
+sections:
+
+```yaml
+    columns:
+      - { width: 600, sections: [...] }     # charts
+      - { width: 200, sections: [...] }     # sliders, beside them
+      - - heading: Status                   # as before: 400px
+          type: cells
+          items: [...]
+```
+
+`width` is a number of pixels, or a length in `px`, `rem`, `em` or `vh`:
+the least the column takes on its row before it wraps below the others.
+Widths that add up to more than the row put the next column on a row of its
+own, which can be what you want.
+
+`dlcars check` (and the Core) warns about a page whose columns don't fit
+side by side on its `screen`, with the width its panels leave them. Give
+its columns widths that fit, or split the page.
 
 ## Panels
 

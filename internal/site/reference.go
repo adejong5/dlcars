@@ -80,8 +80,14 @@ var pageSettings = []setting{
 		map[string]any{"type": "string", "pattern": screenRe.String()}},
 	{"controls", false, "Control ids for the quick-action buttons under the banner ([Controls](controls.md)). Keep it to one or two.",
 		map[string]any{"type": "array", "items": tCtlRef}},
-	{"columns", true, "Columns left to right; each is a list of [sections](sections.md) top to bottom.",
-		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"$ref": "#/definitions/section"}}}},
+	{"columns", true, "Columns left to right; each is a list of [sections](sections.md) top to bottom, or `{ width, sections }` ([Column widths](pages.md#column-widths)).",
+		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"oneOf": []any{
+			map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"$ref": "#/definitions/section"}},
+			map[string]any{"type": "object", "required": []string{"sections"}, "additionalProperties": false, "properties": map[string]any{
+				"width": map[string]any{"description": "The least the column takes on its row before it wraps below: a number of pixels, or a length in px, rem, em or vh; default 400.",
+					"oneOf": []any{map[string]any{"type": "number", "exclusiveMinimum": 0}, map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?(px|rem|em|vh)$`}}},
+				"sections": map[string]any{"description": "Its sections, top to bottom.", "type": "array", "minItems": 1, "items": map[string]any{"$ref": "#/definitions/section"}}}},
+		}}}},
 }
 
 // buttonSettings are a sidebar panel's buttons' settings.

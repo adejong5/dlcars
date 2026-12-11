@@ -281,7 +281,9 @@ type sectionView struct {
 
 type dashData struct {
 	frameData
-	Cols [][]sectionView
+	Cols      [][]sectionView
+	ColWidths []string // each column's CSS width; "" the stylesheet's
+	RowWidth  string   // the row's width as site.ColumnsWidth reckons it, for tools/oldcheck
 }
 
 // homeHref is where a page's home block goes, from a page whose base is
@@ -318,7 +320,8 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 		Title: p.Title, Banner: p.Banner, Site: ix.site.Label, Theme: s.cfg.Theme, Base: BasePath(r) + "/" + name, Live: true,
 		Home: true, HomeHref: homeHref(r, "../"), Blocks: ix.sidebarBlocks(p.Slug), Controls: s.pageControls(ix, p),
 		ScreenW: p.Screen.W, ScreenH: p.Screen.H,
-	}}
+	}, ColWidths: make([]string, len(p.Cols)), RowWidth: strconv.FormatFloat(site.ColumnsWidth(p.Screen, p.Panels), 'f', 2, 64)}
+	copy(data.ColWidths, p.ColWidths) // one per column, as the template indexes them
 	if ix.site.Follows() {
 		mode := s.openAlert(w, r, name)
 		data.Alert, data.AlertCSS, data.Overlay = true, s.alertCSS(mode), s.overlayFor(r, ix, mode)

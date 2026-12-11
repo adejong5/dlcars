@@ -63,6 +63,13 @@ diverge, and writes the current, old and difference images to
 sizes. Inline boxes (runs of text) aren't compared: each version rounds glyph
 metrics its own way. More old browsers go in `tools/oldcheck/browsers.mjs`.
 
+On every dashboard page it also compares the width of the row of columns
+with the width the server reckons for the page's screen and panels
+(`site.ColumnsWidth` in `internal/site/layout.go`, which `dlcars check`
+uses to warn about columns that wrap). A change to the sidebar's, the
+panels' or the content's widths or padding must be made there too, or the
+check fails with the page and both widths.
+
 ## Conventions
 
 - **Use the spacing tokens, not ad-hoc gaps.** `var(--gap-narrow)` (0.25rem)
