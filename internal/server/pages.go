@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"html/template"
+	"math"
 	"math/rand/v2"
 	"net/http"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/adejong5/dlcars/internal/chart"
+	"github.com/adejong5/dlcars/internal/ha"
 	"github.com/adejong5/dlcars/internal/site"
 	"github.com/adejong5/dlcars/internal/view"
 )
@@ -56,11 +58,12 @@ type panelView struct {
 // buttonView is one sidebar button: a control (Toggle), a page link (Href),
 // or a label. Color is the CSS color of a link or label.
 type buttonView struct {
-	Label  string
-	Color  string
-	Href   string
-	Here   bool
-	Toggle *serverToggle
+	Label     string
+	Color     string
+	TextColor string
+	Href      string
+	Here      bool
+	Toggle    *serverToggle
 }
 
 // blockLink is one sidebar block. N is its number (3-9), which picks its color;
@@ -97,7 +100,11 @@ type index struct {
 	slidersByEnt  map[string][]string       // entity → its sliders
 	controlsByEnt map[string][]site.Control // external control changes
 	controlByID   map[string]site.Control   // actions
-	pageBySlug    map[string]site.Page
+	// looks are the ways each control's buttons look on the pages, by
+	// control id: the stream refreshes each look's slots with its own
+	// button (ctl-<id>-<n>, pill-…, side-…, n its number here).
+	looks      map[string][]site.ButtonLook
+	pageBySlug map[string]site.Page
 }
 
 // emptySite has no pages: the Core says how to start one.
@@ -119,13 +126,34 @@ func newIndex(st *site.Site) *index {
 		slidersByEnt:  map[string][]string{},
 		controlsByEnt: map[string][]site.Control{},
 		controlByID:   map[string]site.Control{},
+		looks:         map[string][]site.ButtonLook{},
 		pageBySlug:    map[string]site.Page{},
+	}
+	addLook := func(id string, l site.ButtonLook) {
+		if !slices.ContainsFunc(ix.looks[id], func(x site.ButtonLook) bool { return sameLook(x, l) }) {
+			ix.looks[id] = append(ix.looks[id], l)
+		}
 	}
 	for _, p := range st.Pages {
 		ix.pageBySlug[p.Slug] = p
+		for _, pl := range p.Controls {
+			addLook(pl.ID, pl.Look)
+		}
+		for _, pn := range p.Panels {
+			for _, b := range pn.Buttons {
+				if b.Control != "" {
+					addLook(b.Control, b.Look)
+				}
+			}
+		}
 		n, nc, nch, ns := 0, 0, 0, 0
 		for _, col := range p.Sections() {
 			for _, sec := range col {
+				for _, g := range sec.Groups {
+					for _, pl := range g {
+						addLook(pl.ID, pl.Look)
+					}
+				}
 				if sec.Slider != nil {
 					id := fmt.Sprintf("%s-slider%d", p.Slug, ns)
 					ns++
@@ -169,6 +197,17 @@ func newIndex(st *site.Site) *index {
 		ix.controlByID[c.ID] = c
 	}
 	return ix
+}
+
+// sameLook reports whether two buttons look the same.
+func sameLook(a, b site.ButtonLook) bool {
+	return a.ShowName == b.ShowName && a.ShowState == b.ShowState && slices.Equal(a.StateContent, b.StateContent)
+}
+
+// look is the number of a control's look among its looks (ix.looks); 0
+// for one the pages don't use.
+func (ix *index) look(id string, l site.ButtonLook) int {
+	return max(0, slices.IndexFunc(ix.looks[id], func(x site.ButtonLook) bool { return sameLook(x, l) }))
 }
 
 // sidebarBlocks builds the sidebar: one block per dashboard page (from
@@ -281,7 +320,9 @@ type sectionView struct {
 
 type dashData struct {
 	frameData
-	Cols [][]sectionView
+	Cols      [][]sectionView
+	ColWidths []string // each column's CSS width; "" the stylesheet's
+	RowWidth  string   // the row's width as site.ColumnsWidth reckons it, for tools/oldcheck
 }
 
 // homeHref is where a page's home block goes, from a page whose base is
@@ -318,7 +359,8 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 		Title: p.Title, Banner: p.Banner, Site: ix.site.Label, Theme: s.cfg.Theme, Base: BasePath(r) + "/" + name, Live: true,
 		Home: true, HomeHref: homeHref(r, "../"), Blocks: ix.sidebarBlocks(p.Slug), Controls: s.pageControls(ix, p),
 		ScreenW: p.Screen.W, ScreenH: p.Screen.H,
-	}}
+	}, ColWidths: make([]string, len(p.Cols)), RowWidth: strconv.FormatFloat(site.ColumnsWidth(p.Screen, p.Panels), 'f', 2, 64)}
+	copy(data.ColWidths, p.ColWidths) // one per column, as the template indexes them
 	if ix.site.Follows() {
 		mode := s.openAlert(w, r, name)
 		data.Alert, data.AlertCSS, data.Overlay = true, s.alertCSS(mode), s.overlayFor(r, ix, mode)
@@ -332,9 +374,9 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 			sv := sectionView{Heading: sec.Heading, Kind: sec.Kind, PillCols: sec.PillCols, Color: sec.Color}
 			for gi, group := range sec.Groups {
 				var ts []serverToggle
-				for _, id := range group {
-					if c, ok := ix.controlByID[id]; ok {
-						ts = append(ts, s.toggleView(c))
+				for _, pl := range group {
+					if c, ok := ix.controlByID[pl.ID]; ok {
+						ts = append(ts, s.toggleView(c, pl.Look, ix.look(pl.ID, pl.Look)))
 					}
 				}
 				if gi == len(sec.Groups)-1 {
@@ -380,14 +422,14 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 func (s *Server) panelButtons(ix *index, p site.Page, pn site.Panel) []buttonView {
 	var bs []buttonView
 	for i, b := range pn.Buttons {
-		bv := buttonView{Label: b.Label, Color: b.Color}
+		bv := buttonView{Label: b.Label, Color: b.Color, TextColor: b.TextColor}
 		if bv.Color == "" {
 			bv.Color = fmt.Sprintf("var(--block-%d-fill)", 4+i%5)
 		}
 		switch {
 		case b.Control != "":
 			if c, ok := ix.controlByID[b.Control]; ok {
-				tv := s.toggleView(c)
+				tv := s.toggleView(c, b.Look, ix.look(b.Control, b.Look))
 				bv.Toggle = &tv
 			}
 		case b.Page != "":
@@ -404,9 +446,9 @@ func (s *Server) panelButtons(ix *index, p site.Page, pn site.Panel) []buttonVie
 // pageControls resolves a page's control IDs to live toggle views.
 func (s *Server) pageControls(ix *index, p site.Page) []serverToggle {
 	var ts []serverToggle
-	for _, id := range p.Controls {
-		if c, ok := ix.controlByID[id]; ok {
-			ts = append(ts, s.toggleView(c))
+	for _, pl := range p.Controls {
+		if c, ok := ix.controlByID[pl.ID]; ok {
+			ts = append(ts, s.toggleView(c, pl.Look, ix.look(pl.ID, pl.Look)))
 		}
 	}
 	return ts
@@ -449,19 +491,115 @@ func (s *Server) handleCell(w http.ResponseWriter, r *http.Request) {
 
 // ── Controls (hx-post actions) ─────────────────────────────────
 
+// serverToggle is a control's button in one of its looks (Look, its
+// number among the control's looks): Label is always its name, for
+// screen readers and a tooltip when ShowName hides it.
 type serverToggle struct {
-	ID    string
-	Label string
-	State string
-	On    bool
+	ID                  string
+	Look                int
+	Label               string
+	State               string
+	ShowName, ShowState bool
+	On                  bool
+	Unavailable         bool   // its entity is unavailable, unknown or missing
+	Colors              string // the look's colors, as the theme's variables: an inline style
 }
 
-func (s *Server) toggleView(c site.Control) serverToggle {
-	on := false
-	if st, ok := s.src.State(c.Entity); ok {
-		on = c.Active(st.State)
+// lit is a toggle's state as its class names it: on, off or unavailable.
+func (t serverToggle) Lit() string {
+	switch {
+	case t.On:
+		return "on"
+	case t.Unavailable:
+		return "unavailable"
 	}
-	return serverToggle{ID: c.ID, Label: c.Label, State: onoff(on), On: on}
+	return "off"
+}
+
+func (s *Server) toggleView(c site.Control, l site.ButtonLook, n int) serverToggle {
+	st, ok := s.src.State(c.Entity)
+	if !ok {
+		st.State = "unavailable"
+	}
+	return newToggle(c, l, n, st, c.Active(st.State))
+}
+
+// newToggle is c's button in look l (number n), its entity in st, lit or
+// not (on: the state the press is about to make, after an action).
+func newToggle(c site.Control, l site.ButtonLook, n int, st ha.State, on bool) serverToggle {
+	gone := !on && unavailable(st.State)
+	state := stateContent(l.StateContent, st, on)
+	if gone {
+		state = "UNAVAILABLE"
+	}
+	return serverToggle{ID: c.ID, Look: n, Label: c.Label, State: state,
+		ShowName: l.ShowName, ShowState: l.ShowState, On: on, Unavailable: gone, Colors: lookColors(l)}
+}
+
+// unavailable reports whether a state is Home Assistant's unavailable or
+// unknown, which LCARdS colors as unavailable.
+func unavailable(state string) bool { return state == "unavailable" || state == "unknown" }
+
+// lookColors sets a look's colors as the theme's variables, which every
+// kind of button reads: a quick control, a controls section's, a panel's.
+func lookColors(l site.ButtonLook) string {
+	var vs []string
+	for _, v := range [][2]string{
+		{"--active-color", l.Color.Active}, {"--active-text", l.Text.Active},
+		{"--inactive-color", l.Color.Inactive}, {"--inactive-text", l.Text.Inactive},
+		{"--unavailable-color", l.Color.Unavailable}, {"--unavailable-text", l.Text.Unavailable},
+	} {
+		if v[1] != "" {
+			vs = append(vs, v[0]+":"+v[1])
+		}
+	}
+	return strings.Join(vs, ";")
+}
+
+// stateContent is what a button's state shows, as Home Assistant's tile
+// card's state_content: "state" is ON or OFF, as the button is lit, and
+// an attribute its value (a brightness in percent), joined with " · ".
+// Attributes the entity doesn't have are left out; with none, ON or OFF.
+func stateContent(content []string, st ha.State, on bool) string {
+	var parts []string
+	for _, c := range content {
+		if c == "state" {
+			parts = append(parts, onoff(on))
+		} else if v, ok := attrText(c, st.Attributes[c]); ok {
+			parts = append(parts, v)
+		}
+	}
+	if len(parts) == 0 {
+		return onoff(on)
+	}
+	return strings.Join(parts, " · ")
+}
+
+// attrText is an attribute's value as a button shows it: numbers rounded
+// to one decimal, a brightness (0 to 255) in percent, lists joined.
+func attrText(name string, v any) (string, bool) {
+	switch v := v.(type) {
+	case nil:
+		return "", false
+	case float64:
+		if name == "brightness" {
+			return strconv.Itoa(int(math.Round(v/255*100))) + "%", true
+		}
+		return strconv.FormatFloat(math.Round(v*10)/10, 'f', -1, 64), true
+	case bool:
+		return onoff(v), true
+	case string:
+		return v, v != ""
+	case []any:
+		var ps []string
+		for _, x := range v {
+			if t, ok := attrText(name, x); ok {
+				ps = append(ps, t)
+			}
+		}
+		return strings.Join(ps, ", "), len(ps) > 0
+	}
+	return fmt.Sprint(v), true
 }
 
 // handleAction presses a control (its tap_action) and returns the updated button
@@ -487,6 +625,11 @@ func (s *Server) handleAction(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	// The look the pressed button has (?look=n), for the button sent back.
+	look, n := c.Look, 0
+	if v, err := strconv.Atoi(r.URL.Query().Get("look")); err == nil && v >= 0 && v < len(ix.looks[c.ID]) {
+		look, n = ix.looks[c.ID][v], v
+	}
 	st, _ := s.src.State(c.Entity)
 	call, ok := c.Pressed(st.State)
 	if ok {
@@ -506,7 +649,7 @@ func (s *Server) handleAction(w http.ResponseWriter, r *http.Request) {
 	case "side":
 		frag = "side-toggle"
 	}
-	tv := serverToggle{ID: c.ID, Label: c.Label, State: onoff(on), On: on}
+	tv := newToggle(c, look, n, st, on)
 	if err := s.render.Fragment(w, frag, tv); err != nil {
 		s.log.Error("render toggle", "err", err)
 		http.Error(w, "render error", http.StatusInternalServerError)
@@ -544,7 +687,7 @@ func (s *Server) handleDemoAction(w http.ResponseWriter, r *http.Request) {
 }
 
 func demoToggle(on bool) serverToggle {
-	return serverToggle{ID: demoToggleID, Label: "Demo", State: onoff(on), On: on}
+	return serverToggle{ID: demoToggleID, Label: "Demo", State: onoff(on), ShowName: true, ShowState: true, On: on}
 }
 
 func onoff(on bool) string {

@@ -42,7 +42,14 @@ func TestExampleSite(t *testing.T) {
 		t.Errorf("first control (file order, domain from entity) = %+v", got)
 	}
 
-	light := ops.Cols[2][0]
+	if got := ops.ColWidths; len(got) != 2 || got[0] != "300px" || got[1] != "" {
+		t.Errorf("ops column widths = %q", got)
+	}
+	if len(s.Warnings) != 0 {
+		t.Errorf("the example's columns wrap: %+v", s.Warnings)
+	}
+
+	light := ops.Cols[1][0]
 	if light.Kind != KindControls || light.Color != "var(--gold)" || light.PillCols != 3 || len(light.Groups) != 2 {
 		t.Errorf("lighting bezel = %+v", light)
 	}
@@ -783,7 +790,7 @@ func TestPanels(t *testing.T) {
 		{Line: 9, Label: "11-1524"},
 		{Line: 10, Page: "a"},
 		{Line: 11, Page: "b", Label: "Two", Color: "var(--gold)"},
-		{Line: 12, Control: "shields"},
+		{Line: 12, Control: "shields", Look: DefaultButtonLook},
 	}
 	if got := s.Pages[0].Panels[1].Buttons; !reflect.DeepEqual(got, want) {
 		t.Fatalf("buttons:\n got %+v\nwant %+v", got, want)
@@ -805,7 +812,6 @@ func TestPanelProblems(t *testing.T) {
 		{"unknown page", "panels:\n  - buttons:\n      - { tap_action: { action: navigate, navigation_path: /c } }\n", "navigation_path /c is not one of the pages", 3},
 		{"control and page", "panels:\n  - buttons:\n      - { control: shields, tap_action: { action: navigate, navigation_path: /a } }\n", "a control or a page link, not both", 3},
 		{"control label", "panels:\n  - buttons:\n      - control: shields\n        name: S\n", "shows its control's name", 4},
-		{"control color", "panels:\n  - buttons:\n      - control: shields\n        color: gold\n", "shows its state's color", 4},
 		{"bad color", "panels:\n  - buttons:\n      - { name: X, color: goldd }\n", `color "goldd"`, 3},
 	}
 	for _, c := range cases {
@@ -1004,5 +1010,168 @@ func TestChartLongHistoryWarning(t *testing.T) {
 		if warned != c.warn {
 			t.Errorf("%s%s: warned %v, want %v (%v)", c.settings, c.source, warned, c.warn, s.Warnings)
 		}
+	}
+}
+
+// A control's button shows its name unless show_name says not, and its
+// state with show_state or state_content; each place can show it
+// otherwise.
+func TestButtonLooks(t *testing.T) {
+	s := mustParse(t, `
+controls:
+  porch: { name: Porch, entity: light.porch }
+  bridge: { name: Bridge, entity: light.bridge, show_state: true }
+  room: { name: Room, entity: light.room, state_content: [brightness, state] }
+  hall: { name: Hall, entity: light.hall, show_name: false }
+panels:
+  - buttons:
+      - { control: bridge, show_state: false }
+      - { control: porch }
+pages:
+  - slug: a
+    title: A
+    controls: [porch, { control: room, show_name: false, state_content: brightness }]
+    columns:
+      - - type: controls
+          groups: [[hall, { control: porch, show_state: true }]]
+`)
+	looks := map[string]ButtonLook{}
+	for _, c := range s.Controls {
+		looks[c.ID] = c.Look
+	}
+	for id, want := range map[string]ButtonLook{
+		"porch":  {ShowName: true},
+		"bridge": {ShowName: true, ShowState: true},
+		"room":   {ShowName: true, ShowState: true, StateContent: []string{"brightness", "state"}},
+		"hall":   {},
+	} {
+		if !reflect.DeepEqual(looks[id], want) {
+			t.Errorf("control %s: %+v, want %+v", id, looks[id], want)
+		}
+	}
+	p := s.Pages[0]
+	if b := p.Panels[0].Buttons; !reflect.DeepEqual(b[0].Look, ButtonLook{ShowName: true}) || !reflect.DeepEqual(b[1].Look, ButtonLook{ShowName: true}) {
+		t.Errorf("panel buttons: %+v", b)
+	}
+	want := []Placed{{ID: "porch", Look: ButtonLook{ShowName: true}}, {ID: "room", Look: ButtonLook{ShowState: true, StateContent: []string{"brightness"}}}}
+	if !reflect.DeepEqual(p.Controls, want) {
+		t.Errorf("page controls: %+v", p.Controls)
+	}
+	want = []Placed{{ID: "hall", Look: ButtonLook{}}, {ID: "porch", Look: ButtonLook{ShowName: true, ShowState: true}}}
+	if got := p.Cols[0][0].Groups[0]; !reflect.DeepEqual(got, want) {
+		t.Errorf("group: %+v", got)
+	}
+
+	for _, c := range []struct{ name, src, want string }{
+		{"state_content hidden", "controls:\n  a: { name: A, entity: light.a, show_state: false, state_content: brightness }\n", "with show_state: false nothing shows it"},
+		{"a time", "controls:\n  a: { name: A, entity: light.a, state_content: last_changed }\n", "a button shows no times"},
+		{"not an attribute", "controls:\n  a: { name: A, entity: light.a, state_content: Bright Ness }\n", `state_content "Bright Ness"`},
+		{"on a page link", "panels:\n  - buttons:\n      - { name: A, tap_action: { action: navigate, navigation_path: /a }, show_state: true }\n" + page, "show_state is for a control button"},
+		{"unknown in a place", "controls:\n  a: { name: A, entity: light.a }\npages:\n  - slug: a\n    title: A\n    controls: [{ control: a, show_icon: true }]\n    columns:\n      - - type: cells\n          items: [{ entity: sensor.x }]\n", `unknown setting "show_icon" in a control's place`},
+		{"undefined in a place", "controls:\n  a: { name: A, entity: light.a }\npages:\n  - slug: a\n    title: A\n    controls: [{ control: b }]\n    columns:\n      - - type: cells\n          items: [{ entity: sensor.x }]\n", `control "b" is not defined`},
+	} {
+		if _, err := Parse("test.yaml", []byte(c.src)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", c.name, err, c.want)
+		}
+	}
+}
+
+// A control's color: one color, its color lit, or { active, inactive,
+// unavailable }; its text_color the same, one color every state's; a
+// place's adds to them.
+func TestControlColors(t *testing.T) {
+	s := mustParse(t, `
+controls:
+  a: { name: A, entity: light.a, color: red, text_color: white }
+  b: { name: B, entity: light.b, color: { inactive: "#123456", unavailable: black }, text_color: { unavailable: red } }
+panels:
+  - buttons:
+      - { control: a, color: { inactive: gray }, text_color: { active: black } }
+      - { name: Label, color: bluey, text_color: ice }
+pages:
+  - slug: p
+    title: P
+    controls: [{ control: b, color: sunflower }]
+    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]
+`)
+	white := StateColors{"white", "white", "white"}
+	if l := s.Controls[0].Look; l.Color != (StateColors{Active: "var(--red)"}) || l.Text != white {
+		t.Errorf("a: %+v", l)
+	}
+	if l := s.Pages[0].Panels[0].Buttons[0].Look; l.Color != (StateColors{"var(--red)", "var(--gray)", ""}) || l.Text != (StateColors{"black", "white", "white"}) {
+		t.Errorf("a in the panel: %+v", l)
+	}
+	if bt := s.Pages[0].Panels[0].Buttons[1]; bt.Color != "var(--bluey)" || bt.TextColor != "var(--ice)" {
+		t.Errorf("label: %+v", bt)
+	}
+	if l := s.Pages[0].Controls[0].Look; l.Color != (StateColors{"var(--sunflower)", "#123456", "black"}) || l.Text != (StateColors{Unavailable: "var(--red)"}) {
+		t.Errorf("b on the page: %+v", l)
+	}
+	for _, c := range []struct{ src, want string }{
+		{"controls:\n  a: { name: A, entity: light.a, color: { on: red } }\n", `unknown setting "on"`},
+		{"controls:\n  a: { name: A, entity: light.a, color: { active: \"theme:colors.ui.primary\" } }\n", "needs LCARdS running in the browser"},
+		{"controls:\n  a: { name: A, entity: light.a, color: {} }\n", "color: one color, or active, inactive and unavailable"},
+		{"controls:\n  a: { name: A, entity: light.a, text_color: {} }\n", "text_color: one color, or active, inactive and unavailable"},
+		{"panels:\n  - buttons:\n      - { name: L, color: { active: red } }\n", "a page link or a label has one color"},
+		{"panels:\n  - buttons:\n      - { name: L, text_color: { active: red } }\n", "a page link or a label has one color"},
+	} {
+		src := c.src + "pages:\n  - slug: p\n    title: P\n    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]\n"
+		if _, err := Parse("t.yaml", []byte(src)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%v, want %q", err, c.want)
+		}
+	}
+}
+
+// A sidebar panel's buttons share its height down to MinPanelButton: check
+// warns when the shortest page's screen can't hold them.
+func TestPanelButtonsFit(t *testing.T) {
+	site := func(n int, screen string) string {
+		var bs strings.Builder
+		for i := 0; i < n; i++ {
+			fmt.Fprintf(&bs, "      - { name: B%d }\n", i)
+		}
+		return "panels:\n  - buttons:\n" + bs.String() +
+			"pages:\n  - slug: a\n    title: A\n    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]\n" +
+			"  - slug: b\n    title: B\n    screen: " + screen + "\n    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]\n"
+	}
+	// 768 - 10 holds 17 buttons of 44px.
+	if s := mustParse(t, site(17, "1366x768")); len(s.Warnings) != 0 {
+		t.Errorf("17 at 768: %+v", s.Warnings)
+	}
+	s := mustParse(t, site(18, "1366x768"))
+	if len(s.Warnings) != 1 || !strings.Contains(s.Warnings[0].Msg, `a sidebar panel of 18 buttons: page "b"'s 1366x768 screen holds 17`) {
+		t.Errorf("18 at 768: %+v", s.Warnings)
+	}
+}
+
+// A readout shows any state: max is optional, states give its words, and
+// check warns only about max or segments on an entity that isn't a number.
+func TestReadoutStates(t *testing.T) {
+	s := mustParse(t, `
+pages:
+  - slug: a
+    title: A
+    columns:
+      - - type: readouts
+          items:
+            - { entity: binary_sensor.motion, name: Motion, preset: motion }
+            - { entity: person.demo, name: Captain }
+            - { entity: sensor.temp, max: 90 }
+            - { entity: binary_sensor.door, max: 1 }
+`)
+	els := s.Pages[0].Cols[0][0].Elems
+	if ro := els[0].Readout; ro.States["on"] != "MOTION" || ro.Colors != nil {
+		t.Errorf("motion: %+v", ro)
+	}
+	if els[2].Readout.Colors == nil {
+		t.Error("sensor.temp: no colors by value")
+	}
+	states := map[string]string{"binary_sensor.motion": "on", "person.demo": "home", "sensor.temp": "70", "binary_sensor.door": "off"}
+	got := strings.Join(Format("site.yaml", "warning: ", CheckEntities(s, states)), "\n")
+	if want := `site.yaml:11: warning: binary_sensor.door is "off", not a number: a readout's max and segments only color a number`; got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+	if _, err := Parse("t.yaml", []byte("pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: readouts\n          items: [{ entity: sensor.a, min: 5 }]\n")); err == nil || !strings.Contains(err.Error(), "give max too") {
+		t.Errorf("min without max: %v", err)
 	}
 }

@@ -95,3 +95,42 @@ func TestThemesDocumented(t *testing.T) {
 		}
 	}
 }
+
+// The pages run no inline script: every <script> is a file of the
+// server's, and no element has an event handler or a javascript: URL, so
+// the Content-Security-Policy's script-src 'self' blocks nothing of ours
+// (decisions/0024).
+func TestNoInlineScripts(t *testing.T) {
+	script := regexp.MustCompile(`(?i)<script\b[^>]*>`)
+	handler := regexp.MustCompile(`(?i)<[a-z][^>]*\son[a-z]+\s*=`)
+	for _, dir := range []string{"templates", "templates/pages"} {
+		files, err := tmplFS.ReadDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range files {
+			if f.IsDir() {
+				continue
+			}
+			data, err := tmplFS.ReadFile(dir + "/" + f.Name())
+			if err != nil {
+				t.Fatal(err)
+			}
+			s := string(data)
+			for _, tag := range script.FindAllString(s, -1) {
+				if !strings.Contains(tag, ` src="{{staticdir}}`) {
+					t.Errorf("%s: inline script %s", f.Name(), tag)
+				}
+			}
+			if m := handler.FindString(s); m != "" {
+				t.Errorf("%s: event handler %s", f.Name(), m)
+			}
+			if regexp.MustCompile(`(?i)(href|src|action)\s*=\s*["']?\s*javascript:`).MatchString(s) {
+				t.Errorf("%s: a javascript: URL", f.Name())
+			}
+		}
+	}
+	if _, err := staticFS.ReadFile("static/page.js"); err != nil {
+		t.Error(err)
+	}
+}

@@ -4,8 +4,8 @@
 
 A control is a button bound to an entity. Controls are defined once under
 `controls:`, keyed by an id, and placed by id: in a page's `controls` (the
-quick-action buttons under the banner) or in a `controls` section's `groups`
-(pill toggles in a bezel).
+quick-action buttons under the banner), in a `controls` section's `groups`
+(pill toggles in a bezel), or as a panel's button.
 
 ```yaml
 controls:
@@ -21,7 +21,8 @@ controls:
 ```
 
 The settings are Home Assistant's and LCARdS's: a button card's `name`,
-`entity` and `tap_action`, and LCARdS's `state_classification`.
+`entity`, `tap_action`, `show_name` and `show_state`, a tile card's
+`state_content`, and LCARdS's `state_classification`.
 
 <!-- generated: controls -->
 | Setting | Required | Meaning |
@@ -31,7 +32,49 @@ The settings are Home Assistant's and LCARdS's: a button card's `name`,
 | `entity` | yes | The entity whose state lights it, and that a toggle acts on. |
 | `tap_action` |  | What a press does, as Home Assistant's and LCARdS's `tap_action`: `toggle` (the default), `perform-action` or `none` ([Pressing](#pressing)). |
 | `state_classification` |  | When it is lit, as LCARdS's: `{ active, inactive, else }` ([Lit or not](#lit-or-not)). |
+| `show_name` |  | `false` hides the name, as Home Assistant's button card; default `true` ([What a button shows](#what-a-button-shows)). |
+| `show_state` |  | `true` shows the state after the name, as Home Assistant's button card; default `false`, or `true` with `state_content`. |
+| `state_content` |  | What the state shows, as Home Assistant's tile card: `state` (ON or OFF) or an attribute's name, such as `brightness`, or a list of them; default `state`. |
+| `color` |  | Its [color](colors.md) when lit, as Home Assistant's tile card's `color`; or its colors in each state, as LCARdS's state map: `{ active: red, inactive: gray, unavailable: black }`. Default the theme's ([Colors](#colors)). |
+| `text_color` |  | Its text [color](colors.md): one color for every state, or `{ active, inactive, unavailable }`, as LCARdS's. Default the theme's. |
 <!-- end generated -->
+
+## What a button shows
+
+A control's button shows its name, and its color says whether it is lit
+([Lit or not](#lit-or-not)). As on Home Assistant's button card,
+`show_state: true` adds its state after the name, `PORCH · ON`, and
+`show_name: false` hides the name. With both hidden, the button shows only
+its color; screen readers still hear its name, which is also its tooltip.
+
+`state_content`, as on Home Assistant's tile card, says what the state
+shows: `state`, ON or OFF as the button is lit, or an attribute's value, or
+a list of them joined with ` · `. A light's `brightness` shows in percent.
+An attribute the entity doesn't have is left out, and with none of them,
+the button shows ON or OFF. Setting `state_content` shows the state, unless
+`show_state: false` says not.
+
+```yaml
+controls:
+  porch: { name: Porch, entity: light.porch }                       # PORCH
+  bridge: { name: Bridge, entity: light.bridge, show_state: true }  # BRIDGE · ON
+  ready_room: { name: Ready Room, entity: light.ready_room, state_content: brightness }  # READY ROOM · 60%
+  hall: { name: Hall, entity: light.hall, show_name: false }        # its color only
+```
+
+These settings are the control's, wherever it is placed. A place can show
+it otherwise: a panel button takes them beside `control`, and in a page's
+`controls` or a section's `groups`, a control id can be a mapping:
+
+```yaml
+panels:
+  - buttons:
+      - { control: bridge, show_state: false }   # BRIDGE in the narrow panel
+pages:
+  - slug: ops
+    title: Operations
+    controls: [porch, { control: ready_room, show_name: false }]   # 60%
+```
 
 ## Pressing
 
@@ -82,6 +125,35 @@ controls:
 
 A climate entity in `heat_cool` is not active by LCARdS's list:
 `state_classification: { active: [heat_cool] }` lights it.
+
+## Colors
+
+A control's button takes the theme's colors: gold lit, gray not, and
+darker still, with orange-red text, while its entity is `unavailable` or
+`unknown` (as LCARdS draws it), when the button says UNAVAILABLE.
+`color` gives it its own, in any of the [colors](colors.md) a site file
+takes. One color is its color lit, as Home Assistant's tile card's `color`;
+a mapping of `active`, `inactive` and `unavailable`, LCARdS's state map,
+sets any of them. `text_color` does the same for its text, and there one
+color is every state's, as LCARdS reads a plain color:
+
+```yaml
+controls:
+  floods: { name: Floodlights, entity: light.floods, color: red }   # red lit, gray not
+  motion:
+    name: Motion
+    entity: binary_sensor.deck_motion
+    color: { active: mars, inactive: var(--lcars-gray), unavailable: black }
+    text_color: { active: white, unavailable: red }
+```
+
+They apply wherever the control's button is placed, and a place can change
+them as it can the other settings ([What a button shows](#what-a-button-shows)):
+`{ control: floods, color: sunflower }`. A sidebar panel's page link or
+label takes one `color` and one `text_color`. In an alert, a palette name
+or a theme variable changes with the theme's other colors, and a hex
+value, a CSS color or a named color such as `var(--lcars-red)` stays as it
+is ([How the pages change](alerts.md#how-the-pages-change)).
 
 ## Which entities
 

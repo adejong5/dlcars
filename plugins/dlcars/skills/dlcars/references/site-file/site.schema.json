@@ -258,17 +258,62 @@
       "additionalProperties": false,
       "properties": {
         "color": {
-          "$ref": "#/definitions/color",
-          "description": "A page link or label's color; default the sidebar blocks' colors in turn."
+          "description": "A page link or label's color; default the sidebar blocks' colors in turn. A control button: its colors here, as the control's color; default the control's.",
+          "oneOf": [
+            {
+              "$ref": "#/definitions/color"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "active": {
+                  "$ref": "#/definitions/color"
+                },
+                "inactive": {
+                  "$ref": "#/definitions/color"
+                },
+                "unavailable": {
+                  "$ref": "#/definitions/color"
+                }
+              },
+              "type": "object"
+            }
+          ]
         },
         "control": {
-          "description": "A control id: the button presses it and shows its name and state.",
+          "description": "A control id: the button presses it and shows its name, and its state if the control says so.",
           "pattern": "^[a-z0-9_]+$",
           "type": "string"
         },
         "name": {
-          "description": "The button's text; for a page link, default the page's title. A button with no control or page link shows only its name, and shares the panel's spare height with the other names.",
+          "description": "The button's text; for a page link, default the page's title. A button with no control or page link shows only its name.",
           "type": "string"
+        },
+        "show_name": {
+          "description": "A control button: false hides its name here; default the control's (What a button shows).",
+          "type": "boolean"
+        },
+        "show_state": {
+          "description": "A control button: true shows its state here, false hides it; default the control's.",
+          "type": "boolean"
+        },
+        "state_content": {
+          "description": "A control button: what its state shows here; default the control's.",
+          "oneOf": [
+            {
+              "pattern": "^[a-z0-9_]+$",
+              "type": "string"
+            },
+            {
+              "items": {
+                "pattern": "^[a-z0-9_]+$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          ]
         },
         "tap_action": {
           "additionalProperties": false,
@@ -289,6 +334,30 @@
             "action"
           ],
           "type": "object"
+        },
+        "text_color": {
+          "description": "A page link or label's text color; default the theme's. A control button: its text colors here, as the control's text_color; default the control's.",
+          "oneOf": [
+            {
+              "$ref": "#/definitions/color"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "active": {
+                  "$ref": "#/definitions/color"
+                },
+                "inactive": {
+                  "$ref": "#/definitions/color"
+                },
+                "unavailable": {
+                  "$ref": "#/definitions/color"
+                }
+              },
+              "type": "object"
+            }
+          ]
         }
       },
       "type": "object"
@@ -429,6 +498,30 @@
     "control": {
       "additionalProperties": false,
       "properties": {
+        "color": {
+          "description": "Its color when lit, as Home Assistant's tile card's color; or its colors in each state, as LCARdS's state map: { active: red, inactive: gray, unavailable: black }. Default the theme's (Colors).",
+          "oneOf": [
+            {
+              "$ref": "#/definitions/color"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "active": {
+                  "$ref": "#/definitions/color"
+                },
+                "inactive": {
+                  "$ref": "#/definitions/color"
+                },
+                "unavailable": {
+                  "$ref": "#/definitions/color"
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
         "entity": {
           "description": "The entity whose state lights it, and that a toggle acts on.",
           "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
@@ -437,6 +530,14 @@
         "name": {
           "description": "The button text, as in Home Assistant and LCARdS.",
           "type": "string"
+        },
+        "show_name": {
+          "description": "false hides the name, as Home Assistant's button card; default true (What a button shows).",
+          "type": "boolean"
+        },
+        "show_state": {
+          "description": "true shows the state after the name, as Home Assistant's button card; default false, or true with state_content.",
+          "type": "boolean"
         },
         "state_classification": {
           "additionalProperties": false,
@@ -463,14 +564,142 @@
           },
           "type": "object"
         },
+        "state_content": {
+          "description": "What the state shows, as Home Assistant's tile card: state (ON or OFF) or an attribute's name, such as brightness, or a list of them; default state.",
+          "oneOf": [
+            {
+              "pattern": "^[a-z0-9_]+$",
+              "type": "string"
+            },
+            {
+              "items": {
+                "pattern": "^[a-z0-9_]+$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          ]
+        },
         "tap_action": {
           "$ref": "#/definitions/tap_action",
           "description": "What a press does, as Home Assistant's and LCARdS's tap_action: toggle (the default), perform-action or none (Pressing)."
+        },
+        "text_color": {
+          "description": "Its text color: one color for every state, or { active, inactive, unavailable }, as LCARdS's. Default the theme's.",
+          "oneOf": [
+            {
+              "$ref": "#/definitions/color"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "active": {
+                  "$ref": "#/definitions/color"
+                },
+                "inactive": {
+                  "$ref": "#/definitions/color"
+                },
+                "unavailable": {
+                  "$ref": "#/definitions/color"
+                }
+              },
+              "type": "object"
+            }
+          ]
         }
       },
       "required": [
         "name",
         "entity"
+      ],
+      "type": "object"
+    },
+    "control_place": {
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "description": "Its colors here, as the control's color; default the control's.",
+          "oneOf": [
+            {
+              "$ref": "#/definitions/color"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "active": {
+                  "$ref": "#/definitions/color"
+                },
+                "inactive": {
+                  "$ref": "#/definitions/color"
+                },
+                "unavailable": {
+                  "$ref": "#/definitions/color"
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
+        "control": {
+          "description": "The control id.",
+          "pattern": "^[a-z0-9_]+$",
+          "type": "string"
+        },
+        "show_name": {
+          "description": "false hides its name here; default the control's.",
+          "type": "boolean"
+        },
+        "show_state": {
+          "description": "true shows its state here, false hides it; default the control's.",
+          "type": "boolean"
+        },
+        "state_content": {
+          "description": "What its state shows here; default the control's.",
+          "oneOf": [
+            {
+              "pattern": "^[a-z0-9_]+$",
+              "type": "string"
+            },
+            {
+              "items": {
+                "pattern": "^[a-z0-9_]+$",
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          ]
+        },
+        "text_color": {
+          "description": "Its text colors here, as the control's text_color; default the control's.",
+          "oneOf": [
+            {
+              "$ref": "#/definitions/color"
+            },
+            {
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "active": {
+                  "$ref": "#/definitions/color"
+                },
+                "inactive": {
+                  "$ref": "#/definitions/color"
+                },
+                "unavailable": {
+                  "$ref": "#/definitions/color"
+                }
+              },
+              "type": "object"
+            }
+          ]
+        }
+      },
+      "required": [
+        "control"
       ],
       "type": "object"
     },
@@ -493,7 +722,7 @@
           "type": "integer"
         },
         "max": {
-          "description": "The top of the scale. Required (directly or from a preset) on bars, meters and readouts.",
+          "description": "The top of the scale. Required (directly or from a preset) on bars and meters; on a readout, it colors a number (Readouts of any state).",
           "type": "number"
         },
         "name": {
@@ -647,7 +876,7 @@
           "type": "integer"
         },
         "max": {
-          "description": "The top of the scale. Required (directly or from a preset) on bars, meters and readouts.",
+          "description": "The top of the scale. Required (directly or from a preset) on bars and meters; on a readout, it colors a number (Readouts of any state).",
           "type": "number"
         },
         "min": {
@@ -724,7 +953,7 @@
           "type": "integer"
         },
         "max": {
-          "description": "The top of the scale. Required (directly or from a preset) on bars, meters and readouts.",
+          "description": "The top of the scale. Required (directly or from a preset) on bars and meters; on a readout, it colors a number (Readouts of any state).",
           "type": "number"
         },
         "min": {
@@ -770,6 +999,13 @@
           "minItems": 1,
           "type": "array"
         },
+        "states": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Display words for states: { on: OPEN, off: CLOSED }.",
+          "type": "object"
+        },
         "unit": {
           "description": "Appended to the value; write \" ms\" for a space.",
           "type": "string"
@@ -788,22 +1024,63 @@
           "type": "string"
         },
         "columns": {
-          "description": "Columns left to right; each is a list of sections top to bottom.",
+          "description": "Columns left to right; each is a list of sections top to bottom, or { width, sections } (Column widths).",
           "items": {
-            "items": {
-              "$ref": "#/definitions/section"
-            },
-            "minItems": 1,
-            "type": "array"
+            "oneOf": [
+              {
+                "items": {
+                  "$ref": "#/definitions/section"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "sections": {
+                    "description": "Its sections, top to bottom.",
+                    "items": {
+                      "$ref": "#/definitions/section"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "width": {
+                    "description": "The least the column takes on its row before it wraps below: a number of pixels, or a length in px, rem, em or vh; default 400.",
+                    "oneOf": [
+                      {
+                        "exclusiveMinimum": 0,
+                        "type": "number"
+                      },
+                      {
+                        "pattern": "^\\d+(\\.\\d+)?(px|rem|em|vh)$",
+                        "type": "string"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "sections"
+                ],
+                "type": "object"
+              }
+            ]
           },
           "minItems": 1,
           "type": "array"
         },
         "controls": {
-          "description": "Control ids for the quick-action buttons under the banner (Controls). Keep it to one or two.",
+          "description": "Control ids for the quick-action buttons under the banner (Controls), or { control, show_name, show_state, state_content } (What a button shows). Keep it to one or two.",
           "items": {
-            "pattern": "^[a-z0-9_]+$",
-            "type": "string"
+            "oneOf": [
+              {
+                "pattern": "^[a-z0-9_]+$",
+                "type": "string"
+              },
+              {
+                "$ref": "#/definitions/control_place"
+              }
+            ]
           },
           "type": "array"
         },
@@ -823,7 +1100,7 @@
           "type": "string"
         },
         "title": {
-          "description": "Shown on the page's sidebar block and as the page heading.",
+          "description": "Shown on the page's sidebar block and in its banner.",
           "type": "string"
         }
       },
@@ -885,7 +1162,7 @@
           "type": "integer"
         },
         "max": {
-          "description": "The top of the scale. Required (directly or from a preset) on bars, meters and readouts.",
+          "description": "The top of the scale. Required (directly or from a preset) on bars and meters; on a readout, it colors a number (Readouts of any state).",
           "type": "number"
         },
         "min": {
@@ -1244,11 +1521,18 @@
           "type": "string"
         },
         "groups": {
-          "description": "controls: lists of control ids, one list per bezel piece (below).",
+          "description": "controls: lists of control ids, one list per bezel piece (below); an id may be { control, show_name, show_state, state_content } (What a button shows).",
           "items": {
             "items": {
-              "pattern": "^[a-z0-9_]+$",
-              "type": "string"
+              "oneOf": [
+                {
+                  "pattern": "^[a-z0-9_]+$",
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/definitions/control_place"
+                }
+              ]
             },
             "minItems": 1,
             "type": "array"

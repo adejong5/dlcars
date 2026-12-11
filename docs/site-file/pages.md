@@ -5,7 +5,7 @@ A site has up to seven pages, one per sidebar block (03–09).
 ```yaml
 pages:
   - slug: climate            # URL path; lower-case letters, digits, -
-    title: Climate           # sidebar block and page heading
+    title: Climate           # sidebar block and banner
     banner: CUSTOM BANNER    # optional; default "<SITE> • <TITLE>"
     controls: [hvac]         # ctl-nav: this page's quick actions
     columns:                 # a list of columns, each a list of sections
@@ -24,11 +24,11 @@ pages:
 | Setting | Required | Meaning |
 |---|---|---|
 | `slug` | yes | The page's URL path in its site (`/home/climate` in the site `home`). Lower-case letters, digits and `-`; not `healthz`. |
-| `title` | yes | Shown on the page's sidebar block and as the page heading. |
+| `title` | yes | Shown on the page's sidebar block and in its banner. |
 | `banner` |  | The large banner text. Default: the site name and title in capitals, `EXAMPLE • CLIMATE`. |
 | `screen` |  | The console size the page is laid out for, in pixels: `1280x800`, from `320x240` to `7680x4320`. In a window of another size the page is scaled to fit. Default: `1920x1080`. |
-| `controls` |  | Control ids for the quick-action buttons under the banner ([Controls](controls.md)). Keep it to one or two. |
-| `columns` | yes | Columns left to right; each is a list of [sections](sections.md) top to bottom. |
+| `controls` |  | Control ids for the quick-action buttons under the banner ([Controls](controls.md)), or `{ control, show_name, show_state, state_content }` ([What a button shows](controls.md#what-a-button-shows)). Keep it to one or two. |
+| `columns` | yes | Columns left to right; each is a list of [sections](sections.md) top to bottom, or `{ width, sections }` ([Column widths](pages.md#column-widths)). |
 <!-- end generated -->
 
 A page's address is its site's name, then its slug: the page `climate` in
@@ -52,6 +52,32 @@ On a smaller screen the frame takes less room, but a page still holds less
 than it does at 1920×1080. If a page overflows on its console, it holds too
 much: split it.
 
+## Column widths
+
+Columns sit side by side, each at least 400px wide, and share any width
+left over. Columns that don't fit wrap below the others, and as a page
+doesn't scroll, a wrapped column may be cut off at the bottom. A column
+that needs less, or more, says so with a mapping in place of its list of
+sections:
+
+```yaml
+    columns:
+      - { width: 600, sections: [...] }     # charts
+      - { width: 200, sections: [...] }     # sliders, beside them
+      - - heading: Status                   # as before: 400px
+          type: cells
+          items: [...]
+```
+
+`width` is a number of pixels, or a length in `px`, `rem`, `em` or `vh`:
+the least the column takes on its row before it wraps below the others.
+Widths that add up to more than the row put the next column on a row of its
+own, which can be what you want.
+
+`dlcars check` (and the Core) warns about a page whose columns don't fit
+side by side on its `screen`, with the width its panels leave them. Give
+its columns widths that fit, or split the page.
+
 ## Panels
 
 `panels` (at the top level, beside `pages`) adds columns left of every
@@ -64,8 +90,10 @@ things:
 - **A second sidebar**: a mapping with `buttons`, top to bottom, as wide as
   the frame's sidebar. A button presses a control, links to a page (with
   Home Assistant's `tap_action: { action: navigate }`), or only shows its
-  name. Names share the height the other buttons leave, so a few of them
-  fill the column the way the frame's own panels do.
+  name. Its buttons share the panel's height, so they fill it top to
+  bottom however many there are, down to 44px each: `dlcars check` warns
+  when a panel has more buttons than the shortest page's `screen` holds
+  (17 at 768px tall).
 
 ```yaml
 panels:
@@ -90,10 +118,14 @@ pages:
 <!-- generated: buttons -->
 | Setting | Required | Meaning |
 |---|---|---|
-| `control` |  | A [control](controls.md) id: the button presses it and shows its name and state. |
+| `control` |  | A [control](controls.md) id: the button presses it and shows its name, and its state if the control says so. |
 | `tap_action` |  | A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page. |
-| `name` |  | The button's text; for a page link, default the page's title. A button with no control or page link shows only its name, and shares the panel's spare height with the other names. |
-| `color` |  | A page link or label's [color](colors.md); default the sidebar blocks' colors in turn. |
+| `name` |  | The button's text; for a page link, default the page's title. A button with no control or page link shows only its name. |
+| `color` |  | A page link or label's [color](colors.md); default the sidebar blocks' colors in turn. A control button: its colors here, as the control's `color`; default the control's. |
+| `text_color` |  | A page link or label's text [color](colors.md); default the theme's. A control button: its text colors here, as the control's `text_color`; default the control's. |
+| `show_name` |  | A control button: `false` hides its name here; default the control's ([What a button shows](controls.md#what-a-button-shows)). |
+| `show_state` |  | A control button: `true` shows its state here, `false` hides it; default the control's. |
+| `state_content` |  | A control button: what its state shows here; default the control's. |
 <!-- end generated -->
 
 Every page shows the same panels, and they take their width from every

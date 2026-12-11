@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -208,7 +207,7 @@ func demoControlServer(t *testing.T) http.Handler {
 		t.Fatal(err)
 	}
 	srv := New(config.Config{Mock: true}, log, ha.NewMock(), rnd)
-	srv.SetSite("ex", "site.yaml", &site.Site{Label: "TEST", Controls: []site.Control{{ID: "demo", Label: "Demo", Domain: "switch", Entity: "switch.demo"}}})
+	srv.SetSite("ex", "site.yaml", &site.Site{Label: "TEST", Controls: []site.Control{{ID: "demo", Label: "Demo", Domain: "switch", Entity: "switch.demo", Look: site.DefaultButtonLook}}})
 	return srv.Handler()
 }
 
@@ -217,7 +216,7 @@ func TestActionAcceptsHtmx(t *testing.T) {
 
 	rr := httptest.NewRecorder()
 	h.ServeHTTP(rr, htmxPost("/ex/_/action/demo"))
-	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), `hx-post="_/action/demo"`) {
+	if rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), `hx-post="_/action/demo?look=0"`) {
 		t.Fatalf("htmx action: %d %s", rr.Code, rr.Body.String())
 	}
 
@@ -370,16 +369,14 @@ func TestDashboardScreen(t *testing.T) {
 	}
 	dash := get("/ex/ops")
 	for _, want := range []string{`href="` + render.SizedDir(1920, 1080) + `lcars.compat.css"`, `href="` + render.SizedDir(1920, 1080) + `components.compat.css"`,
-		"html { width: 1920px; height: 1080px;", `<html lang="en" class="sized">`} {
+		"html { width: 1920px; height: 1080px;", `<html lang="en" class="sized" data-screen-w="1920" data-screen-h="1080">`,
+		`<script src="` + render.StaticDir() + `page.js" defer></script>`} {
 		if !strings.Contains(dash, want) {
 			t.Errorf("/ops missing %q", want)
 		}
 	}
-	if !regexp.MustCompile(`var W = +1920 *, H = +1080 *;`).MatchString(dash) {
-		t.Error("/ops has no scaling script for 1920x1080")
-	}
 	pages := get("/_/pages")
-	if !strings.Contains(pages, `href="`+render.StaticDir()+`lcars.compat.css"`) || strings.Contains(pages, "var W =") || strings.Contains(pages, `class="sized"`) {
+	if !strings.Contains(pages, `href="`+render.StaticDir()+`lcars.compat.css"`) || strings.Contains(pages, "data-screen-w") || strings.Contains(pages, `class="sized"`) {
 		t.Error("the Core's pages should use the plain stylesheets and no scaling")
 	}
 	if !strings.Contains(pages, "<td>1920x1080</td>") {
@@ -620,8 +617,8 @@ pages:
 		`<section class="site-panel site-sidebar">`,
 		`<div class="side-button side-label" style="background-color:var(--block-4-fill)">11-1524</div>`,
 		`<a class="side-button" href="b" style="background-color:var(--block-5-fill)">Bee</a>`,
-		`<span class="side-slot" sse-swap="side-shields">`,
-		`hx-post="_/action/shields?s=side"`,
+		`<span class="side-slot" sse-swap="side-shields-0">`,
+		`hx-post="_/action/shields?s=side&amp;look=0"`,
 	)
 	if !strings.Contains(a, "Crew") || strings.Index(a, "site-panel") > strings.Index(a, `class="frame`) {
 		t.Fatal("the panels are not drawn before the frame")
@@ -656,7 +653,7 @@ func TestSecurityHeaders(t *testing.T) {
 			rr := httptest.NewRecorder()
 			h.ServeHTTP(rr, req)
 			csp := rr.Header().Get("Content-Security-Policy")
-			if rr.Header().Get("X-Content-Type-Options") != "nosniff" || !strings.Contains(csp, "base-uri 'self'") || !strings.Contains(csp, "object-src 'none'") {
+			if rr.Header().Get("X-Content-Type-Options") != "nosniff" || !strings.Contains(csp, "script-src 'self'") || !strings.Contains(csp, "base-uri 'self'") || !strings.Contains(csp, "object-src 'none'") {
 				t.Errorf("%s: %v", path, rr.Header())
 			}
 			if limited := strings.Contains(csp, "frame-ancestors 'self'") && rr.Header().Get("X-Frame-Options") == "SAMEORIGIN"; limited == framed {

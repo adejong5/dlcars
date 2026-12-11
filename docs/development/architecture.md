@@ -161,6 +161,11 @@ accepts has no description.
 - **Fragments carry their own state.** Live updates replace an element's
   contents, not the element, so anything that changes with state (such as a
   cell's on/off color layer) must be inside the fragment.
+- **Scripts are files, never inline.** Every response sends
+  `script-src 'self'`, so a `<script>` block, an `on…=` attribute or a
+  `javascript:` URL in a template doesn't run; the pages' own script is
+  `internal/render/static/page.js`, in plain ES5
+  ([ADR 0024](../../decisions/0024-scripts-only-from-files.md)).
 - **Never reference `url(#id)` in SVG.** `<base href>` re-roots fragment URLs
   and breaks gradients and filters on every page but the first. Precompute
   solid values server-side instead (see the level meter).

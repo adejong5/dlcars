@@ -46,25 +46,33 @@
 </div>{{end}}
 
 {{/* toggle: a control button that posts to its action endpoint. Every
-     variant sits in a slot the stream refreshes (sse-swap), and the answer
-     replaces the slot's content: the stream may have replaced the button
-     while its post was on its way. Data: serverToggle {ID, Label, State, On}. */}}
-{{define "toggle"}}<form hx-post="_/action/{{.ID}}" hx-target="closest [sse-swap]" hx-swap="innerHTML" style="display:inline">
-  <button type="submit" class="btn {{if .On}}toggle-on{{else}}toggle-off{{end}}">{{.Label}} &middot; {{.State}}</button>
+     variant sits in a slot the stream refreshes (sse-swap, one per look of
+     the control), and the answer replaces the slot's content: the stream
+     may have replaced the button while its post was on its way. Data:
+     serverToggle {ID, Look, Label, State, ShowName, ShowState, On}. */}}
+{{define "toggle"}}<form hx-post="_/action/{{.ID}}?look={{.Look}}" hx-target="closest [sse-swap]" hx-swap="innerHTML" style="display:inline">
+  <button type="submit" class="btn toggle-{{.Lit}}"{{template "toggle-aria" .}}>{{template "toggle-text" .}}</button>
 </form>{{end}}
+
+{{/* toggle-text: a toggle's or side-toggle's text, NAME · STATE, either
+     part hidden by its look; with neither, a space keeps the button's
+     height. toggle-aria: its look's colors, whether it is lit, and with its name hidden, the
+     name for screen readers and as a tooltip. */}}
+{{define "toggle-text"}}{{if .ShowName}}{{.Label}}{{end}}{{if and .ShowName .ShowState}} &middot; {{end}}{{if .ShowState}}{{.State}}{{end}}{{if not (or .ShowName .ShowState)}}&nbsp;{{end}}{{end}}
+{{define "toggle-aria"}}{{with .Colors}} style="{{css .}}"{{end}} aria-pressed="{{if .On}}true{{else}}false{{end}}"{{if not .ShowName}} aria-label="{{.Label}}{{if .ShowState}} {{.State}}{{end}}" title="{{.Label}}"{{end}}{{end}}
 
 {{/* pill-toggle: the same control as a pillbox pill — an actionable entity
      (light, lock) shown label-left / state-right, gold when on, dim when off.
      Posts with ?s=pill so the action handler returns this variant. Data:
      serverToggle. */}}
-{{define "pill-toggle"}}<button type="submit" class="pill pill-toggle {{if .On}}pill-on{{else}}pill-off{{end}}"
-    hx-post="_/action/{{.ID}}?s=pill" hx-target="closest [sse-swap]" hx-swap="innerHTML">{{.Label}}<span class="val">{{.State}}</span></button>{{end}}
+{{define "pill-toggle"}}<button type="submit" class="pill pill-toggle pill-{{.Lit}}"{{template "toggle-aria" .}}
+    hx-post="_/action/{{.ID}}?s=pill&amp;look={{.Look}}" hx-target="closest [sse-swap]" hx-swap="innerHTML">{{if .ShowName}}{{.Label}}{{end}}{{if .ShowState}}<span class="val">{{.State}}</span>{{end}}{{if not (or .ShowName .ShowState)}}&nbsp;{{end}}</button>{{end}}
 
 {{/* side-toggle: the same control as a sidebar block, gold when on,
      dim when off. Posts with ?s=side so the action handler returns this
      variant. Data: serverToggle. */}}
-{{define "side-toggle"}}<button type="submit" class="side-button side-toggle {{if .On}}toggle-on{{else}}toggle-off{{end}}"
-    hx-post="_/action/{{.ID}}?s=side" hx-target="closest [sse-swap]" hx-swap="innerHTML">{{.Label}} &middot; {{.State}}</button>{{end}}
+{{define "side-toggle"}}<button type="submit" class="side-button side-toggle toggle-{{.Lit}}"{{template "toggle-aria" .}}
+    hx-post="_/action/{{.ID}}?s=side&amp;look={{.Look}}" hx-target="closest [sse-swap]" hx-swap="innerHTML">{{template "toggle-text" .}}</button>{{end}}
 
 {{/* level-meter: segmented vertical gauge (inline SVG, geometry precomputed).
      Lit segments use solid per-segment colors: a gradient's url(#id) breaks
@@ -247,13 +255,13 @@
       {{range .MidGroups}}
         <div class="bezel bezel--left middle"><div class="bezel-content">
           <div class="pillbox{{if $s.PillCols}} pb-{{$s.PillCols}}{{end}}">
-            {{range .}}<span class="toggle-slot" id="pill-{{.ID}}" sse-swap="pill-{{.ID}}">{{template "pill-toggle" .}}</span>{{end}}
+            {{range .}}<span class="toggle-slot" sse-swap="pill-{{.ID}}-{{.Look}}">{{template "pill-toggle" .}}</span>{{end}}
           </div>
         </div></div>
       {{end}}
       <div class="bezel bottom-bezel bezel--left"><div class="bezel-content">
         <div class="pillbox{{if $s.PillCols}} pb-{{$s.PillCols}}{{end}}">
-          {{range .BotGroup}}<span class="toggle-slot" id="pill-{{.ID}}" sse-swap="pill-{{.ID}}">{{template "pill-toggle" .}}</span>{{end}}
+          {{range .BotGroup}}<span class="toggle-slot" sse-swap="pill-{{.ID}}-{{.Look}}">{{template "pill-toggle" .}}</span>{{end}}
         </div>
       </div></div>
     </div>
