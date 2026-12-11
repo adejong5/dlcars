@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/adejong5/dlcars/internal/ha"
 	"github.com/adejong5/dlcars/internal/render"
 )
 
@@ -32,17 +33,25 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 	// reloads of every site, including when their problems change. A
 	// paired console's pages also go where the admin moves it.
 	var siteName string
-	var changes <-chan string // nil: never ready
+	var changes *ha.Changes
+	var changed <-chan struct{} // nil: never ready
 	page := r.URL.Query().Get("page")
 	if r.PathValue("site") != "" {
-		name, _, ok := s.requestSite(w, r)
+		name, ix, ok := s.requestSite(w, r)
 		if !ok {
 			return
 		}
 		siteName = name
-		ch, cancel := s.src.Subscribe()
+		// Only the changes of entities the site shows, or its alerts
+		// follow, wake the stream. The site is the one the stream opened
+		// with: when it changes, the page reloads and opens another. The
+		// filter takes no lock, as it runs wherever a state is set.
+		var cancel func()
+		changes, cancel = s.src.Subscribe(func(id string) bool {
+			return isAlertEntity(id) || ix.shows(id)
+		})
 		defer cancel()
-		changes = ch
+		changed = changes.C
 	}
 	st := stream{site: siteName}
 	if d, ok := pairedDevice(r); ok {
@@ -87,90 +96,93 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 			if !emit(ev, ev) {
 				return
 			}
-		case id := <-changes:
-			if ev := s.alertEvent(siteName, id); ev != "" && !emit(ev, ev) {
-				return
-			}
-			ix, ok := s.siteIndex(siteName)
-			if !ok {
-				continue
-			}
-			// mine: the element is on this stream's page, or the stream is
-			// for every page (no page, or one the site no longer has: its
-			// reload is on the way).
-			all := page == ""
-			if !all {
-				_, known := ix.pageBySlug[page]
-				all = !known
-			}
-			mine := func(id string) bool { return all || ix.pageOf[id] == page }
-			for _, le := range ix.elemsByEntity[id] {
-				if !mine(le.ID) {
-					continue
-				}
-				ev := s.renderElem(le)
-				frag, err := s.render.FragmentHTML(string(ev.Kind), ev.fragData())
-				if err != nil {
-					continue
-				}
-				if !emit(le.ID, frag) {
+		case <-changed:
+			// Each entity changed since the last pass, once, at its latest state.
+			for _, id := range changes.Take() {
+				if ev := s.alertEvent(siteName, id); ev != "" && !emit(ev, ev) {
 					return
 				}
-			}
-			// A cascade re-renders whole when any constituent entity changes.
-			for _, cid := range ix.cascadesByEnt[id] {
-				if !mine(cid) {
+				ix, ok := s.siteIndex(siteName)
+				if !ok {
 					continue
 				}
-				frag, err := s.render.FragmentHTML("cascade-cols", s.renderCascade(ix.cascadeByID[cid]))
-				if err != nil {
-					continue
+				// mine: the element is on this stream's page, or the stream is
+				// for every page (no page, or one the site no longer has: its
+				// reload is on the way).
+				all := page == ""
+				if !all {
+					_, known := ix.pageBySlug[page]
+					all = !known
 				}
-				if !emit(cid, frag) {
-					return
-				}
-			}
-			// A pie, donut or gauge redraws with any of its entities: each
-			// console asks for it again at its own size (dash.html).
-			for _, cid := range ix.chartsByEnt[id] {
-				if !mine(cid) {
-					continue
-				}
-				if !emit(cid, "redraw") {
-					return
-				}
-			}
-			// A slider redraws with its entity, unless it is being dragged
-			// (frame.html).
-			for _, sid := range ix.slidersByEnt[id] {
-				if !mine(sid) {
-					continue
-				}
-				if !emit(sid, "redraw") {
-					return
-				}
-			}
-			// Entity buttons show the state.
-			for _, sid := range ix.stateSlots[id] {
-				if frag, err := s.render.FragmentHTML("side-state", s.stateView(ix.stateButtons[sid])); err == nil {
-					if !emit(sid, frag) {
+				mine := func(id string) bool { return all || ix.pageOf[id] == page }
+				for _, le := range ix.elemsByEntity[id] {
+					if !mine(le.ID) {
+						continue
+					}
+					ev := s.renderElem(le)
+					frag, err := s.render.FragmentHTML(string(ev.Kind), ev.fragData())
+					if err != nil {
+						continue
+					}
+					if !emit(le.ID, frag) {
 						return
 					}
 				}
-			}
-			// Controls can change from outside (wall switch, HA app): refresh
-			// the button. A control may render as a ctl-nav toggle, a section
-			// pill-toggle or a sidebar side-toggle; emit each variant (an
-			// absent one matches nothing).
-			// Each of its looks has slots of its own (ix.looks).
-			for _, c := range ix.controlsByEnt[id] {
-				for n, l := range ix.looks[c.ID] {
-					tv := s.toggleView(c, l, n)
-					suffix := fmt.Sprintf("%s-%d", c.ID, n)
-					for _, v := range [][2]string{{"toggle", "ctl-"}, {"pill-toggle", "pill-"}, {"side-toggle", "side-"}} {
-						if frag, err := s.render.FragmentHTML(v[0], tv); err == nil {
-							if !emit(v[1]+suffix, frag) {
-								return
+				// A cascade re-renders whole when any constituent entity changes.
+				for _, cid := range ix.cascadesByEnt[id] {
+					if !mine(cid) {
+						continue
+					}
+					frag, err := s.render.FragmentHTML("cascade-cols", s.renderCascade(ix.cascadeByID[cid]))
+					if err != nil {
+						continue
+					}
+					if !emit(cid, frag) {
+						return
+					}
+				}
+				// A pie, donut or gauge redraws with any of its entities: each
+				// console asks for it again at its own size (dash.html).
+				for _, cid := range ix.chartsByEnt[id] {
+					if !mine(cid) {
+						continue
+					}
+					if !emit(cid, "redraw") {
+						return
+					}
+				}
+				// A slider redraws with its entity, unless it is being dragged
+				// (frame.html).
+				for _, sid := range ix.slidersByEnt[id] {
+					if !mine(sid) {
+						continue
+					}
+					if !emit(sid, "redraw") {
+						return
+					}
+				}
+				// Entity buttons show the state.
+				for _, sid := range ix.stateSlots[id] {
+					if frag, err := s.render.FragmentHTML("side-state", s.stateView(ix.stateButtons[sid])); err == nil {
+						if !emit(sid, frag) {
+							return
+						}
+					}
+				}
+				// Controls can change from outside (wall switch, HA app): refresh
+				// the button. A control may render as a ctl-nav toggle, a section
+				// pill-toggle or a sidebar side-toggle; emit each variant (an
+				// absent one matches nothing).
+				// Each of its looks has slots of its own (ix.looks).
+				for _, c := range ix.controlsByEnt[id] {
+					for n, l := range ix.looks[c.ID] {
+						tv := s.toggleView(c, l, n)
+						suffix := fmt.Sprintf("%s-%d", c.ID, n)
+						for _, v := range [][2]string{{"toggle", "ctl-"}, {"pill-toggle", "pill-"}, {"side-toggle", "side-"}} {
+							if frag, err := s.render.FragmentHTML(v[0], tv); err == nil {
+								if !emit(v[1]+suffix, frag) {
+									return
+								}
 							}
 						}
 					}

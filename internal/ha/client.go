@@ -89,7 +89,9 @@ func (c *LiveClient) State(id string) (State, bool) { return c.store.Get(id) }
 func (c *LiveClient) All() []State                  { return c.store.All() }
 
 // Subscribe forwards to the underlying store.
-func (c *LiveClient) Subscribe() (<-chan string, func()) { return c.store.Subscribe() }
+func (c *LiveClient) Subscribe(want func(id string) bool) (*Changes, func()) {
+	return c.store.Subscribe(want)
+}
 
 // Seeded reports whether the store has been filled from HA's full state.
 func (c *LiveClient) Seeded() bool { return c.seeded.Load() }

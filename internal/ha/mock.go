@@ -101,7 +101,9 @@ func (m *MockSource) All() []State { return m.store.All() }
 func (m *MockSource) Admin() (admin, known bool) { return true, true }
 
 // Subscribe forwards to the underlying store.
-func (m *MockSource) Subscribe() (<-chan string, func()) { return m.store.Subscribe() }
+func (m *MockSource) Subscribe(want func(id string) bool) (*Changes, func()) {
+	return m.store.Subscribe(want)
+}
 
 // CallService applies common on/off-style services, and the services a
 // slider sets a value with, to the targeted entities so the mock UI reflects

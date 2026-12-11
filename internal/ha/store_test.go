@@ -1,6 +1,11 @@
 package ha
 
-import "testing"
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+)
 
 func TestStoreSetGetHas(t *testing.T) {
 	s := NewStore()
@@ -26,58 +31,91 @@ func TestStoreSetGetHas(t *testing.T) {
 	}
 }
 
+// taken is what a subscriber would take now: nil when C isn't ready.
+func taken(c *Changes) []string {
+	select {
+	case <-c.C:
+		return c.Take()
+	default:
+		return nil
+	}
+}
+
 func TestStoreSubscribeNotifiesOnChange(t *testing.T) {
 	s := NewStore()
-	ch, cancel := s.Subscribe()
+	c, cancel := s.Subscribe(nil)
 	defer cancel()
 
 	s.Set(State{EntityID: "sensor.x", State: "1"})
-	select {
-	case id := <-ch:
-		if id != "sensor.x" {
-			t.Fatalf("notified %q, want sensor.x", id)
-		}
-	default:
-		t.Fatal("expected a notification on new entity")
+	if got := taken(c); !slices.Equal(got, []string{"sensor.x"}) {
+		t.Fatalf("notified %v, want sensor.x", got)
 	}
 
 	// unchanged value → no notification
 	s.Set(State{EntityID: "sensor.x", State: "1"})
-	select {
-	case id := <-ch:
-		t.Fatalf("unexpected notification for unchanged value: %q", id)
-	default:
+	if got := taken(c); got != nil {
+		t.Fatalf("unexpected notification for unchanged value: %v", got)
 	}
 
 	// changed value → notification
 	s.Set(State{EntityID: "sensor.x", State: "2"})
-	select {
-	case <-ch:
-	default:
+	if taken(c) == nil {
 		t.Fatal("expected a notification on changed value")
 	}
 
 	// changed attributes → notification (a light's brightness)
 	s.Set(State{EntityID: "sensor.x", State: "2", Attributes: map[string]any{"brightness": 51.0}})
-	select {
-	case <-ch:
-	default:
+	if taken(c) == nil {
 		t.Fatal("expected a notification on changed attributes")
 	}
 	s.Set(State{EntityID: "sensor.x", State: "2", Attributes: map[string]any{"brightness": 51.0}})
-	select {
-	case id := <-ch:
-		t.Fatalf("unexpected notification for unchanged attributes: %q", id)
-	default:
+	if got := taken(c); got != nil {
+		t.Fatalf("unexpected notification for unchanged attributes: %v", got)
 	}
 
 	// after cancel, no further notifications
 	cancel()
 	s.Set(State{EntityID: "sensor.x", State: "3"})
-	select {
-	case <-ch:
-		t.Fatal("notified after cancel")
-	default:
+	if got := taken(c); got != nil {
+		t.Fatalf("notified after cancel: %v", got)
+	}
+}
+
+// A burst of changes, as when Home Assistant restarts, waits for the
+// subscriber however long it is: every entity once, none lost.
+func TestStoreSubscribeBurst(t *testing.T) {
+	s := NewStore()
+	c, cancel := s.Subscribe(nil)
+	defer cancel()
+	var want []string
+	for i := range 5000 {
+		id := fmt.Sprintf("sensor.e%04d", i)
+		want = append(want, id)
+		for v := range 3 { // each changes a few times
+			s.Set(State{EntityID: id, State: fmt.Sprint(v)})
+		}
+	}
+	if got := taken(c); !slices.Equal(got, want) {
+		t.Fatalf("took %d changes, want each of the %d entities once", len(got), len(want))
+	}
+	if got := taken(c); got != nil {
+		t.Errorf("changes left after taking them: %d", len(got))
+	}
+}
+
+// A subscriber hears only of the entities it wants.
+func TestStoreSubscribeWant(t *testing.T) {
+	s := NewStore()
+	c, cancel := s.Subscribe(func(id string) bool { return strings.HasPrefix(id, "light.") })
+	defer cancel()
+	s.Set(State{EntityID: "sensor.x", State: "1"})
+	if got := taken(c); got != nil {
+		t.Fatalf("woken by an entity it doesn't want: %v", got)
+	}
+	s.Set(State{EntityID: "light.bridge", State: "on"})
+	s.Set(State{EntityID: "sensor.y", State: "1"})
+	if got := taken(c); !slices.Equal(got, []string{"light.bridge"}) {
+		t.Errorf("took %v, want light.bridge", got)
 	}
 }
 
