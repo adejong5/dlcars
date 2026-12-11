@@ -585,7 +585,6 @@
    scrolling the kiosk. */
 .dash-frame .body-main { min-height: 0; }
 .dash-frame main { flex: 1 1 auto; min-height: 0; overflow: hidden; padding-top: 0.75rem; margin-bottom: 0.5rem; }
-.dash-frame main > .text-bar { margin-top: 0.75rem; margin-bottom: 1rem; }
 
 /* Short screens. The look sizes its frame by width alone; a page for a
    screen under 1080px tall gets a smaller frame in three steps, by height,
@@ -697,7 +696,6 @@
   .dash-frame .blocks > div.block { padding-top: 0; padding-bottom: 0; }
   .dash-frame .block-10 { padding-top: 0.1rem; }
   .dash-frame main { padding-top: 0.25rem; }
-  .dash-frame main > .text-bar { margin-top: 0.5rem; margin-bottom: 0.5rem; }
 }
 
 /* Core page (/): the site's status, pages and console addresses. */

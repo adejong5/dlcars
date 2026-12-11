@@ -1091,3 +1091,35 @@ func TestPanelButtonsFit(t *testing.T) {
 		t.Errorf("18 at 768: %+v", s.Warnings)
 	}
 }
+
+// A readout shows any state: max is optional, states give its words, and
+// check warns only about max or segments on an entity that isn't a number.
+func TestReadoutStates(t *testing.T) {
+	s := mustParse(t, `
+pages:
+  - slug: a
+    title: A
+    columns:
+      - - type: readouts
+          items:
+            - { entity: binary_sensor.motion, name: Motion, preset: motion }
+            - { entity: person.demo, name: Captain }
+            - { entity: sensor.temp, max: 90 }
+            - { entity: binary_sensor.door, max: 1 }
+`)
+	els := s.Pages[0].Cols[0][0].Elems
+	if ro := els[0].Readout; ro.States["on"] != "MOTION" || ro.Colors != nil {
+		t.Errorf("motion: %+v", ro)
+	}
+	if els[2].Readout.Colors == nil {
+		t.Error("sensor.temp: no colors by value")
+	}
+	states := map[string]string{"binary_sensor.motion": "on", "person.demo": "home", "sensor.temp": "70", "binary_sensor.door": "off"}
+	got := strings.Join(Format("site.yaml", "warning: ", CheckEntities(s, states)), "\n")
+	if want := `site.yaml:11: warning: binary_sensor.door is "off", not a number: a readout's max and segments only color a number`; got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+	if _, err := Parse("t.yaml", []byte("pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: readouts\n          items: [{ entity: sensor.a, min: 5 }]\n")); err == nil || !strings.Contains(err.Error(), "give max too") {
+		t.Errorf("min without max: %v", err)
+	}
+}

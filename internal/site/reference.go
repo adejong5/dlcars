@@ -79,7 +79,7 @@ var topSettings = []setting{
 var pageSettings = []setting{
 	{"slug", true, "The page's URL path in its site (`/home/climate` in the site `home`). Lower-case letters, digits and `-`; not " + reservedList() + ".",
 		map[string]any{"type": "string", "pattern": slugRe.String(), "not": map[string]any{"enum": reservedSlugs()}}},
-	{"title", true, "Shown on the page's sidebar block and as the page heading.", tStr},
+	{"title", true, "Shown on the page's sidebar block and in its banner.", tStr},
 	{"banner", false, "The large banner text. Default: the site name and title in capitals, `EXAMPLE • CLIMATE`.", tStr},
 	{"screen", false, fmt.Sprintf("The console size the page is laid out for, in pixels: `1280x800`, from `%v` to `%v`. "+
 		"In a window of another size the page is scaled to fit. Default: `%v`.", MinScreen, MaxScreen, DefaultScreen),
@@ -242,7 +242,7 @@ var itemSettings = []setting{
 	{"float_precision", false, "Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state.",
 		map[string]any{"type": "integer", "minimum": 0, "maximum": 6}},
 	{"min", false, "The bottom of the scale; default 0.", tNumber},
-	{"max", false, "The top of the scale. Required (directly or from a preset) on bars, meters and readouts.", tNumber},
+	{"max", false, "The top of the scale. Required (directly or from a preset) on bars and meters; on a readout, it colors a number ([Readouts of any state](#readouts-of-any-state)).", tNumber},
 	{"segment_count", false, "Meter segments, 2–64; default 16.",
 		map[string]any{"type": "integer", "minimum": 2, "maximum": 64}},
 	{"segments", false, "Colors by value, as Home Assistant's gauge card takes them: a list of `{ from, color }`, each [color](colors.md) from its value up to the next one's; default the theme's level colors, spread from `min` to `max`.",

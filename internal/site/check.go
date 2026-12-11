@@ -56,9 +56,13 @@ func CheckEntities(s *Site, states map[string]string) []Problem {
 						missing(e.Line, "entity", e.Entity)
 						continue
 					}
-					if e.Kind == ElemBar || e.Kind == ElemMeter || e.Kind == ElemReadout {
+					if e.Kind == ElemBar || e.Kind == ElemMeter || e.Kind == ElemReadout && e.Readout.Colors != nil {
 						if !isNumber(st) && !noValue(st) {
-							ps = append(ps, Problem{e.Line, fmt.Sprintf("a %s item shows a number, but %s is %q", sec.Kind, e.Entity, st)})
+							msg := fmt.Sprintf("a %s item shows a number, but %s is %q", sec.Kind, e.Entity, st)
+							if e.Kind == ElemReadout {
+								msg = fmt.Sprintf("%s is %q, not a number: a readout's max and segments only color a number", e.Entity, st)
+							}
+							ps = append(ps, Problem{e.Line, msg})
 						}
 					}
 				}
