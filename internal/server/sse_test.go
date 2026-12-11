@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/adejong5/dlcars/internal/render"
 	"github.com/adejong5/dlcars/internal/site"
 )
 
@@ -41,13 +42,13 @@ func TestSSEPage(t *testing.T) {
 	}
 	srv := exampleServer(t)
 	srv.SetSite("t", "t.yaml", st)
-	mustContain(t, get(t, srv.Handler(), "/t/b", nil), `sse-connect="_/sse?page=b"`)
+	mustContain(t, get(t, srv.Handler(), "/t/b", nil), `sse-connect="_/sse?boot=`+render.BootID()+`&amp;page=b"`)
 	ts := httptest.NewServer(srv.Handler())
 	defer ts.Close()
 
-	for query, want := range map[string]string{"?page=a": "a-0", "?page=b": "b-0", "": "a-0 b-0", "?page=gone": "a-0 b-0"} {
+	for query, want := range map[string]string{"&page=a": "a-0", "&page=b": "b-0", "": "a-0 b-0", "&page=gone": "a-0 b-0"} {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/t/_/sse"+query, nil)
+		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/t/_/sse?boot="+render.BootID()+query, nil)
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)

@@ -17,7 +17,7 @@
   {{- /* A dashboard is laid out for its page's screen size: its stylesheets
        come resolved for that size (render/sized.go), and the page is drawn
        at exactly that size and scaled to the window (static/page.js). */}}
-  {{$css := "_/static/"}}{{if .ScreenW}}{{$css = sizeddir .ScreenW .ScreenH}}{{end}}
+  {{$css := staticdir}}{{if .ScreenW}}{{$css = sizeddir .ScreenW .ScreenH}}{{end}}
   <link rel="stylesheet" href="{{$css}}lcars.compat.css">
   <link rel="stylesheet" href="{{$css}}components.compat.css">
   {{range themesheets .Theme}}<link rel="stylesheet" href="{{$css}}{{.}}">
@@ -31,11 +31,11 @@
       -webkit-transform: scale(1); transform: scale(1); }
   </style>
   {{- end}}
-  <script src="_/static/htmx.min.js" defer></script>
-  <script src="_/static/htmx-ext-sse.js" defer></script>
-  <script src="_/static/page.js" defer></script>
+  <script src="{{staticdir}}htmx.min.js" defer></script>
+  <script src="{{staticdir}}htmx-ext-sse.js" defer></script>
+  <script src="{{staticdir}}page.js" defer></script>
 </head>
-<body{{if .Live}} hx-ext="sse" sse-connect="_/sse{{if .Page}}?page={{.Page}}{{end}}"{{else if .Watch}} hx-ext="sse" sse-connect="_/sse?watch=site"{{end}}>
+<body{{if .Live}} hx-ext="sse" sse-connect="_/sse?boot={{bootid}}{{if .Page}}&amp;page={{.Page}}{{end}}"{{else if .Watch}} hx-ext="sse" sse-connect="_/sse?watch=site&amp;boot={{bootid}}"{{end}}>
   {{- /* The site's panels, left of the frame: sections, or a sidebar of
        buttons. */}}
   {{range .SitePanels}}

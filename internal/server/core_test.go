@@ -52,7 +52,7 @@ func TestCoreStandalone(t *testing.T) {
 	srv := exampleServer(t)
 	body := get(t, srv.Handler(), "/", nil)
 	mustContain(t, body,
-		`sse-connect="_/sse?watch=site"`, // refreshes as the file changes
+		`sse-connect="_/sse?watch=site&amp;boot=`+render.BootID()+`"`, // refreshes as the file changes
 		"is loaded, 4 pages",
 		// LCARS, here, is the home block; the other tabs are sidebar blocks.
 		`<a class="home here" href="./">LCARS</a>`,
