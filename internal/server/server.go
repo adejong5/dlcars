@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/x509"
 	"encoding/json"
+	"html/template"
 	"log/slog"
 	"net/http"
 	"sync"
@@ -45,15 +46,14 @@ type Server struct {
 	alert     alertColors       // the theme's colors in each alert mode
 	targets   consoleAlerts     // alerts aimed at single consoles (targets.go)
 	sound     alertSounds       // LCARdS's alert sounds (sound.go)
-	chartMu   sync.Mutex
-	slides    sliderCache           // sliders' drawings (slidercache.go)
-	drawn     map[string]drawnChart // chart id|width|height → its last drawing
-	drawing   map[string]*chartCall // the drawings being made, by the same key and the states
-	draws     atomic.Int64          // charts drawn on an engine (the tests count them)
-	devices   *devices.Store        // nil: pairing off
-	demoOnce  sync.Once
-	demo      chartSource // the component demo chart's own mock
-	mux       *http.ServeMux
+	// charts' drawings by site|id|width|height|alert, for their
+	// entities' states, and sliders' by their whole request (drawings.go)
+	chartDrawings  drawings[string, template.HTML]
+	sliderDrawings drawings[[32]byte, *slider.Result]
+	devices        *devices.Store // nil: pairing off
+	demoOnce       sync.Once
+	demo           chartSource // the component demo chart's own mock
+	mux            *http.ServeMux
 
 	demoOn atomic.Bool // the component demo's toggle
 
@@ -70,7 +70,8 @@ type Server struct {
 func New(cfg config.Config, log *slog.Logger, src ha.Source, rnd *render.Renderer) *Server {
 	s := &Server{cfg: cfg, log: log, src: src, render: rnd, mux: http.NewServeMux(),
 		sites: map[string]*siteSlot{}, streams: map[chan string]stream{},
-		charts: echarts.New(chartEngines), sliders: slider.New(sliderEngines), chartVars: render.ThemeVars(cfg.Theme), drawn: map[string]drawnChart{}, drawing: map[string]*chartCall{}}
+		charts: echarts.New(chartEngines), sliders: slider.New(sliderEngines), chartVars: render.ThemeVars(cfg.Theme)}
+	s.chartDrawings.max, s.sliderDrawings.max = chartsKept, slidersKept
 	if h, ok := src.(ha.Historian); ok {
 		s.hist = newHistoryCache(h)
 	}

@@ -177,14 +177,6 @@ var chartTokens = map[string]any{
 	"components.chart.fontSize":    12,
 }
 
-// drawnChart is a chart drawn at a size, kept while its readings stand.
-type drawnChart struct {
-	svg   template.HTML
-	at    time.Time // when it was drawn
-	until time.Time // when it is stale: drawn again, and dropped when another is kept
-	stamp string    // the chart's entities' states when drawn
-}
-
 // chartsKept is how many drawings are kept at most, the oldest dropped
 // first: enough for dozens of charts on a few screen sizes, and a bound
 // on what a console asking for size after size can make the server keep.
@@ -236,14 +228,6 @@ func (s *Server) serveChart(w http.ResponseWriter, r *http.Request, site, id str
 	io.WriteString(w, string(svg))
 }
 
-// chartCall is a drawing being made: requests for the same chart at the
-// same size and states wait for it instead of drawing it again.
-type chartCall struct {
-	done chan struct{} // closed when svg and err are set
-	svg  template.HTML
-	err  error
-}
-
 // drawChart draws a chart section w by h pixels, or returns the drawing
 // made a moment ago for the same size and states. Requests that come while
 // the same drawing is being made share it.
@@ -251,94 +235,28 @@ func (s *Server) drawChart(ctx context.Context, site, id string, sp *chart.Spec,
 	w, h = fitSize(w, chartWidth), fitSize(h, chartHeight)
 	key := fmt.Sprintf("%s|%s|%d|%d|%s", site, id, w, h, alert)
 	cs := s.chartSource(id)
-	stamp := cs.stamp(sp)
 	fresh := time.Duration(chart.RefreshSeconds(sp.Span)) * time.Second / 2
 	if chart.IsValue(sp.Type) {
 		fresh = valueEvery * time.Second
 	}
-	for {
-		s.chartMu.Lock()
-		if d, ok := s.drawn[key]; ok && d.stamp == stamp && time.Now().Before(d.until) {
-			s.chartMu.Unlock()
-			return d.svg, nil
-		}
-		if c, ok := s.drawing[key+"|"+stamp]; ok {
-			s.chartMu.Unlock()
-			select {
-			case <-c.done:
-			case <-ctx.Done():
-				return "", ctx.Err()
-			}
-			// The request that was drawing it went away while it waited
-			// for an engine: draw it for this one.
-			if (errors.Is(c.err, context.Canceled) || errors.Is(c.err, context.DeadlineExceeded)) && ctx.Err() == nil {
-				continue
-			}
-			return c.svg, c.err
-		}
-		c := &chartCall{done: make(chan struct{})}
-		s.drawing[key+"|"+stamp] = c
-		s.chartMu.Unlock()
-		return s.drawShared(c, key+"|"+stamp, func() (template.HTML, error) {
-			return s.renderChart(ctx, cs, sp, id, w, h, alert, key, stamp, fresh)
-		})
-	}
+	return s.chartDrawings.get(ctx, key, cs.stamp(sp), func() (template.HTML, time.Duration, error) {
+		svg, err := s.renderChart(ctx, cs, sp, id, w, h, alert)
+		return svg, fresh, err
+	})
 }
 
-// drawShared makes the drawing c, under call in s.drawing, and releases
-// the requests waiting for it however draw ends: a panic leaves no call
-// behind for the next requests to wait on.
-func (s *Server) drawShared(c *chartCall, call string, draw func() (template.HTML, error)) (template.HTML, error) {
-	c.err = errors.New("the chart's drawing stopped")
-	defer func() {
-		s.chartMu.Lock()
-		delete(s.drawing, call)
-		s.chartMu.Unlock()
-		close(c.done)
-	}()
-	c.svg, c.err = draw()
-	return c.svg, c.err
-}
-
-// renderChart draws a chart on an engine and keeps the drawing under key.
-func (s *Server) renderChart(ctx context.Context, cs chartSource, sp *chart.Spec, id string, w, h int, alert, key, stamp string, fresh time.Duration) (template.HTML, error) {
+// renderChart draws a chart on an engine.
+func (s *Server) renderChart(ctx context.Context, cs chartSource, sp *chart.Spec, id string, w, h int, alert string) (template.HTML, error) {
 	req := s.chartRequest(ctx, cs, sp, w, h)
 	if err := checkReadings(sp, req); err != nil {
 		return "", err
 	}
 	req.Vars = s.alertVarsFor(alert)
-	s.draws.Add(1)
 	out, err := s.charts.Render(ctx, req, id, chartPage(id))
 	if err != nil {
 		return "", err
 	}
-	svg := template.HTML(out) // the chart engine's own SVG document
-	now := time.Now()
-	s.chartMu.Lock()
-	s.keepChart(key, drawnChart{svg: svg, at: now, until: now.Add(fresh), stamp: stamp}, now)
-	s.chartMu.Unlock()
-	return svg, nil
-}
-
-// keepChart keeps a drawing, dropping the stale ones, and the oldest past
-// chartsKept. s.chartMu is held.
-func (s *Server) keepChart(key string, d drawnChart, now time.Time) {
-	for k, o := range s.drawn {
-		if !now.Before(o.until) {
-			delete(s.drawn, k)
-		}
-	}
-	for len(s.drawn) >= chartsKept {
-		oldest, first := "", true
-		var at time.Time
-		for k, o := range s.drawn {
-			if first || o.at.Before(at) {
-				oldest, at, first = k, o.at, false
-			}
-		}
-		delete(s.drawn, oldest)
-	}
-	s.drawn[key] = d
+	return template.HTML(out), nil // the chart engine's own SVG document
 }
 
 // maxChartRows is the most readings one source may bring a chart. A line's
@@ -381,13 +299,7 @@ func checkReadings(sp *chart.Spec, req echarts.Request) error {
 
 // forgetCharts drops the drawings kept of a site's charts, on its reload.
 func (s *Server) forgetCharts(site string) {
-	s.chartMu.Lock()
-	for k := range s.drawn {
-		if strings.HasPrefix(k, site+"|") {
-			delete(s.drawn, k)
-		}
-	}
-	s.chartMu.Unlock()
+	s.chartDrawings.forget(func(key string) bool { return strings.HasPrefix(key, site+"|") })
 }
 
 func fitSize(n, def int) int {
