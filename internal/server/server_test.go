@@ -161,6 +161,7 @@ func TestSSEStreams(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/_/sse", nil)
+	req.Header.Set("Accept-Encoding", "gzip") // the stream stays plain all the same
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatalf("GET /sse: %v", err)
@@ -168,6 +169,9 @@ func TestSSEStreams(t *testing.T) {
 	defer resp.Body.Close()
 	if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/event-stream") {
 		t.Fatalf("SSE Content-Type = %q", ct)
+	}
+	if ce := resp.Header.Get("Content-Encoding"); ce != "" {
+		t.Fatalf("SSE Content-Encoding = %q", ce)
 	}
 
 	// The handler writes ": connected" and flushes immediately; if flushing were

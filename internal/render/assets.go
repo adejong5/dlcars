@@ -156,7 +156,7 @@ func serveAsset(w http.ResponseWriter, r *http.Request, a *asset, current bool) 
 	body, etag := a.data, a.etag
 	if a.gz != nil {
 		h.Add("Vary", "Accept-Encoding")
-		if acceptsGzip(r) {
+		if AcceptsGzip(r) {
 			body, etag = a.gz, strings.TrimSuffix(a.etag, `"`)+`-gz"`
 			h.Set("Content-Encoding", "gzip")
 		}
@@ -165,9 +165,9 @@ func serveAsset(w http.ResponseWriter, r *http.Request, a *asset, current bool) 
 	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(body))
 }
 
-// acceptsGzip reports whether the request's Accept-Encoding names gzip
+// AcceptsGzip reports whether the request's Accept-Encoding names gzip
 // (without refusing it with q=0).
-func acceptsGzip(r *http.Request) bool {
+func AcceptsGzip(r *http.Request) bool {
 	for _, part := range strings.Split(r.Header.Get("Accept-Encoding"), ",") {
 		coding, params, _ := strings.Cut(strings.TrimSpace(part), ";")
 		if strings.EqualFold(strings.TrimSpace(coding), "gzip") {
