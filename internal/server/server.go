@@ -48,6 +48,8 @@ type Server struct {
 	chartMu   sync.Mutex
 	slides    sliderCache           // sliders' drawings (slidercache.go)
 	drawn     map[string]drawnChart // chart id|width|height → its last drawing
+	drawing   map[string]*chartCall // the drawings being made, by the same key and the states
+	draws     atomic.Int64          // charts drawn on an engine (the tests count them)
 	devices   *devices.Store        // nil: pairing off
 	demoOnce  sync.Once
 	demo      chartSource // the component demo chart's own mock
@@ -68,7 +70,7 @@ type Server struct {
 func New(cfg config.Config, log *slog.Logger, src ha.Source, rnd *render.Renderer) *Server {
 	s := &Server{cfg: cfg, log: log, src: src, render: rnd, mux: http.NewServeMux(),
 		sites: map[string]*siteSlot{}, streams: map[chan string]stream{},
-		charts: echarts.New(chartEngines), sliders: slider.New(sliderEngines), chartVars: render.ThemeVars(cfg.Theme), drawn: map[string]drawnChart{}}
+		charts: echarts.New(chartEngines), sliders: slider.New(sliderEngines), chartVars: render.ThemeVars(cfg.Theme), drawn: map[string]drawnChart{}, drawing: map[string]*chartCall{}}
 	if h, ok := src.(ha.Historian); ok {
 		s.hist = newHistoryCache(h)
 	}
