@@ -1573,7 +1573,7 @@ var itemFields = map[string][]string{
 	KindCascade:  {"unit", "float_precision", "states", "animations"},
 	KindBars:     {"name", "max", "unit", "float_precision", "color"},
 	KindMeters:   {"name", "min", "max", "unit", "float_precision", "segment_count", "segments"},
-	KindReadouts: {"name", "min", "max", "unit", "float_precision", "segments"},
+	KindReadouts: {"name", "min", "max", "unit", "float_precision", "segments", "states"},
 	KindChart: {"name", "unit", "float_precision", "color", "type", "curve", "stroke_width", "stroke_dash", "opacity",
 		"statistics", "group_by", "states", "min_duration", "yaxis_id", "path", "feeds", "part_of"},
 }
@@ -2122,10 +2122,18 @@ func (b *builder) elem(kind string, it itemYAML) Elem {
 		e.Meter = view.MeterSpec{Label: str(m.Name), Min: num(m.Min), Max: num(m.Max), Unit: str(m.Unit), Decimals: dec, Segments: seg,
 			Colors: b.levels(it.line, m, num(m.Min), num(m.Max))}
 	case KindReadouts:
+		// A readout shows any state; max (or segments) colors a number.
 		e.Kind = ElemReadout
-		needRange()
-		e.Readout = view.ReadoutSpec{Label: str(m.Name), Min: num(m.Min), Max: num(m.Max), Unit: str(m.Unit), Decimals: dec,
-			Colors: b.levels(it.line, m, num(m.Min), num(m.Max))}
+		e.Readout = view.ReadoutSpec{Label: str(m.Name), Min: num(m.Min), Max: num(m.Max), Unit: str(m.Unit), Decimals: dec, States: m.States}
+		switch {
+		case m.Max != nil:
+			needRange()
+			e.Readout.Colors = b.levels(it.line, m, num(m.Min), num(m.Max))
+		case len(m.Segments) > 0:
+			e.Readout.Colors = b.levels(it.line, m, 0, 0)
+		case m.Min != nil:
+			b.add(it.line, "min is the bottom of a number's colors: give max too")
+		}
 	case KindChart:
 		e.Kind = ElemSeries
 		e.Series = b.series(it.Entity, it.line, m)

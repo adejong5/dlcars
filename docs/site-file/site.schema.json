@@ -722,7 +722,7 @@
           "type": "integer"
         },
         "max": {
-          "description": "The top of the scale. Required (directly or from a preset) on bars, meters and readouts.",
+          "description": "The top of the scale. Required (directly or from a preset) on bars and meters; on a readout, it colors a number (Readouts of any state).",
           "type": "number"
         },
         "name": {
@@ -876,7 +876,7 @@
           "type": "integer"
         },
         "max": {
-          "description": "The top of the scale. Required (directly or from a preset) on bars, meters and readouts.",
+          "description": "The top of the scale. Required (directly or from a preset) on bars and meters; on a readout, it colors a number (Readouts of any state).",
           "type": "number"
         },
         "min": {
@@ -953,7 +953,7 @@
           "type": "integer"
         },
         "max": {
-          "description": "The top of the scale. Required (directly or from a preset) on bars, meters and readouts.",
+          "description": "The top of the scale. Required (directly or from a preset) on bars and meters; on a readout, it colors a number (Readouts of any state).",
           "type": "number"
         },
         "min": {
@@ -998,6 +998,13 @@
           },
           "minItems": 1,
           "type": "array"
+        },
+        "states": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Display words for states: { on: OPEN, off: CLOSED }.",
+          "type": "object"
         },
         "unit": {
           "description": "Appended to the value; write \" ms\" for a space.",
@@ -1121,7 +1128,7 @@
           "type": "integer"
         },
         "max": {
-          "description": "The top of the scale. Required (directly or from a preset) on bars, meters and readouts.",
+          "description": "The top of the scale. Required (directly or from a preset) on bars and meters; on a readout, it colors a number (Readouts of any state).",
           "type": "number"
         },
         "min": {
