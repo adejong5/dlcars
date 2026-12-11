@@ -3,7 +3,7 @@
 # Dockerfile's "addon" target), so this folder needs no Dockerfile or source.
 # Keep `version` in sync with the image tag the release workflow pushes.
 name: Duotronic Core
-version: "0.2.0"
+version: "0.3.0"
 slug: dlcars
 description: Star Trek LCARS dashboards for Home Assistant, built for old wall consoles
 url: https://github.com/adejong5/dlcars

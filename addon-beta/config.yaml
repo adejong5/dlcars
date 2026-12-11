@@ -5,7 +5,7 @@
 # this version by .github/workflows/release.yml on a pre-release tag
 # (vX.Y.Z-beta.N).
 name: Duotronic Core (beta)
-version: "0.3.0-beta.1"
+version: "0.3.0"
 slug: dlcars_beta
 stage: experimental
 description: Beta of Duotronic Core, the next version before its release; expect rough edges

@@ -39,9 +39,9 @@ same images.
    `compose.yaml` keeps pulling the last release.
 3. Make the GitHub release a pre-release (`gh release create --prerelease`).
 
-The stable app's `version` changes only at the release itself. Between
-betas, `addon-beta` may stay at the last beta: the Supervisor offers it
-until the next.
+The stable app's `version` changes only at the release itself. At the
+release, set the beta app's `version` to the release's too, so whoever
+tries the beta gets the release; the next beta moves it on.
 
 New packages on the registry start private: after the first release, make
 `dlcars` and each `{arch}-dlcars` package public (the package's settings
