@@ -20,7 +20,8 @@ import (
 // the time, and takes some tens of megabytes. One engine runs one
 // call at a time, and is replaced after maxCalls of them: QuickJS keeps a
 // little of what each call made (a few kilobytes), which would otherwise add
-// up over weeks.
+// up over weeks. An engine left unused for idleAfter is closed, giving its
+// memory back until the next call starts one again.
 type Pool struct {
 	name    string // for errors
 	script  string
@@ -31,14 +32,21 @@ type Pool struct {
 
 	codeMu sync.Mutex
 	code   []byte // the script compiled, once an engine has compiled it
+
+	idleMu sync.Mutex
+	idle   *time.Timer // set while an engine is free: closes those left unused
 }
 
 // maxCalls is how many calls an engine runs before it is replaced.
 var maxCalls = 1000
 
+// idleAfter is how long an engine may go unused before it is closed.
+var idleAfter = 10 * time.Minute
+
 type engine struct {
 	vm    *quickjs.VM
 	calls int
+	used  time.Time // when its last call ended
 }
 
 // New returns a pool of up to n engines that run script, each call
@@ -75,9 +83,58 @@ func (p *Pool) DoContext(ctx context.Context, f func(*quickjs.VM) error) error {
 	if !timer.Stop() || err != nil || e.calls >= maxCalls {
 		p.discard(e) // interrupted, failed or worn: start afresh next time
 	} else {
-		p.free <- e
+		p.release(e)
 	}
 	return err
+}
+
+// release makes e free for the next call, and sees that it is closed if
+// none comes within idleAfter.
+func (p *Pool) release(e *engine) {
+	e.used = time.Now()
+	p.free <- e
+	p.idleMu.Lock()
+	defer p.idleMu.Unlock()
+	if p.idle == nil {
+		p.idle = time.AfterFunc(idleAfter, p.closeIdle)
+	}
+}
+
+// closeIdle closes the free engines unused for idleAfter, and looks again
+// when the next of the others will have been. The others go back to the
+// free list before any is closed, so a call doesn't wait on the closing.
+func (p *Pool) closeIdle() {
+	p.idleMu.Lock()
+	defer p.idleMu.Unlock()
+	var stale []*engine
+	var next time.Duration
+	for n := len(p.free); n > 0; n-- {
+		var e *engine
+		select {
+		case e = <-p.free:
+		default: // taken by a call meanwhile
+		}
+		if e == nil {
+			break
+		}
+		unused := time.Since(e.used)
+		if unused >= idleAfter {
+			stale = append(stale, e)
+			continue
+		}
+		if wait := idleAfter - unused; next == 0 || wait < next {
+			next = wait
+		}
+		p.free <- e
+	}
+	for _, e := range stale {
+		p.discard(e)
+	}
+	if next > 0 {
+		p.idle.Reset(next)
+	} else {
+		p.idle = nil
+	}
 }
 
 // run calls f; a panic in the engine is an error.
