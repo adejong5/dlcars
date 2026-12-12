@@ -49,7 +49,7 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          find . -path ./.git -prune -o -type l -print -delete
+          find . -type l -not -path './.git/*' -print -delete
           rm -rf .review
           mkdir .review
           gh pr diff "$PR" --repo "$REPO" > .review/diff.patch
