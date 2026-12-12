@@ -178,7 +178,8 @@ The server fetches the picture from Home Assistant, so a console needs to
 reach only the server. An image entity's picture and a person's show anew
 when the entity changes; a camera's shows a new still every 10 seconds (a
 console doesn't play a camera's stream), which Home Assistant scales down
-to about 1280 px wide. While the entity is unavailable
+to about 1280 px wide. A console's browser doesn't keep the stills, so a
+console left on all day doesn't fill its storage with them. While the entity is unavailable
 the picture is empty. A person's photo shows if Home Assistant holds it
 (one uploaded in its person settings); one from elsewhere doesn't.
 

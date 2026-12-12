@@ -28,7 +28,7 @@ would let them stay inline, at the cost of a value per response and a
   listeners are in place before htmx's first request.
 - **Every response says `script-src 'self'`**, with the rest of the
   policy (`base-uri 'self'; object-src 'none'`, and `img-src 'self'
-  data:` from [0025](0025-pictures-from-the-site-folder.md)), on every
+  data: blob:` from [0025](0025-pictures-from-the-site-folder.md)), on every
   port. No nonce,
   no hash and no `'unsafe-inline'`.
 - **Templates hold no inline script, event handler or `javascript:` URL**;

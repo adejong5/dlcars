@@ -188,11 +188,12 @@ func (s *Server) handleEntityPicture(w http.ResponseWriter, r *http.Request) {
 	}
 	h := w.Header()
 	h.Set("Content-Type", img.Type)
-	// A camera's frame is kept only while it is shown: long enough for the
-	// page to swap in the frame it has loaded (page.js), not to fill the
-	// browser's cache with one every cameraEvery.
+	// A camera's frame is never stored: a console left on all day would
+	// otherwise write one to its disk cache every cameraEvery, and push out
+	// what is worth keeping. The page swaps in the frame it has loaded
+	// (page.js), which a browser doesn't fetch again within the page.
 	if entityDomain(entity) == "camera" {
-		h.Set("Cache-Control", fmt.Sprintf("private, max-age=%d", int(2*cameraEvery/time.Second)))
+		h.Set("Cache-Control", "no-store")
 	} else {
 		h.Set("Cache-Control", "private, max-age=31536000")
 	}

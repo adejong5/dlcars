@@ -70,9 +70,10 @@ server never sees can't be checked or kept small for old hardware.
   over 64 KB, which every load of its pages carries. Only an SVG from the
   `images` folder, of up to 256 KB, is drawn inline: one in Home
   Assistant's `www` folder could change unseen by `check`.
-- **Pages load images only from the server** (`img-src 'self' data:`,
-  beside 0024's policy), so a drawing that slipped past the sanitizer
-  still couldn't fetch from elsewhere.
+- **Pages load images only from the server** (`img-src 'self' data:
+  blob:`, beside 0024's policy), so a drawing that slipped past the
+  sanitizer still couldn't fetch from elsewhere. A `blob:` address is
+  one the page made itself, for a camera frame (below).
 - **`image_entity` shows an entity's picture**: an image entity's, a
   camera's latest frame or a person's photo. The page names it at
   `/<site>/_/picture/<entity>?v=<version>`, the version a hash of what
@@ -86,7 +87,12 @@ server never sees can't be checked or kept small for old hardware.
   token for that entity alone, so the server's own token is never sent
   for a file, and file requests don't follow redirects. A camera's frame
   is asked for at 1280×720, which Home Assistant scales a JPEG down to
-  (no smaller), and kept by a browser for 20 seconds rather than a year.
+  (no smaller), and is never stored by a browser (`no-store`): a console
+  left on all day would otherwise write one to its disk cache every 10
+  seconds and push out what is worth keeping. So that nothing asks for a
+  frame twice, the page swaps in the very `<img>` that loaded it, and a
+  picture with a height (a background) gets the frame fetched once into
+  a `blob:` address, which loads again from memory.
   The server keeps the last copy, and asks Home Assistant again with its
   ETag only once the copy is 10 seconds old (5 for a camera), so
   consoles asking together cost one fetch. Only the entities a site's

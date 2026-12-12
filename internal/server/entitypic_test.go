@@ -80,7 +80,7 @@ func TestEntityPicture(t *testing.T) {
 			}
 			cache := "private, max-age=31536000"
 			if strings.Contains(path, "camera.") {
-				cache = "private, max-age=20" // a frame is kept only while it shows
+				cache = "no-store" // a frame every 10 seconds isn't written to a console's disk
 			}
 			if got := rr.Header().Get("Cache-Control"); got != cache {
 				t.Errorf("%s: Cache-Control %q, want %q", path, got, cache)

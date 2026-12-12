@@ -657,7 +657,7 @@ func TestSecurityHeaders(t *testing.T) {
 			rr := httptest.NewRecorder()
 			h.ServeHTTP(rr, req)
 			csp := rr.Header().Get("Content-Security-Policy")
-			if rr.Header().Get("X-Content-Type-Options") != "nosniff" || !strings.Contains(csp, "script-src 'self'") || !strings.Contains(csp, "img-src 'self' data:;") || !strings.Contains(csp, "base-uri 'self'") || !strings.Contains(csp, "object-src 'none'") {
+			if rr.Header().Get("X-Content-Type-Options") != "nosniff" || !strings.Contains(csp, "script-src 'self'") || !strings.Contains(csp, "img-src 'self' data: blob:;") || !strings.Contains(csp, "base-uri 'self'") || !strings.Contains(csp, "object-src 'none'") {
 				t.Errorf("%s: %v", path, rr.Header())
 			}
 			if limited := strings.Contains(csp, "frame-ancestors 'self'") && rr.Header().Get("X-Frame-Options") == "SAMEORIGIN"; limited == framed {
