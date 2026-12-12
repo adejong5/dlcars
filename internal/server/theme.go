@@ -5,12 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/adejong5/dlcars/internal/jsvm"
+	"github.com/adejong5/dlcars/internal/render"
 	"github.com/adejong5/dlcars/internal/site"
 	"modernc.org/quickjs"
 )
@@ -48,9 +52,13 @@ type themeEngine struct {
 	// runs is each template's last run, or the one under way, by
 	// site|template.
 	runs map[string]*themeRun
-	// logged is the last unusable value each theme gave, by its owner
-	// (site|page), so it's logged once per change.
-	logged map[string]string
+	// last is the last theme each page's followed theme named, by
+	// site|page: the page keeps it while the theme names none.
+	last map[string]string
+	// bad is what's wrong with each followed theme that names no theme
+	// now, by site|the line of its setting; logged and shown in the Core
+	// once per change.
+	bad map[string]site.Problem
 	// reloads is the last theme reload each page was sent, by site|page.
 	reloads map[string]themeReload
 }
@@ -77,32 +85,33 @@ func (r *themeRun) resting(now time.Time) bool {
 }
 
 // forget drops what the engine keeps of a site, on its reload: its
-// templates' runs, the values it logged, and its pages' reloads.
-func (e *themeEngine) forget(siteName string) {
+// templates' runs, its themes' problems, and its pages' reloads. Its pages'
+// last themes stay, for while a theme names none, unless the site is gone.
+func (e *themeEngine) forget(siteName string, gone bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	mine := func(key string) bool { return strings.HasPrefix(key, siteName+"|") }
-	for k := range e.runs {
-		if mine(k) {
-			delete(e.runs, k)
-		}
+	maps.DeleteFunc(e.runs, func(k string, _ *themeRun) bool { return mine(k) })
+	maps.DeleteFunc(e.bad, func(k string, _ site.Problem) bool { return mine(k) })
+	maps.DeleteFunc(e.reloads, func(k string, _ themeReload) bool { return mine(k) })
+	if gone {
+		maps.DeleteFunc(e.last, func(k string, _ string) bool { return mine(k) })
 	}
-	for k := range e.logged {
-		if mine(k) {
-			delete(e.logged, k)
-		}
+}
+
+// baseTheme gives the base theme its one name, "", as THEME has it, so
+// classic and "" are the same theme to compare and to key drawings by.
+func baseTheme(name string) string {
+	if name == render.BaseTheme {
+		return ""
 	}
-	for k := range e.reloads {
-		if mine(k) {
-			delete(e.reloads, k)
-		}
-	}
+	return name
 }
 
 // pageTheme is the theme a site's page shows: its own, its site's, or the
 // server's default, with an entity's state or a template's result worked out
-// now. An entity or template that names no theme gives the default. A page
-// or site that doesn't exist (the component demo's chart) has the default.
+// now (themeOf). A page the site doesn't have (the component demo's chart)
+// has the site's theme; a site that doesn't exist, the default.
 func (s *Server) pageTheme(ctx context.Context, siteName, slug string) string {
 	ix, ok := s.siteIndex(siteName)
 	if !ok {
@@ -132,6 +141,7 @@ func (s *Server) nextTheme(ctx context.Context, siteName, page, theme string) (n
 	if _, ok := ix.pageBySlug[page]; !ok {
 		return theme, 0
 	}
+	theme = baseTheme(theme)
 	now := s.pageTheme(ctx, siteName, page)
 	if now == theme || ctx.Err() != nil {
 		return theme, 0
@@ -153,17 +163,22 @@ func (s *Server) nextTheme(ctx context.Context, siteName, page, theme string) (n
 	return now, 0
 }
 
-// themeOf works out a theme for its owner (site and page slug, for the log).
+// themeOf works out a theme for its owner, a site's page (slug; "" for a
+// page the site doesn't have). A followed theme that names no theme (a
+// state such as unavailable, a typo, a template's error) leaves the page
+// the theme it last named, or the default when it has named none since the
+// server started; the Core shows the problem until it names one again. A
+// template that returns nothing gives the default.
 func (s *Server) themeOf(ctx context.Context, siteName, slug string, t site.Theme) string {
 	var v string
 	var err error
 	switch {
 	case t.Name != "":
-		return t.Name
+		return baseTheme(t.Name)
 	case t.Entity != "":
 		st, ok := s.src.State(t.Entity)
 		if !ok {
-			err = fmt.Errorf("%s has no state", t.Entity)
+			err = fmt.Errorf("%s is not in Home Assistant", t.Entity)
 		}
 		v = st.State
 	case t.Template != "":
@@ -175,36 +190,92 @@ func (s *Server) themeOf(ctx context.Context, siteName, slug string, t site.Them
 		return s.cfg.Theme
 	}
 	name := site.ThemeName(v)
-	owner := siteName + "|" + slug
-	s.themes.mu.Lock()
-	defer s.themes.mu.Unlock()
-	if name != "" || err == nil && v == "" {
-		delete(s.themes.logged, owner)
-		if name != "" {
-			return name
+	owner, setting := siteName+"|"+slug, fmt.Sprintf("%s|%d", siteName, t.Line)
+	e := &s.themes
+	e.mu.Lock()
+	var theme string
+	var problem site.Problem
+	switch {
+	case name != "":
+		theme = baseTheme(name)
+	case err == nil && v == "" && t.Template != "":
+		theme = s.cfg.Theme
+	default:
+		problem = site.Problem{Line: t.Line, Msg: themeProblem(t, v, err)}
+		var ok bool
+		if theme, ok = e.last[owner]; !ok {
+			theme = s.cfg.Theme
 		}
-		return s.cfg.Theme
 	}
-	what := v
-	if err != nil {
-		what = err.Error()
+	if problem.Msg == "" {
+		if e.last == nil {
+			e.last = map[string]string{}
+		}
+		e.last[owner] = theme
 	}
-	if s.themes.logged[owner] != what {
-		if s.themes.logged == nil {
-			s.themes.logged = map[string]string{}
-		}
-		s.themes.logged[owner] = what
-		args := []any{"site", siteName}
-		if slug != "" {
-			args = append(args, "page", slug)
-		}
-		if err != nil {
-			s.log.Warn("theme: using the default theme", append(args, "err", err)...)
+	changed := e.bad[setting] != problem
+	if changed {
+		if problem.Msg == "" {
+			delete(e.bad, setting)
 		} else {
-			s.log.Warn("theme: not a theme's name; using the default theme", append(args, "value", v)...)
+			if e.bad == nil {
+				e.bad = map[string]site.Problem{}
+			}
+			e.bad[setting] = problem
 		}
 	}
-	return s.cfg.Theme
+	e.mu.Unlock()
+	if changed {
+		if problem.Msg != "" {
+			s.log.Warn("theme: names no theme; its pages keep the theme they have", "site", siteName, "line", t.Line, "problem", problem.Msg)
+		}
+		s.showThemeProblems(siteName)
+	}
+	return theme
+}
+
+// themeProblem says what's wrong with a followed theme's value v (or its
+// error), for the Core and the log.
+func themeProblem(t site.Theme, v string, err error) string {
+	const keep = "its pages keep the theme they have until it names one. The themes are "
+	themes := strings.Join(render.Themes(), ", ")
+	switch {
+	case t.Entity != "" && err != nil:
+		return fmt.Sprintf("theme: %s: %s", err, keep+themes)
+	case t.Entity != "":
+		return fmt.Sprintf("theme: %s is %q, not a theme's name: %s", t.Entity, v, keep+themes)
+	case err != nil:
+		return fmt.Sprintf("theme: the template failed (%s): %s", err, keep+themes)
+	default:
+		return fmt.Sprintf("theme: the template gave %q, not a theme's name: %s", v, keep+themes)
+	}
+}
+
+// showThemeProblems shows the problems of a site's followed themes in the
+// Core, with its file's own.
+func (s *Server) showThemeProblems(siteName string) {
+	var ps []site.Problem
+	s.themes.mu.Lock()
+	for k, p := range s.themes.bad {
+		if strings.HasPrefix(k, siteName+"|") {
+			ps = append(ps, p)
+		}
+	}
+	s.themes.mu.Unlock()
+	sort.Slice(ps, func(i, j int) bool { return ps[i].Line < ps[j].Line })
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sl, ok := s.sites[siteName]
+	if !ok {
+		return
+	}
+	w := site.Format(sl.status.Path, "", ps)
+	if slices.Equal(w, sl.themeWarnings) {
+		return
+	}
+	sl.themeWarnings = w
+	sl.joinWarnings()
+	s.signalStatus()
 }
 
 // runThemeTemplate gives a site's theme template's result on the states it

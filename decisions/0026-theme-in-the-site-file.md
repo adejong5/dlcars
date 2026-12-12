@@ -29,9 +29,14 @@ templates.
   its cards' templates; the entities it reads are those it names as
   `states['…']`. Jinja2 is refused, as in sliders: only Home Assistant runs
   it.
-- **A state or result that names no theme gives the default**, and the log
-  says so once per change. `dlcars check` warns about a select whose
-  options aren't themes' names.
+- **A state or result that names no theme changes nothing.** The page keeps
+  the theme the setting last named (the default if it hasn't named one
+  since the server started), so `unavailable` while Home Assistant
+  restarts doesn't reload every console twice. The Core shows the problem
+  with the setting's line, and the log says so, once per change, until it
+  names a theme again. A template that returns nothing gives the default:
+  that's a choice, not a problem. `dlcars check` warns about a select
+  whose options aren't themes' names.
 - **The theme is worked out for each request**: a page's frame, its alert
   stylesheet (`_/alert?page=`), its charts' and sliders' colors (by their
   page), and the recolored variables of each alert mode, kept per theme.
@@ -46,8 +51,7 @@ templates.
 - **A template runs once per change of the states it reads.** Its result is
   kept with the states it was run on (each entity's state and last update);
   requests that come while it runs wait for that run. One that runs past
-  its 1 second limit gives the default theme, and isn't run again for a
-  minute.
+  its 1 second limit is an error, and isn't run again for a minute.
 
 ## Consequences
 

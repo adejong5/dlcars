@@ -136,7 +136,7 @@ func CheckThemes(s *Site, states map[string]string, options map[string][]string)
 				continue
 			}
 			if t.Entity != "" {
-				ps = append(ps, Problem{t.Line, fmt.Sprintf("theme: %s is not in Home Assistant: the pages show the default theme", id)})
+				ps = append(ps, Problem{t.Line, fmt.Sprintf("theme: %s is not in Home Assistant: the pages show the default theme until it names one", id)})
 			} else {
 				ps = append(ps, Problem{t.Line, fmt.Sprintf("theme: the template reads %s, which is not in Home Assistant", id)})
 			}
@@ -156,13 +156,13 @@ func CheckThemes(s *Site, states map[string]string, options map[string][]string)
 				}
 			}
 			if len(bad) > 0 {
-				ps = append(ps, Problem{t.Line, fmt.Sprintf("theme: %s's options %s are not themes' names: while one of them is selected, the pages show the default theme. The themes are %s",
+				ps = append(ps, Problem{t.Line, fmt.Sprintf("theme: %s's options %s are not themes' names: while one of them is selected, the pages keep the theme they have. The themes are %s",
 					t.Entity, strings.Join(bad, ", "), strings.Join(render.Themes(), ", "))})
 			}
 			return
 		}
 		if ThemeName(st) == "" {
-			ps = append(ps, Problem{t.Line, fmt.Sprintf("theme: %s is %q, not a theme's name: the pages show the default theme", t.Entity, st)})
+			ps = append(ps, Problem{t.Line, fmt.Sprintf("theme: %s is %q, not a theme's name: the pages keep the theme they have until it names one", t.Entity, st)})
 		}
 	}
 	check(s.Theme)

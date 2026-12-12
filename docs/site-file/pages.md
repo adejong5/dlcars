@@ -95,13 +95,20 @@ A theme is one of three things:
   taken.
 
 The state or the result is a theme's name in any case. When it names no
-theme (`unavailable`, a typo), the page takes the default theme, and the
-server's log says so. When it changes, the pages that follow it load again
-in the new theme, at most once every 30 seconds: a page whose theme changed
-again within them loads in the theme it has when they end. A template gets
-1 second to run; one that takes longer gives the default theme, and isn't
-run again for a minute. `dlcars check` warns about an `input_select` with
-options that aren't themes' names.
+theme (`unavailable` while Home Assistant restarts, a typo, a template's
+error), the pages keep the theme they have, and the Core shows the problem
+with its line until it names one again; a page loaded meanwhile shows the
+last theme it named, or the default if it hasn't named one since the
+server started. A template that returns nothing (`null`, `''`) gives the
+default theme.
+
+When the theme changes, the pages that follow it load again in the new
+theme, at most once every 30 seconds: a page whose theme changed again
+within them loads in the theme it has when they end. `classic` and a
+default of `classic` are the same theme, and don't reload a page. A
+template gets 1 second to run; one that takes longer counts as an error,
+and isn't run again for a minute. `dlcars check` warns about an
+`input_select` with options that aren't themes' names.
 
 ## Column widths
 

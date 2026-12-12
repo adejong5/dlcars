@@ -71,14 +71,16 @@ func TestPageTheme(t *testing.T) {
 }
 
 // A theme that follows an entity or a template is worked out when a page
-// asks; one that names no theme gives the default.
+// asks. One that names no theme leaves the page the theme it had, and a
+// template that returns nothing gives the default.
 func TestFollowedTheme(t *testing.T) {
 	srv := themeServer(t, "lower-decks", themePages("{ entity: input_select.lcars_theme }",
-		`"[[[ return states['input_select.lcars_theme'].state === 'nemesis-blue' ? 'ha-lcars-modern' : 'nope' ]]]"`))
+		`"[[[ var s = states['input_select.lcars_theme'].state; return s === 'nemesis-blue' ? 'ha-lcars-modern' : s === 'unavailable' ? 'nope' : null ]]]"`))
 	for _, tc := range []struct{ state, a, b string }{
 		{"nemesis-blue", "nemesis-blue", "ha-lcars-modern"},
 		{"Lower-Decks-PADD", "lower-decks-padd", "lower-decks"},
-		{"unavailable", "lower-decks", "lower-decks"},
+		{"unavailable", "lower-decks-padd", "lower-decks"},
+		{"classic", "", "lower-decks"}, // the base theme's one name
 	} {
 		setTheme(srv, "input_select.lcars_theme", tc.state)
 		if got := srv.pageTheme(context.Background(), "t", "a"); got != tc.a {
@@ -89,16 +91,17 @@ func TestFollowedTheme(t *testing.T) {
 		}
 	}
 
-	// A template that fails gives the default, and so does one that
-	// returns nothing.
+	// One that names no theme before it has named one gives the default:
+	// a template that fails, too, and one that returns nothing.
 	for _, tmpl := range []string{"[[[ return states['sensor.none'].state ]]]", "[[[ while (true) {} ]]]", "[[[ return null ]]]"} {
 		srv := themeServer(t, "lower-decks", themePages(`"`+tmpl+`"`, ""))
 		if got := srv.pageTheme(context.Background(), "t", "a"); got != "lower-decks" {
 			t.Errorf("%s: %q, want the default", tmpl, got)
 		}
 	}
-	// A page or site that isn't there has the default.
-	if got := srv.pageTheme(context.Background(), "t", "nope"); got != "lower-decks" {
+	// A page the site doesn't have takes the site's theme (classic, the
+	// entity's last state); a site that isn't there, the default.
+	if got := srv.pageTheme(context.Background(), "t", "nope"); got != "" {
 		t.Errorf("an unknown page: %q", got)
 	}
 	if got := srv.pageTheme(context.Background(), "nope", "a"); got != "lower-decks" {
@@ -126,6 +129,40 @@ func TestDrawingsTheme(t *testing.T) {
 	}
 	if got := srv.alertCSS("nemesis-blue", "red_alert"); !strings.Contains(string(got), blueRed["--elbow-upper"]) {
 		t.Errorf("the alert stylesheet for nemesis-blue: %s", got)
+	}
+}
+
+// themeWarnings are the Core's warnings for site t.
+func themeWarnings(srv *Server) []string {
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
+	return srv.sites["t"].status.Warnings
+}
+
+// A followed theme that names no theme shows in the Core, with its line,
+// until it names one again; the site's reload clears it.
+func TestThemeProblems(t *testing.T) {
+	srv := themeServer(t, "", themePages("{ entity: input_select.lcars_theme }",
+		`"[[[ return states['input_select.lcars_theme'].state === 'unavailable' ? 'nope' : 'lower-decks' ]]]"`))
+	setTheme(srv, "input_select.lcars_theme", "unavailable")
+	srv.pageTheme(context.Background(), "t", "a")
+	srv.pageTheme(context.Background(), "t", "b")
+	srv.pageTheme(context.Background(), "t", "a") // once
+	w := themeWarnings(srv)
+	if len(w) != 2 ||
+		!strings.HasPrefix(w[0], `t.yaml:1: theme: input_select.lcars_theme is "unavailable", not a theme's name: its pages keep the theme they have`) ||
+		!strings.HasPrefix(w[1], `t.yaml:8: theme: the template gave "nope", not a theme's name`) {
+		t.Fatalf("the Core's warnings: %q", w)
+	}
+	setTheme(srv, "input_select.lcars_theme", "nemesis-blue")
+	srv.pageTheme(context.Background(), "t", "a")
+	if w := themeWarnings(srv); len(w) != 1 || !strings.Contains(w[0], "template") {
+		t.Errorf("after the entity names a theme: %q", w)
+	}
+	ix, _ := srv.siteIndex("t")
+	srv.SetSite("t", "t.yaml", ix.site)
+	if w := themeWarnings(srv); len(w) != 0 {
+		t.Errorf("after the site's reload: %q", w)
 	}
 }
 
@@ -178,6 +215,27 @@ func TestThemeReload(t *testing.T) {
 	setTheme(srv, "input_select.lcars_theme", "lower-decks")
 	if ev := <-c; ev != evReload {
 		t.Errorf("the entity changed: %q, want a reload", ev)
+	}
+	// A state that names no theme, such as unavailable, leaves the page as
+	// it is: the light's change comes first, and the next theme reloads it.
+	c = themeStream(t, ts, "b", "lower-decks", 3*time.Second)
+	setTheme(srv, "input_select.lcars_theme", "unavailable")
+	srv.src.CallService("light", "toggle", nil, map[string]any{"entity_id": "light.bridge"})
+	if ev := <-c; ev == evReload {
+		t.Error("unavailable reloads the page")
+	}
+	setTheme(srv, "input_select.lcars_theme", "nemesis-blue")
+	for ev := range c {
+		if ev == evReload {
+			break
+		}
+	}
+	// classic and the default "" are the same theme.
+	setTheme(srv, "input_select.lcars_theme", "classic")
+	c = themeStream(t, ts, "b", "", 3*time.Second)
+	srv.src.CallService("light", "toggle", nil, map[string]any{"entity_id": "light.bridge"})
+	if ev := <-c; ev == evReload {
+		t.Error("classic reloads a page drawn under the default classic")
 	}
 	// Page a's theme doesn't follow it: the light's change comes first.
 	c = themeStream(t, ts, "a", "", 3*time.Second)
