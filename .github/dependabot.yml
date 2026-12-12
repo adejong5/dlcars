@@ -1,0 +1,13 @@
+# Opens a pull request when an action in .github/workflows has a newer
+# release: for a pinned commit SHA, it updates the SHA and the version
+# comment beside it.
+#
+# Check a bump of an action in claude-review.yml before merging it: the new
+# action code gets CLAUDE_CODE_OAUTH_TOKEN on its first run. That workflow
+# skips Dependabot's pull requests, so this happens only after the merge.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

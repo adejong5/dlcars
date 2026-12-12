@@ -13,6 +13,14 @@ name: Claude review
 # A pull request from a fork gets no secrets, so it is skipped. Keep the
 # trigger pull_request: pull_request_target would run this with the secrets
 # on pull requests from forks.
+#
+# Dependabot's pull requests are skipped too. One that bumps an action used
+# here would run the new, unreviewed action code with the token; skipped, a
+# bump gets the token only once someone has checked it and merged it.
+#
+# Every action in the review job is pinned to a commit SHA, because the job
+# has the token. Dependabot (.github/dependabot.yml) keeps the SHAs and their
+# version comments current.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -27,7 +35,9 @@ concurrency:
 jobs:
   review:
     name: ${{ matrix.kind }} review
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -83,7 +93,7 @@ jobs:
               settle a question, say what to measure and on what hardware
               instead of guessing a number.
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 1
           persist-credentials: false
@@ -167,7 +177,7 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: review-${{ matrix.kind }}
           path: ${{ runner.temp }}/analysis.md
