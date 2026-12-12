@@ -31,6 +31,7 @@ var skillFiles = map[string]string{
 	"docs/site-file/converting.md":       "site-file/converting.md",
 	"docs/site-file/charts.md":           "site-file/charts.md",
 	"docs/site-file/sliders.md":          "site-file/sliders.md",
+	"docs/site-file/pictures.md":         "site-file/pictures.md",
 	"docs/site-file/site.schema.json":    "site-file/site.schema.json",
 	"docs/design/dashboards.md":          "design/dashboards.md",
 	"docs/design/components.md":          "design/components.md",

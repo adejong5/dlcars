@@ -47,6 +47,10 @@
   --picture-lower: #7799dd;
   --picture-accent: var(--ice);
   --picture-ink: var(--almond-creme);
+  --bracket-elbow: #455580;
+  --bracket-1: #7799dd;
+  --bracket-2: #66ccff;
+  --bracket-3: var(--ice);
 
   /* component roles */
   --active-color: #88ffff;

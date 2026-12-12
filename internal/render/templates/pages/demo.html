@@ -216,13 +216,23 @@ view.RenderMeter(72, 55, 85, 16, 3,
   </div>
 
   {{template "lcars-bar" "Image frame"}}
-  <p>A titled, bordered image with the LCARS base blocks — for a camera snapshot
-     or any single image. Pass a title and image source.</p>
+  <p>A titled, bordered image with the LCARS base blocks: a picture section's
+     <span class="code">frame: picture</span>, its heading the title.</p>
   <div class="demo">
-    <div class="demo-render">{{template "image-frame" .Image}}</div>
-    <pre class="demo-code">{{`{{template "image-frame" .Image}}
+    <div class="demo-render">{{template "picture" .Image}}</div>
+    <pre class="demo-code">{{`{{template "picture" .Image}}
 
-// {Title, Src, Alt}`}}</pre>
+// {Title, Src, Alt, Frame: "picture", Height, Width, Fit}`}}</pre>
+  </div>
+
+  {{template "lcars-bar" "Bracket frame"}}
+  <p>An image between two LCARS brackets: a picture section's
+     <span class="code">frame: bracket</span>.</p>
+  <div class="demo">
+    <div class="demo-render demo-bracket">{{template "picture" .Bracket}}</div>
+    <pre class="demo-code">{{`{{template "picture" .Bracket}}
+
+// {Src, Alt, Frame: "bracket", Height: "10rem", Fit: "contain", Width}`}}</pre>
   </div>
 
   {{template "lcars-bar" "Gallery"}}

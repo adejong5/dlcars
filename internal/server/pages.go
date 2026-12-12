@@ -141,6 +141,14 @@ type index struct {
 	// StateID), and stateSlots their slots by entity.
 	stateButtons map[string]stateButton
 	stateSlots   map[string][]string
+	images       map[string]*site.Image // pictures' images from the images folder, by name (_/image/<name>)
+	locals       map[string][]int       // pictures' images in Home Assistant's www folder: path → the sections' lines
+	// picByID are the pictures of entities, by slot id (<page>-pic<n>),
+	// and picsByEnt their slots by entity; cameras are the slots of
+	// cameras', which show a new frame every cameraEvery.
+	picByID   map[string]*site.Picture
+	picsByEnt map[string][]string
+	cameras   []string
 }
 
 // stateButton is an entity button with its color while not lit: the
@@ -174,6 +182,10 @@ func newIndex(st *site.Site) *index {
 		pageOf:        map[string]string{},
 		stateButtons:  map[string]stateButton{},
 		stateSlots:    map[string][]string{},
+		picByID:       map[string]*site.Picture{},
+		picsByEnt:     map[string][]string{},
+		images:        st.Images,
+		locals:        st.LocalImages(),
 	}
 	addLook := func(id string, l site.ButtonLook) {
 		if !slices.ContainsFunc(ix.looks[id], func(x site.ButtonLook) bool { return sameLook(x, l) }) {
@@ -192,13 +204,24 @@ func newIndex(st *site.Site) *index {
 				}
 			}
 		}
-		n, nc, nch, ns := 0, 0, 0, 0
+		n, nc, nch, ns, npic := 0, 0, 0, 0, 0
 		for _, col := range p.Sections() {
 			for _, sec := range col {
 				for _, g := range sec.Groups {
 					for _, pl := range g {
 						addLook(pl.ID, pl.Look)
 					}
+				}
+				if pc := sec.Picture; pc != nil && pc.Entity != "" {
+					id := fmt.Sprintf("%s-pic%d", p.Slug, npic)
+					npic++
+					ix.picByID[id] = pc
+					ix.pageOf[id] = p.Slug
+					ix.picsByEnt[pc.Entity] = append(ix.picsByEnt[pc.Entity], id)
+					if entityDomain(pc.Entity) == "camera" {
+						ix.cameras = append(ix.cameras, id)
+					}
+					continue
 				}
 				if sec.Slider != nil {
 					id := fmt.Sprintf("%s-slider%d", p.Slug, ns)
@@ -267,7 +290,8 @@ func newIndex(st *site.Site) *index {
 // entity button or a control.
 func (ix *index) shows(id string) bool {
 	return len(ix.elemsByEntity[id]) > 0 || len(ix.cascadesByEnt[id]) > 0 || len(ix.chartsByEnt[id]) > 0 ||
-		len(ix.slidersByEnt[id]) > 0 || len(ix.stateSlots[id]) > 0 || len(ix.controlsByEnt[id]) > 0
+		len(ix.slidersByEnt[id]) > 0 || len(ix.stateSlots[id]) > 0 || len(ix.controlsByEnt[id]) > 0 ||
+		len(ix.picsByEnt[id]) > 0
 }
 
 // sameLook reports whether two buttons look the same: what they show and
@@ -397,6 +421,7 @@ type sectionView struct {
 	Elems    []elemView
 	Chart    chartView
 	Slider   sliderView
+	Picture  pictureView
 	Cascade  [][]cascadeCell
 	// Control bezel: each group of toggles renders in one bezel piece. BotGroup
 	// is the last group (bottom/base piece); MidGroups are the earlier ones
@@ -457,7 +482,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 	}
 	// Element ids number the page's sections in Sections order, as the
 	// index does: the panels', then the columns'.
-	n, nc, nch, ns := 0, 0, 0, 0
+	n, nc, nch, ns, npic := 0, 0, 0, 0, 0
 	for ci, col := range p.Sections() {
 		var cv []sectionView
 		for _, sec := range col {
@@ -475,7 +500,25 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 					sv.MidGroups = append(sv.MidGroups, ts)
 				}
 			}
-			if sec.Slider != nil {
+			if pc := sec.Picture; pc != nil {
+				img := pc.Image
+				if pc.Local != "" {
+					img = s.localImage(pc.Local)
+				}
+				sv.Picture = newPictureView(sec.Heading, pc, img)
+				if pc.Entity != "" {
+					sv.Picture.ID = fmt.Sprintf("%s-pic%d", p.Slug, npic)
+					npic++
+					sv.Picture.Src = s.pictureSrc(pc.Entity, time.Now())
+					sv.Picture.Sized = entityDomain(pc.Entity) == "camera"
+				}
+				if pc.Page != "" {
+					sv.Picture.Href = pc.Page
+					if tp, ok := ix.pageBySlug[pc.Page]; ok {
+						sv.Picture.Link = tp.Title
+					}
+				}
+			} else if sec.Slider != nil {
 				sv.ID = fmt.Sprintf("%s-slider%d", p.Slug, ns)
 				ns++
 				sv.Slider = sliderView{ID: sv.ID, Height: sec.Slider.Height, Width: sec.Slider.Width}
@@ -857,10 +900,6 @@ type galleryData struct {
 	Images []galleryImage
 }
 
-type imageFrameData struct {
-	Title, Src, Alt string
-}
-
 type accordionData struct {
 	Title, Body string
 }
@@ -876,7 +915,8 @@ type indexData struct {
 	Chart     chartView
 	Cascade   [][]cascadeCell
 	NavItems  []navItem
-	Image     imageFrameData
+	Image     pictureView
+	Bracket   pictureView
 	Gallery   galleryData
 	Accordion accordionData
 }
@@ -908,7 +948,8 @@ func (s *Server) handleComponents(w http.ResponseWriter, r *http.Request) {
 		Chart:    chartView{ID: demoChartID, Every: 60},
 		Cascade:  demoCascade(),
 		NavItems: s.demoNav(r),
-		Image:    imageFrameData{Title: "Forward Sensor", Src: "_/static/placeholder.svg", Alt: "placeholder"},
+		Image:    pictureView{Title: "Forward Sensor", Src: "_/static/placeholder.svg", Alt: "placeholder", Frame: "picture"},
+		Bracket:  pictureView{Src: "_/static/placeholder.svg", Alt: "placeholder", Frame: "bracket", Height: "10rem", Fit: "contain"},
 		Gallery: galleryData{Thumbs: true, Images: []galleryImage{
 			{Src: "_/static/placeholder.svg", Alt: "one", Caption: "Deck 1"},
 			{Src: "_/static/placeholder.svg", Alt: "two", Caption: "Deck 2"},

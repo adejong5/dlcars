@@ -52,6 +52,10 @@
   --picture-lower: #6699ff;
   --picture-accent: #adcaff;
   --picture-ink: var(--almond-creme);
+  --bracket-elbow: #2266ff;
+  --bracket-1: #6699ff;
+  --bracket-2: #ff8833;
+  --bracket-3: #adcaff;
 
   /* component roles */
   --active-color: #ff8833;

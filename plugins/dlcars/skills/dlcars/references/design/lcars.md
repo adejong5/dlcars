@@ -275,6 +275,7 @@ and [HA-LCARS](https://github.com/th3jesta/ha-lcars).
 | **Data cascade** | Columns of changing numbers | `.cascade` | number cascade | none |
 | **Accordion** | A heading that opens to show more | `.accordion` | none | none |
 | **Image frame** | A picture boxed by a bar and a title label | `.picture-frame` | none | none |
+| **Bracket frame** | A picture between two brackets: elbows turning in at the top and the bottom, joined by columns of blocks | `.bracket-frame` | none | none |
 | **Gaps** | The narrow gap parts the pieces of one thing; the wide gap parts rows; a gap line is a gap drawn as a black border | `--gap-narrow`, `--gap-wide`, `--gap-line` | `gap` | none |
 
 Two names mean something else elsewhere: HA-LCARS's `button-bullet` is a

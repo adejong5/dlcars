@@ -21,8 +21,10 @@ type Site struct {
 	// Sidebar is the frame's sidebar as the site file writes it, top to
 	// bottom; nil: a block for each page.
 	Sidebar []Button
-	// Warnings are what loading the file set aside: Home Assistant's
-	// layout settings.
+	// Images are the image files its pictures show, by Name.
+	Images map[string]*Image
+	// Warnings are what loading the file set aside or found doubtful: Home
+	// Assistant's layout settings, and images an old console may not show.
 	Warnings []Problem
 }
 
@@ -122,6 +124,7 @@ const (
 	KindControls = "controls" // a bezel of toggle pills
 	KindChart    = "chart"    // a history chart
 	KindSlider   = "slider"   // an LCARdS slider
+	KindPicture  = "picture"  // an image file
 )
 
 // Section is one group on a page. Readout sections list Elems; a controls
@@ -136,6 +139,48 @@ type Section struct {
 	Groups   [][]Placed
 	Chart    *chart.Spec // chart sections: the chart, its series one per elem
 	Slider   *Slider     // slider sections
+	Picture  *Picture    // picture sections
+}
+
+// Picture is a picture section: an image file from the images folder beside
+// the site file or from Home Assistant's www folder, or an entity's
+// picture, bare or in a frame.
+type Picture struct {
+	Line   int    // where the section is in the site file
+	Image  *Image // from the images folder; nil for Local's
+	Local  string // a file in Home Assistant's www folder, /local/...: the server fetches it
+	Entity string // an image, camera or person entity whose picture it shows, instead of a file
+	Page   string // the page a press goes to (tap_action navigate); "": none
+	Alt    string
+	Frame  string // one of PictureFrames
+	Height string // CSS length; "": the image's own shape at the box's width
+	Width  string // CSS length; "": its column's
+	Fit    string // how the image fills a box of Height: one of PictureFits
+	Inline bool   // the SVG is drawn in the page (Image.Inline), where it takes the page's CSS
+}
+
+// PictureFrames are a picture's frames: none, the image frame (its heading
+// is the frame's title) and the bracket. PictureFits are how an image fills
+// a box of a set height, as CSS's background-size.
+var (
+	PictureFrames = []string{"none", "picture", "bracket"}
+	PictureFits   = []string{"contain", "cover", "fill"}
+	// PictureDomains are the entities whose picture a picture shows.
+	PictureDomains = []string{"image", "camera", "person"}
+)
+
+// Image is an image file a site shows, read when the site loads.
+type Image struct {
+	// Name is its address under the site's _/image/: its content's hash,
+	// then its extension, so a browser may keep it for good.
+	Name string
+	Type string // its content type
+	Data []byte
+	// Inline is an SVG rebuilt to be drawn in the page, for a picture
+	// that asks; nil until one does.
+	Inline     *InlineSVG
+	inlineLeft []string // what rebuilding it left out
+	inlineErr  error
 }
 
 // Slider is a slider section: LCARdS's slider card, drawn on the server

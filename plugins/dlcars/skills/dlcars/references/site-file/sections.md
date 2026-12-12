@@ -16,6 +16,7 @@ cluster of controls. Its `type` sets how it looks.
 | `controls` | a bezel of toggle pills | `heading`, `groups`, `pill_cols`, `color` |
 | `chart` | a [chart](charts.md) of its sources | `heading`, `chart_type`, `graph_span`, `height`, `yaxis`, `state_bands`, `style`, `sources` |
 | `slider` | an LCARdS [slider](sliders.md) that shows and sets an entity's value | `heading`, `height`, `width`, `entity`, `preset`, `component`, `control`, `style`, `text`, `ranges_attribute`, `state_attribute` |
+| `picture` | an image file, bare or in a frame ([Pictures](pictures.md)) | `heading`, `image`, `image_entity`, `alt_text`, `frame`, `height`, `width`, `fit`, `inline`, `tap_action` |
 <!-- end generated -->
 
 [Components](../design/components.md) has a picture of each.
@@ -23,9 +24,9 @@ cluster of controls. Its `type` sets how it looks.
 <!-- generated: sections -->
 | Setting | Required | Meaning |
 |---|---|---|
-| `type` | yes | What the section shows: `cells`, `bars`, `meters`, `readouts`, `cascade`, `controls`, `chart`, `slider`. A card copied from LCARdS may keep its own: `custom:lcards-chart` is `chart`, `custom:lcards-slider` is `slider`. |
-| `heading` |  | The section's title: a text bar, or for `controls` the bezel's top piece. |
-| `items` |  | Every type but `controls`, `chart` and `slider`: the readouts, each naming an entity ([Items](items.md)). |
+| `type` | yes | What the section shows: `cells`, `bars`, `meters`, `readouts`, `cascade`, `controls`, `chart`, `slider`, `picture`. A card copied from LCARdS may keep its own: `custom:lcards-chart` is `chart`, `custom:lcards-slider` is `slider`. |
+| `heading` |  | The section's title: a text bar, or for `controls` the bezel's top piece, and for a `picture` in the image frame the frame's title. |
+| `items` |  | Every type but `controls`, `chart`, `slider` and `picture`: the readouts, each naming an entity ([Items](items.md)). |
 | `groups` |  | `controls`: lists of control ids, one list per bezel piece (below); an id may be `{ control, show_name, show_state, state_content }` ([What a button shows](controls.md#what-a-button-shows)). |
 | `pill_cols` |  | `cells` and `controls`: the pill grid, `1` for wide rows or `3` for a dense array; default 2 across. |
 | `color` |  | `controls`: the bezel [color](colors.md); `readouts`: the readout shell color. |

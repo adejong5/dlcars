@@ -64,6 +64,17 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 
 	keepalive := time.NewTicker(25 * time.Second)
 	defer keepalive.Stop()
+	// A camera's picture shows a new frame every cameraEvery, as its
+	// address changes (cameraStep). sentPics are the pictures' addresses
+	// the stream sent last, by slot: an unchanged one isn't sent again.
+	var cameraTick <-chan time.Time
+	var cameraTimer *time.Timer
+	if ix, ok := s.siteIndex(siteName); ok && siteName != "" && len(ix.cameras) > 0 {
+		cameraTimer = time.NewTimer(untilCameraStep(time.Now()))
+		defer cameraTimer.Stop()
+		cameraTick = cameraTimer.C
+	}
+	sentPics := map[string]string{}
 	ctx := r.Context()
 
 	emit := func(event, frag string) bool {
@@ -89,6 +100,17 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprint(w, ": keepalive\n\n")
 			if rc.Flush() != nil {
 				return
+			}
+		case <-cameraTick:
+			cameraTimer.Reset(untilCameraStep(time.Now()))
+			ix, ok := s.siteIndex(siteName)
+			if !ok {
+				continue
+			}
+			for _, pid := range ix.cameras {
+				if (page == "" || ix.pageOf[pid] == page) && !s.emitPicture(emit, ix, pid, sentPics) {
+					return
+				}
 			}
 		case ev := <-events:
 			// reload: the site changed, and element ids may have moved, so
@@ -155,6 +177,12 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 						continue
 					}
 					if !emit(cid, "redraw") {
+						return
+					}
+				}
+				// An entity's picture shows its new address (pictureSrc).
+				for _, pid := range ix.picsByEnt[id] {
+					if mine(pid) && !s.emitPicture(emit, ix, pid, sentPics) {
 						return
 					}
 				}

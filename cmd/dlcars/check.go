@@ -14,7 +14,8 @@ import (
 )
 
 // check validates a site file and, when Home Assistant is reachable, warns
-// about entities it doesn't have. Exit status: 0 = loads (warnings allowed,
+// about entities it doesn't have and pictures' images in its www folder it
+// doesn't serve. Exit status: 0 = loads (warnings allowed,
 // unless -strict), 1 = problems, 2 = could not run.
 func check(cfg config.Config, args []string) int {
 	fs := flag.NewFlagSet("check", flag.ContinueOnError)
@@ -25,7 +26,7 @@ func check(cfg config.Config, args []string) int {
 		fmt.Fprintf(fs.Output(), "usage: dlcars check [-offline] [-strict] [file or folder]\n\n"+
 			"Checks a site file, or each in a folder (default: SITE, %s), and, when\n"+
 			"HA_HOST and HA_TOKEN are set, warns about entities Home Assistant\n"+
-			"doesn't have.\n\n", cfg.SitePath)
+			"doesn't have, and images in its www folder (/local/...) it doesn't serve.\n\n", cfg.SitePath)
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -109,6 +110,10 @@ func checkFile(cfg config.Config, path string, offline, strict bool) int {
 		states[s.EntityID] = s.State
 	}
 	warnings := site.CheckEntities(st, states)
+	warnings = append(warnings, site.CheckLocalImages(st, func(p string) ([]byte, error) {
+		f, err := ha.FetchFile(ctx, haWebURL(cfg), p, "", site.MaxImage)
+		return f.Data, err
+	})...)
 	for _, line := range site.Format(path, "warning: ", warnings) {
 		fmt.Println(line)
 	}

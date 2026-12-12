@@ -40,8 +40,10 @@ var (
 	tCtlPlace = map[string]any{"oneOf": []any{tCtlRef, map[string]any{"$ref": "#/definitions/control_place"}}}
 	tCtlColor = map[string]any{"oneOf": []any{tColor, map[string]any{"type": "object", "additionalProperties": false, "minProperties": 1,
 		"properties": map[string]any{"active": tColor, "inactive": tColor, "unavailable": tColor}}}}
-	tBool         = map[string]any{"type": "boolean"}
-	tDur          = map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?\s*[a-zA-Z]+$`}
+	tBool = map[string]any{"type": "boolean"}
+	tDur  = map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?\s*[a-zA-Z]+$`}
+	// tLength is a box's height or width: pixels, or a CSS length.
+	tLength       = map[string]any{"oneOf": []any{map[string]any{"type": "number", "exclusiveMinimum": 0}, map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?(px|rem|em|vh)$`}}}
 	tStateContent = map[string]any{"oneOf": []any{
 		map[string]any{"type": "string", "pattern": idRe.String()},
 		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"type": "string", "pattern": idRe.String()}}}}
@@ -102,12 +104,15 @@ var pageSettings = []setting{
 
 // buttonSettings are a sidebar's buttons' settings, a panel's or the
 // frame's.
+// tNavigate is a tap_action that links to a page: a panel button's or a
+// picture's.
+var tNavigate = map[string]any{"type": "object", "additionalProperties": false, "required": []string{"action"}, "properties": map[string]any{
+	"action":          tEnum([]string{"navigate", "none"}),
+	"navigation_path": map[string]any{"type": "string", "pattern": `^/[a-z0-9][a-z0-9-]*$`}}}
+
 var buttonSettings = []setting{
 	{"control", false, "A [control](controls.md) id: the button presses it and shows its name, and its state if the control says so.", tCtlRef},
-	{"tap_action", false, "A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page.",
-		map[string]any{"type": "object", "additionalProperties": false, "required": []string{"action"}, "properties": map[string]any{
-			"action":          tEnum([]string{"navigate", "none"}),
-			"navigation_path": map[string]any{"type": "string", "pattern": `^/[a-z0-9][a-z0-9-]*$`}}}},
+	{"tap_action", false, "A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page.", tNavigate},
 	{"entity", false, "An entity whose state the button shows, as a control button shows its own; pressing it does nothing ([Entity buttons](pages.md#entity-buttons)).",
 		map[string]any{"type": "string", "pattern": entityRe.String()}},
 	{"states", false, "An entity button: words for its states, as an item's: `{ on: MOTION, off: CLEAR }`; default the state, its `_` as spaces.",
@@ -130,13 +135,14 @@ var sectionKindDocs = map[string]string{
 	KindControls: "a bezel of toggle pills",
 	KindChart:    "a [chart](charts.md) of its sources",
 	KindSlider:   "an LCARdS [slider](sliders.md) that shows and sets an entity's value",
+	KindPicture:  "an image file, bare or in a frame ([Pictures](pictures.md))",
 }
 
 var sectionSettings = []setting{
 	{"type", true, "What the section shows: " + strings.Join(quoteAll(SectionKinds), ", ") + ". A card copied from LCARdS may keep its own: `custom:lcards-chart` is `chart`, `custom:lcards-slider` is `slider`.",
 		map[string]any{"enum": append(append([]string{}, SectionKinds...), "custom:lcards-chart", "custom:lcards-slider")}},
-	{"heading", false, "The section's title: a text bar, or for `controls` the bezel's top piece.", tStr},
-	{"items", false, "Every type but `controls`, `chart` and `slider`: the readouts, each naming an entity ([Items](items.md)).",
+	{"heading", false, "The section's title: a text bar, or for `controls` the bezel's top piece, and for a `picture` in the image frame the frame's title.", tStr},
+	{"items", false, "Every type but `controls`, `chart`, `slider` and `picture`: the readouts, each naming an entity ([Items](items.md)).",
 		map[string]any{"type": "array", "minItems": 1}},
 	{"groups", false, "`controls`: lists of control ids, one list per bezel piece (below); an id may be `{ control, show_name, show_state, state_content }` ([What a button shows](controls.md#what-a-button-shows)).",
 		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"type": "array", "minItems": 1, "items": tCtlPlace}}},
@@ -150,8 +156,7 @@ var sectionSettings = []setting{
 var chartSettings = []setting{
 	{"chart_type", false, "What the chart draws: " + strings.Join(quoteAll(chart.Types), ", ") + "; default `line`.", tEnum(chart.Types)},
 	{"graph_span", false, "How much time it shows, up to now: `30min`, `6h`, `2d`, `1w`; default `24h`.", tDur},
-	{"height", false, "The chart's height, axes and legend included: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `12rem`.",
-		map[string]any{"oneOf": []any{map[string]any{"type": "number", "exclusiveMinimum": 0}, map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?(px|rem|em|vh)$`}}}},
+	{"height", false, "The chart's height, axes and legend included: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `12rem`.", tLength},
 	{"yaxis", false, "The value axes, each `{ id, show, opposite, min, max, decimals }`; sources pick one with `yaxis_id`, or use the first. One axis needs no `id`. `opposite: true` puts an axis on the right ([Value axes](charts.md#value-axes)).",
 		map[string]any{"type": "array", "items": map[string]any{"type": "object", "additionalProperties": false,
 			"properties": map[string]any{"id": tStr, "show": tBool, "opposite": tBool, "min": tNumber, "max": tNumber,
@@ -175,15 +180,27 @@ var sliderSettings = []setting{
 		map[string]any{"type": "string", "pattern": entityRe.String()}},
 	{"preset", false, "LCARdS's look for it: " + strings.Join(quoteAll(SliderPresets), ", ") + " ([Presets](sliders.md#presets)).", tEnum(SliderPresets)},
 	{"component", false, "The drawing, when no preset sets it: " + strings.Join(quoteAll(SliderComponents), ", ") + "; default `default`.", tEnum(SliderComponents)},
-	{"height", false, "The slider's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `5rem`, `3rem` for a row of pills, `14rem` for a ring and `18rem` for an upright slider.",
-		map[string]any{"oneOf": []any{map[string]any{"type": "number", "exclusiveMinimum": 0}, map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?(px|rem|em|vh)$`}}}},
-	{"width", false, "The slider's width, in the same units as `height`; default its column's, or `8rem` for an upright slider. It never grows past its column.",
-		map[string]any{"oneOf": []any{map[string]any{"type": "number", "exclusiveMinimum": 0}, map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?(px|rem|em|vh)$`}}}},
+	{"height", false, "The slider's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `5rem`, `3rem` for a row of pills, `14rem` for a ring and `18rem` for an upright slider.", tLength},
+	{"width", false, "The slider's width, in the same units as `height`; default its column's, or `8rem` for an upright slider. It never grows past its column.", tLength},
 	{"control", false, "What it sets and how: [below](#control).", map[string]any{"$ref": "#/definitions/slider_control"}},
 	{"style", false, "LCARdS's slider style, as its card takes it: the track, pills, gauge, ring, borders, colors, ranges and markers. Duotronic LCARS passes it to LCARdS, which checks it.", map[string]any{"type": "object"}},
 	{"text", false, "LCARdS's text fields: the name and value labels, where they go and how they look, and fields of your own.", map[string]any{"type": "object"}},
 	{"ranges_attribute", false, "The attribute LCARdS compares with a style's `above`, `below` and `between` ranges; default the state. `brightness_pct` is a light's brightness, 0–100.", tStr},
 	{"state_attribute", false, "The attribute whose value picks a style's state color, before the state.", tStr},
+}
+
+// pictureSettings are a picture section's own settings ([Pictures](pictures.md)),
+// Home Assistant's picture card's where it has them.
+var pictureSettings = []setting{
+	{"image", false, "The image: a file in the `" + ImageDir + "` folder beside the site file, like `deck-plan.svg` or `plans/deck.svg`, or in Home Assistant's `www` folder, like `/local/deck-plan.svg`. SVG, PNG, JPEG, GIF or WebP, up to 4 MB.", tStr},
+	{"image_entity", false, "Instead of `image`, an `image`, `camera` or `person` entity whose picture it shows, as Home Assistant does: an image entity's and a person's when it changes, a camera's every 10 seconds.", map[string]any{"type": "string", "pattern": `^(image|camera|person)\.[a-z0-9_]+$`}},
+	{"alt_text", false, "What the image shows, for a screen reader; without it the picture is decoration.", tStr},
+	{"frame", false, "What is drawn round it: `none` (the default), `picture` (the image frame, the `heading` its title) or `bracket` (a bracket on each side).", tEnum(PictureFrames)},
+	{"height", false, "The picture's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; the image fits it as `fit` says. Default the image's own shape at the picture's width.", tLength},
+	{"width", false, "The picture's width, in the same units as `height`; default its column's. It never grows past its column.", tLength},
+	{"fit", false, "With a `height`: `contain` shows the whole image (the default), `cover` fills the box and crops the image, `fill` stretches the image to the box.", tEnum(PictureFits)},
+	{"inline", false, "`true` draws an SVG from the `" + ImageDir + "` folder in the page, where it takes the theme's colors: `currentColor` and `var(--…)` in its styles ([Theme colors](#theme-colors)). Up to 256 KB.", tBool},
+	{"tap_action", false, "A press opens a page, as Home Assistant's: `{ action: navigate, navigation_path: /engineering }`; or `{ action: none }`, the default.", tNavigate},
 }
 
 // sliderControlSettings are a slider's control settings, LCARdS's.
@@ -420,8 +437,10 @@ func SchemaJSON() []byte {
 
 	// A section: the shared settings, then per kind the settings it takes and
 	// the item settings its items take.
-	// style is a chart's or a slider's (below); height is shared
-	section := object(append(append(append([]setting{}, sectionSettings...), without(chartSettings, "style")...), without(sliderSettings, "style", "height")...))
+	// style is a chart's or a slider's (below); height is shared, and so is
+	// width
+	section := object(append(append(append(append([]setting{}, sectionSettings...), without(chartSettings, "style")...),
+		without(sliderSettings, "style", "height")...), without(pictureSettings, "height", "width")...))
 	section["additionalProperties"] = true                    // narrowed per kind below
 	section["required"] = object(sectionSettings)["required"] // a chart's are in the per-kind part
 	defs["source"] = object(sourceSettings)
@@ -448,6 +467,8 @@ func SchemaJSON() []byte {
 		case KindSlider:
 			then["required"] = []string{"entity"}
 			allowed["style"] = map[string]any{"type": "object"}
+		case KindPicture:
+			then["oneOf"] = []any{map[string]any{"required": []string{"image"}}, map[string]any{"required": []string{"image_entity"}}}
 		default:
 			defs["item_"+k] = itemDef(itemFields[k])
 			allowed["items"] = map[string]any{"items": map[string]any{"$ref": "#/definitions/item_" + k}}
@@ -581,6 +602,7 @@ func Reference() map[string]string {
 	ref["chart-sources"] = settingsTable(sourceSettings)
 	ref["slider-section"] = settingsTable(sliderSettings)
 	ref["slider-control"] = settingsTable(sliderControlSettings)
+	ref["picture-section"] = settingsTable(pictureSettings)
 	ref["alert-overlay"] = settingsTable(overlayCardSettings)
 	ref["alert-band"] = settingsTable(alertBandSettings)
 	ref["animation"] = settingsTable(animationSettings)
@@ -733,7 +755,7 @@ const SchemaPath = "docs/site-file/site.schema.json"
 // referenceDocs are the Markdown files with generated regions.
 var referenceDocs = []string{
 	"docs/site-file/README.md", "docs/site-file/pages.md", "docs/site-file/sections.md", "docs/site-file/items.md",
-	"docs/site-file/controls.md", "docs/site-file/presets.md", "docs/site-file/colors.md", "docs/site-file/charts.md", "docs/site-file/sliders.md", "docs/site-file/alerts.md",
+	"docs/site-file/controls.md", "docs/site-file/presets.md", "docs/site-file/colors.md", "docs/site-file/charts.md", "docs/site-file/sliders.md", "docs/site-file/pictures.md", "docs/site-file/alerts.md",
 }
 
 // WriteReference regenerates the schema and the docs' generated regions under

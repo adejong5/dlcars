@@ -148,6 +148,18 @@ everything needed; then use sensible defaults and say what you chose.
     `picard-gauge-column` ...), and `control`, `style` and `text` in
     LCARdS's words. A sensor's slider only shows. Presets hide the name and
     value: `text: { state: { show: true } }`. No `tap_action` or `rules`.
+  - `picture` (`references/site-file/pictures.md`) shows an image file
+    from the `images` folder beside the site files (`image: deck-plan.svg`)
+    or Home Assistant's www folder (`image: /local/deck-plan.svg`; never a
+    URL), with `alt_text`, and `frame: bracket` or
+    `frame: picture` round it, or none. `height` with `fit` (`contain`,
+    `cover`, `fill`) boxes it. Prefer SVG; ask the user for the file.
+    `inline: true` draws an SVG from the `images` folder in the page, so
+    `currentColor` and `style="fill: var(--orange)"` follow the theme and
+    alerts; scripts, links and animations are left out. Instead of
+    `image`, `image_entity` shows an `image.`, `camera.` (a still every
+    10 seconds) or `person.` entity's picture. `tap_action` is
+    `{ action: navigate, navigation_path: /page }` or `none`, nothing else.
 - **Settings depend on the type.** `references/site-file/items.md` has the
   table (a chart's sources are in `charts.md`): `segment_count` only on
   meters, `segments` (colors) on meters and readouts, `color` on bar items,

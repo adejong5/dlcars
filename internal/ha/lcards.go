@@ -3,14 +3,10 @@ package ha
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"net/url"
 	"sort"
 	"strings"
-	"time"
 )
 
 // LCARdS's integration, as the server uses it (ADR 0021): the lcards_event
@@ -139,42 +135,12 @@ func (c *LiveClient) Sound(ctx context.Context, path string) ([]byte, string, er
 	if !SoundPath(path) {
 		return nil, "", fmt.Errorf("not a sound file: %s", path)
 	}
-	if c.HTTPBase == "" {
-		return nil, "", errors.New("Home Assistant's web address isn't known")
-	}
-	u, err := url.Parse(c.HTTPBase)
-	if err != nil {
-		return nil, "", err
-	}
-	u.Path, u.RawPath = path, "" // escaped as it is sent: Home Assistant gets the path checked
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
-	if err != nil {
-		return nil, "", err
-	}
-	resp, err := soundClient.Do(req)
-	if err != nil {
-		return nil, "", err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, "", fmt.Errorf("%s: %s", path, resp.Status)
-	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxSound+1))
-	if err != nil {
-		return nil, "", err
-	}
-	if len(data) > maxSound {
-		return nil, "", fmt.Errorf("%s: larger than %d MiB", path, maxSound>>20)
-	}
-	return data, resp.Header.Get("Content-Type"), nil
+	f, err := c.File(ctx, path, "", maxSound)
+	return f.Data, f.Type, err
 }
 
 // maxSound is the largest sound file passed on to consoles.
 const maxSound = 4 << 20
-
-// soundClient fetches sound files, verifying Home Assistant's certificate
-// over HTTPS as the WebSocket connection does.
-var soundClient = &http.Client{Timeout: 15 * time.Second}
 
 func (c *LiveClient) Users(ctx context.Context) ([]User, error) {
 	raw, err := c.request(ctx, map[string]any{"type": "config/auth/list"})

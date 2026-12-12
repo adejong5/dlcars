@@ -77,6 +77,117 @@
     });
   }
 
+  // An entity's picture (a .picture-slot, server/entitypic.go) gets its
+  // image's new address on the stream. The image loads first and is
+  // swapped in once it has, so the picture neither goes blank nor
+  // collapses while it loads (a camera's every 10 seconds); one it shows
+  // already changes nothing, and of two arriving together the later wins.
+  //
+  // A camera's frame is never stored by the browser (no-store), so nothing
+  // may ask for it twice: an <img> is swapped for the very image that
+  // loaded it, and a box (a picture with a height, drawn as a background)
+  // gets the frame's bytes, fetched once into a blob: address that loads
+  // again from memory. A browser without XMLHttpRequest blobs or blob:
+  // addresses asks for a box's frame again.
+  //
+  // A camera's frame is named without a size (data-src): it is asked for
+  // at the narrowest of the server's widths (16:9) that covers the box the
+  // picture is shown in, so a console fetches and decodes no more than it
+  // shows.
+  var CAMERA_WIDTHS = [320, 640, 960, 1280];
+  function cameraWidth(w, h) {
+    var r = window.devicePixelRatio || 1;
+    for (var i = 0; i < CAMERA_WIDTHS.length - 1; i++) {
+      if (CAMERA_WIDTHS[i] >= w * r && CAMERA_WIDTHS[i] * 9 / 16 >= h * r) return CAMERA_WIDTHS[i];
+    }
+    return CAMERA_WIDTHS[CAMERA_WIDTHS.length - 1];
+  }
+  var blobs = !!(window.URL && URL.createObjectURL && window.Blob && window.XMLHttpRequest &&
+    'responseType' in new XMLHttpRequest());
+  // pictureSrc is the address of the image el holds; a camera's at the
+  // size its picture is shown in slot.
+  function pictureSrc(el, slot) {
+    var sized = el.querySelector('[data-src]');
+    if (sized) {
+      var src = sized.getAttribute('data-src'), shown = slot.querySelector('.picture-box');
+      var w = shown ? cameraWidth(shown.clientWidth, shown.clientHeight) : cameraWidth(slot.clientWidth, 0);
+      return src + (src.indexOf('?') < 0 ? '?' : '&') + 'w=' + w;
+    }
+    var img = el.querySelector('img');
+    if (img) return img.getAttribute('src') || '';
+    var box = el.querySelector('.picture-box');
+    var m = box && /url\(["']?([^"')]*)["']?\)/.exec(box.style.backgroundImage);
+    return m ? m[1] : '';
+  }
+  // pictureParse reads markup without loading what it names: in a
+  // document of its own, which has no window.
+  function pictureParse(html) {
+    var body = document.implementation.createHTMLDocument('').body;
+    body.innerHTML = html;
+    return body;
+  }
+  // pictureFetch gives done an address that loads src again without
+  // asking the server: its blob's, or src itself when there are no blobs.
+  function pictureFetch(src, done) {
+    if (!blobs) { done(src); return; }
+    var x = new XMLHttpRequest();
+    x.open('GET', src);
+    x.responseType = 'blob';
+    x.onload = function () { done(x.status === 200 ? URL.createObjectURL(x.response) : src); };
+    x.onerror = function () { done(src); };
+    x.send();
+  }
+  function pictureFree(url) {
+    if (url && url.indexOf('blob:') === 0) URL.revokeObjectURL(url);
+  }
+  document.addEventListener('htmx:sseBeforeMessage', function (e) {
+    var ev = e.detail, slot = ev && ev.type && document.getElementById(ev.type);
+    if (!slot || !has(slot, 'picture-slot')) return;
+    e.preventDefault();
+    var next = pictureParse(ev.data);
+    var src = pictureSrc(next, slot);
+    if (src === (slot.pictureShown || pictureSrc(slot, slot))) return;
+    slot.pictureNext = src;
+    var img = next.querySelector('img'), box = next.querySelector('.picture-box');
+    function swap(loaded, url) {
+      if (slot.pictureNext !== src) { pictureFree(url); return; }
+      if (img) img.removeAttribute('src');
+      if (box) box.style.backgroundImage = 'url("' + url + '")';
+      slot.innerHTML = next.innerHTML;
+      var shown = img && slot.querySelector('img');
+      if (shown) {
+        for (var i = 0; i < shown.attributes.length; i++) {
+          loaded.setAttribute(shown.attributes[i].name, shown.attributes[i].value);
+        }
+        shown.parentNode.replaceChild(loaded, shown);
+      }
+      pictureFree(slot.pictureURL);
+      slot.pictureURL = url;
+      slot.pictureShown = src;
+      slot.pictureHeld = loaded;
+    }
+    function load(url) {
+      var loaded = new Image();
+      loaded.onload = loaded.onerror = function () { swap(loaded, url); };
+      loaded.src = url;
+    }
+    if (img) load(src);
+    else if (box) pictureFetch(src, load);
+    else swap(null, src);
+  });
+  // The cameras' first frames, once the page is laid out to measure.
+  (function () {
+    var slots = document.querySelectorAll('.picture-slot');
+    for (var i = 0; i < slots.length; i++) {
+      var el = slots[i].querySelector('[data-src]');
+      if (!el) continue;
+      var src = pictureSrc(slots[i], slots[i]);
+      if (el.tagName === 'IMG') el.src = src;
+      else el.style.backgroundImage = 'url("' + src + '")';
+      slots[i].pictureShown = src;
+    }
+  })();
+
   // While a slider is dragged it is "sliding", and its redraws wait: they
   // would replace the control under the finger.
   function sliding(el) {

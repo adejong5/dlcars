@@ -9,15 +9,15 @@ How Duotronic LCARS is built. The reasons behind each choice are in the
 |---|---|
 | `cmd/dlcars` | The commands: `serve` (configuration, the data source, the site folder watcher, the HTTP server) and the site tools `check`, `entities` and `schema`. |
 | `internal/config` | Settings from the environment (and `.env`). |
-| `internal/ha` | Home Assistant state: the store, the live WebSocket client, the mock source, `Fetch` (a one-off read for the commands) and `SelfInfo` (the app's Supervisor info). |
-| `internal/site` | The [site file](../site-file/README.md): its model, the YAML loader and checks, entity checks, built-in presets, site names and the folder and file watchers (`sites.go`), and the reference (schema and docs tables). |
+| `internal/ha` | Home Assistant state: the store, the live WebSocket client, the mock source, `Fetch` (a one-off read for the commands), `SelfInfo` (the app's Supervisor info), and files from its web server (`File`: alert sounds, and pictures' images in its `www` folder). |
+| `internal/site` | The [site file](../site-file/README.md): its model, the YAML loader and checks, entity checks, built-in presets, pictures' image files (`images.go`), site names and the folder and file watchers (`sites.go`), and the reference (schema and docs tables). |
 | `internal/view` | Pure functions turning raw state strings into display values (formatting, thresholds, gauge geometry). |
 | `internal/chart` | A chart section's spec, and its LCARdS chart card config ([Charts](../site-file/charts.md)). |
 | `internal/echarts` | Draws charts: Apache ECharts and LCARdS's chart code (`charts.js`, generated) in a pool of QuickJS engines, returning SVG ([0013](../../decisions/0013-echarts-in-quickjs.md)). |
 | `internal/slider` | Draws sliders and works out their service calls: LCARdS's slider card (`slider.js`, generated) in a pool of QuickJS engines ([0017](../../decisions/0017-lcards-sliders-in-quickjs.md)). The same bundle recolors theme variables for an alert mode with LCARdS's transform (`AlertVars`), and picks an alert's sound from LCARdS's sound packs (`AlertSound`, [0021](../../decisions/0021-follow-lcards-alert-mode.md)). |
 | `internal/jsvm` | The pool of QuickJS engines both run in: the first engine compiles its script to bytecode and every engine loads that, each call has a time limit, an engine that fails is replaced, and one left unused for ten minutes is closed. |
 | `internal/render` | The embedded templates (frame, component library, pages), static assets, the theme list (one stylesheet per theme; [Themes](../design/themes.md)), and the stylesheets resolved for a page's screen size, served under `/_/static/WxH/` (`sized.go`, [decision 0016](../../decisions/0016-fixed-size-dashboards.md)). Pages link static files under a directory named for the hash of every file and of the stylesheets as resolved for a few screens, `/_/static/v<hash>/`, which browsers keep for a year; each file also has an ETag, and text is served gzipped to browsers that accept it (`assets.go`). |
-| `internal/server` | Routes and handlers: the sites and each request's site (`sites.go`, [0020](../../decisions/0020-several-sites-and-console-places.md)), pages, the SSE stream and fallback poll, control actions, `/healthz`, and pairing: the guard on the consoles' port and the Consoles page ([0014](../../decisions/0014-console-pairing-and-https.md)). Pages, fragments and drawings of a kilobyte or more are gzipped for browsers that accept it, except on the admin port; the SSE stream is not (`compress.go`). |
+| `internal/server` | Routes and handlers: the sites and each request's site (`sites.go`, [0020](../../decisions/0020-several-sites-and-console-places.md)), pages, the SSE stream and fallback poll, control actions, `/healthz`, and pairing: the guard on the consoles' port and the Consoles page ([0014](../../decisions/0014-console-pairing-and-https.md)). Pages, fragments, drawings and SVG images of a kilobyte or more are gzipped for browsers that accept it, except on the admin port; the SSE stream is not (`compress.go`). |
 | `internal/devices` | The paired consoles: their tokens' hashes, sites and pages in a file, and the codes waiting for approval. |
 | `tools/` | `cssgen` (the stylesheet linter), `oldcheck` (layouts in an old Chrome against a current one), `sitedocs` (generates the site file reference), `lcardscharts` (builds `internal/echarts/charts.js` with Node, from the ECharts and LCARdS releases it pins), `lcardsslider` (builds `internal/slider/slider.js` from the LCARdS release it pins), `halcars` (generates the HA-LCARS themes' color files), `showcase` (builds the README's animated tour, `docs/img/showcase.gif`, from its own site file). |
 | `plugins/dlcars` | The agent skill and Claude Code plugin; `.claude-plugin/marketplace.json` lists it. Its `references/` is generated. |
@@ -122,10 +122,20 @@ render as `----` (`view.Placeholder`).
 ## The site
 
 `site.WatchAll` polls the folder in `SITE` and each site file in it, and
-hands each successfully loaded `Site` to `Server.SetSite` under the file's
-name, which builds an immutable index (elements by id and by entity,
-controls, pages) and swaps that site's in atomically. That site's open
-pages receive an SSE `reload` event and refresh. A file that fails to load
+the image files each file's pictures name, which load with it (from the
+`images` folder beside it, through an `os.Root`, so nothing outside the
+folder is read). It hands each successfully loaded `Site` to
+`Server.SetSite` under the file's name, which builds an immutable index
+(elements by id and by entity, controls, pages, images) and swaps that
+site's in atomically. That site's open pages receive an SSE `reload` event
+and refresh. A picture's image is served at `_/image/<hash>.<ext>`, named
+for its content, so browsers keep it for a year; one in Home Assistant's
+`www` folder (`/local/…`) the server fetches when its site loads and
+checks for changes every minute (`internal/server/local.go`, through
+`ha.Files`), reloading the pages that show it when it changes; an entity's picture
+(`image_entity`) is fetched when a console asks for it, at an address the
+stream changes with the entity (`internal/server/entitypic.go`)
+([ADR 0025](../../decisions/0025-pictures-from-the-site-folder.md)). A file that fails to load
 is reported through `Server.SetSiteError` and that site's previous version
 keeps serving; a file removed is `Server.RemoveSite`. Paired consoles'
 sites and pages are kept with their pairing in `internal/devices`.
