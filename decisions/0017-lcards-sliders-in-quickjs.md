@@ -78,8 +78,10 @@ the console's browser needs a modern browser.
 - The binary grows by about 1.5 MB. Building the bundle needs Node and git;
   building Duotronic LCARS does not.
 - A `[[[ … ]]]` template in a slider's text or style runs in the server's
-  engine, with the slider's own entity only. The site file is the admin's,
-  so it is trusted as its other settings are; each draw has a time limit.
+  engine, with the slider's own entity and the entities its settings name
+  (`{states.…}` tokens, `states['…']`), which the server finds in the site
+  file and redraws it for. The site file is the admin's, so it is trusted
+  as its other settings are; each draw has a time limit.
 
 ## Alternatives considered
 

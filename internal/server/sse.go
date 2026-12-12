@@ -186,8 +186,8 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 						return
 					}
 				}
-				// A slider redraws with its entity, unless it is being dragged
-				// (frame.html).
+				// A slider redraws with its entity, or one its settings name,
+				// unless it is being dragged (frame.html).
 				for _, sid := range ix.slidersByEnt[id] {
 					if !mine(sid) {
 						continue

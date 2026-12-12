@@ -923,6 +923,8 @@ func TestSliderProblems(t *testing.T) {
 		{"animations", "          entity: light.x\n          animations: []\n", `test.yaml:7: unknown setting "animations": LCARdS animates a slider in the browser`},
 		{"tap action", "          entity: light.x\n          tap_action: { action: toggle }\n", `test.yaml:7: unknown setting "tap_action": a slider's actions need LCARdS in the browser`},
 		{"chart key", "          entity: light.x\n          sources: []\n", `test.yaml:7: unknown setting "sources" in a slider section`},
+		{"jinja text", "          entity: light.x\n          text:\n            name: { content: \"{{ states('light.x') }}\" }\n", `test.yaml:7: text: "{{ states('light.x') }}" is a Jinja2 template, which needs Home Assistant to run it`},
+		{"jinja range", "          entity: light.x\n          style:\n            ranges: [{ value: 50, label: { text: \"{% if true %}HI{% endif %}\" } }]\n", `test.yaml:7: style: "{% if true %}HI{% endif %}" is a Jinja2 template`},
 	}
 	for _, c := range cases {
 		_, err := Parse("test.yaml", []byte(sliderPage(c.settings)))
@@ -941,6 +943,46 @@ func TestSliderCheck(t *testing.T) {
 	ps := CheckEntities(s, map[string]string{"light.bridge": "on"})
 	if len(ps) != 1 || ps[0].Line != 5 || !strings.Contains(ps[0].Msg, "slider entity light.brige is not in Home Assistant (did you mean light.bridge?)") {
 		t.Errorf("%+v", ps)
+	}
+}
+
+// check warns of an entity a slider's settings name that Home Assistant
+// doesn't have.
+func TestSliderStatesCheck(t *testing.T) {
+	s, err := Parse("test.yaml", []byte(sliderPage("          entity: light.bridge\n          text:\n            name: { content: \"{states.sensor.demo_men.state}\" }\n")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ps := CheckEntities(s, map[string]string{"light.bridge": "on", "sensor.demo_mean": "42"})
+	if len(ps) != 1 || ps[0].Line != 5 || !strings.Contains(ps[0].Msg, "slider: {states.…} entity sensor.demo_men is not in Home Assistant (did you mean sensor.demo_mean?)") {
+		t.Errorf("%+v", ps)
+	}
+}
+
+// A slider's settings can name other entities, in {states.…} tokens or a
+// template's states['…']: it is drawn with their states. Its own entity
+// isn't another.
+func TestSliderStates(t *testing.T) {
+	s, err := Parse("test.yaml", []byte(sliderPage(`          entity: sensor.demo_temperature
+          preset: gauge-left-border
+          style:
+            ranges:
+              - { value: "{states.sensor.demo_mean.state}", label: { text: "AVG {states.sensor.demo_mean.state}" } }
+              - { min: "{ states.input_number.demo_low.state }", max: "[[[ return states['input_number.demo_high'].state ]]]" }
+              - { value: "{states.sensor.demo_temperature.attributes.max}" }
+          text:
+            name: { content: "{states.climate.bridge.attributes.temperature}" }
+`)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"climate.bridge", "input_number.demo_high", "input_number.demo_low", "sensor.demo_mean"}
+	if got := s.Pages[0].Cols[0][0].Slider.States; !slices.Equal(got, want) {
+		t.Errorf("states %v, want %v", got, want)
+	}
+	_, err = Parse("test.yaml", []byte(sliderPage("          entity: light.x\n          text:\n            name: { content: \"{states.state}\" }\n")))
+	if want := `test.yaml:7: text: "{states." names no entity: write {states.domain.object_id.state}`; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("got %v\nwant %q", err, want)
 	}
 }
 

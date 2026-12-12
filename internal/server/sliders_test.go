@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -118,4 +119,37 @@ func TestSliderSets(t *testing.T) {
 			t.Errorf("%s: %d, want %d", c.name, rr.Code, c.code)
 		}
 	}
+}
+
+// A slider whose settings name another entity is drawn with its state,
+// redrawn when it changes, and in mock mode given a value on the track.
+func TestSliderOtherEntity(t *testing.T) {
+	st, err := site.Parse("site.yaml", []byte(`
+pages:
+  - slug: bridge
+    title: Bridge
+    columns:
+      - - type: slider
+          entity: sensor.demo_temperature
+          preset: gauge-left-border
+          control: { min: 50, max: 90 }
+          style:
+            ranges:
+              - { value: "{states.input_number.demo_target.state}", color: "#00ff00", label: { text: "SET {states.input_number.demo_target.state}" } }
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := exampleServer(t)
+	srv.SetSite("ex", "site.yaml", st)
+	ix := exIndex(srv)
+	if ids := ix.slidersByEnt["input_number.demo_target"]; len(ids) != 1 || ids[0] != "bridge-slider0" || !ix.shows("input_number.demo_target") {
+		t.Errorf("input_number.demo_target's sliders: %v", ids)
+	}
+	target, ok := srv.src.State("input_number.demo_target")
+	f, err := strconv.ParseFloat(target.State, 64)
+	if !ok || err != nil || f < 50 || f > 90 {
+		t.Fatalf("mock target %q, want a number from 50 to 90", target.State)
+	}
+	mustContain(t, get(t, srv.Handler(), "/ex/_/cells/bridge-slider0?w=400&h=90", nil), "SET "+target.State, "#00ff00")
 }

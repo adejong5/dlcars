@@ -56,6 +56,14 @@ func (s *Server) sliderRequest(r *http.Request, id string, sl *site.Slider) slid
 	if st, ok := s.src.State(sl.Entity); ok {
 		req.State = &slider.State{State: st.State, Attributes: st.Attributes}
 	}
+	for _, id := range sl.States {
+		if st, ok := s.src.State(id); ok {
+			if req.States == nil {
+				req.States = map[string]slider.State{}
+			}
+			req.States[id] = slider.State{State: st.State, Attributes: st.Attributes}
+		}
+	}
 	return req
 }
 

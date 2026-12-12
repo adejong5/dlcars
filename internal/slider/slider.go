@@ -24,13 +24,14 @@ var script string
 // Request is a slider to draw: an lcards-slider card config, its entity's
 // state and the box it fills.
 type Request struct {
-	Config map[string]any    `json:"config"` // without its type
-	State  *State            `json:"state"`  // nil when unknown
-	Width  int               `json:"width"`  // px
-	Height int               `json:"height"` // px
-	Vars   map[string]string `json:"vars"`   // CSS variables, for colors
-	ID     string            `json:"id"`     // the drawing's element ids start with it
-	Page   string            `json:"page"`   // the page's address, for references to them
+	Config map[string]any    `json:"config"`           // without its type
+	State  *State            `json:"state"`            // nil when unknown
+	States map[string]State  `json:"states,omitempty"` // the other entities its settings name (site.Slider's States), those known
+	Width  int               `json:"width"`            // px
+	Height int               `json:"height"`           // px
+	Vars   map[string]string `json:"vars"`             // CSS variables, for colors
+	ID     string            `json:"id"`               // the drawing's element ids start with it
+	Page   string            `json:"page"`             // the page's address, for references to them
 	Value  *float64          `json:"value,omitempty"`
 	Point  *Point            `json:"point,omitempty"`
 	Send   bool              `json:"send,omitempty"` // also work out the service call for the value

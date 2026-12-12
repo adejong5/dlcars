@@ -39,6 +39,8 @@ import { LCARDS_POWER_PACK } from '@lcards/core/packs/lcards-power-pack.js';
  * @typedef {Object} Request
  * @property {Record<string, any>} config - an lcards-slider card config, without its type
  * @property {{state: string, attributes: Record<string, any>}|null} state - the entity's state
+ * @property {Record<string, {state: string, attributes: Record<string, any>}>} [states] - the
+ *   states of the other entities its settings name ({states.…} tokens, states['…'])
  * @property {number} width - px
  * @property {number} height - px
  * @property {Record<string, string>} vars - CSS variables, for colors
@@ -115,8 +117,11 @@ async function draw(req) {
   setVars({ ...palette, ...req.vars });
   const entityId = req.config.entity;
   let call = null;
+  const states = {};
+  for (const [id, st] of Object.entries(req.states || {})) states[id] = { entity_id: id, ...st };
+  if (req.state && entityId) states[entityId] = { entity_id: entityId, ...req.state };
   const hass = {
-    states: req.state && entityId ? { [entityId]: { entity_id: entityId, ...req.state } } : {},
+    states,
     locale: { language: 'en', number_format: 'language', time_format: 'language' },
     language: 'en',
     config: { unit_system: {} },

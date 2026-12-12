@@ -1829,6 +1829,33 @@ func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 	return sec
 }
 
+// statesToken is LCARdS's token for another entity's state or attribute,
+// {states.domain.object_id.state}; its group is the entity, "" when the
+// token doesn't name one. statesIndex is a template's states['entity'].
+var (
+	statesToken = regexp.MustCompile(`\{\s*states\.(?:([a-z_]+\.[a-z0-9_]+)\.)?`)
+	statesIndex = regexp.MustCompile(`states\[\s*['"]([a-z_]+\.[a-z0-9_]+)['"]\s*\]`)
+	// jinjaTemplate is the start of a Jinja2 template, as LCARdS recognizes
+	// one: an expression, a statement or a comment.
+	jinjaTemplate = regexp.MustCompile(`\{\{|\{%|\{#`)
+)
+
+// eachString calls f with each string in v, a value decoded from YAML.
+func eachString(v any, f func(string)) {
+	switch v := v.(type) {
+	case string:
+		f(v)
+	case map[string]any:
+		for _, x := range v {
+			eachString(x, f)
+		}
+	case []any:
+		for _, x := range v {
+			eachString(x, f)
+		}
+	}
+}
+
 // slider builds a slider section: LCARdS's card config, checked as far as
 // the site file goes (LCARdS checks the rest as it draws).
 func (b *builder) slider(sy *sliderYAML) *Slider {
@@ -1884,11 +1911,37 @@ func (b *builder) slider(sy *sliderYAML) *Slider {
 		}
 		sl.Config["control"] = ctl
 	}
-	for k, v := range map[string]map[string]any{"style": sy.Style, "text": sy.Text} {
-		if _, ok := sy.keys[k]; ok {
-			sl.Config[k] = jsonable(v)
+	named := map[string]bool{}
+	for _, k := range []string{"style", "text"} {
+		line, ok := sy.keys[k]
+		if !ok {
+			continue
 		}
+		v := map[string]map[string]any{"style": sy.Style, "text": sy.Text}[k]
+		sl.Config[k] = jsonable(v)
+		jinja := false
+		eachString(sl.Config[k], func(s string) {
+			if !jinja && jinjaTemplate.MatchString(s) {
+				jinja = true
+				b.add(line, "%s: %q is a Jinja2 template, which needs Home Assistant to run it, and a slider is drawn on the server: write a {states.…} token or a [[[ … ]]] template, like {states.sensor.demo_temperature.state} or [[[ return states['sensor.demo_temperature'].state ]]]", k, s)
+			}
+			for _, m := range statesToken.FindAllStringSubmatch(s, -1) {
+				if m[1] == "" {
+					b.add(line, "%s: %q names no entity: write {states.domain.object_id.state}, like {states.sensor.demo_temperature.state}", k, m[0])
+					continue
+				}
+				named[m[1]] = true
+			}
+			for _, m := range statesIndex.FindAllStringSubmatch(s, -1) {
+				named[m[1]] = true
+			}
+		})
 	}
+	delete(named, sy.Entity)
+	for id := range named {
+		sl.States = append(sl.States, id)
+	}
+	sort.Strings(sl.States)
 	for k, v := range map[string]string{"ranges_attribute": sy.RangesAttribute, "state_attribute": sy.StateAttribute} {
 		if _, ok := sy.keys[k]; ok {
 			sl.Config[k] = v

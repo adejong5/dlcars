@@ -191,6 +191,11 @@ type Slider struct {
 	Height string         // CSS length; "" = the stylesheet's
 	Width  string         // CSS length; "" = the column's
 	Config map[string]any // the lcards-slider card config, less its type
+	// States are the other entities its text and style name, in
+	// {states.domain.object_id.…} tokens or states['domain.object_id'] in a
+	// template, sorted: it is drawn with their states too, and redrawn when
+	// one changes.
+	States []string
 }
 
 // SliderPresets are LCARdS's slider presets, and SliderComponents the
