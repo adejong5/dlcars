@@ -50,7 +50,12 @@ is `1280x800`). Pages for different consoles can have different sizes.
 
 In a window of another size, the page is drawn at its own size and scaled to
 fit, with black bars where the shapes differ. That's how a page shows on a
-desktop browser while you build it.
+desktop browser while you build it. When scaling would come within 1% of
+drawing the page pixel for pixel, it draws it exactly so, and up to 1% of
+the page is cut off at the right and bottom: an Android app's WebView on a
+screen of the page's size, such as a kiosk app on a Chromebook, reports a
+window a little off the page's shape, and a scale just short of exact
+softens every edge and leaves hairlines where shapes meet.
 
 On a smaller screen the frame takes less room, but a page still holds less
 than it does at 1920×1080. If a page overflows on its console, it holds too

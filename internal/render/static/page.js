@@ -296,14 +296,25 @@
 })();
 
 // Scale the page, laid out at its screen size, to fit the window, centered.
+// When the page would land within 1% of a whole number of device pixels per
+// pixel, it lands on exactly that, so its edges fall on device pixels: an
+// Android app's WebView on a 1366x768 screen at a pixel ratio of 1.25 has a
+// 1093x614 window, which would scale the page by 0.7995 where 0.8 maps it
+// pixel for pixel. Edges between device pixels draw soft, and where two
+// shapes meet, hairlines. The page then overflows the window by up to 1%,
+// cut off at its right and bottom. Its offset is whole device pixels too.
 (function () {
   var root = document.documentElement;
   var W = +root.getAttribute('data-screen-w'), H = +root.getAttribute('data-screen-h');
   if (!W || !H) return;
   function fit() {
-    var vw = window.innerWidth, vh = window.innerHeight;
+    var vw = window.innerWidth, vh = window.innerHeight, r = window.devicePixelRatio || 1;
     var s = Math.min(vw / W, vh / H);
-    var t = 'translate(' + Math.max(0, (vw - W * s) / 2) + 'px,' + Math.max(0, (vh - H * s) / 2) + 'px) scale(' + s + ')';
+    var d = Math.round(s * r);
+    if (d >= 1 && Math.abs(s * r - d) <= 0.01 * d) s = d / r;
+    var x = Math.round(Math.max(0, (vw - W * s) / 2) * r) / r;
+    var y = Math.round(Math.max(0, (vh - H * s) / 2) * r) / r;
+    var t = 'translate(' + x + 'px,' + y + 'px) scale(' + s + ')';
     document.body.style.webkitTransform = t;
     document.body.style.transform = t;
   }
