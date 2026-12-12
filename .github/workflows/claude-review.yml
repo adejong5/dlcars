@@ -7,7 +7,8 @@ name: Claude review
 # Claude only reads: files in the checkout, and the pull request's diff,
 # description and comments saved there beforehand. It has no shell, no
 # GitHub write access and no tool that changes code, so it reviews the code
-# without running it. A separate job posts its answers.
+# without running it. A separate job posts its answers, each below a
+# heading the workflow adds ("## Security review", "## Performance review").
 #
 # Needs the repository secret CLAUDE_CODE_OAUTH_TOKEN (`claude setup-token`).
 # A pull request from a fork gets no secrets, so it is skipped. Keep the
@@ -145,27 +146,43 @@ jobs:
 
             Do not change any code, and do not suggest patches as diffs.
 
-            Your final answer is posted as the pull request's comment as is,
-            so give only the analysis, in Markdown, brief and direct:
-            - Start with "${{ matrix.heading }}" and a one-line verdict.
+            Your final message is posted as the pull request's comment, as
+            is, below the heading "${{ matrix.heading }}", which the workflow
+            adds. So write no heading, no preamble and no closing remarks:
+            only the analysis, in Markdown.
+
+            If nothing is a concern and you have no improvement to
+            recommend, reply only "No concerns".
+
+            Otherwise, be brief and direct:
+            - A one-line verdict.
             - "Acceptable": one short line listing the parts that are fine.
               Do not explain or praise them.
             - "Concerns": for each, the file and line, ${{ matrix.concern }}.
-              Rank the most serious first. Write "None." if there are none.
-            No other sections, no summary of what the pull request does.
+              Rank the most serious first.
+            No other sections, no summary of what the pull request does, no
+            concern that was fixed, and no nit that doesn't bear on
+            ${{ matrix.kind }}.
 
-      # Claude's final answer. Anything that isn't a review is not posted.
+      # Claude's final answer, below the review's heading. A heading Claude
+      # wrote anyway is dropped, so it isn't there twice; an empty answer is
+      # not posted.
       - name: Take the analysis
         env:
           OUT: ${{ steps.claude.outputs.execution_file }}
           HEADING: ${{ matrix.heading }}
           ANALYSIS: ${{ runner.temp }}/analysis.md
         run: |
-          jq -r '(if type == "array" then . else [.] end) | map(select(.type == "result")) | last | .result // ""' "$OUT" > "$ANALYSIS"
-          if ! awk -v h="$HEADING" 'NR == 1 { ok = index(tolower($0), tolower(h)) == 1 } END { exit !ok }' "$ANALYSIS"; then
-            echo "The answer doesn't start with \"$HEADING\"; nothing is posted."
+          jq -r '(if type == "array" then . else [.] end) | map(select(.type == "result")) | last | .result // ""' "$OUT" |
+            awk -v h="$HEADING" '
+              !started && /^[[:space:]]*$/ { next }
+              !started { started = 1; if (index(tolower($0), tolower(h)) == 1) next }
+              { print }' > "$RUNNER_TEMP/answer.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/answer.md"; then
+            echo "Claude gave no answer; nothing is posted."
             exit 1
           fi
+          { printf '%s\n\n' "$HEADING"; cat "$RUNNER_TEMP/answer.md"; } > "$ANALYSIS"
 
       - uses: actions/upload-artifact@v7
         with:
