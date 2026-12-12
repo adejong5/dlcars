@@ -510,6 +510,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 					sv.Picture.ID = fmt.Sprintf("%s-pic%d", p.Slug, npic)
 					npic++
 					sv.Picture.Src = s.pictureSrc(pc.Entity, time.Now())
+					sv.Picture.Sized = entityDomain(pc.Entity) == "camera"
 				}
 				if pc.Page != "" {
 					sv.Picture.Href = pc.Page

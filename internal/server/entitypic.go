@@ -31,17 +31,32 @@ import (
 // card does.
 const cameraEvery = 10 * time.Second
 
-// entityPics are the entity pictures fetched last, by entity id.
+// entityPics are the entity pictures fetched last, by entity id (and for
+// a camera, the width asked for: "camera.drive@640").
 type entityPics struct {
 	mu   sync.Mutex
 	pics map[string]*entityPic
 }
 
-// cameraSize is the size a camera's frame is asked for: Home Assistant
-// scales a larger JPEG down to no less than it (by eighths), for the
-// widest consoles' columns, so a console doesn't fetch and decode a 4K
-// frame every cameraEvery.
-const cameraSize = "width=1280&height=720"
+// cameraWidths are the widths a camera's frame is asked for, at 16:9.
+// page.js asks for the narrowest that covers the picture's box, so a
+// console fetches and decodes no more than it shows every cameraEvery,
+// and consoles showing a camera at the same size share one fetch. Home
+// Assistant scales a larger JPEG down to no less than the size asked (by
+// eighths).
+var cameraWidths = []int{320, 640, 960, 1280}
+
+// cameraWidth is the width a request for a camera's frame asks for (its
+// w): one of cameraWidths, or else the widest.
+func cameraWidth(w string) int {
+	n, _ := strconv.Atoi(w)
+	for _, c := range cameraWidths {
+		if n == c {
+			return c
+		}
+	}
+	return cameraWidths[len(cameraWidths)-1]
+}
 
 // entityPic is an entity's picture as fetched last; its mu is held while
 // one is fetched, so requests for it wait for that one.
@@ -57,19 +72,20 @@ type entityPic struct {
 // entity_picture, a path on Home Assistant. For an image entity or a
 // camera that is its proxy with a token for that entity alone, which
 // changes every few minutes, so the server's own token is never sent for
-// a file; a camera's is asked for at cameraSize. key is ref without its
-// token: the same picture. "": it has none a console can be given (a
-// person's photo from elsewhere).
-func pictureRef(st ha.State) (ref, key string) {
+// a file; a camera's is asked for at width (one of cameraWidths) and 16:9.
+// key is ref without its token: the same picture. "": it has none a
+// console can be given (a person's photo from elsewhere).
+func pictureRef(st ha.State, width int) (ref, key string) {
 	ref, _ = st.Attributes["entity_picture"].(string)
 	if !strings.HasPrefix(ref, "/") || strings.HasPrefix(ref, "//") {
 		return "", ""
 	}
 	if entityDomain(st.EntityID) == "camera" {
+		size := fmt.Sprintf("width=%d&height=%d", width, width*9/16)
 		if strings.Contains(ref, "?") {
-			ref += "&" + cameraSize
+			ref += "&" + size
 		} else {
-			ref += "?" + cameraSize
+			ref += "?" + size
 		}
 	}
 	p, q, _ := strings.Cut(ref, "?")
@@ -90,7 +106,7 @@ func (s *Server) pictureSrc(entity string, now time.Time) string {
 	if !ok || st.State == "unavailable" || st.State == "unknown" {
 		return ""
 	}
-	_, key := pictureRef(st)
+	_, key := pictureRef(st, cameraWidths[0])
 	if key == "" {
 		return ""
 	}
@@ -107,16 +123,16 @@ func (s *Server) pictureSrc(entity string, now time.Time) string {
 	return "_/picture/" + url.PathEscape(entity) + "?v=" + hex.EncodeToString(sum[:4])
 }
 
-// entityPicture fetches entity's picture from Home Assistant, or gives the
-// copy fetched last if it is fresh: a camera's younger than half of
-// cameraEvery, any other's younger than cameraEvery. Home Assistant says
-// whether a copy kept is still current (an ETag).
-func (s *Server) entityPicture(ctx context.Context, entity string) (*site.Image, error) {
+// entityPicture fetches entity's picture from Home Assistant, a camera's
+// at width, or gives the copy fetched last if it is fresh: a camera's
+// younger than half of cameraEvery, any other's younger than cameraEvery.
+// Home Assistant says whether a copy kept is still current (an ETag).
+func (s *Server) entityPicture(ctx context.Context, entity string, width int) (*site.Image, error) {
 	st, ok := s.src.State(entity)
 	if !ok {
 		return nil, errors.New("no such entity")
 	}
-	ref, key := pictureRef(st)
+	ref, key := pictureRef(st, width)
 	if ref == "" {
 		return nil, errors.New("its picture isn't on Home Assistant")
 	}
@@ -128,10 +144,14 @@ func (s *Server) entityPicture(ctx context.Context, entity string) (*site.Image,
 	if s.pics.pics == nil {
 		s.pics.pics = map[string]*entityPic{}
 	}
-	p := s.pics.pics[entity]
+	id := entity
+	if entityDomain(entity) == "camera" {
+		id += "@" + strconv.Itoa(width)
+	}
+	p := s.pics.pics[id]
 	if p == nil {
 		p = &entityPic{}
-		s.pics.pics[entity] = p
+		s.pics.pics[id] = p
 	}
 	s.pics.mu.Unlock()
 
@@ -169,7 +189,8 @@ func (s *Server) entityPicture(ctx context.Context, entity string) (*site.Image,
 // handleEntityPicture serves an entity's picture, /<site>/_/picture/<entity>,
 // to the consoles of a site that shows it in a picture. Its address
 // carries a version (pictureSrc); a browser asks again for the same one
-// and gets "not modified".
+// and gets "not modified". A camera's frame is at the width w asks for
+// (cameraWidth).
 func (s *Server) handleEntityPicture(w http.ResponseWriter, r *http.Request) {
 	_, ix, ok := s.requestSite(w, r)
 	if !ok {
@@ -180,10 +201,12 @@ func (s *Server) handleEntityPicture(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	img, err := s.entityPicture(r.Context(), entity)
+	img, err := s.entityPicture(r.Context(), entity, cameraWidth(r.URL.Query().Get("w")))
 	if err != nil {
+		// The reason goes to the log, not to the console: it names Home
+		// Assistant's address.
 		s.log.Warn("picture", "entity", entity, "err", err)
-		http.Error(w, fmt.Sprintf("picture of %s: %v", entity, err), http.StatusBadGateway)
+		http.Error(w, "picture unavailable", http.StatusBadGateway)
 		return
 	}
 	h := w.Header()
@@ -232,6 +255,7 @@ func (s *Server) emitPicture(emit func(event, frag string) bool, ix *index, id s
 	v := newPictureView("", pc, nil)
 	v.ID = id
 	v.Src = s.pictureSrc(pc.Entity, time.Now())
+	v.Sized = entityDomain(pc.Entity) == "camera"
 	if last, ok := sent[id]; ok && last == v.Src {
 		return true
 	}

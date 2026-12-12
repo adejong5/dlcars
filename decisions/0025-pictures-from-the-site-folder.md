@@ -60,12 +60,14 @@ server never sees can't be checked or kept small for old hardware.
   no script, event handler, `javascript:` or outside reference, link or
   file survives, so the page is safe in the browsers that predate 0024's
   policy as well. A value may name only the CSS functions a drawing needs
-  (`var`, `calc`, colors, transforms, `url(#…)` within the drawing), with
-  no escape or comment to hide another in, so `image-set()` and the like
-  can't fetch from elsewhere. References stay within the drawing, its ids
-  and classes take a prefix of its own, and its `<style>` rules are
-  scoped to it (one with an @-rule, or a selector starting with `~` or
-  `+`, which would reach its siblings, is left out). `check` warns about
+  (`var`, `calc`, colors, transforms, a closed `url(#…)` within the
+  drawing), with no escape or comment to hide another in, so
+  `image-set()` and the like can't fetch from elsewhere. References stay
+  within the drawing; its ids and classes take a prefix of its own, and
+  a class is kept only when its names are plain (letters, digits, `-`
+  and `_`); its `<style>` rules are scoped to it (one with an @-rule, a
+  rule left open, or a selector starting with `~` or `+`, which would
+  reach its siblings, is left out). `check` warns about
   what it left out that a drawing might have meant, and about a drawing
   over 64 KB, which every load of its pages carries. Only an SVG from the
   `images` folder, of up to 256 KB, is drawn inline: one in Home
@@ -86,15 +88,21 @@ server never sees can't be checked or kept small for old hardware.
   `entity_picture`: for an image entity or a camera, its proxy with a
   token for that entity alone, so the server's own token is never sent
   for a file, and file requests don't follow redirects. A camera's frame
-  is asked for at 1280×720, which Home Assistant scales a JPEG down to
-  (no smaller), and is never stored by a browser (`no-store`): a console
+  is asked for at the size the picture shows it: the page names it
+  without a size, and its script asks for the narrowest of 320, 640, 960
+  and 1280 wide (16:9) that covers the picture's box, which Home
+  Assistant scales a JPEG down to (no smaller). A console decodes no
+  more than it shows, and consoles showing a camera at one size share a
+  fetch; a camera picture needs the page's script, as a chart does. The
+  frame is never stored by a browser (`no-store`): a console
   left on all day would otherwise write one to its disk cache every 10
   seconds and push out what is worth keeping. So that nothing asks for a
   frame twice, the page swaps in the very `<img>` that loaded it, and a
   picture with a height (a background) gets the frame fetched once into
   a `blob:` address, which loads again from memory.
-  The server keeps the last copy, and asks Home Assistant again with its
-  ETag only once the copy is 10 seconds old (5 for a camera), so
+  The server keeps the last copy (a camera's for each size), and asks
+  Home Assistant again with its ETag only once the copy is 10 seconds
+  old (5 for a camera), so
   consoles asking together cost one fetch. Only the entities a site's
   pictures name are served; a photo from outside Home Assistant isn't.
 - **A picture's `tap_action` opens a page**, as a panel button's does:
@@ -116,8 +124,10 @@ server never sees can't be checked or kept small for old hardware.
 - An inline SVG loses what a page shouldn't run (scripts, animations,
   links), and an SVG using a feature outside the allowlist draws without
   it. An image keeps everything, in its own colors.
-- Images take the server's memory: up to 4 MB each, once per file however
-  many pictures show it, and the last copy of each entity's picture.
+- Images take the server's memory: up to 4 MB each, once per site file
+  that names them however many of its pictures show them, and the last
+  copy of each entity's picture. Each reload of a site file reads its
+  images again.
 - A camera picture is a still, every 10 seconds, not a stream: an old
   console can't play one, and a stream would hold a connection to Home
   Assistant per console.
@@ -141,6 +151,12 @@ server never sees can't be checked or kept small for old hardware.
 - **Every SVG inline.** Rejected: it would always pass through the
   sanitizer, and lose what it leaves out, for colors most pictures don't
   need; and each page would carry every drawing.
+- **One copy of each image for the whole server**, kept across sites
+  and reloads by path and file stamp, read again only when the file
+  changes. Not done: it saves memory and reading only on a server with
+  several sites naming the same large images, which hasn't been needed.
+  It fits in the loader (`internal/site/images.go`) without changing the
+  site file or the pages, if the hardware calls for it.
 - **Sanitizing by removing what's known to be dangerous.** Rejected: a
   denylist misses what it doesn't know; an allowlist leaves out only
   what a drawing rarely needs.

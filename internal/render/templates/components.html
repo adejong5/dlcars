@@ -135,8 +135,10 @@
      image fills as Fit says (background-size, which ~2015 browsers have and
      object-fit isn't). A picture with no alt text is decoration. With no
      Src (an image Home Assistant hasn't given yet), an empty box. An
-     inline picture is its SVG, drawn in the page (server.inlineSVG). */}}
-{{define "picture-image"}}{{if .SVG}}{{.SVG}}{{else if not .Src}}<div class="picture-none" {{if .Alt}}role="img" aria-label="{{.Alt}}"{{else}}aria-hidden="true"{{end}}{{with .Height}} style="{{css (printf "height:%s" .)}}"{{end}}></div>{{else if .Height}}<div class="picture-box fit-{{.Fit}}" {{if .Alt}}role="img" aria-label="{{.Alt}}"{{else}}aria-hidden="true"{{end}} style="{{css (printf "height:%s;background-image:url(%s)" .Height .Src)}}{{with .Width}}{{css (printf ";width:%s" .)}}{{end}}"></div>{{else}}<img class="picture-img" src="{{.Src}}" alt="{{.Alt}}"{{with .Width}} style="{{css (printf "width:%s" .)}}"{{end}}>{{end}}{{end}}
+     inline picture is its SVG, drawn in the page (server.inlineSVG). A
+     camera's frame (Sized) is named by data-src, without a size: page.js
+     asks for it at the size the picture is shown. */}}
+{{define "picture-image"}}{{if .SVG}}{{.SVG}}{{else if not .Src}}<div class="picture-none" {{if .Alt}}role="img" aria-label="{{.Alt}}"{{else}}aria-hidden="true"{{end}}{{with .Height}} style="{{css (printf "height:%s" .)}}"{{end}}></div>{{else if and .Sized .Height}}<div class="picture-box fit-{{.Fit}}" {{if .Alt}}role="img" aria-label="{{.Alt}}"{{else}}aria-hidden="true"{{end}} data-src="{{.Src}}" style="{{css (printf "height:%s" .Height)}}{{with .Width}}{{css (printf ";width:%s" .)}}{{end}}"></div>{{else if .Sized}}<img class="picture-img" data-src="{{.Src}}" alt="{{.Alt}}"{{with .Width}} style="{{css (printf "width:%s" .)}}"{{end}}>{{else if .Height}}<div class="picture-box fit-{{.Fit}}" {{if .Alt}}role="img" aria-label="{{.Alt}}"{{else}}aria-hidden="true"{{end}} style="{{css (printf "height:%s;background-image:url(%s)" .Height .Src)}}{{with .Width}}{{css (printf ";width:%s" .)}}{{end}}"></div>{{else}}<img class="picture-img" src="{{.Src}}" alt="{{.Alt}}"{{with .Width}} style="{{css (printf "width:%s" .)}}"{{end}}>{{end}}{{end}}
 
 {{/* image-frame: titled, bordered image with the LCARS base blocks.
      Data: as picture's. */}}

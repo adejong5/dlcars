@@ -163,3 +163,12 @@ pages:
 		t.Error("an inline picture asks for its image")
 	}
 }
+
+// TestInlineSVGClass: the drawing's classes are escaped as the page writes
+// them, though the sanitizer keeps only plain names.
+func TestInlineSVGClass(t *testing.T) {
+	got := string(inlineSVG(&site.InlineSVG{Class: `d1- x"><b`, Attrs: ` viewBox="0 0 1 1"`}, &site.Picture{}))
+	if !strings.HasPrefix(got, `<svg class="picture-svg d1- x&#34;&gt;&lt;b" viewBox="0 0 1 1"`) {
+		t.Errorf("got %s", got)
+	}
+}

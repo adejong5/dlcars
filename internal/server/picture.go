@@ -23,6 +23,7 @@ type pictureView struct {
 	Frame           string        // none, picture or bracket
 	Height, Width   string        // CSS lengths; "" for the image's own shape and the column's width
 	Fit             string        // contain, cover or fill (CSS's background-size), with a Height
+	Sized           bool          // a camera's frame: page.js asks for Src at the size the picture is shown (data-src)
 }
 
 // newPictureView is picture p showing img (nil: none yet).
@@ -48,7 +49,7 @@ var svgAspect = map[string]string{"contain": "xMidYMid meet", "cover": "xMidYMid
 // (site.InlineSVG, escaped already) with the picture's size and alt text.
 func inlineSVG(svg *site.InlineSVG, p *site.Picture) template.HTML {
 	var b strings.Builder
-	b.WriteString(`<svg class="picture-svg ` + svg.Class + `"` + svg.Attrs)
+	b.WriteString(`<svg class="picture-svg ` + html.EscapeString(svg.Class) + `"` + svg.Attrs)
 	aspect := "xMidYMid meet"
 	if p.Height != "" {
 		aspect = svgAspect[p.Fit]

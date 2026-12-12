@@ -129,6 +129,11 @@ func TestSanitizeSVGOutside(t *testing.T) {
 		`<style>~ * { display: none; }</style>`,
 		`<style>.x, + * { display: none; }</style>`,
 		`<style>.x { fill: red; } /* note */</style>`,
+		`<rect style="mask-image:url(https://example.invalid/e.png"/>`,
+		`<rect fill="URL('https://example.invalid/f.png"/>`,
+		`<rect style="fill:url(#a); mask-image:url( https://example.invalid/g.png"/>`,
+		`<style>.x { mask-image: url(https://example.invalid/h.png</style>`,
+		`<style>.x { fill: red } .y { fill: blue</style>`,
 	} {
 		svg, left, err := sanitizeSVG([]byte(`<svg viewBox="0 0 1 1">`+in+`</svg>`), "d1-")
 		if err != nil {
@@ -145,5 +150,28 @@ func TestSanitizeSVGOutside(t *testing.T) {
 	if err != nil || len(left) > 0 || !strings.Contains(svg.Body, `transform="translate(10 20) scale(2)"`) ||
 		!strings.Contains(svg.Body, `stroke-width: calc(2px + 1px)`) || !strings.Contains(svg.Body, `.d1- .d1-x:not(.d1-y) &gt; rect { fill: url(#d1-g);`) {
 		t.Errorf("a drawing's own: %v %v\n%s", err, left, svg.Body)
+	}
+}
+
+// TestSanitizeSVGClass: a class is kept only when each of its names is
+// plain, on the root (which the page writes itself) as on any element.
+func TestSanitizeSVGClass(t *testing.T) {
+	for _, in := range []string{
+		`<svg viewBox="0 0 1 1" class='x"&gt;&lt;iframe src=https://example.invalid&gt;'><rect/></svg>`,
+		`<svg viewBox="0 0 1 1" class="a b&lt;c"><rect/></svg>`,
+		`<svg viewBox="0 0 1 1"><rect class='x" onload="y'/></svg>`,
+		`<svg viewBox="0 0 1 1"><rect class="a 1b"/></svg>`,
+	} {
+		svg, left, err := sanitizeSVG([]byte(in), "d1-")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if svg.Class != "d1-" || strings.Contains(svg.Body, "class=") || len(left) != 1 || left[0] != "a class that isn't a plain name" {
+			t.Errorf("%s:\nclass %q, body %s, left %v", in, svg.Class, svg.Body, left)
+		}
+	}
+	svg, left, err := sanitizeSVG([]byte(`<svg viewBox="0 0 1 1" class="plan -deck_2"><rect class="hull a-b"/></svg>`), "d1-")
+	if err != nil || len(left) > 0 || svg.Class != "d1- d1-plan d1--deck_2" || !strings.Contains(svg.Body, `class="d1-hull d1-a-b"`) {
+		t.Errorf("plain classes: %v %v, class %q, body %s", err, left, svg.Class, svg.Body)
 	}
 }

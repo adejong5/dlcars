@@ -152,7 +152,8 @@ animations, and `check` warns about each; an editor's own notes (Inkscape's
 and the like) go without a word. Its styles may use `var()`, `calc()`,
 colors (`rgb()`, `hsl()`), transforms and `url(#…)` references within the
 drawing, and no other CSS function. Its ids and classes are renamed, so
-two drawings on a page keep to themselves. It must have a `viewBox`, or a
+two drawings on a page keep to themselves; a class name may hold letters,
+digits, `-` and `_`. It must have a `viewBox`, or a
 width and height in pixels, and be at most 256 KB, as every page that
 shows it carries it; `check` warns from 64 KB. Only an SVG in the `images` folder is drawn inline, which
 `check` sees as the site loads.
@@ -175,8 +176,10 @@ or a `person`'s photo, as Home Assistant's picture entity card does.
 The server fetches the picture from Home Assistant, so a console needs to
 reach only the server. An image entity's picture and a person's show anew
 when the entity changes; a camera's shows a new still every 10 seconds (a
-console doesn't play a camera's stream), which Home Assistant scales down
-to about 1280 px wide. A console's browser doesn't keep the stills, so a
+console doesn't play a camera's stream), asked for at the size the
+picture shows it, up to 1280 px wide, which Home Assistant scales down
+to. A camera picture needs the page's script, as a chart does. A
+console's browser doesn't keep the stills, so a
 console left on all day doesn't fill its storage with them. While the entity is unavailable
 the picture is empty. A person's photo shows if Home Assistant holds it
 (one uploaded in its person settings); one from elsewhere doesn't.

@@ -53,7 +53,8 @@ func TestEntityPicture(t *testing.T) {
 	h := srv.Handler()
 	body := get(t, h, "/pics/door", nil)
 	mustContain(t, body,
-		`<a class="picture-link" href="crew" aria-label="Crew"><div class="picture-slot" id="door-pic0" sse-swap="door-pic0"><div class="picture-box fit-cover" aria-hidden="true" style="height:8rem;background-image:url(_/picture/camera.drive?v=`,
+		`<a class="picture-link" href="crew" aria-label="Crew"><div class="picture-slot" id="door-pic0" sse-swap="door-pic0"><div class="picture-box fit-cover" aria-hidden="true" data-src="_/picture/camera.drive?v=`,
+		`" style="height:8rem"></div></div></a>`,
 		`<div class="pf-holder"><div class="picture-slot" id="door-pic1" sse-swap="door-pic1"><img class="picture-img" src="_/picture/person.ada?v=`)
 	src := regexp.MustCompile(`_/picture/person\.ada\?v=[0-9a-f]{8}`).FindString(body)
 	if src == "" {
@@ -61,11 +62,12 @@ func TestEntityPicture(t *testing.T) {
 	}
 
 	for path, want := range map[string]string{
-		"/pics/" + src:                 "image/svg+xml",
-		"/pics/_/picture/camera.drive": "image/png",
-		"/pics/_/picture/camera.other": "",
-		"/ex/_/picture/camera.drive":   "",
-		"/pics/_/picture/light.bridge": "",
+		"/pics/" + src:                       "image/svg+xml",
+		"/pics/_/picture/camera.drive":       "image/png",
+		"/pics/_/picture/camera.drive?w=640": "image/png",
+		"/pics/_/picture/camera.other":       "",
+		"/ex/_/picture/camera.drive":         "",
+		"/pics/_/picture/light.bridge":       "",
 	} {
 		rr := httptest.NewRecorder()
 		h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, path, nil))
@@ -92,6 +94,13 @@ func TestEntityPicture(t *testing.T) {
 			if rr2.Code != http.StatusNotModified {
 				t.Errorf("%s again: %d, want 304", path, rr2.Code)
 			}
+		}
+	}
+
+	// A camera's frame is kept for each width asked for.
+	for _, id := range []string{"camera.drive@640", "camera.drive@1280"} {
+		if srv.pics.pics[id] == nil {
+			t.Errorf("no frame kept for %s", id)
 		}
 	}
 
@@ -141,8 +150,8 @@ func TestEntityPicture(t *testing.T) {
 }
 
 // An entity's picture is fetched at its entity_picture, with the token
-// for that entity in it, never the server's; a camera's at a console's
-// size. Its key leaves the token out, as the token changes and the
+// for that entity in it, never the server's; a camera's at the width a
+// console asks for. Its key leaves the token out, as the token changes and the
 // picture doesn't.
 func TestPictureRef(t *testing.T) {
 	for _, c := range []struct {
@@ -150,7 +159,9 @@ func TestPictureRef(t *testing.T) {
 		ref, key string
 	}{
 		{ha.State{EntityID: "camera.drive", Attributes: map[string]any{"entity_picture": "/api/camera_proxy/camera.drive?token=abc"}},
-			"/api/camera_proxy/camera.drive?token=abc&" + cameraSize, "/api/camera_proxy/camera.drive?height=720&width=1280"},
+			"/api/camera_proxy/camera.drive?token=abc&width=1280&height=720", "/api/camera_proxy/camera.drive?height=720&width=1280"},
+		{ha.State{EntityID: "camera.yard", Attributes: map[string]any{"entity_picture": "/local/yard.jpg"}},
+			"/local/yard.jpg?width=1280&height=720", "/local/yard.jpg?height=720&width=1280"},
 		{ha.State{EntityID: "image.door", Attributes: map[string]any{"entity_picture": "/api/image_proxy/image.door?token=abc"}},
 			"/api/image_proxy/image.door?token=abc", "/api/image_proxy/image.door"},
 		{ha.State{EntityID: "person.ada", Attributes: map[string]any{"entity_picture": "/api/image/serve/1a2b/512x512"}},
@@ -159,8 +170,22 @@ func TestPictureRef(t *testing.T) {
 		{ha.State{EntityID: "person.ada", Attributes: map[string]any{"entity_picture": "//example.invalid/ada.png"}}, "", ""},
 		{ha.State{EntityID: "camera.drive", Attributes: map[string]any{}}, "", ""},
 	} {
-		if ref, key := pictureRef(c.st); ref != c.ref || key != c.key {
+		if ref, key := pictureRef(c.st, 1280); ref != c.ref || key != c.key {
 			t.Errorf("%s %v: %q %q, want %q %q", c.st.EntityID, c.st.Attributes, ref, key, c.ref, c.key)
 		}
+	}
+}
+
+// A camera's frame is asked for at one of cameraWidths, at 16:9, and kept
+// apart for each: consoles showing it at one size share a fetch.
+func TestCameraWidth(t *testing.T) {
+	for in, want := range map[string]int{"320": 320, "640": 640, "960": 960, "1280": 1280, "": 1280, "500": 1280, "4096": 1280, "x": 1280} {
+		if got := cameraWidth(in); got != want {
+			t.Errorf("w=%q: %d, want %d", in, got, want)
+		}
+	}
+	st := ha.State{EntityID: "camera.drive", Attributes: map[string]any{"entity_picture": "/api/camera_proxy/camera.drive?token=abc"}}
+	if ref, _ := pictureRef(st, 640); ref != "/api/camera_proxy/camera.drive?token=abc&width=640&height=360" {
+		t.Errorf("at 640: %s", ref)
 	}
 }

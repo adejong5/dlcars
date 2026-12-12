@@ -220,6 +220,10 @@ func svgAttrList(t xml.StartElement, isRoot bool, p string, left map[string]bool
 			left[name] = true
 			continue
 		}
+		if name == "class" && !plainNames(v) {
+			left["a class that isn't a plain name"] = true
+			continue
+		}
 		if isRoot && (name == "width" || name == "height" || name == "viewBox" || name == "preserveAspectRatio" || name == "class" || name == "style") {
 			switch name {
 			case "class":
@@ -278,14 +282,15 @@ func safeCSS(v string) bool {
 }
 
 // localURLs reports whether every url() in v is a reference within the
-// drawing.
+// drawing. A url( without its ) is not: a browser ends it at the end of
+// the value, whatever follows.
 func localURLs(v string) bool {
 	for _, m := range cssURL.FindAllStringSubmatch(v, -1) {
 		if !strings.HasPrefix(m[2], "#") {
 			return false
 		}
 	}
-	return true
+	return !strings.Contains(strings.ToLower(cssURL.ReplaceAllString(v, "")), "url(")
 }
 
 // rewriteRefs gives each url(#id) in v the prefix p.
@@ -294,6 +299,20 @@ func rewriteRefs(v, p string) string {
 		id := cssURL.FindStringSubmatch(m)[2]
 		return "url(#" + p + strings.TrimPrefix(id, "#") + ")"
 	})
+}
+
+// plainName is a class name as scopeCSS's selectors find it (cssClass).
+var plainName = regexp.MustCompile(`^-?[_a-zA-Z][_a-zA-Z0-9-]*$`)
+
+// plainNames reports whether each class in v is a plain name: no quote,
+// bracket or other character that could mean something in the page.
+func plainNames(v string) bool {
+	for _, c := range strings.Fields(v) {
+		if !plainName.MatchString(c) {
+			return false
+		}
+	}
+	return true
 }
 
 // prefixClasses gives each class in v the prefix p, as scopeCSS's
@@ -313,16 +332,21 @@ var (
 
 // scopeCSS rewrites a <style>'s rules to apply only within the drawing:
 // each selector under the drawing's class p, its classes and ids prefixed
-// as the drawing's are. ok is false for a style with an @-rule, a
-// declaration safeCSS refuses, or a selector that reaches past the drawing
-// (one that starts with ~ or +, its siblings), which it leaves out.
+// as the drawing's are. ok is false for a style with an @-rule, a rule
+// left open, a declaration safeCSS refuses, or a selector that reaches past
+// the drawing (one that starts with ~ or +, its siblings), which it leaves
+// out.
 func scopeCSS(css, p string) (string, bool) {
 	if strings.Contains(css, "@") || strings.Contains(css, "/*") || strings.ContainsAny(css, `<\`) {
 		return "", false
 	}
 	var b strings.Builder
-	for _, rule := range strings.Split(css, "}") {
+	rules := strings.Split(css, "}")
+	for i, rule := range rules {
 		sel, decls, ok := strings.Cut(rule, "{")
+		if ok && i == len(rules)-1 {
+			return "", false // a rule left open: a browser closes it at the end
+		}
 		if !ok {
 			if strings.TrimSpace(rule) != "" {
 				return "", false

@@ -59,10 +59,10 @@ func (c *LiveClient) File(ctx context.Context, ref, etag string, max int64) (Fil
 // FetchFile is File against Home Assistant's web server at base: a one-off
 // fetch, as the check command makes. It sends no credentials: a file that
 // needs them carries its own in ref, as an entity's picture does (its
-// entity_picture's token).
+// entity_picture's token), so its errors leave out ref's query.
 func FetchFile(ctx context.Context, base, ref, etag string, max int64) (File, error) {
 	if !strings.HasPrefix(ref, "/") || strings.HasPrefix(ref, "//") {
-		return File{}, fmt.Errorf("%s: not a path on Home Assistant's web server", ref)
+		return File{}, fmt.Errorf("%s: not a path on Home Assistant's web server", withoutQuery(ref))
 	}
 	u, err := url.Parse(base)
 	if err != nil {
@@ -72,14 +72,14 @@ func FetchFile(ctx context.Context, base, ref, etag string, max int64) (File, er
 	u.Path, u.RawPath, u.RawQuery = p, "", q // the path escaped as it is sent: Home Assistant gets it checked
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return File{}, err
+		return File{}, fmt.Errorf("%s: %w", withoutQuery(ref), withoutURL(err))
 	}
 	if etag != "" {
 		req.Header.Set("If-None-Match", etag)
 	}
 	resp, err := fileClient.Do(req)
 	if err != nil {
-		return File{}, err
+		return File{}, fmt.Errorf("asking Home Assistant for %s: %w", withoutQuery(ref), withoutURL(err))
 	}
 	defer resp.Body.Close()
 	switch {
@@ -163,4 +163,19 @@ func mockPicture(p, ext string, shift int) File {
 		ctype = "image/jpeg"
 	}
 	return File{Data: buf.Bytes(), Type: ctype}
+}
+
+// withoutQuery is ref without its query, which may hold a token.
+func withoutQuery(ref string) string {
+	p, _, _ := strings.Cut(ref, "?")
+	return p
+}
+
+// withoutURL is err without the address a *url.Error names, query and all.
+func withoutURL(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return ue.Err
+	}
+	return err
 }

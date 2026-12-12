@@ -89,3 +89,25 @@ func TestMockFile(t *testing.T) {
 		}
 	}
 }
+
+// TestFileFetchErrorToken: a request that fails names the path it asked
+// for, not its query, which may carry an entity's token.
+func TestFileFetchErrorToken(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	base := srv.URL
+	srv.Close() // nothing listens there now
+	_, err := FetchFile(context.Background(), base, "/api/camera_proxy/camera.door?token=s3cret&width=1", "", 1<<20)
+	if err == nil || strings.Contains(err.Error(), "s3cret") || !strings.Contains(err.Error(), "/api/camera_proxy/camera.door") {
+		t.Errorf("connection refused: %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err = FetchFile(ctx, "http://192.0.2.1", "/api/image_proxy/image.door?token=s3cret", "", 1<<20)
+	if err == nil || strings.Contains(err.Error(), "s3cret") || !errors.Is(err, context.Canceled) {
+		t.Errorf("canceled: %v", err)
+	}
+	_, err = FetchFile(context.Background(), base, "api/camera_proxy/camera.door?token=s3cret", "", 1<<20)
+	if err == nil || strings.Contains(err.Error(), "s3cret") {
+		t.Errorf("not a path: %v", err)
+	}
+}
