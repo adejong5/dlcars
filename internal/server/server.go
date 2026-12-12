@@ -142,7 +142,8 @@ func (s *Server) SetAddonInfo(f func(context.Context) (ha.AddonInfo, error)) {
 }
 
 // hintRanges tells a fabricating source the range each bar, meter and readout
-// shows its entity on, so mock values fall inside it.
+// shows its entity on, and a slider the entities its settings name (a
+// marker's, a band's), so mock values fall inside it.
 func hintRanges(h ha.RangeHinter, st *site.Site) {
 	for _, p := range st.Pages {
 		for _, col := range p.Sections() {
@@ -156,6 +157,13 @@ func hintRanges(h ha.RangeHinter, st *site.Site) {
 					for _, e := range sec.Elems {
 						if a := sec.Chart.Axes[e.Series.Axis]; a.Min != nil && a.Max != nil {
 							h.HintRange(e.Entity, *a.Min, *a.Max)
+						}
+					}
+				}
+				if sl := sec.Slider; sl != nil {
+					if lo, hi, ok := sliderRange(sl); ok {
+						for _, id := range sl.States {
+							h.HintRange(id, lo, hi)
 						}
 					}
 				}
@@ -174,6 +182,18 @@ func hintRanges(h ha.RangeHinter, st *site.Site) {
 			}
 		}
 	}
+}
+
+// sliderRange is the range a slider's control gives, when it gives both
+// ends.
+func sliderRange(sl *site.Slider) (lo, hi float64, ok bool) {
+	c, _ := sl.Config["control"].(map[string]any)
+	lp, okl := c["min"].(*float64)
+	hp, okh := c["max"].(*float64)
+	if !okl || !okh || lp == nil || hp == nil {
+		return 0, 0, false
+	}
+	return min(*lp, *hp), max(*lp, *hp), true
 }
 
 // subscribe returns a channel of the events st is told of.

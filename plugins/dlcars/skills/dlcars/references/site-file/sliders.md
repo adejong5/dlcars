@@ -88,7 +88,7 @@ LCARdS's presets hide the entity's name and value: show them with
 | `height` |  | The slider's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `5rem`, `3rem` for a row of pills, `14rem` for a ring and `18rem` for an upright slider. |
 | `width` |  | The slider's width, in the same units as `height`; default its column's, or `8rem` for an upright slider. It never grows past its column. |
 | `control` |  | What it sets and how: [below](#control). |
-| `style` |  | LCARdS's slider style, as its card takes it: the track, pills, gauge, ring, borders, colors, ranges and markers. Duotronic LCARS passes it to LCARdS, which checks it. |
+| `style` |  | LCARdS's slider style, as its card takes it: the track, pills, gauge, ring, borders, colors, ranges and markers. Duotronic LCARS passes it to LCARdS, which checks it. A marker or band can follow another entity: [Markers that follow other entities](sliders.md#markers-that-follow-other-entities). |
 | `text` |  | LCARdS's text fields: the name and value labels, where they go and how they look, and fields of your own. |
 | `ranges_attribute` |  | The attribute LCARdS compares with a style's `above`, `below` and `between` ranges; default the state. `brightness_pct` is a light's brightness, 0–100. |
 | `state_attribute` |  | The attribute whose value picks a style's state color, before the state. |
@@ -108,6 +108,38 @@ LCARdS's presets hide the entity's name and value: show them with
 | `invert_value` |  | `true` swaps the ends: the slider's low end sets the high value. |
 <!-- end generated -->
 
+## Markers that follow other entities
+
+A marker or band in `style.ranges`, a range's `label.text` and any `text`
+field can show another entity's state or attribute with LCARdS's
+`{states.domain.object_id.state}` token (or `.attributes.name`), or
+`states['domain.object_id']` in a `[[[ … ]]]` template. The slider is drawn
+with those entities' states, and redrawn when what it reads of them
+changes: a token's state or attribute, or for a template the whole entity:
+
+```yaml
+- heading: Main bridge
+  type: slider
+  entity: sensor.demo_temperature
+  preset: gauge-left-border
+  control: { min: 50, max: 90 }
+  style:
+    ranges:
+      - min: "{states.input_number.demo_low.state}"     # a band between two helpers
+        max: "{states.input_number.demo_high.state}"
+        color: var(--lcards-green)
+      - value: "{states.sensor.demo_temperature_24h_mean.state}"   # a marker at the day's mean
+        color: var(--lcards-orange)
+        label: { text: "AVG {states.sensor.demo_temperature_24h_mean.state}" }
+```
+
+A template's entity is found by its id written out in full: a template that
+builds the id (`states['sensor.' + room]`) gets no state. A marker whose
+entity Home Assistant doesn't have, or whose state isn't a number, isn't
+drawn; `dlcars check` names an entity Home Assistant doesn't
+have. In mock mode, each entity a slider names gets a value between its
+`control` `min` and `max`.
+
 ## How sliders compare with LCARdS
 
 LCARdS's own slider code draws Duotronic LCARS's sliders, at the release
@@ -120,8 +152,12 @@ the LCARdS slider card that suits a wall console:
 - **The value text follows Home Assistant.** While a slider is dragged its
   fill follows the finger at once, and its text the entity's state as Home
   Assistant reports it back, a moment later. LCARdS does the same.
-- **Templates run on the server.** A `[[[ … ]]]` template in `text` or
-  `style` sees the slider's own entity, not every entity in Home Assistant.
+- **Templates run on the server.** A `[[[ … ]]]` template or a token in
+  `text` or `style` sees the slider's own entity and the entities it names
+  ([Markers that follow other entities](#markers-that-follow-other-entities)),
+  not every entity in Home Assistant. A Jinja2 template needs Home
+  Assistant to run it, so a slider's settings can't have one: the site file
+  doesn't load until it is a token or a `[[[ … ]]]` template.
   It has 10 seconds and 64 MB: a template that runs away shows nothing, and
   doesn't slow the server.
 - **Colors are the theme's.** The color names LCARdS reads are the theme's

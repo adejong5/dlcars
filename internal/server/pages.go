@@ -126,7 +126,7 @@ type index struct {
 	chartByID     map[string]*chart.Spec    // chart sections
 	chartsByEnt   map[string][]string       // entity → pie, donut and gauge charts showing its state
 	sliderByID    map[string]*site.Slider   // slider sections
-	slidersByEnt  map[string][]string       // entity → its sliders
+	slidersByEnt  map[string][]string       // entity → the sliders it is drawn on (its own, or named in their settings)
 	controlsByEnt map[string][]site.Control // external control changes
 	controlByID   map[string]site.Control   // actions
 	// looks are the ways each control's buttons look on the pages, by
@@ -228,7 +228,9 @@ func newIndex(st *site.Site) *index {
 					ns++
 					ix.sliderByID[id] = sec.Slider
 					ix.pageOf[id] = p.Slug
-					ix.slidersByEnt[sec.Slider.Entity] = append(ix.slidersByEnt[sec.Slider.Entity], id)
+					for _, ent := range append([]string{sec.Slider.Entity}, sec.Slider.States...) {
+						ix.slidersByEnt[ent] = append(ix.slidersByEnt[ent], id)
+					}
 					continue
 				}
 				if sec.Kind == site.KindChart {

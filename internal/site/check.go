@@ -42,6 +42,11 @@ func CheckEntities(s *Site, states map[string]string) []Problem {
 					if _, ok := states[sl.Entity]; !ok {
 						missing(sl.Line, "slider entity", sl.Entity)
 					}
+					for _, id := range sl.States {
+						if _, ok := states[id]; !ok {
+							missing(sl.Line, "slider: {states.…} entity", id)
+						}
+					}
 				}
 				if sec.Chart != nil {
 					for _, b := range sec.Chart.Bands {

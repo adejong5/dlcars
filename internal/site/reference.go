@@ -183,7 +183,7 @@ var sliderSettings = []setting{
 	{"height", false, "The slider's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `5rem`, `3rem` for a row of pills, `14rem` for a ring and `18rem` for an upright slider.", tLength},
 	{"width", false, "The slider's width, in the same units as `height`; default its column's, or `8rem` for an upright slider. It never grows past its column.", tLength},
 	{"control", false, "What it sets and how: [below](#control).", map[string]any{"$ref": "#/definitions/slider_control"}},
-	{"style", false, "LCARdS's slider style, as its card takes it: the track, pills, gauge, ring, borders, colors, ranges and markers. Duotronic LCARS passes it to LCARdS, which checks it.", map[string]any{"type": "object"}},
+	{"style", false, "LCARdS's slider style, as its card takes it: the track, pills, gauge, ring, borders, colors, ranges and markers. Duotronic LCARS passes it to LCARdS, which checks it. A marker or band can follow another entity: [Markers that follow other entities](sliders.md#markers-that-follow-other-entities).", map[string]any{"type": "object"}},
 	{"text", false, "LCARdS's text fields: the name and value labels, where they go and how they look, and fields of your own.", map[string]any{"type": "object"}},
 	{"ranges_attribute", false, "The attribute LCARdS compares with a style's `above`, `below` and `between` ranges; default the state. `brightness_pct` is a light's brightness, 0–100.", tStr},
 	{"state_attribute", false, "The attribute whose value picks a style's state color, before the state.", tStr},

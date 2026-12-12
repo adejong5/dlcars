@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -117,5 +118,80 @@ func TestSliderSets(t *testing.T) {
 		if rr.Code != c.code {
 			t.Errorf("%s: %d, want %d", c.name, rr.Code, c.code)
 		}
+	}
+}
+
+// A slider whose settings name another entity is drawn with its state,
+// redrawn when it changes, and in mock mode given a value on the track.
+func TestSliderOtherEntity(t *testing.T) {
+	st, err := site.Parse("site.yaml", []byte(`
+pages:
+  - slug: bridge
+    title: Bridge
+    columns:
+      - - type: slider
+          entity: sensor.demo_temperature
+          preset: gauge-left-border
+          control: { min: 50, max: 90 }
+          style:
+            ranges:
+              - { value: "{states.input_number.demo_target.state}", color: "#00ff00", label: { text: "SET {states.input_number.demo_target.state}" } }
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := exampleServer(t)
+	srv.SetSite("ex", "site.yaml", st)
+	ix := exIndex(srv)
+	if ids := ix.slidersByEnt["input_number.demo_target"]; len(ids) != 1 || ids[0] != "bridge-slider0" || !ix.shows("input_number.demo_target") {
+		t.Errorf("input_number.demo_target's sliders: %v", ids)
+	}
+	target, ok := srv.src.State("input_number.demo_target")
+	f, err := strconv.ParseFloat(target.State, 64)
+	if !ok || err != nil || f < 50 || f > 90 {
+		t.Fatalf("mock target %q, want a number from 50 to 90", target.State)
+	}
+	mustContain(t, get(t, srv.Handler(), "/ex/_/cells/bridge-slider0?w=400&h=90", nil), "SET "+target.State, "#00ff00")
+}
+
+// A slider is drawn with only what its settings read of another entity, so
+// a change to the rest of it draws the same request (kept, not drawn
+// again); a template's states['…'] reads all of it.
+func TestSliderStatesRead(t *testing.T) {
+	st, err := site.Parse("site.yaml", []byte(`
+pages:
+  - slug: bridge
+    title: Bridge
+    columns:
+      - - type: slider
+          entity: sensor.demo_temperature
+          style:
+            ranges:
+              - { value: "{states.climate.bridge.attributes.target_temp_low}" }
+              - { value: "{states.input_number.demo_low.state}" }
+              - { value: "[[[ return states['climate.ready_room'].attributes.temperature ]]]" }
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := exampleServer(t)
+	srv.SetSite("ex", "site.yaml", st)
+	sl := exIndex(srv).sliderByID["bridge-slider0"]
+	srv.src.CallService("climate", "set_temperature", map[string]any{"target_temp_low": 65.0, "temperature": 70.0}, map[string]any{"entity_id": "climate.bridge"})
+	srv.src.CallService("climate", "set_temperature", map[string]any{"temperature": 71.0}, map[string]any{"entity_id": "climate.ready_room"})
+	_, others := srv.sliderStates(sl)
+	if b := others["climate.bridge"]; b.State != "" || len(b.Attributes) != 1 || b.Attributes["target_temp_low"] != 65.0 {
+		t.Errorf("climate.bridge: %+v, want target_temp_low alone", b)
+	}
+	if n := others["input_number.demo_low"]; n.State == "" || len(n.Attributes) != 0 {
+		t.Errorf("input_number.demo_low: %+v, want its state alone", n)
+	}
+	if r, _ := srv.src.State("climate.ready_room"); others["climate.ready_room"].State != r.State || others["climate.ready_room"].Attributes["temperature"] != 71.0 {
+		t.Errorf("climate.ready_room: %+v, want all of it", others["climate.ready_room"])
+	}
+	before := srv.sliderPrint(sl)
+	srv.src.CallService("climate", "set_temperature", map[string]any{"temperature": 72.0}, map[string]any{"entity_id": "climate.bridge"})
+	if srv.sliderPrint(sl) != before {
+		t.Error("a change to an attribute it doesn't read changes what it is drawn with")
 	}
 }

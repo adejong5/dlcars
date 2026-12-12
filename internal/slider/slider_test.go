@@ -191,3 +191,29 @@ func TestRunawayTemplate(t *testing.T) {
 		t.Errorf("after a runaway template: %v", err)
 	}
 }
+
+// A marker and its label can follow another entity, named in a
+// {states.…} token: drawn with its state, and left out while it is unknown.
+func TestOtherEntityMarker(t *testing.T) {
+	e := New(1)
+	defer e.Close()
+	for _, known := range []bool{false, true} {
+		req := request("gauge-left-border", 400, 90)
+		req.Config["style"] = map[string]any{"ranges": []any{map[string]any{
+			"value": "{states.sensor.demo_mean.state}", "color": "#00ff00",
+			"label": map[string]any{"text": "AVG {states.sensor.demo_mean.state}"}}}}
+		if known {
+			req.States = map[string]State{"sensor.demo_mean": {State: "42", Attributes: map[string]any{}}}
+		}
+		r, err := e.Draw(context.Background(), req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(r.HTML, "AVG 42") && strings.Contains(r.HTML, "#00ff00"); got != known {
+			t.Errorf("with the state %v: marker drawn %v", known, got)
+		}
+		if len(r.Errors) > 0 {
+			t.Errorf("%v", r.Errors)
+		}
+	}
+}
