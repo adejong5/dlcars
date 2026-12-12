@@ -57,7 +57,7 @@ type Config struct {
 	MockSounds string
 	Dev        bool   // development mode (verbose logging)
 	DebugAPI   bool   // expose the JSON debug API (/_/api/*), the admin's; off unless DEBUG_API is set
-	Theme      string // color overlay: static/theme-<name>.css ("" = the classic base)
+	Theme      string // the default theme, for pages whose site chooses none: static/theme-<name>.css ("" = the classic base)
 	SitePath   string // the site files: a folder of them, or one file; each reloaded when it changes
 }
 

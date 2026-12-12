@@ -1,8 +1,10 @@
 # Themes
 
-A theme recolors every page; the layout, the site file and the meaning of
-each color stay the same. Choose one with `THEME` (or the app's **Theme**
-option):
+A theme recolors a page; the layout, the site file and the meaning of each
+color stay the same. A site file chooses its pages' theme with `theme`, for
+the site or a page, by name, from an entity or with a template
+([Themes](../site-file/pages.md#themes)). `THEME` (the app's **Default
+theme**) is the theme of pages that choose none, and of the Core:
 
 ![Every theme on the same page](../img/themes.png)
 
@@ -17,7 +19,7 @@ elsewhere, and the name's prefix says where:
 - **`lcards-*`:** HA-LCARS's accent themes for
   [LCARdS](https://github.com/snootched/LCARdS) cards.
 
-| `THEME` | HA-LCARS theme |
+| Theme | HA-LCARS theme |
 |---|---|
 | `ha-lcars-25c` | LCARS 25C |
 | `ha-lcars-breen` | LCARS Breen |

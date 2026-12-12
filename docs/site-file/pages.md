@@ -29,6 +29,7 @@ pages:
 | `title` | yes | Shown on the page's sidebar block and in its banner. |
 | `banner` |  | The large banner text. Default: the site name and title in capitals, `EXAMPLE • CLIMATE`. |
 | `screen` |  | The console size the page is laid out for, in pixels: `1280x800`, from `320x240` to `7680x4320`. In a window of another size the page is scaled to fit. Default: `1920x1080`. |
+| `theme` |  | The page's theme, in place of the site's: a theme's name, `{ entity }` or a `[[[ … ]]]` template ([Themes](pages.md#themes)). |
 | `controls` |  | Control ids for the quick-action buttons under the banner ([Controls](controls.md)), or `{ control, show_name, show_state, state_content }` ([What a button shows](controls.md#what-a-button-shows)). Keep it to one or two. |
 | `columns` | yes | Columns left to right; each is a list of [sections](sections.md) top to bottom, or `{ width, sections }` ([Column widths](pages.md#column-widths)). |
 <!-- end generated -->
@@ -58,6 +59,56 @@ softens every edge and leaves hairlines where shapes meet.
 On a smaller screen the frame takes less room, but a page still holds less
 than it does at 1920×1080. If a page overflows on its console, it holds too
 much: split it.
+
+## Themes
+
+A site's pages take the server's default theme (`THEME`, the app's
+**Default theme**), unless the site file chooses one: `theme` at the top for
+every page, or on a page for that page alone.
+
+```yaml
+site: Demo
+theme: nemesis-blue               # every page
+pages:
+  - slug: bridge
+    title: Bridge
+    theme: ha-lcars-modern        # this page
+    columns: [...]
+```
+
+A theme is one of three things:
+
+- **A theme's name**, from [Themes](../design/themes.md): `classic`,
+  `lower-decks`, `nemesis-blue`, `ha-lcars-modern` …
+- **An entity whose state is a theme's name:**
+  `theme: { entity: input_select.lcars_theme }`. An `input_select` of
+  themes' names lets a control, an automation or Home Assistant's own
+  screens change the theme.
+- **A template that returns one**, LCARdS's JavaScript in `[[[ … ]]]`, run on
+  the server, reading `states['…']`:
+
+  ```yaml
+  theme: "[[[ return states['sun.sun'].state === 'below_horizon' ? 'nemesis-blue' : 'classic' ]]]"
+  ```
+
+  Jinja2 templates (`{{ … }}`) need Home Assistant to run them and aren't
+  taken.
+
+The state or the result is a theme's name in any case. When it names no
+theme (`unavailable` while Home Assistant restarts, a typo, a template's
+error), the pages keep the theme they have, and the Core shows the problem
+with its line until it names one again; a page loaded meanwhile shows the
+last theme it named, or the default if it hasn't named one since the
+server started. A template that returns nothing (`null`, `''`) gives the
+default theme.
+
+When the theme changes, the pages that follow it load again in the new
+theme, at most once every 30 seconds: a page whose theme changed again
+within them loads in the theme it has when they end. `classic` and a
+default of `classic` are the same theme, and don't reload a page. A
+template gets 1 second to run; one that takes longer counts as an error,
+and isn't run again for a minute. `dlcars check` warns about an
+`input_select` with options that aren't themes' names.
 
 ## Column widths
 

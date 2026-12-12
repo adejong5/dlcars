@@ -2,6 +2,7 @@ package server
 
 import (
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 
@@ -20,9 +21,16 @@ type siteSlot struct {
 	name   string
 	ix     *index
 	status siteStatus
-	// status.Warnings are these together: the site file's and its
-	// entities' (SetSiteWarnings), and its /local/ images' (local.go).
-	fileWarnings, imageWarnings []string
+	// status.Warnings are these together (joinWarnings): the site file's
+	// and its entities' (SetSiteWarnings), its /local/ images' (local.go),
+	// and its followed themes' (theme.go).
+	fileWarnings, imageWarnings, themeWarnings []string
+}
+
+// joinWarnings sets status.Warnings from the slot's warnings. Server.mu is
+// held.
+func (sl *siteSlot) joinWarnings() {
+	sl.status.Warnings = slices.Concat(sl.fileWarnings, sl.imageWarnings, sl.themeWarnings)
 }
 
 // siteStatus is a site file's state as /healthz and the Core report it.
@@ -31,7 +39,7 @@ type siteStatus struct {
 	Path     string   `json:"path"`
 	Pages    int      `json:"pages"`
 	Errors   []string `json:"errors,omitempty"`   // the last load's problems; the previous good site still serves
-	Warnings []string `json:"warnings,omitempty"` // the file's own, and entity mismatches with Home Assistant (live mode)
+	Warnings []string `json:"warnings,omitempty"` // the file's own, entity mismatches with Home Assistant (live mode), and followed themes that name no theme
 }
 
 // SetSite serves st as the site name, read from path, and tells its open
@@ -42,11 +50,14 @@ func (s *Server) SetSite(name, path string, st *site.Site) {
 	}
 	ix := newIndex(st)
 	s.forgetCharts(name)
+	s.themes.forget(name, false)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	sl := s.slot(name, path)
 	sl.ix = ix
 	sl.status.Path, sl.status.Pages, sl.status.Errors = path, len(st.Pages), nil
+	sl.themeWarnings = nil // their lines may have moved: the pages find them again
+	sl.joinWarnings()
 	s.signalSite(name)
 	if len(ix.locals) > 0 {
 		s.wantLocal()
@@ -69,7 +80,7 @@ func (s *Server) SetSiteWarnings(name string, w []string) {
 	defer s.mu.Unlock()
 	if sl, ok := s.sites[name]; ok {
 		sl.fileWarnings = w
-		sl.status.Warnings = append(append([]string(nil), w...), sl.imageWarnings...)
+		sl.joinWarnings()
 		s.signalStatus()
 	}
 }
@@ -78,6 +89,7 @@ func (s *Server) SetSiteWarnings(name string, w []string) {
 // and find it gone.
 func (s *Server) RemoveSite(name string) {
 	s.forgetCharts(name)
+	s.themes.forget(name, true)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.sites[name]; ok {

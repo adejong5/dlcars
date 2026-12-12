@@ -54,7 +54,7 @@ func (s *Server) sliderRequest(r *http.Request, id string, sl *site.Slider) slid
 	width, _ := strconv.Atoi(r.FormValue("w"))
 	height, _ := strconv.Atoi(r.FormValue("h"))
 	req := slider.Request{Config: sl.Config, Width: fitSize(width, sliderWidth), Height: fitSize(height, sliderHeight),
-		Vars: s.alertVarsFor(s.shownAlert(r, r.PathValue("site"))), ID: id, Page: sliderPage(id)}
+		Vars: s.alertVarsFor(s.pageTheme(r.Context(), r.PathValue("site"), sliderPage(id)), s.shownAlert(r, r.PathValue("site"))), ID: id, Page: sliderPage(id)}
 	req.State, req.States = s.sliderStates(sl)
 	return req
 }

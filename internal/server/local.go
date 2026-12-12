@@ -150,7 +150,7 @@ func (s *Server) refreshLocals() {
 		warned := !slices.Equal(warnings, sl.imageWarnings)
 		if warned {
 			sl.imageWarnings = warnings
-			sl.status.Warnings = append(append([]string(nil), sl.fileWarnings...), warnings...)
+			sl.joinWarnings()
 		}
 		switch {
 		case reload:

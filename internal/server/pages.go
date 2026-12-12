@@ -150,6 +150,9 @@ type index struct {
 	picByID   map[string]*site.Picture
 	picsByEnt map[string][]string
 	cameras   []string
+	// themeReads are the entities the pages' themes follow, with the pages
+	// whose theme follows each (site.Theme's Reads).
+	themeReads map[string][]string
 }
 
 // stateButton is an entity button with its color while not lit: the
@@ -185,6 +188,7 @@ func newIndex(st *site.Site) *index {
 		stateSlots:    map[string][]string{},
 		picByID:       map[string]*site.Picture{},
 		picsByEnt:     map[string][]string{},
+		themeReads:    map[string][]string{},
 		images:        st.Images,
 		locals:        st.LocalImages(),
 	}
@@ -195,6 +199,9 @@ func newIndex(st *site.Site) *index {
 	}
 	for _, p := range st.Pages {
 		ix.pageBySlug[p.Slug] = p
+		for _, id := range p.Theme.Reads {
+			ix.themeReads[id] = append(ix.themeReads[id], p.Slug)
+		}
 		for _, pl := range p.Controls {
 			addLook(pl.ID, pl.Look)
 		}
@@ -294,7 +301,7 @@ func newIndex(st *site.Site) *index {
 func (ix *index) shows(id string) bool {
 	return len(ix.elemsByEntity[id]) > 0 || len(ix.cascadesByEnt[id]) > 0 || len(ix.chartsByEnt[id]) > 0 ||
 		len(ix.slidersByEnt[id]) > 0 || len(ix.stateSlots[id]) > 0 || len(ix.controlsByEnt[id]) > 0 ||
-		len(ix.picsByEnt[id]) > 0
+		len(ix.picsByEnt[id]) > 0 || len(ix.themeReads[id]) > 0
 }
 
 // sameLook reports whether two buttons look the same: what they show and
@@ -513,7 +520,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data := dashData{frameData: frameData{
-		Title: p.Title, Banner: p.Banner, Site: ix.site.Label, Theme: s.cfg.Theme, Base: BasePath(r) + "/" + name, Live: true, Page: p.Slug,
+		Title: p.Title, Banner: p.Banner, Site: ix.site.Label, Theme: s.pageTheme(r.Context(), name, p.Slug), Base: BasePath(r) + "/" + name, Live: true, Page: p.Slug,
 		Home: true, HomeHref: homeHref(r, "../"), Blocks: ix.sidebarBlocks(p.Slug), Controls: s.pageControls(ix, p),
 		ScreenW: p.Screen.W, ScreenH: p.Screen.H, SideHeight: strconv.FormatFloat(site.SidebarHeight(p.Screen), 'f', 2, 64),
 	}, ColWidths: make([]string, len(p.Cols)), RowWidth: strconv.FormatFloat(site.ColumnsWidth(p.Screen, p.Panels), 'f', 2, 64)}
@@ -523,7 +530,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 	}
 	if ix.site.Follows() {
 		mode := s.openAlert(w, r, name)
-		data.Alert, data.AlertCSS, data.Overlay = true, s.alertCSS(mode), s.overlayFor(r, ix, mode)
+		data.Alert, data.AlertCSS, data.Overlay = true, s.alertCSS(data.Theme, mode), s.overlayFor(r, ix, mode)
 	}
 	// Element ids number the page's sections in Sections order, as the
 	// index does: the panels', then the columns'.

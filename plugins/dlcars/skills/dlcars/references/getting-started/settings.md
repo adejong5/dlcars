@@ -23,7 +23,7 @@ them itself, and takes the rest from its **Configuration** tab.
 | `ADMIN_KEY` | The admin key: sign in with it to approve consoles and see the Core (at least 16 characters, and random: it needn't be remembered, so make one with `openssl rand -hex 16`; the server warns about one that looks easy to guess). Without it, the server makes one on its first start and keeps it in `admin-key` beside `DEVICES`; the log names the file, never the key. | Home Assistant's login |
 | `ADMIN_PORT` | With pairing, the admin port: the Core, signing in and approving consoles, always over HTTPS, with `TLS_CERT`'s certificate or else one the server makes and keeps beside `DEVICES` (default 8443; [Signing in](https://github.com/adejong5/dlcars/blob/main/docs/getting-started/core.md#signing-in)) | The sidebar |
 | `DEVICES` | Where paired consoles are kept (default `data/devices.json`), with the admin key the server made | In the app's data |
-| `THEME` | `classic` (the default), `lower-decks`, `lower-decks-padd`, `nemesis-blue`, or an HA-LCARS theme such as `ha-lcars-nemesis-blue` or `lcards-picard-red-accent`: see [Themes](https://github.com/adejong5/dlcars/blob/main/docs/design/themes.md) | **Theme** |
+| `THEME` | The default theme, for pages whose site file chooses none ([Themes](../site-file/pages.md#themes)) and for the Core: `classic` (the default), `lower-decks`, `lower-decks-padd`, `nemesis-blue`, or an HA-LCARS theme such as `ha-lcars-nemesis-blue` or `lcards-picard-red-accent`: see [Themes](https://github.com/adejong5/dlcars/blob/main/docs/design/themes.md) | **Default theme** |
 | `DEV` | Verbose logging (default false) | — |
 | `DEBUG_API` | Expose the JSON debug API (`/_/api/*`), which reads every state and calls any service (with pairing, only for the signed-in admin); off unless set; `DEV` doesn't turn it on. Leave it off on any server others can reach. | — |
 | `ADDON` | Reach Home Assistant through the Supervisor; detected in the app | On |
@@ -82,6 +82,7 @@ with the same settings:
 
 ## Several sites, one server
 
-Every site in the folder shares the server's settings: its theme, its Home
-Assistant connection and its paired consoles. For a site with another
-theme, run a second server with its own `SITE`, `PORT` and `DEVICES`.
+Every site in the folder shares the server's settings: its Home Assistant
+connection, its paired consoles and its default theme. Each site file can
+choose its own theme, and each page its own
+([Themes](../site-file/pages.md#themes)).

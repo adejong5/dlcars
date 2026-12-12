@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -37,6 +38,9 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 	var changes *ha.Changes
 	var changed <-chan struct{} // nil: never ready
 	page := r.URL.Query().Get("page")
+	// theme is the theme the page was drawn with: when its theme follows
+	// an entity and comes to be another, the page loads again in it.
+	theme := r.URL.Query().Get("theme")
 	if r.PathValue("site") != "" {
 		name, ix, ok := s.requestSite(w, r)
 		if !ok {
@@ -85,6 +89,33 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, frag)
 		return rc.Flush() == nil
 	}
+	// followTheme reloads the page when its theme has come to be another,
+	// or, when the page reloaded into another theme too lately
+	// (nextTheme), looks again once it may; false when the stream ended.
+	var themeTimer *time.Timer
+	var themeWake <-chan time.Time
+	defer func() {
+		if themeTimer != nil {
+			themeTimer.Stop()
+		}
+	}()
+	followTheme := func() bool {
+		next, wait := s.nextTheme(ctx, siteName, page, theme)
+		if wait > 0 {
+			if themeTimer == nil {
+				themeTimer = time.NewTimer(wait)
+				themeWake = themeTimer.C
+			} else {
+				themeTimer.Reset(wait)
+			}
+			return true
+		}
+		if next == theme {
+			return true
+		}
+		theme = next // once: the page is on its way
+		return emit(evReload, evReload)
+	}
 
 	fmt.Fprint(w, ": connected\n\n")
 	_ = rc.Flush()
@@ -95,6 +126,9 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("boot") != render.BootID() && !emit(evReload, evReload) {
 		return
 	}
+	if !followTheme() {
+		return
+	}
 
 	for {
 		select {
@@ -103,6 +137,10 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 		case <-keepalive.C:
 			fmt.Fprint(w, ": keepalive\n\n")
 			if rc.Flush() != nil {
+				return
+			}
+		case <-themeWake:
+			if !followTheme() {
 				return
 			}
 		case <-cameraTick:
@@ -144,6 +182,9 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 				ix, ok := s.siteIndex(siteName)
 				if !ok {
 					continue
+				}
+				if slices.Contains(ix.themeReads[id], page) && !followTheme() {
+					return
 				}
 				// mine: the element is on this stream's page, or the stream is
 				// for every page (no page, or one the site no longer has: its

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/adejong5/dlcars/internal/render"
 	"github.com/adejong5/dlcars/internal/site"
 )
 
@@ -55,8 +56,8 @@ func TestAlertFollow(t *testing.T) {
 	// Normal: no colors, but the page listens for a change.
 	rr := alertGet(t, srv, "/ex/ops", "")
 	mustContain(t, rr.Body.String(), `<style id="alert-colors"></style>`,
-		`hx-get="_/alert" hx-trigger="sse:alert" hx-target="#alert-colors" hx-swap="outerHTML"`,
-		`hx-get="_/alert?lab=1" hx-trigger="sse:alert-lab"`)
+		`hx-get="_/alert?page=ops" hx-trigger="sse:alert" hx-target="#alert-colors" hx-swap="outerHTML"`,
+		`hx-get="_/alert?lab=1&amp;page=ops" hx-trigger="sse:alert-lab"`)
 	if m := taken(rr); m != alertGreen {
 		t.Errorf("took %q", m)
 	}
@@ -84,7 +85,7 @@ func TestAlertFollow(t *testing.T) {
 	if rr.Header().Get("HX-Trigger") != "dlcars-alert" {
 		t.Errorf("HX-Trigger %q", rr.Header().Get("HX-Trigger"))
 	}
-	if v := srv.alertVarsFor("red_alert")["--orange"]; v != "#e61800" {
+	if v := srv.alertVarsFor("", "red_alert")["--orange"]; v != "#e61800" {
 		t.Errorf("chart colors in red alert: --orange %s", v)
 	}
 
@@ -121,10 +122,10 @@ func TestAlertFollow(t *testing.T) {
 func TestAlertLab(t *testing.T) {
 	srv := exampleServer(t)
 	setAlertMode(t, srv, "red_alert")
-	before := srv.alertVarsFor("red_alert")["--orange"]
+	before := srv.alertVarsFor("", "red_alert")["--orange"]
 	srv.src.CallService("input_number", "set_value", map[string]any{"value": 120},
 		map[string]any{"entity_id": "input_number.lcards_alert_lab_red_hue"})
-	if after := srv.alertVarsFor("red_alert")["--orange"]; after == before || after == "" {
+	if after := srv.alertVarsFor("", "red_alert")["--orange"]; after == before || after == "" {
 		t.Errorf("--orange %s with the Lab's red hue at 120, %s without", after, before)
 	}
 }
@@ -145,7 +146,7 @@ func TestAlertIgnore(t *testing.T) {
 	if ev := srv.alertEvent("quiet", alertEntity); ev != "" {
 		t.Errorf("event %q", ev)
 	}
-	if v := srv.alertVarsFor(srv.shownAlert(httptest.NewRequest("GET", "/quiet/_/cells/x", nil), "quiet"))["--orange"]; v != srv.chartVars["--orange"] {
+	if v := srv.alertVarsFor("", srv.shownAlert(httptest.NewRequest("GET", "/quiet/_/cells/x", nil), "quiet"))["--orange"]; v != render.ThemeVars("")["--orange"] {
 		t.Errorf("chart colors %s", v)
 	}
 }

@@ -43,11 +43,11 @@ type Server struct {
 	charts  *echarts.Engine
 	sliders *slider.Engine
 
-	chartVars map[string]string // the theme's CSS variables, for chart and slider colors
-	alert     alertColors       // the theme's colors in each alert mode
-	targets   consoleAlerts     // alerts aimed at single consoles (targets.go)
-	sound     alertSounds       // LCARdS's alert sounds (sound.go)
-	// charts' drawings by site|id|width|height|alert, for their
+	themes  themeEngine   // pages' themes from entities and templates (theme.go)
+	alert   alertColors   // each theme's colors in each alert mode
+	targets consoleAlerts // alerts aimed at single consoles (targets.go)
+	sound   alertSounds   // LCARdS's alert sounds (sound.go)
+	// charts' drawings by site|id|width|height|alert|theme, for their
 	// entities' states, and sliders' by their whole request (drawings.go)
 	chartDrawings  drawings[string, template.HTML]
 	sliderDrawings drawings[[32]byte, *slider.Result]
@@ -75,8 +75,9 @@ type Server struct {
 func New(cfg config.Config, log *slog.Logger, src ha.Source, rnd *render.Renderer) *Server {
 	s := &Server{cfg: cfg, log: log, src: src, render: rnd, mux: http.NewServeMux(),
 		sites: map[string]*siteSlot{}, streams: map[chan string]stream{},
-		charts: echarts.New(chartEngines), sliders: slider.New(sliderEngines), chartVars: render.ThemeVars(cfg.Theme)}
+		charts: echarts.New(chartEngines), sliders: slider.New(sliderEngines)}
 	s.chartDrawings.max, s.sliderDrawings.max = chartsKept, slidersKept
+	s.themes.gap = themeGap
 	if h, ok := src.(ha.Historian); ok {
 		s.hist = newHistoryCache(h)
 	}
