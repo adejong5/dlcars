@@ -361,7 +361,13 @@ button:active { filter: brightness(85%); }
 .seg-row-body .seg-5 { background-color: var(--lower-seg-5); }
 
 /* The inside corners: where a bar row meets the sidebar, a square of the
-   elbow's color under a black square rounded on that corner. */
+   elbow's color under a black square rounded on that corner. The colored
+   square starts 1px into the sidebar and runs into the bar row, to 1px
+   short of its outer edge, over the bar's first segment (the elbow's color
+   in every theme), so it covers the seams between them; its other two
+   edges lie 1px under the black square. An edge between device pixels, at
+   a zoom or display scale, otherwise leaves a hairline where two edges
+   meet, or a brighter one where two lie on each other. */
 .seg-row:before,
 .seg-row:after {
   content: "";
@@ -370,10 +376,11 @@ button:active { filter: brightness(85%); }
   width: var(--inner-curve);
   height: var(--inner-curve);
 }
-.seg-row-head:before,
+.seg-row:before { left: -1px; height: calc(var(--inner-curve) + var(--bar-height) - 2px); }
 .seg-row-head:after { bottom: 100%; }
-.seg-row-body:before,
+.seg-row-head:before { bottom: 1px; }
 .seg-row-body:after { top: 100%; }
+.seg-row-body:before { top: 1px; }
 .seg-row-head:before { background-color: var(--elbow-upper); }
 .seg-row-body:before { background-color: var(--elbow-lower); }
 .seg-row:after { background-color: #000; }
