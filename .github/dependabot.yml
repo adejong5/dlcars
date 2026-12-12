@@ -1,7 +1,7 @@
 # Opens a pull request when an action in .github/workflows, or the Go image
 # in the Dockerfile, has a newer release. For a pinned commit SHA or image
 # digest, it updates the pin and the version beside it. It waits after a
-# release (3 days for actions, 1 for the image), so that a compromised one is
+# release for 3 days, so that a compromised one is
 # more likely to be caught and pulled first. The cooldown applies only to
 # version updates: security updates for a published advisory don't wait.
 #
@@ -22,4 +22,4 @@ updates:
     schedule:
       interval: weekly
     cooldown:
-      default-days: 1
+      default-days: 3
