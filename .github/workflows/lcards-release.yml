@@ -1,0 +1,91 @@
+name: LCARdS release
+
+# Dependabot can't read the LCARdS release that tools/lcardscharts and
+# tools/lcardsslider pin (LCARDS_TAG and LCARDS_COMMIT in build.mjs), so this
+# checks for a newer one each week and opens an issue for it. It waits until
+# a release has been out for 3 days, so that a compromised one is more likely
+# to be caught and pulled first. It runs no LCARdS code: the bump, the
+# rebuild and the review are done by hand.
+on:
+  schedule:
+    - cron: "17 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Open an issue for a newer release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          LCARDS: snootched/LCARdS
+          MIN_AGE_DAYS: 3
+        run: |
+          pinned() { sed -n "s/^const LCARDS_TAG = '\(.*\)';$/\1/p" "$1"; }
+          current=$(pinned tools/lcardscharts/build.mjs)
+          slider=$(pinned tools/lcardsslider/build.mjs)
+          if [ -z "$current" ] || [ "$current" != "$slider" ]; then
+            echo "::error::the build scripts pin different LCARdS releases: '$current' and '$slider'"
+            exit 1
+          fi
+
+          # The newest full release (no drafts, pre-releases or -dev tags)
+          # published at least MIN_AGE_DAYS ago.
+          cutoff=$(date -u -d "-$MIN_AGE_DAYS days" +%Y-%m-%dT%H:%M:%SZ)
+          release=$(gh api "repos/$LCARDS/releases?per_page=30" --jq "
+            [.[] | select(.draft | not) | select(.prerelease | not)
+                 | select(.tag_name | contains(\"-\") | not)
+                 | select(.published_at <= \"$cutoff\")]
+            | sort_by(.published_at) | last // empty
+            | [.tag_name, .published_at, .html_url] | @tsv")
+          if [ -z "$release" ]; then
+            echo "No LCARdS release older than $MIN_AGE_DAYS days."
+            exit 0
+          fi
+          IFS=$'\t' read -r tag published url <<< "$release"
+
+          newest=$(printf '%s\n%s\n' "$current" "$tag" | sort -V | tail -1)
+          if [ "$tag" = "$current" ] || [ "$newest" != "$tag" ]; then
+            echo "LCARdS $current is pinned; $tag is not newer."
+            exit 0
+          fi
+
+          title="LCARdS $tag is out (pinned: $current)"
+          existing=$(gh issue list --repo "$REPO" --state all --search "\"LCARdS $tag is out\" in:title" --json number --jq 'length')
+          if [ "$existing" != "0" ]; then
+            echo "An issue for LCARdS $tag already exists."
+            exit 0
+          fi
+
+          commit=$(git ls-remote "https://github.com/$LCARDS.git" "refs/tags/$tag^{}" "refs/tags/$tag" | awk 'NR == 1 || /\^\{\}$/ { c = $1 } END { print c }')
+          # The wait counts from the release, but the tag could have been
+          # moved since to a newer, unvetted commit.
+          committed=$(gh api "repos/$LCARDS/commits/$commit" --jq '.commit.committer.date')
+          {
+            echo "LCARdS [$tag]($url) was published on $published. The charts and sliders are built from $current."
+            echo
+            if [[ "$committed" > "$published" ]]; then
+              title="$title: tag moved?"
+              echo "> [!WARNING]"
+              echo "> The tag's commit \`$commit\` is dated $committed, after the release was published. The tag may have been moved to new code: don't update until you know why."
+              echo
+            fi
+            echo "To update:"
+            echo
+            echo "1. Read the release notes and the changes since $current, and check that the commit below is the one the release was made from: compare it with the release notes or changelog. A commit's date is set by its author, so a missing warning above proves nothing."
+            echo "2. In \`tools/lcardscharts/build.mjs\` and \`tools/lcardsslider/build.mjs\`, set \`LCARDS_TAG\` to \`$tag\` and \`LCARDS_COMMIT\` to \`$commit\`."
+            echo "3. Run \`npm ci && npm run build\` in both folders, and review the changes to \`internal/echarts\`, \`internal/slider\` and \`internal/site/lcards-colors.json\`."
+          } > body.md
+          gh issue create --repo "$REPO" --title "$title" --body-file body.md

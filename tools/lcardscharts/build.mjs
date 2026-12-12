@@ -15,6 +15,8 @@ import { fileURLToPath } from 'node:url';
 
 const LCARDS_REPO = 'https://github.com/snootched/LCARdS';
 const LCARDS_TAG = '2026.12.1';
+// The tag's commit: a tag can be moved, so the clone must match this.
+const LCARDS_COMMIT = '17b356489e7045e67d2be886a0e3a9269505eead';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, '..', '..', 'internal', 'echarts');
@@ -26,6 +28,9 @@ if (!lcards) {
   execFileSync('git', ['clone', '--quiet', '--depth', '1', '--branch', LCARDS_TAG, LCARDS_REPO, lcards], { stdio: 'inherit' });
 }
 const commit = execFileSync('git', ['-C', lcards, 'rev-parse', 'HEAD']).toString().trim();
+if (commit !== LCARDS_COMMIT && !process.env.LCARDS_DIR) {
+  throw new Error(`LCARdS ${LCARDS_TAG} is commit ${commit}, expected ${LCARDS_COMMIT}`);
+}
 const version = (dir) => JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).version;
 const echartsVersion = version(join(modules, 'echarts'));
 const lcardsVersion = version(lcards);
