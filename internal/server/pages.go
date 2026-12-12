@@ -419,6 +419,7 @@ type sectionView struct {
 	Color    string
 	ID       string // cascade sections: the swap target id
 	Elems    []elemView
+	ValueW   string // readouts: the value slot's width, for the widest value (readoutValueW)
 	Chart    chartView
 	Slider   sliderView
 	Picture  pictureView
@@ -531,9 +532,16 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 				nc++
 				sv.Cascade = s.renderCascade(ix.cascadeByID[sv.ID])
 			} else {
-				for range sec.Elems {
+				widest := 0.0
+				for _, e := range sec.Elems {
 					sv.Elems = append(sv.Elems, s.renderElem(ix.elemByID[fmt.Sprintf("%s-%d", p.Slug, n)]))
 					n++
+					if e.Kind == site.ElemReadout {
+						widest = max(widest, e.Readout.Widest())
+					}
+				}
+				if sec.Kind == site.KindReadouts {
+					sv.ValueW = readoutValueW(widest)
 				}
 			}
 			cv = append(cv, sv)
@@ -1025,4 +1033,11 @@ func digits(rnd *rand.Rand, n int) string {
 		s[i] = byte('0' + rnd.IntN(10))
 	}
 	return string(s)
+}
+
+// readoutValueW is the width of a readout stack's value slot for its
+// widest value, n ch of the value's font (view.ReadoutSpec.Widest), with
+// its padding.
+func readoutValueW(n float64) string {
+	return fmt.Sprintf("calc(%.2fch + 0.7rem)", n)
 }

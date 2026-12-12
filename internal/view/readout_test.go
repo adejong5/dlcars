@@ -86,3 +86,25 @@ func TestColorSteps(t *testing.T) {
 		}
 	}
 }
+
+// Widest is the widest value a readout can show, in ch: a word for a
+// state, or a number at either end of its range with its decimals; the
+// placeholder at least. M and W are wider than the rest.
+func TestReadoutWidest(t *testing.T) {
+	for _, c := range []struct {
+		sp   ReadoutSpec
+		want float64
+	}{
+		{ReadoutSpec{}, 4},
+		{ReadoutSpec{States: map[string]string{"on": "OCCUPIED", "off": "EMPTY"}}, 8},
+		{ReadoutSpec{States: map[string]string{"on": "MOTION", "off": "CLEAR"}}, 6.45},
+		{ReadoutSpec{States: map[string]string{"on": "ÜBER"}}, 4},
+		{ReadoutSpec{Min: 0, Max: 100000}, 6},
+		{ReadoutSpec{Min: -40, Max: 50, Decimals: 2}, 6},
+		{ReadoutSpec{Min: 0, Max: 9}, 4},
+	} {
+		if got := c.sp.Widest(); got != c.want {
+			t.Errorf("%+v: %g, want %g", c.sp, got, c.want)
+		}
+	}
+}

@@ -76,6 +76,39 @@ func RenderReadout(sp ReadoutSpec, raw string, known bool) Readout {
 	return ro
 }
 
+// Widest is how wide sp's widest value is, in ch of the value's font (the
+// width of its 0): its longest word for a state, or its widest number in
+// its range, and at least the placeholder. A word Home Assistant gives
+// that sp doesn't (a zone's name) can be wider.
+func (sp ReadoutSpec) Widest() float64 {
+	n := textCh(Placeholder)
+	for _, w := range sp.States {
+		n = math.Max(n, textCh(w))
+	}
+	if sp.Max > sp.Min {
+		for _, f := range []float64{sp.Min, sp.Max} {
+			n = math.Max(n, textCh(strconv.FormatFloat(f, 'f', sp.Decimals, 64)))
+		}
+	}
+	return n
+}
+
+// textCh is about how wide s is in ch, in LCARS's condensed font: a letter
+// or digit takes about one, M and W nearly one and a half (measured in
+// Antonio, the readouts' font, rounding up).
+func textCh(s string) float64 {
+	n := 0.0
+	for _, r := range s {
+		switch r {
+		case 'M', 'W', 'm', 'w':
+			n += 1.45
+		default:
+			n++
+		}
+	}
+	return n
+}
+
 // StateText is a state as words: Home Assistant's state value with its
 // underscores as spaces (not_home is "not home", above_horizon "above
 // horizon"), as the page's capitals show it.

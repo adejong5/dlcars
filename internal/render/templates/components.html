@@ -338,7 +338,7 @@
 
       {{if eq .Kind "readouts"}}
         {{/* live variant of readout-stack: each row is an SSE swap target */}}
-        <div class="readout-stack"{{if .Color}} style="{{css (printf "--ro-color:%s;--ro-text:black" .Color)}}"{{end}}>
+        <div class="readout-stack" style="{{css (printf "--ro-value-w:%s" .ValueW)}}{{if .Color}}{{css (printf ";--ro-color:%s;--ro-text:black" .Color)}}{{end}}">
           {{range .Elems}}<div class="readout" id="{{.ID}}" sse-swap="{{.ID}}"
                hx-get="_/cells/{{.ID}}" hx-trigger="every 60s">{{template "readout" .Readout}}</div>{{end}}
         </div>

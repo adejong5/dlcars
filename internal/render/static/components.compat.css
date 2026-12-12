@@ -154,8 +154,12 @@
    unit. Readouts live in a .readout-stack, which owns the section widths
    (--ro-label-w / --ro-value-w / --ro-unit-w) and the shell color
    (--ro-color, default the active color; --ro-text, the label and unit text
-   on it) so every row lines up. The value text and chip
-   carry the coded color inline. Black gaps separate the pieces. */
+   on it) so every row lines up. The value is as wide as --ro-value-w (the
+   server sets it for the stack's widest value); the label takes the rest,
+   so a row fills its section. In a section too narrow for both, the label
+   keeps 5rem so it stays readable, and the value gives way. A value wider than its slot (a word the site doesn't
+   give) ends in an ellipsis. The value text and chip carry the coded color
+   inline. Black gaps separate the pieces. */
 .readout-stack {
   --ro-label-w: 7rem;
   --ro-value-w: 3rem;
@@ -194,20 +198,28 @@
   overflow: hidden;
 }
 .ro-label {
-  width: var(--ro-label-w, 7rem);
-  justify-content: flex-end; /* LCARS: text hugs the readout it names */
+  flex: 1 1 var(--ro-label-w, 7rem);
+  min-width: 5rem;
+  /* a line, not a flex box, so a label too long ends in an ellipsis and
+     keeps its start */
+  display: block;
+  line-height: 1.3rem; /* the row's height: centered */
+  text-align: right; /* LCARS: text hugs the readout it names */
+  text-overflow: ellipsis;
 }
 .ro-value {
-  flex: none;
+  flex: 0 1 var(--ro-value-w, 3rem);
+  min-width: 0;
   box-sizing: border-box;
-  width: var(--ro-value-w, 3rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding-left: 0.35rem; padding-right: 0.35rem;
   padding-bottom: 0.07em; /* optical center: glyphs sit low in the line box */
   font-size: 1.55rem;
   line-height: 1;
   font-weight: bold;
   font-variant-numeric: tabular-nums;
-  text-align: center;
+  text-align: right;
   color: var(--ro-color, var(--active-color));
   white-space: nowrap;
 }
