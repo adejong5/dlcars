@@ -43,7 +43,7 @@ func TestSSEPage(t *testing.T) {
 	}
 	srv := exampleServer(t)
 	srv.SetSite("t", "t.yaml", st)
-	mustContain(t, get(t, srv.Handler(), "/t/b", nil), `sse-connect="_/sse?boot=`+render.BootID()+`&amp;page=b"`)
+	mustContain(t, get(t, srv.Handler(), "/t/b", nil), `sse-connect="_/sse?boot=`+render.BootID()+`&amp;page=b&amp;theme="`)
 	ts := httptest.NewServer(srv.Handler())
 	defer ts.Close()
 

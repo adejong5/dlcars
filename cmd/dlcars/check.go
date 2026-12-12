@@ -106,10 +106,17 @@ func checkFile(cfg config.Config, path string, offline, strict bool) int {
 		return 2
 	}
 	states := map[string]string{}
+	options := map[string][]string{} // selects' options
 	for _, s := range snap.States {
 		states[s.EntityID] = s.State
+		if opts, ok := s.Attributes["options"].([]any); ok {
+			for _, o := range opts {
+				options[s.EntityID] = append(options[s.EntityID], fmt.Sprint(o))
+			}
+		}
 	}
 	warnings := site.CheckEntities(st, states)
+	warnings = append(warnings, site.CheckThemes(st, states, options)...)
 	warnings = append(warnings, site.CheckLocalImages(st, func(p string) ([]byte, error) {
 		f, err := ha.FetchFile(ctx, haWebURL(cfg), p, "", site.MaxImage)
 		return f.Data, err

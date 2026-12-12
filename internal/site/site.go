@@ -16,6 +16,7 @@ type Site struct {
 	Label    string        // installation name in the frame's 01 panel
 	Alert    Alert         // whether its pages follow LCARdS's alert mode
 	Overlay  *AlertOverlay // how they show an alert; nil: LCARdS's defaults
+	Theme    Theme         // its pages' theme; zero: the server's default
 	Pages    []Page
 	Controls []Control // in file order
 	// Sidebar is the frame's sidebar as the site file writes it, top to
@@ -34,9 +35,12 @@ type Site struct {
 type Page struct {
 	Slug, Title, Banner string
 	Screen              Screen
-	Controls            []Placed
-	Panels              []Panel
-	Cols                [][]Section
+	// Theme is the page's theme: its own, else its site's; zero: the
+	// server's default.
+	Theme    Theme
+	Controls []Placed
+	Panels   []Panel
+	Cols     [][]Section
 	// ColWidths are the columns' widths, CSS lengths, one per column: the
 	// least a column takes on its row before it wraps below; "" is the
 	// stylesheet's, DefaultColumnWidth.

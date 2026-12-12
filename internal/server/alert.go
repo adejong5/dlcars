@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
+	"github.com/adejong5/dlcars/internal/render"
 )
 
 // LCARdS's alert mode (ADR 0021): Home Assistant's
@@ -40,11 +42,11 @@ const (
 	evAlertLab = "alert-lab"
 )
 
-// alertColors caches each mode's recolored variables for the Alert Mode
-// Lab settings they were worked out with.
+// alertColors caches each theme's recolored variables in each mode, for
+// the Alert Mode Lab settings they were worked out with.
 type alertColors struct {
 	mu   sync.Mutex
-	vars map[string]alertVars // mode → its colors
+	vars map[string]alertVars // theme|mode → its colors
 }
 
 type alertVars struct {
@@ -83,9 +85,9 @@ func (s *Server) alertLab() map[string]string {
 	return lab
 }
 
-// alertChanged is the variables mode recolors, with their alert colors;
-// nil for normal, or when they can't be worked out.
-func (s *Server) alertChanged(mode string) map[string]string {
+// alertChanged is the variables of theme that mode recolors, with their
+// alert colors; nil for normal, or when they can't be worked out.
+func (s *Server) alertChanged(theme, mode string) map[string]string {
 	if mode == alertGreen || !alertModes[mode] {
 		return nil
 	}
@@ -102,22 +104,22 @@ func (s *Server) alertChanged(mode string) map[string]string {
 	if s.alert.vars == nil {
 		s.alert.vars = map[string]alertVars{}
 	}
-	if av, ok := s.alert.vars[mode]; ok && av.lab == key {
+	if av, ok := s.alert.vars[theme+"|"+mode]; ok && av.lab == key {
 		return av.changed
 	}
-	changed, err := s.sliders.AlertVars(s.chartVars, mode, lab)
+	changed, err := s.sliders.AlertVars(render.ThemeVars(theme), mode, lab)
 	if err != nil {
-		s.log.Error("alert colors", "mode", mode, "err", err)
+		s.log.Error("alert colors", "theme", theme, "mode", mode, "err", err)
 		return nil
 	}
-	s.alert.vars[mode] = alertVars{lab: key, changed: changed}
+	s.alert.vars[theme+"|"+mode] = alertVars{lab: key, changed: changed}
 	return changed
 }
 
-// alertCSS is the stylesheet that recolors a page for mode: the theme's
-// variables it changes, on the root element; empty for normal.
-func (s *Server) alertCSS(mode string) template.CSS {
-	changed := s.alertChanged(mode)
+// alertCSS is the stylesheet that recolors a page under theme for mode:
+// the theme's variables it changes, on the root element; empty for normal.
+func (s *Server) alertCSS(theme, mode string) template.CSS {
+	changed := s.alertChanged(theme, mode)
 	if len(changed) == 0 {
 		return ""
 	}
@@ -135,15 +137,16 @@ func (s *Server) alertCSS(mode string) template.CSS {
 	return template.CSS(b.String())
 }
 
-// alertVarsFor is the theme's variables in mode's colors, for drawings
+// alertVarsFor is theme's variables in mode's colors, for drawings
 // (charts and sliders) made outside the page's stylesheets.
-func (s *Server) alertVarsFor(mode string) map[string]string {
-	changed := s.alertChanged(mode)
+func (s *Server) alertVarsFor(theme, mode string) map[string]string {
+	vars := render.ThemeVars(theme)
+	changed := s.alertChanged(theme, mode)
 	if len(changed) == 0 {
-		return s.chartVars
+		return vars
 	}
-	out := make(map[string]string, len(s.chartVars))
-	for k, v := range s.chartVars {
+	out := make(map[string]string, len(vars))
+	for k, v := range vars {
 		out[k] = v
 	}
 	for k, v := range changed {
@@ -228,7 +231,7 @@ func (s *Server) handleAlert(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("HX-Trigger", soundTrigger(sound, volume))
-	if err := s.render.Fragment(w, "alert-colors", s.alertCSS(mode)); err != nil {
+	if err := s.render.Fragment(w, "alert-colors", s.alertCSS(s.pageTheme(name, q.Get("page")), mode)); err != nil {
 		s.log.Error("render alert colors", "err", err)
 	}
 	ov.OOB = true

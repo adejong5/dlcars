@@ -213,7 +213,7 @@ func (s *Server) chartSource(id string) chartSource {
 func (s *Server) serveChart(w http.ResponseWriter, r *http.Request, site, id string, sp *chart.Spec) {
 	width, _ := strconv.Atoi(r.FormValue("w"))
 	height, _ := strconv.Atoi(r.FormValue("h"))
-	svg, err := s.drawChart(r.Context(), site, id, sp, width, height, s.shownAlert(r, site))
+	svg, err := s.drawChart(r.Context(), site, id, sp, width, height, s.pageTheme(site, chartPage(id)), s.shownAlert(r, site))
 	var many tooManyReadings
 	switch {
 	case errors.As(err, &many):
@@ -228,30 +228,30 @@ func (s *Server) serveChart(w http.ResponseWriter, r *http.Request, site, id str
 	io.WriteString(w, string(svg))
 }
 
-// drawChart draws a chart section w by h pixels, or returns the drawing
-// made a moment ago for the same size and states. Requests that come while
-// the same drawing is being made share it.
-func (s *Server) drawChart(ctx context.Context, site, id string, sp *chart.Spec, w, h int, alert string) (template.HTML, error) {
+// drawChart draws a chart section w by h pixels in theme's colors, or
+// returns the drawing made a moment ago for the same size and states.
+// Requests that come while the same drawing is being made share it.
+func (s *Server) drawChart(ctx context.Context, site, id string, sp *chart.Spec, w, h int, theme, alert string) (template.HTML, error) {
 	w, h = fitSize(w, chartWidth), fitSize(h, chartHeight)
-	key := fmt.Sprintf("%s|%s|%d|%d|%s", site, id, w, h, alert)
+	key := fmt.Sprintf("%s|%s|%d|%d|%s|%s", site, id, w, h, alert, theme)
 	cs := s.chartSource(id)
 	fresh := time.Duration(chart.RefreshSeconds(sp.Span)) * time.Second / 2
 	if chart.IsValue(sp.Type) {
 		fresh = valueEvery * time.Second
 	}
 	return s.chartDrawings.get(ctx, key, cs.stamp(sp), func() (template.HTML, time.Duration, error) {
-		svg, err := s.renderChart(ctx, cs, sp, id, w, h, alert)
+		svg, err := s.renderChart(ctx, cs, sp, id, w, h, theme, alert)
 		return svg, fresh, err
 	})
 }
 
 // renderChart draws a chart on an engine.
-func (s *Server) renderChart(ctx context.Context, cs chartSource, sp *chart.Spec, id string, w, h int, alert string) (template.HTML, error) {
+func (s *Server) renderChart(ctx context.Context, cs chartSource, sp *chart.Spec, id string, w, h int, theme, alert string) (template.HTML, error) {
 	req := s.chartRequest(ctx, cs, sp, w, h)
 	if err := checkReadings(sp, req); err != nil {
 		return "", err
 	}
-	req.Vars = s.alertVarsFor(alert)
+	req.Vars = s.alertVarsFor(theme, alert)
 	out, err := s.charts.Render(ctx, req, id, chartPage(id))
 	if err != nil {
 		return "", err
@@ -351,7 +351,7 @@ func (s *Server) chartRequest(ctx context.Context, cs chartSource, sp *chart.Spe
 	}
 	req := echarts.Request{
 		Config: sp.LCARdS(), States: map[string]echarts.State{}, Now: now.UnixMilli(), Width: w, Height: h,
-		TimeZone: zoneName(loc), Language: "en", Vars: s.chartVars, Tokens: chartTokens,
+		TimeZone: zoneName(loc), Language: "en", Tokens: chartTokens,
 		Rows: make([]any, len(sp.Series)), BandRows: make([]any, len(sp.Bands)),
 	}
 	state := func(id string) {

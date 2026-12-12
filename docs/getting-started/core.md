@@ -119,7 +119,7 @@ site's.
 
 The component demo: everything the theme draws, from text bars and pill
 gauges to bezels, toggles and side panels, with made-up values in the
-server's theme. Use it to see what a part looks like before you use it;
+server's default theme. Use it to see what a part looks like before you use it;
 [Components](../design/components.md) describes each one.
 
 ## What a console sees

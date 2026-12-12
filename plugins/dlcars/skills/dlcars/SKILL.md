@@ -184,6 +184,14 @@ everything needed; then use sensible defaults and say what you chose.
   HA-LCARS's `var(--lcars-…)`, LCARdS's `var(--lcards-…)`, a theme's
   `var(--name)`, or CSS colors. Give each category one color and keep it
   across pages.
+- **Themes.** `theme` at the top of the file, or on a page, chooses the
+  colors: a theme's name (`nemesis-blue`, `ha-lcars-modern`; the list is in
+  the schema), `{ entity: input_select.… }` whose state is one, or a
+  `[[[ … ]]]` JavaScript template that returns one, reading `states['…']`;
+  no Jinja2. Leave it out to take the server's default theme. Ask which
+  theme the user wants before choosing one; an HA-LCARS user usually wants
+  the `ha-lcars-*` theme they use in Home Assistant
+  (`references/site-file/pages.md#themes`).
 - **Alerts.** A site follows LCARdS's alert mode (`alert: follow`, the
   default) when Home Assistant has `input_select.lcards_alert_mode`; its
   pages recolor for red, yellow, blue, gray and black alert. Set

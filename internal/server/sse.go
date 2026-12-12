@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -37,6 +38,9 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 	var changes *ha.Changes
 	var changed <-chan struct{} // nil: never ready
 	page := r.URL.Query().Get("page")
+	// theme is the theme the page was drawn with: when its theme follows
+	// an entity and comes to be another, the page loads again in it.
+	theme := r.URL.Query().Get("theme")
 	if r.PathValue("site") != "" {
 		name, ix, ok := s.requestSite(w, r)
 		if !ok {
@@ -95,6 +99,9 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("boot") != render.BootID() && !emit(evReload, evReload) {
 		return
 	}
+	if s.themeMoved(siteName, page, theme) && !emit(evReload, evReload) {
+		return
+	}
 
 	for {
 		select {
@@ -144,6 +151,12 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 				ix, ok := s.siteIndex(siteName)
 				if !ok {
 					continue
+				}
+				if slices.Contains(ix.themeReads[id], page) && s.themeMoved(siteName, page, theme) {
+					if !emit(evReload, evReload) {
+						return
+					}
+					theme = s.pageTheme(siteName, page) // once: the page is on its way
 				}
 				// mine: the element is on this stream's page, or the stream is
 				// for every page (no page, or one the site no longer has: its

@@ -35,7 +35,7 @@
   <script src="{{staticdir}}htmx-ext-sse.js" defer></script>
   <script src="{{staticdir}}page.js" defer></script>
 </head>
-<body{{if .Live}} hx-ext="sse" sse-connect="_/sse?boot={{bootid}}{{if .Page}}&amp;page={{.Page}}{{end}}"{{else if .Watch}} hx-ext="sse" sse-connect="_/sse?watch=site&amp;boot={{bootid}}"{{end}}>
+<body{{if .Live}} hx-ext="sse" sse-connect="_/sse?boot={{bootid}}{{if .Page}}&amp;page={{.Page}}&amp;theme={{.Theme}}{{end}}"{{else if .Watch}} hx-ext="sse" sse-connect="_/sse?watch=site&amp;boot={{bootid}}"{{end}}>
   {{- /* The site's panels, left of the frame: sections, or a sidebar of
        buttons. */}}
   {{range .SitePanels}}
@@ -55,8 +55,8 @@
   <section class="frame{{if .Live}} dash-frame{{end}}">
     {{if or .Live .Watch}}<div style="display:none" hx-get="_/reload" hx-trigger="sse:reload" hx-swap="none"></div>
     <div style="display:none" hx-get="_/goto" hx-trigger="sse:goto" hx-swap="none"></div>{{end}}
-    {{if .Alert}}<div style="display:none" hx-get="_/alert" hx-trigger="sse:alert" hx-target="#alert-colors" hx-swap="outerHTML"></div>
-    <div style="display:none" hx-get="_/alert?lab=1" hx-trigger="sse:alert-lab" hx-target="#alert-colors" hx-swap="outerHTML"></div>
+    {{if .Alert}}<div style="display:none" hx-get="_/alert?page={{.Page}}" hx-trigger="sse:alert" hx-target="#alert-colors" hx-swap="outerHTML"></div>
+    <div style="display:none" hx-get="_/alert?lab=1&amp;page={{.Page}}" hx-trigger="sse:alert-lab" hx-target="#alert-colors" hx-swap="outerHTML"></div>
     <div style="display:none" hx-get="_/alert?msg=1" hx-trigger="sse:alert-message" hx-target="#alert-overlay" hx-swap="outerHTML"></div>{{end}}
     <div class="frame-head">
       <div class="sidebar-head">

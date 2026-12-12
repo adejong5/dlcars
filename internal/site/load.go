@@ -132,6 +132,7 @@ type fileYAML struct {
 	Site     string               `yaml:"site"`
 	Alert    string               `yaml:"alert"`
 	Overlay  *overlayYAML         `yaml:"alert_overlay"`
+	Theme    themeYAML            `yaml:"theme"`
 	Presets  orderedMap[itemYAML] `yaml:"presets"`
 	Controls orderedMap[ctlYAML]  `yaml:"controls"`
 	Panels   []panelYAML          `yaml:"panels"`
@@ -146,6 +147,7 @@ type pageYAML struct {
 	Title    string       `yaml:"title"`
 	Banner   string       `yaml:"banner"`
 	Screen   string       `yaml:"screen"`
+	Theme    themeYAML    `yaml:"theme"`
 	Controls []placeYAML  `yaml:"controls"`
 	Columns  []columnYAML `yaml:"columns"`
 	line     int
@@ -1299,6 +1301,7 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 		b.add(f.keys["alert"], "alert %q: use follow or ignore", f.Alert)
 	}
 	s.Overlay = b.overlay(f.Overlay)
+	s.Theme = b.theme(f.Theme, "")
 
 	ctlIDs := map[string]bool{}
 	b.looks = map[string]ButtonLook{}
@@ -1330,7 +1333,10 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 
 	slugs := map[string]int{}
 	for _, py := range f.Pages {
-		p := Page{Slug: py.Slug, Title: py.Title, Banner: py.Banner, Screen: DefaultScreen, Panels: panels}
+		p := Page{Slug: py.Slug, Title: py.Title, Banner: py.Banner, Screen: DefaultScreen, Panels: panels, Theme: s.Theme}
+		if py.Theme.set {
+			p.Theme = b.theme(py.Theme, fmt.Sprintf("page %q", py.Slug))
+		}
 		if py.Screen != "" {
 			if sc, ok := parseScreen(py.Screen); ok {
 				p.Screen = sc

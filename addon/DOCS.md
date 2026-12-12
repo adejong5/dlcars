@@ -58,7 +58,8 @@ a console doesn't connect.
 
 ## Options
 
-- **Theme:** the color theme for every page: `classic` (the default),
+- **Default theme:** the color theme for pages whose site file chooses
+  none (a site file's `theme`), and for the Core: `classic` (the default),
   `lower-decks`, `lower-decks-padd` or `nemesis-blue`, an `ha-lcars-*`
   theme matching the HA-LCARS theme of that name, or an `lcards-*` accent
   theme. See <https://adejong5.github.io/dlcars/design/themes>.

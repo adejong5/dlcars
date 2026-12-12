@@ -1129,6 +1129,59 @@
           "pattern": "^[a-z0-9][a-z0-9-]*$",
           "type": "string"
         },
+        "theme": {
+          "description": "The page's theme, in place of the site's: a theme's name, { entity } or a [[ … ]]]` template ([Themes).",
+          "oneOf": [
+            {
+              "enum": [
+                "classic",
+                "lower-decks",
+                "lower-decks-padd",
+                "nemesis-blue",
+                "ha-lcars-25c",
+                "ha-lcars-breen",
+                "ha-lcars-cardassia",
+                "ha-lcars-classic",
+                "ha-lcars-default",
+                "ha-lcars-kronos",
+                "ha-lcars-lower-decks-i",
+                "ha-lcars-lower-decks-ii",
+                "ha-lcars-modern",
+                "ha-lcars-navigation",
+                "ha-lcars-nemesis-blue",
+                "ha-lcars-picard-i",
+                "ha-lcars-picard-ii",
+                "ha-lcars-red-alert",
+                "ha-lcars-romulus",
+                "ha-lcars-tng",
+                "ha-lcars-tngbuttons",
+                "ha-lcars-transporter",
+                "ha-lcars-zeldaar",
+                "lcards-picard-blue-accent",
+                "lcards-picard-red-accent"
+              ],
+              "type": "string"
+            },
+            {
+              "pattern": "^\\[\\[\\[[\\s\\S]*\\]\\]\\]$",
+              "type": "string"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "entity": {
+                  "description": "An entity whose state is a theme's name, such as an input_select of theme names.",
+                  "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "entity"
+              ],
+              "type": "object"
+            }
+          ]
+        },
         "title": {
           "description": "Shown on the page's sidebar block and in its banner.",
           "type": "string"
@@ -2262,6 +2315,59 @@
     "site": {
       "description": "The installation's name, shown in the frame and in default banners.",
       "type": "string"
+    },
+    "theme": {
+      "description": "The pages' theme (Themes): a theme's name, { entity } for an entity whose state is one, or a [[[ … ]]] template that returns one. Default: the server's default theme (THEME, the app's **Default theme**).",
+      "oneOf": [
+        {
+          "enum": [
+            "classic",
+            "lower-decks",
+            "lower-decks-padd",
+            "nemesis-blue",
+            "ha-lcars-25c",
+            "ha-lcars-breen",
+            "ha-lcars-cardassia",
+            "ha-lcars-classic",
+            "ha-lcars-default",
+            "ha-lcars-kronos",
+            "ha-lcars-lower-decks-i",
+            "ha-lcars-lower-decks-ii",
+            "ha-lcars-modern",
+            "ha-lcars-navigation",
+            "ha-lcars-nemesis-blue",
+            "ha-lcars-picard-i",
+            "ha-lcars-picard-ii",
+            "ha-lcars-red-alert",
+            "ha-lcars-romulus",
+            "ha-lcars-tng",
+            "ha-lcars-tngbuttons",
+            "ha-lcars-transporter",
+            "ha-lcars-zeldaar",
+            "lcards-picard-blue-accent",
+            "lcards-picard-red-accent"
+          ],
+          "type": "string"
+        },
+        {
+          "pattern": "^\\[\\[\\[[\\s\\S]*\\]\\]\\]$",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "entity": {
+              "description": "An entity whose state is a theme's name, such as an input_select of theme names.",
+              "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "entity"
+          ],
+          "type": "object"
+        }
+      ]
     }
   },
   "title": "Duotronic LCARS site file",

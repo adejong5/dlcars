@@ -89,8 +89,8 @@ serving, and a new file needs no restart.
 
 With pairing, each console is paired for one site and opens only its pages
 ([Which site and page](consoles.md#which-site-and-page)). Sites share the
-server's [settings](settings.md#several-sites-one-server), its theme among
-them.
+server's [settings](settings.md#several-sites-one-server); each can choose
+its own [theme](../site-file/pages.md#themes).
 
 ## Next
 

@@ -109,6 +109,7 @@ so on).
 | `site` |  | The installation's name, shown in the frame and in default banners. |
 | `alert` |  | Whether the pages follow LCARdS's alert mode (`input_select.lcards_alert_mode`): `follow` (the default) recolors them for a red, yellow, blue, gray or black alert; `ignore` keeps the theme's colors ([Alerts](alerts.md)). |
 | `alert_overlay` |  | How the pages show an alert, with LCARdS's alert overlay card's settings: the alert symbol over the page, or in a band across it ([The overlay](alerts.md#the-overlay)). `false` turns it off. |
+| `theme` |  | The pages' theme ([Themes](pages.md#themes)): a theme's name, `{ entity }` for an entity whose state is one, or a `[[[ … ]]]` template that returns one. Default: the server's default theme (`THEME`, the app's **Default theme**). |
 | `presets` |  | Your own [presets](presets.md): named sets of item settings. |
 | `controls` |  | The [controls](controls.md): buttons, by id, for pages and controls sections to use. |
 | `panels` |  | Columns left of every page's sidebar, left to right: each a list of [sections](sections.md), or a second sidebar of `buttons` ([Panels](pages.md#panels)). |
