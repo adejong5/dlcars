@@ -70,12 +70,21 @@ jobs:
           fi
 
           commit=$(git ls-remote "https://github.com/$LCARDS.git" "refs/tags/$tag^{}" "refs/tags/$tag" | awk 'NR == 1 || /\^\{\}$/ { c = $1 } END { print c }')
+          # The wait counts from the release, but the tag could have been
+          # moved since to a newer, unvetted commit.
+          committed=$(gh api "repos/$LCARDS/commits/$commit" --jq '.commit.committer.date')
           {
             echo "LCARdS [$tag]($url) was published on $published. The charts and sliders are built from $current."
             echo
+            if [[ "$committed" > "$published" ]]; then
+              title="$title: tag moved?"
+              echo "> [!WARNING]"
+              echo "> The tag's commit \`$commit\` is dated $committed, after the release was published. The tag may have been moved to new code: don't update until you know why."
+              echo
+            fi
             echo "To update:"
             echo
-            echo "1. Read the release notes and the changes since $current."
+            echo "1. Read the release notes and the changes since $current, and check that the commit below is the one the release was made from."
             echo "2. In \`tools/lcardscharts/build.mjs\` and \`tools/lcardsslider/build.mjs\`, set \`LCARDS_TAG\` to \`$tag\` and \`LCARDS_COMMIT\` to \`$commit\`."
             echo "3. Run \`npm ci && npm run build\` in both folders, and review the changes to \`internal/echarts\`, \`internal/slider\` and \`internal/site/lcards-colors.json\`."
           } > body.md
