@@ -74,6 +74,9 @@ pages:
     controls: [porch, { control: ready_room, show_name: false }]   # 60%
 ```
 
+In a `controls` section's group, a place also takes `rounded`, for which
+ends of its pill are rounded ([Pill corners](sections.md#pill-corners)).
+
 ## Pressing
 
 `tap_action` is what a press does, as in a Home Assistant or LCARdS card:

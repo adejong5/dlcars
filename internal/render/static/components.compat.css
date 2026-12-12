@@ -408,12 +408,23 @@
 /* The look colors only pills 1-6; long arrays (all lights) cycle the same
    palette so every pill is visible. But toggles carry their own on/off color,
    so exclude them from the positional palette. */
-.dash-live .pill:nth-child(6n+1) { background-color: var(--pill-1-color); color: var(--pill-1-text, black); border-radius: 100vmax 0 0 100vmax; }
+.dash-live .pill:nth-child(6n+1) { background-color: var(--pill-1-color); color: var(--pill-1-text, black); }
 .dash-live .pill:nth-child(6n+2) { background-color: var(--pill-2-color); color: var(--pill-2-text, black); }
-.dash-live .pill:nth-child(6n+3) { background-color: var(--pill-3-color); color: var(--pill-3-text, black); border-radius: 100vmax 0 0 100vmax; }
+.dash-live .pill:nth-child(6n+3) { background-color: var(--pill-3-color); color: var(--pill-3-text, black); }
 .dash-live .pill:nth-child(6n+4) { background-color: var(--pill-4-color); color: var(--pill-4-text, black); }
-.dash-live .pill:nth-child(6n+5) { background-color: var(--pill-5-color); color: var(--pill-5-text, black); border-radius: 100vmax 0 0 100vmax; }
+.dash-live .pill:nth-child(6n+5) { background-color: var(--pill-5-color); color: var(--pill-5-text, black); }
 .dash-live .pill:nth-child(6n+6) { background-color: var(--pill-6-color); color: var(--pill-6-text, black); }
+
+/* Corners: the server chooses them (pillCorners in internal/server/pages.go).
+   A pill is square unless it has round-l or round-r, which round its left
+   or right end: never an end beside another pill in its row; the other ends
+   by a hash, and a pill alone at both. Controls carry them on their slots. */
+.dash-live .pillbox > .pill,
+.dash-live .pillbox > .toggle-slot > .pill { border-radius: 0; }
+.dash-live .pillbox > .pill.round-l,
+.dash-live .pillbox > .toggle-slot.round-l > .pill { border-top-left-radius: 100vmax; border-bottom-left-radius: 100vmax; }
+.dash-live .pillbox > .pill.round-r,
+.dash-live .pillbox > .toggle-slot.round-r > .pill { border-top-right-radius: 100vmax; border-bottom-right-radius: 100vmax; }
 
 /* Two-state cells (binary sensors: motion, doors, …) take the toggle colors
    instead of the positional palette: on = active, off = inactive, dimmed. The

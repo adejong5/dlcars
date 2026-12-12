@@ -307,13 +307,13 @@
       {{range .MidGroups}}
         <div class="bezel bezel--left middle"><div class="bezel-content">
           <div class="pillbox{{if $s.PillCols}} pb-{{$s.PillCols}}{{end}}">
-            {{range .}}<span class="toggle-slot" sse-swap="pill-{{.ID}}-{{.Look}}">{{template "pill-toggle" .}}</span>{{end}}
+            {{range .}}<span class="toggle-slot{{.Corners}}" sse-swap="pill-{{.ID}}-{{.Look}}">{{template "pill-toggle" .}}</span>{{end}}
           </div>
         </div></div>
       {{end}}
       <div class="bezel bottom-bezel bezel--left"><div class="bezel-content">
         <div class="pillbox{{if $s.PillCols}} pb-{{$s.PillCols}}{{end}}">
-          {{range .BotGroup}}<span class="toggle-slot" sse-swap="pill-{{.ID}}-{{.Look}}">{{template "pill-toggle" .}}</span>{{end}}
+          {{range .BotGroup}}<span class="toggle-slot{{.Corners}}" sse-swap="pill-{{.ID}}-{{.Look}}">{{template "pill-toggle" .}}</span>{{end}}
         </div>
       </div></div>
     </div>
@@ -324,7 +324,7 @@
 
       {{if eq .Kind "cells"}}
         <div class="pillbox{{if .PillCols}} pb-{{.PillCols}}{{end}}">
-          {{range .Elems}}<div class="pill" id="{{.ID}}" sse-swap="{{.ID}}"
+          {{range .Elems}}<div class="pill{{.Corners}}" id="{{.ID}}" sse-swap="{{.ID}}"
                hx-get="_/cells/{{.ID}}" hx-trigger="every 60s">{{template "cell" .Tile}}</div>{{end}}
         </div>
       {{end}}

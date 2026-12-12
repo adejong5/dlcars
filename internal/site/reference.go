@@ -146,7 +146,7 @@ var sectionSettings = []setting{
 		map[string]any{"type": "array", "minItems": 1}},
 	{"groups", false, "`controls`: lists of control ids, one list per bezel piece (below); an id may be `{ control, show_name, show_state, state_content }` ([What a button shows](controls.md#what-a-button-shows)).",
 		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"type": "array", "minItems": 1, "items": tCtlPlace}}},
-	{"pill_cols", false, "`cells` and `controls`: the pill grid, `1` for wide rows or `3` for a dense array; default 2 across.",
+	{"pill_cols", false, "`cells` and `controls`: the pill grid, `1` for wide rows or `3` for a dense array; default 2 across. Which ends of each pill are rounded: [Pill corners](sections.md#pill-corners).",
 		map[string]any{"enum": []int{1, 3}}},
 	{"color", false, "`controls`: the bezel [color](colors.md); `readouts`: the readout shell color.", tColor},
 }
@@ -286,6 +286,8 @@ var itemSettings = []setting{
 		map[string]any{"type": "object", "additionalProperties": tStr}},
 	{"animations", false, "LCARdS's [animations](items.md#animations), each played while its condition holds: `[{ trigger: on_entity_change, preset: blink, while: { state: \"on\" } }]`. They move the value; its colors stay.",
 		map[string]any{"type": "array", "items": map[string]any{"$ref": "#/definitions/animation"}}},
+	{"rounded", false, "Which ends of its pill are rounded: `both`, `none`, `left` or `right`. Default: an end beside another pill in its row is square, the others are rounded or square at random, and a pill alone is rounded at both ([Pill corners](sections.md#pill-corners)).",
+		tEnum(PillRounded)},
 }
 
 // animationSettings are an item's animation's, LCARdS's.
@@ -377,6 +379,7 @@ var placeSettings = []setting{
 	{"state_content", false, "What its state shows here; default the control's.", tStateContent},
 	{"color", false, "Its colors here, as the control's `color`; default the control's.", tCtlColor},
 	{"text_color", false, "Its text colors here, as the control's `text_color`; default the control's.", tCtlColor},
+	{"rounded", false, "In a controls section: which ends of its pill are rounded, `both`, `none`, `left` or `right`; default as a cell's ([Pill corners](sections.md#pill-corners)). Not in a page's `controls`, which are rounded at both ends.", tEnum(PillRounded)},
 }
 
 // SchemaJSON returns the site file's JSON Schema (draft-07, which YAML editor
