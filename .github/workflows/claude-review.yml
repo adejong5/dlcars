@@ -26,6 +26,7 @@ concurrency:
 
 jobs:
   review:
+    name: ${{ matrix.kind }} review
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -191,20 +192,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: read
       pull-requests: write
     steps:
-      - uses: actions/download-artifact@v8
-        continue-on-error: true
-        with:
-          pattern: review-*
-          path: reviews
-
+      # gh, not an action, so that no action's code gets the write token.
       - name: Post the reviews
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
+          RUN: ${{ github.run_id }}
         run: |
+          gh run download "$RUN" --repo "$REPO" --pattern 'review-*' --dir reviews || true
           posted=0
           for kind in security performance; do
             f="reviews/review-$kind/analysis.md"
