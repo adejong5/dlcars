@@ -127,7 +127,10 @@ everything needed; then use sensible defaults and say what you chose.
   current one: rename it.
 - **Pick the section type from the data** (`references/design/dashboards.md`):
   - `cells` for states and short values, `pill_cols: 1` for long names.
-  - `meters` and `readouts` for one number against a range (`max` required).
+  - `meters` for one number against a range (`max` required).
+  - `readouts` for a labeled value: a number, or any state (`home`, `open`,
+    a `states` word such as MOTION). `max` is optional; on a number it sets
+    the colors.
   - `bars` for a few values against a maximum.
   - `cascade` for many numbers, in threes per column, without labels.
   - `controls` for a bezel of toggles, with `groups` of control ids.
@@ -148,6 +151,11 @@ everything needed; then use sensible defaults and say what you chose.
     `picard-gauge-column` ...), and `control`, `style` and `text` in
     LCARdS's words. A sensor's slider only shows. Presets hide the name and
     value: `text: { state: { show: true } }`. No `tap_action` or `rules`.
+    Markers, bands and text can show other entities with LCARdS's
+    `{states.sensor.demo_mean.state}` tokens, or `states['sensor.demo_mean']`
+    in a `[[[ … ]]]` template. Jinja2 (`{{ … }}`, `{% … %}`) isn't
+    supported: a slider is drawn on the server, where Jinja2 can't run, so
+    the site file won't load.
   - `picture` (`references/site-file/pictures.md`) shows an image file
     from the `images` folder beside the site files (`image: deck-plan.svg`)
     or Home Assistant's www folder (`image: /local/deck-plan.svg`; never a
@@ -163,8 +171,8 @@ everything needed; then use sensible defaults and say what you chose.
 - **Settings depend on the type.** `references/site-file/items.md` has the
   table (a chart's sources are in `charts.md`): `segment_count` only on
   meters, `segments` (colors) on meters and readouts, `color` on bar items,
-  `states`/`animations` only on cells and cascades. A setting on the wrong type is
-  an error.
+  `states` only on cells, cascades and readouts, `animations` only on cells
+  and cascades. A setting on the wrong type is an error.
 - **Use presets** for repeated settings: the built-ins (`room_temp_f`,
   `room_temp_c`, `percent`, `battery`, `opened`, `motion`, `update`,
   `blink_on`), or the site's own under `presets:`.
