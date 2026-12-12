@@ -660,6 +660,15 @@
           "pattern": "^[a-z0-9_]+$",
           "type": "string"
         },
+        "rounded": {
+          "description": "In a controls section: which ends of its pill are rounded, both, none, left or right; default as a cell's (Pill corners). Not in a page's controls, which are rounded at both ends.",
+          "enum": [
+            "both",
+            "none",
+            "left",
+            "right"
+          ]
+        },
         "show_name": {
           "description": "false hides its name here; default the control's.",
           "type": "boolean"
@@ -854,6 +863,15 @@
               },
               "type": "array"
             }
+          ]
+        },
+        "rounded": {
+          "description": "Which ends of its pill are rounded: both, none, left or right. Default: an end beside another pill in its row is square, the others are rounded or square at random, and a pill alone is rounded at both (Pill corners).",
+          "enum": [
+            "both",
+            "none",
+            "left",
+            "right"
           ]
         },
         "states": {
@@ -1184,6 +1202,15 @@
         "name": {
           "description": "The caption, as in Home Assistant and LCARdS.",
           "type": "string"
+        },
+        "rounded": {
+          "description": "Which ends of its pill are rounded: both, none, left or right. Default: an end beside another pill in its row is square, the others are rounded or square at random, and a pill alone is rounded at both (Pill corners).",
+          "enum": [
+            "both",
+            "none",
+            "left",
+            "right"
+          ]
         },
         "segment_count": {
           "description": "Meter segments, 2–64; default 16.",
@@ -1650,7 +1677,7 @@
           "type": "array"
         },
         "pill_cols": {
-          "description": "cells and controls: the pill grid, 1 for wide rows or 3 for a dense array; default 2 across.",
+          "description": "cells and controls: the pill grid, 1 for wide rows or 3 for a dense array; default 2 across. Which ends of each pill are rounded: Pill corners.",
           "enum": [
             1,
             3

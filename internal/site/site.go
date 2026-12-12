@@ -162,6 +162,10 @@ type Picture struct {
 // PictureFrames are a picture's frames: none, the image frame (its heading
 // is the frame's title) and the bracket. PictureFits are how an image fills
 // a box of a set height, as CSS's background-size.
+// PillRounded are the ends a cell or control pill can have rounded: both,
+// none, or the left or right end only.
+var PillRounded = []string{"both", "none", "left", "right"}
+
 var (
 	PictureFrames = []string{"none", "picture", "bracket"}
 	PictureFits   = []string{"contain", "cover", "fill"}
@@ -233,7 +237,8 @@ const (
 // matching Kind is set. (Cascade sections use Tile specs for cell text.)
 type Elem struct {
 	Entity  string
-	Line    int // where the item is in the site file
+	Rounded string // cells: which ends are rounded, one of PillRounded; "" leaves it to the layout
+	Line    int    // where the item is in the site file
 	Kind    ElemKind
 	Tile    view.TileSpec
 	Bar     view.BarSpec
@@ -286,8 +291,9 @@ var DefaultButtonLook = ButtonLook{ShowName: true}
 // Placed is a control in a place on a page (a page's controls, a
 // controls section), and how it looks there.
 type Placed struct {
-	ID   string
-	Look ButtonLook
+	ID      string
+	Look    ButtonLook
+	Rounded string // in a controls section: which ends are rounded, one of PillRounded; "" leaves it to the layout
 }
 
 // Press is what pressing a control does.

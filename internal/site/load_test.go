@@ -1303,3 +1303,45 @@ pages:
 		}
 	}
 }
+
+// rounded takes one of PillRounded, on a cell or a control in a section's
+// group; not on another item type or on a banner control.
+func TestRoundedProblems(t *testing.T) {
+	for _, tc := range []struct{ name, yaml, want string }{
+		{"a misspelled value", `
+pages:
+  - slug: p
+    title: P
+    columns:
+      - - type: cells
+          items:
+            - { entity: sensor.demo, rounded: round }
+`, `rounded "round": write one of both, none, left, right`},
+		{"a meter", `
+pages:
+  - slug: p
+    title: P
+    columns:
+      - - type: meters
+          items:
+            - { entity: sensor.demo, max: 10, rounded: both }
+`, `"rounded" does not apply to a meters item`},
+		{"a banner control", `
+controls:
+  bridge: { entity: light.bridge }
+pages:
+  - slug: p
+    title: P
+    controls: [{ control: bridge, rounded: left }]
+    columns:
+      - - type: cells
+          items:
+            - { entity: sensor.demo }
+`, "rounded applies to a control in a controls section's groups"},
+	} {
+		_, err := Parse("r.yaml", []byte(tc.yaml))
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: error %v, want one containing %q", tc.name, err, tc.want)
+		}
+	}
+}

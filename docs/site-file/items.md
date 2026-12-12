@@ -28,6 +28,7 @@ doesn't use is an error. A chart has `sources` instead, in LCARdS's words
 | `color` | | | ✓ | | | The bar's [color](colors.md). |
 | `states` | ✓ | ✓ | | | ✓ | Display words for states: `{ on: OPEN, off: CLOSED }`. |
 | `animations` | ✓ | ✓ | | | | LCARdS's [animations](items.md#animations), each played while its condition holds: `[{ trigger: on_entity_change, preset: blink, while: { state: "on" } }]`. They move the value; its colors stay. |
+| `rounded` | ✓ | | | | | Which ends of its pill are rounded: `both`, `none`, `left` or `right`. Default: an end beside another pill in its row is square, the others are rounded or square at random, and a pill alone is rounded at both ([Pill corners](sections.md#pill-corners)). |
 <!-- end generated -->
 
 ## How values show

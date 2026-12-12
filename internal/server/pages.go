@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"hash/fnv"
 	"html/template"
 	"math"
 	"math/rand/v2"
@@ -348,6 +349,7 @@ func blockFill(i int) string { return fmt.Sprintf("var(--block-%d-fill)", 4+i%5)
 type elemView struct {
 	ID      string
 	Kind    site.ElemKind
+	Corners string // cells: the class names that round the pill's ends (pillCorners)
 	Tile    view.Tile
 	Bar     view.Bar
 	Meter   view.MeterBlock
@@ -412,6 +414,46 @@ const cascadeCycleMs, cascadeStartMs = 6000, 200
 // dark.
 func cascadePhase(now time.Time) string {
 	return strconv.FormatInt(cascadeStartMs-now.UnixMilli()%cascadeCycleMs, 10) + "ms"
+}
+
+// pillCorners is the class names that round the ends of the i-th of n pills
+// in a grid cols across (0 is the default, 2): round-l for its left end and
+// round-r for its right. rounded is the pill's own setting (site.PillRounded),
+// which wins. Without it, an end beside another pill in its row is square;
+// other ends are rounded or square by a hash of seed and the side, so a pill
+// keeps its shape across reloads and on every page that shows it; a pill
+// alone in its grid is rounded at both ends.
+func pillCorners(seed string, i, n, cols int, rounded string) string {
+	switch rounded {
+	case "both":
+		return " round-l round-r"
+	case "none":
+		return ""
+	case "left":
+		return " round-l"
+	case "right":
+		return " round-r"
+	}
+	if n == 1 {
+		return " round-l round-r"
+	}
+	if cols == 0 {
+		cols = 2
+	}
+	col := i % cols
+	round := func(side string) bool {
+		h := fnv.New32a()
+		h.Write([]byte(seed + "|" + side))
+		return h.Sum32()>>31 == 1 // FNV's low bits barely mix; its top bit does
+	}
+	var out string
+	if col == 0 && round("l") {
+		out += " round-l"
+	}
+	if (col == cols-1 || i == n-1) && round("r") {
+		out += " round-r"
+	}
+	return out
 }
 
 type sectionView struct {
@@ -492,10 +534,15 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 			sv := sectionView{Heading: sec.Heading, Kind: sec.Kind, PillCols: sec.PillCols, Color: sec.Color}
 			for gi, group := range sec.Groups {
 				var ts []serverToggle
+				var rounded []string
 				for _, pl := range group {
 					if c, ok := ix.controlByID[pl.ID]; ok {
 						ts = append(ts, s.toggleView(c, pl.Look, ix.look(pl.ID, pl.Look)))
+						rounded = append(rounded, pl.Rounded)
 					}
+				}
+				for i := range ts {
+					ts[i].Corners = pillCorners(fmt.Sprintf("%s-%d", ts[i].ID, ts[i].Look), i, len(ts), sec.PillCols, rounded[i])
 				}
 				if gi == len(sec.Groups)-1 {
 					sv.BotGroup = ts // last group → bottom (base) piece
@@ -535,8 +582,12 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 				sv.Cascade = s.renderCascade(ix.cascadeByID[sv.ID])
 			} else {
 				widest := 0.0
-				for _, e := range sec.Elems {
-					sv.Elems = append(sv.Elems, s.renderElem(ix.elemByID[fmt.Sprintf("%s-%d", p.Slug, n)]))
+				for i, e := range sec.Elems {
+					ev := s.renderElem(ix.elemByID[fmt.Sprintf("%s-%d", p.Slug, n)])
+					if sec.Kind == site.KindCells {
+						ev.Corners = pillCorners(e.Entity+"|"+e.Tile.Label, i, len(sec.Elems), sec.PillCols, e.Rounded)
+					}
+					sv.Elems = append(sv.Elems, ev)
 					n++
 					if e.Kind == site.ElemReadout {
 						widest = max(widest, e.Readout.Widest())
@@ -656,6 +707,7 @@ type serverToggle struct {
 	On                  bool
 	Unavailable         bool   // its entity is unavailable, unknown or missing
 	Colors              string // the look's colors, as the theme's variables: an inline style
+	Corners             string // in a controls section: the class names that round its slot's pill (pillCorners)
 }
 
 // lit is a toggle's state as its class names it: on, off or unavailable.

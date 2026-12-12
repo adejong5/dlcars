@@ -464,6 +464,7 @@ type itemYAML struct {
 	Color          *string           `yaml:"color"`
 	States         map[string]string `yaml:"states"`
 	Animations     []animationYAML   `yaml:"animations"`
+	Rounded        *string           `yaml:"rounded"`
 	Type           *string           `yaml:"-"`
 	Curve          *string           `yaml:"-"`
 	StrokeWidth    *float64          `yaml:"-"`
@@ -565,6 +566,7 @@ type placeYAML struct {
 	StateContent stringList      `yaml:"state_content"`
 	Color        *stateColorYAML `yaml:"color"`
 	TextColor    *stateColorYAML `yaml:"text_color"`
+	Rounded      *string         `yaml:"rounded"`
 	line         int
 	keys         map[string]int
 }
@@ -1362,6 +1364,9 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 			if !ctlIDs[id] {
 				b.add(at(py.keys, "controls", py.line), "page %q: control %q is not defined under controls%s", py.Slug, id, suggest(id, ctlIDs))
 			}
+			if line, ok := pl.keys["rounded"]; ok {
+				b.add(line, "rounded applies to a control in a controls section's groups; the banner's controls are rounded at both ends")
+			}
 			p.Controls = append(p.Controls, b.placed(pl))
 		}
 		if len(py.Columns) == 0 {
@@ -1572,7 +1577,20 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 
 // placed is a control in a place: its own look, with what the place sets.
 func (b *builder) placed(pl placeYAML) Placed {
-	return Placed{ID: pl.Control, Look: b.buttonLook(b.looks[pl.Control], pl.ShowName, pl.ShowState, pl.StateContent, pl.Color, pl.TextColor, pl.keys)}
+	p := Placed{ID: pl.Control, Look: b.buttonLook(b.looks[pl.Control], pl.ShowName, pl.ShowState, pl.StateContent, pl.Color, pl.TextColor, pl.keys)}
+	if pl.Rounded != nil {
+		p.Rounded = b.rounded(*pl.Rounded, at(pl.keys, "rounded", pl.line))
+	}
+	return p
+}
+
+// rounded checks a pill's rounded setting: one of PillRounded.
+func (b *builder) rounded(v string, line int) string {
+	if !slices.Contains(PillRounded, v) {
+		b.add(line, "rounded %q: write one of %s", v, strings.Join(PillRounded, ", "))
+		return ""
+	}
+	return v
 }
 
 // timeContent are Home Assistant's tile card's state_content times.
@@ -1739,7 +1757,7 @@ var sectionFields = map[string][]string{
 // itemFields are the item settings each section kind uses: for a chart, its
 // sources' (sourceYAML), by their item names.
 var itemFields = map[string][]string{
-	KindCells:    {"name", "unit", "float_precision", "states", "animations"},
+	KindCells:    {"name", "unit", "float_precision", "states", "animations", "rounded"},
 	KindCascade:  {"unit", "float_precision", "states", "animations"},
 	KindBars:     {"name", "max", "unit", "float_precision", "color"},
 	KindMeters:   {"name", "min", "max", "unit", "float_precision", "segment_count", "segments"},
@@ -2349,6 +2367,9 @@ func (b *builder) elem(kind string, it itemYAML) Elem {
 	}
 
 	e := Elem{Entity: it.Entity, Line: it.line, keys: it.keys}
+	if m.Rounded != nil {
+		e.Rounded = b.rounded(*m.Rounded, at(it.keys, "rounded", it.line))
+	}
 	switch kind {
 	case KindBars:
 		e.Kind = ElemBar
@@ -2652,6 +2673,9 @@ func overlay(base, top itemYAML) itemYAML {
 	}
 	if top.Animations != nil {
 		base.Animations = top.Animations
+	}
+	if top.Rounded != nil {
+		base.Rounded = top.Rounded
 	}
 	if top.Type != nil {
 		base.Type = top.Type
