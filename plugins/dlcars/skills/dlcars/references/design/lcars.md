@@ -148,8 +148,13 @@ by the narrow gap, rows by the wide gap.
 Instrument lines: each row is a rounded start cap, the entity's name on a
 colored block, its value in large type on black, a small color-coded chip,
 and a rounded end cap carrying the unit. All rows in a stack share the same
-column widths so values align vertically. The value and chip take a color
-graded by level — cool for low, warm for mid, alert for high.
+column widths so values align vertically. The value is as wide as the
+stack's widest word or number, and the name takes the rest, so a row
+fills its section. In a section too narrow for both, the name keeps
+enough room to read and the value ends in an ellipsis, as does a value
+wider than any the site names (a zone's name).
+The value and chip take a color graded by level — cool for low, warm for
+mid, alert for high.
 
 #### Bar chart — read-only
 
