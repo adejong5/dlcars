@@ -1,6 +1,7 @@
 # Opens a pull request when an action in .github/workflows has a newer
 # release: for a pinned commit SHA, it updates the SHA and the version
-# comment beside it.
+# comment beside it. It waits until a release is a week old, so that a
+# compromised release is more likely to be caught and pulled first.
 #
 # Check a bump of an action in claude-review.yml before merging it: the new
 # action code gets CLAUDE_CODE_OAUTH_TOKEN on its first run. That workflow
@@ -11,3 +12,5 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
