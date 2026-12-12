@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -80,10 +81,10 @@ func TestFollowedTheme(t *testing.T) {
 		{"unavailable", "lower-decks", "lower-decks"},
 	} {
 		setTheme(srv, "input_select.lcars_theme", tc.state)
-		if got := srv.pageTheme("t", "a"); got != tc.a {
+		if got := srv.pageTheme(context.Background(), "t", "a"); got != tc.a {
 			t.Errorf("%s: page a: %q, want %q", tc.state, got, tc.a)
 		}
-		if got := srv.pageTheme("t", "b"); got != tc.b {
+		if got := srv.pageTheme(context.Background(), "t", "b"); got != tc.b {
 			t.Errorf("%s: page b: %q, want %q", tc.state, got, tc.b)
 		}
 	}
@@ -92,15 +93,15 @@ func TestFollowedTheme(t *testing.T) {
 	// returns nothing.
 	for _, tmpl := range []string{"[[[ return states['sensor.none'].state ]]]", "[[[ while (true) {} ]]]", "[[[ return null ]]]"} {
 		srv := themeServer(t, "lower-decks", themePages(`"`+tmpl+`"`, ""))
-		if got := srv.pageTheme("t", "a"); got != "lower-decks" {
+		if got := srv.pageTheme(context.Background(), "t", "a"); got != "lower-decks" {
 			t.Errorf("%s: %q, want the default", tmpl, got)
 		}
 	}
 	// A page or site that isn't there has the default.
-	if got := srv.pageTheme("t", "nope"); got != "lower-decks" {
+	if got := srv.pageTheme(context.Background(), "t", "nope"); got != "lower-decks" {
 		t.Errorf("an unknown page: %q", got)
 	}
-	if got := srv.pageTheme("nope", "a"); got != "lower-decks" {
+	if got := srv.pageTheme(context.Background(), "nope", "a"); got != "lower-decks" {
 		t.Errorf("an unknown site: %q", got)
 	}
 }
@@ -113,10 +114,10 @@ func TestDrawingsTheme(t *testing.T) {
 		t.Fatal("the themes' --elbow-upper are the same: pick another variable")
 	}
 	srv := themeServer(t, "", themePages("", "nemesis-blue"))
-	if got := srv.alertVarsFor(srv.pageTheme("t", sliderPage("b-slider0")), alertGreen)["--elbow-upper"]; got != blue["--elbow-upper"] {
+	if got := srv.alertVarsFor(srv.pageTheme(context.Background(), "t", sliderPage("b-slider0")), alertGreen)["--elbow-upper"]; got != blue["--elbow-upper"] {
 		t.Errorf("page b's slider: --elbow-upper %q, want %q", got, blue["--elbow-upper"])
 	}
-	if got := srv.alertVarsFor(srv.pageTheme("t", chartPage("a-chart0")), alertGreen)["--elbow-upper"]; got != classic["--elbow-upper"] {
+	if got := srv.alertVarsFor(srv.pageTheme(context.Background(), "t", chartPage("a-chart0")), alertGreen)["--elbow-upper"]; got != classic["--elbow-upper"] {
 		t.Errorf("page a's chart: --elbow-upper %q, want %q", got, classic["--elbow-upper"])
 	}
 	red, blueRed := srv.alertVarsFor("", "red_alert"), srv.alertVarsFor("nemesis-blue", "red_alert")
@@ -128,50 +129,178 @@ func TestDrawingsTheme(t *testing.T) {
 	}
 }
 
+// themeStream opens the stream of site t's page, drawn under theme, and
+// gives the names of its events as they come, for d or until the test
+// ends. Close ts with t.Cleanup.
+func themeStream(t *testing.T, ts *httptest.Server, page, theme string, d time.Duration) <-chan string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), d)
+	t.Cleanup(cancel) // before the server's Close, which waits for it
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/t/_/sse?boot="+render.BootID()+"&page="+page+"&theme="+theme, nil)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+	rd := bufio.NewReader(resp.Body)
+	rd.ReadString('\n') // ": connected"
+	events := make(chan string, 16)
+	go func() {
+		defer cancel()
+		defer resp.Body.Close()
+		defer close(events)
+		for {
+			line, err := rd.ReadString('\n')
+			if err != nil {
+				return
+			}
+			if ev, ok := strings.CutPrefix(strings.TrimSpace(line), "event: "); ok {
+				events <- ev
+			}
+		}
+	}()
+	return events
+}
+
 // A page's stream reloads it when its theme comes to be another: at once
 // if it changed before the stream opened, else when the entity changes.
 func TestThemeReload(t *testing.T) {
 	srv := themeServer(t, "", themePages("", "{ entity: input_select.lcars_theme }"))
+	srv.themes.gap = 0
 	setTheme(srv, "input_select.lcars_theme", "nemesis-blue")
 	ts := httptest.NewServer(srv.Handler())
-	defer ts.Close()
+	t.Cleanup(ts.Close)
 
-	// first is the stream's first event, after change, for page drawn under
-	// theme.
-	first := func(page, theme string, change func()) string {
-		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		defer cancel()
-		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/t/_/sse?boot="+render.BootID()+"&page="+page+"&theme="+theme, nil)
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer resp.Body.Close()
-		rd := bufio.NewReader(resp.Body)
-		rd.ReadString('\n') // ": connected"
-		change()
-		for {
-			line, err := rd.ReadString('\n')
-			if err != nil {
-				return ""
-			}
-			if ev, ok := strings.CutPrefix(strings.TrimSpace(line), "event: "); ok {
-				return ev
-			}
-		}
-	}
-	none := func() {}
-	if ev := first("b", "classic", none); ev != evReload {
+	if ev := <-themeStream(t, ts, "b", "classic", 3*time.Second); ev != evReload {
 		t.Errorf("drawn under another theme: %q, want a reload", ev)
 	}
-	if ev := first("b", "nemesis-blue", func() { setTheme(srv, "input_select.lcars_theme", "lower-decks") }); ev != evReload {
+	c := themeStream(t, ts, "b", "nemesis-blue", 3*time.Second)
+	setTheme(srv, "input_select.lcars_theme", "lower-decks")
+	if ev := <-c; ev != evReload {
 		t.Errorf("the entity changed: %q, want a reload", ev)
 	}
 	// Page a's theme doesn't follow it: the light's change comes first.
-	if ev := first("a", "", func() {
-		setTheme(srv, "input_select.lcars_theme", "nemesis-blue")
-		srv.src.CallService("light", "toggle", nil, map[string]any{"entity_id": "light.bridge"})
-	}); ev == evReload {
+	c = themeStream(t, ts, "a", "", 3*time.Second)
+	setTheme(srv, "input_select.lcars_theme", "nemesis-blue")
+	srv.src.CallService("light", "toggle", nil, map[string]any{"entity_id": "light.bridge"})
+	if ev := <-c; ev == evReload {
 		t.Error("page a reloads for page b's theme")
+	}
+}
+
+// A page reloads into another theme at most once a gap: a change within it
+// reloads the page when the gap ends, into the theme of then, and a change
+// back to the page's theme within it doesn't reload it.
+func TestThemeReloadGap(t *testing.T) {
+	const gap = 400 * time.Millisecond
+	srv := themeServer(t, "", themePages("", "{ entity: input_select.lcars_theme }"))
+	srv.themes.gap = gap
+	setTheme(srv, "input_select.lcars_theme", "nemesis-blue")
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+
+	start := time.Now()
+	if ev := <-themeStream(t, ts, "b", "classic", 3*time.Second); ev != evReload {
+		t.Fatalf("drawn under another theme: %q, want a reload", ev)
+	}
+	// A second console on the page, drawn under the old theme too,
+	// reloads with the first.
+	if ev := <-themeStream(t, ts, "b", "classic", 3*time.Second); ev != evReload {
+		t.Errorf("the page's other console: %q, want a reload", ev)
+	}
+	c := themeStream(t, ts, "b", "nemesis-blue", 3*time.Second)
+	setTheme(srv, "input_select.lcars_theme", "lower-decks")
+	setTheme(srv, "input_select.lcars_theme", "lower-decks-padd")
+	if ev := <-c; ev != evReload {
+		t.Errorf("the entity changed: %q, want a reload", ev)
+	}
+	if d := time.Since(start); d < gap {
+		t.Errorf("reloaded again after %v, want %v or more", d, gap)
+	}
+	if got, _ := srv.nextTheme(context.Background(), "t", "b", "nemesis-blue"); got != "lower-decks-padd" {
+		t.Errorf("it reloaded into %q, want the theme of the gap's end", got)
+	}
+
+	// Back to the page's theme within the gap: no reload.
+	c = themeStream(t, ts, "b", "lower-decks-padd", 2*gap)
+	setTheme(srv, "input_select.lcars_theme", "nemesis-blue")
+	setTheme(srv, "input_select.lcars_theme", "lower-decks-padd")
+	for ev := range c {
+		if ev == evReload {
+			t.Error("reloaded into the theme it has")
+		}
+	}
+}
+
+// Requests that come while a template runs wait for its result rather than
+// run it again, and the next run comes with a change of its states.
+func TestThemeTemplateShared(t *testing.T) {
+	tmpl := "[[[ var t = Date.now(); while (Date.now() - t < 100) {} return states['input_select.lcars_theme'].state ]]]"
+	srv := themeServer(t, "", themePages(`"`+tmpl+`"`, ""))
+	setTheme(srv, "input_select.lcars_theme", "nemesis-blue")
+	var wg sync.WaitGroup
+	for range 10 {
+		wg.Go(func() {
+			if got := srv.pageTheme(context.Background(), "t", "a"); got != "nemesis-blue" {
+				t.Errorf("got %q, want nemesis-blue", got)
+			}
+		})
+	}
+	wg.Wait()
+	if n := srv.themes.made.Load(); n != 1 {
+		t.Errorf("%d runs for 10 requests, want 1", n)
+	}
+	setTheme(srv, "input_select.lcars_theme", "lower-decks")
+	if got := srv.pageTheme(context.Background(), "t", "b"); got != "lower-decks" {
+		t.Errorf("after the change: %q", got)
+	}
+	if n := srv.themes.made.Load(); n != 2 {
+		t.Errorf("%d runs after the change, want 2", n)
+	}
+	// A request that goes while it waits gives up its wait.
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	setTheme(srv, "input_select.lcars_theme", "nemesis-blue")
+	ix, _ := srv.siteIndex("t")
+	if _, err := srv.runThemeTemplate(ctx, "t", ix.site.Theme); err == nil {
+		t.Error("a request that has gone: no error")
+	}
+	if got := srv.pageTheme(context.Background(), "t", "a"); got != "nemesis-blue" {
+		t.Errorf("after a request gave up: %q", got)
+	}
+}
+
+// A template that runs past its time limit isn't run again for themeRest,
+// whatever its states do: its pages have the default meanwhile.
+func TestThemeTemplateRest(t *testing.T) {
+	tmpl := "[[[ var s = states['input_select.lcars_theme'].state; if (s === 'spin') { while (true) {} } return s ]]]"
+	srv := themeServer(t, "lower-decks", themePages(`"`+tmpl+`"`, ""))
+	setTheme(srv, "input_select.lcars_theme", "spin")
+	if got := srv.pageTheme(context.Background(), "t", "a"); got != "lower-decks" {
+		t.Errorf("past its time limit: %q, want the default", got)
+	}
+	setTheme(srv, "input_select.lcars_theme", "nemesis-blue")
+	if got := srv.pageTheme(context.Background(), "t", "a"); got != "lower-decks" {
+		t.Errorf("resting: %q, want the default", got)
+	}
+	if n := srv.themes.made.Load(); n != 1 {
+		t.Errorf("%d runs while it rests, want 1", n)
+	}
+	srv.themes.mu.Lock()
+	for _, r := range srv.themes.runs {
+		r.ended = time.Now().Add(-themeRest)
+	}
+	srv.themes.mu.Unlock()
+	if got := srv.pageTheme(context.Background(), "t", "a"); got != "nemesis-blue" {
+		t.Errorf("rested: %q, want nemesis-blue", got)
+	}
+	// The site's reload forgets it.
+	ix, _ := srv.siteIndex("t")
+	srv.SetSite("t", "t.yaml", ix.site)
+	srv.themes.mu.Lock()
+	n := len(srv.themes.runs)
+	srv.themes.mu.Unlock()
+	if n != 0 {
+		t.Errorf("%d runs kept after the site's reload", n)
 	}
 }

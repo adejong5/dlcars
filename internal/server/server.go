@@ -77,6 +77,7 @@ func New(cfg config.Config, log *slog.Logger, src ha.Source, rnd *render.Rendere
 		sites: map[string]*siteSlot{}, streams: map[chan string]stream{},
 		charts: echarts.New(chartEngines), sliders: slider.New(sliderEngines)}
 	s.chartDrawings.max, s.sliderDrawings.max = chartsKept, slidersKept
+	s.themes.gap = themeGap
 	if h, ok := src.(ha.Historian); ok {
 		s.hist = newHistoryCache(h)
 	}

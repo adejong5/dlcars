@@ -39,16 +39,26 @@ templates.
   colors.
 - **A theme change reloads the pages it affects.** A page's stream opens
   with the theme it was drawn with; when an entity the page's theme reads
-  changes and the theme comes out another, the stream sends `reload`.
+  changes and the theme comes out another, the stream sends `reload`. A
+  page reloads into another theme at most once every 30 seconds, into the
+  theme of the moment the 30 seconds end, so a template on a noisy entity
+  that flips back and forth doesn't keep reloading old consoles.
+- **A template runs once per change of the states it reads.** Its result is
+  kept with the states it was run on (each entity's state and last update);
+  requests that come while it runs wait for that run. One that runs past
+  its 1 second limit gives the default theme, and isn't run again for a
+  minute.
 
 ## Consequences
 
 - Sites in one folder can look different, and a page can differ from its
   site (an alert or security page).
 - A theme that follows an entity costs a state lookup per request, and a
-  template a QuickJS call only when the states it reads change.
+  template a QuickJS call only when the states it reads change, however
+  many requests (a page's charts and sliders) ask at once.
 - Switching themes reloads the page rather than swapping its stylesheets
-  in place, as an alert does: simpler, and a theme change is rare.
+  in place, as an alert does: simpler, and with the 30 seconds between
+  reloads, rare.
 - Following each Home Assistant user's own theme isn't possible: consoles
   aren't Home Assistant users, and the server's token reads only its own
   user's settings. Following Home Assistant's default theme could be

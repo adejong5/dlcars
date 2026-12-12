@@ -97,8 +97,11 @@ A theme is one of three things:
 The state or the result is a theme's name in any case. When it names no
 theme (`unavailable`, a typo), the page takes the default theme, and the
 server's log says so. When it changes, the pages that follow it load again
-in the new theme. `dlcars check` warns about an `input_select` with options
-that aren't themes' names.
+in the new theme, at most once every 30 seconds: a page whose theme changed
+again within them loads in the theme it has when they end. A template gets
+1 second to run; one that takes longer gives the default theme, and isn't
+run again for a minute. `dlcars check` warns about an `input_select` with
+options that aren't themes' names.
 
 ## Column widths
 

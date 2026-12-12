@@ -520,7 +520,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data := dashData{frameData: frameData{
-		Title: p.Title, Banner: p.Banner, Site: ix.site.Label, Theme: s.pageTheme(name, p.Slug), Base: BasePath(r) + "/" + name, Live: true, Page: p.Slug,
+		Title: p.Title, Banner: p.Banner, Site: ix.site.Label, Theme: s.pageTheme(r.Context(), name, p.Slug), Base: BasePath(r) + "/" + name, Live: true, Page: p.Slug,
 		Home: true, HomeHref: homeHref(r, "../"), Blocks: ix.sidebarBlocks(p.Slug), Controls: s.pageControls(ix, p),
 		ScreenW: p.Screen.W, ScreenH: p.Screen.H, SideHeight: strconv.FormatFloat(site.SidebarHeight(p.Screen), 'f', 2, 64),
 	}, ColWidths: make([]string, len(p.Cols)), RowWidth: strconv.FormatFloat(site.ColumnsWidth(p.Screen, p.Panels), 'f', 2, 64)}

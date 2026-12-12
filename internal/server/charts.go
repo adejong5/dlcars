@@ -213,7 +213,7 @@ func (s *Server) chartSource(id string) chartSource {
 func (s *Server) serveChart(w http.ResponseWriter, r *http.Request, site, id string, sp *chart.Spec) {
 	width, _ := strconv.Atoi(r.FormValue("w"))
 	height, _ := strconv.Atoi(r.FormValue("h"))
-	svg, err := s.drawChart(r.Context(), site, id, sp, width, height, s.pageTheme(site, chartPage(id)), s.shownAlert(r, site))
+	svg, err := s.drawChart(r.Context(), site, id, sp, width, height, s.pageTheme(r.Context(), site, chartPage(id)), s.shownAlert(r, site))
 	var many tooManyReadings
 	switch {
 	case errors.As(err, &many):

@@ -6,6 +6,7 @@ package jsvm
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -62,6 +63,17 @@ func New(name, script string, n int, timeout time.Duration, memory uintptr) *Poo
 	return p
 }
 
+// ErrTimeout is matched (errors.Is) by the error of a call that ran past
+// the pool's time limit.
+var ErrTimeout = errors.New("ran past the time limit")
+
+// timedOut is a call's error that ran past the time limit: it reads as the
+// engine's own, and matches ErrTimeout.
+type timedOut struct{ err error }
+
+func (t timedOut) Error() string   { return t.err.Error() }
+func (t timedOut) Unwrap() []error { return []error{t.err, ErrTimeout} }
+
 // Do runs f on an engine. An engine that f fails on, or that runs past the
 // time limit, is replaced.
 func (p *Pool) Do(f func(*quickjs.VM) error) error {
@@ -80,7 +92,11 @@ func (p *Pool) DoContext(ctx context.Context, f func(*quickjs.VM) error) error {
 	timer := time.AfterFunc(p.timeout, e.vm.Interrupt)
 	err = p.run(e.vm, f)
 	e.calls++
-	if !timer.Stop() || err != nil || e.calls >= maxCalls {
+	interrupted := !timer.Stop()
+	if interrupted && err != nil {
+		err = timedOut{err}
+	}
+	if interrupted || err != nil || e.calls >= maxCalls {
 		p.discard(e) // interrupted, failed or worn: start afresh next time
 	} else {
 		p.release(e)

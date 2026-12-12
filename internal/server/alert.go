@@ -231,7 +231,7 @@ func (s *Server) handleAlert(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("HX-Trigger", soundTrigger(sound, volume))
-	if err := s.render.Fragment(w, "alert-colors", s.alertCSS(s.pageTheme(name, q.Get("page")), mode)); err != nil {
+	if err := s.render.Fragment(w, "alert-colors", s.alertCSS(s.pageTheme(r.Context(), name, q.Get("page")), mode)); err != nil {
 		s.log.Error("render alert colors", "err", err)
 	}
 	ov.OOB = true

@@ -89,6 +89,33 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, frag)
 		return rc.Flush() == nil
 	}
+	// followTheme reloads the page when its theme has come to be another,
+	// or, when the page reloaded into another theme too lately
+	// (nextTheme), looks again once it may; false when the stream ended.
+	var themeTimer *time.Timer
+	var themeWake <-chan time.Time
+	defer func() {
+		if themeTimer != nil {
+			themeTimer.Stop()
+		}
+	}()
+	followTheme := func() bool {
+		next, wait := s.nextTheme(ctx, siteName, page, theme)
+		if wait > 0 {
+			if themeTimer == nil {
+				themeTimer = time.NewTimer(wait)
+				themeWake = themeTimer.C
+			} else {
+				themeTimer.Reset(wait)
+			}
+			return true
+		}
+		if next == theme {
+			return true
+		}
+		theme = next // once: the page is on its way
+		return emit(evReload, evReload)
+	}
 
 	fmt.Fprint(w, ": connected\n\n")
 	_ = rc.Flush()
@@ -99,7 +126,7 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("boot") != render.BootID() && !emit(evReload, evReload) {
 		return
 	}
-	if s.themeMoved(siteName, page, theme) && !emit(evReload, evReload) {
+	if !followTheme() {
 		return
 	}
 
@@ -110,6 +137,10 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 		case <-keepalive.C:
 			fmt.Fprint(w, ": keepalive\n\n")
 			if rc.Flush() != nil {
+				return
+			}
+		case <-themeWake:
+			if !followTheme() {
 				return
 			}
 		case <-cameraTick:
@@ -152,11 +183,8 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 				if !ok {
 					continue
 				}
-				if slices.Contains(ix.themeReads[id], page) && s.themeMoved(siteName, page, theme) {
-					if !emit(evReload, evReload) {
-						return
-					}
-					theme = s.pageTheme(siteName, page) // once: the page is on its way
+				if slices.Contains(ix.themeReads[id], page) && !followTheme() {
+					return
 				}
 				// mine: the element is on this stream's page, or the stream is
 				// for every page (no page, or one the site no longer has: its

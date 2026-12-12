@@ -34,7 +34,7 @@ func count(p *Pool) (int, error) {
 }
 
 // An engine is kept between calls; one a call fails on, or that runs past
-// the time limit, is replaced with a fresh one.
+// the time limit (ErrTimeout), is replaced with a fresh one.
 func TestPool(t *testing.T) {
 	p := New("test", script, 1, 200*time.Millisecond, 64<<20)
 	defer p.Close()
@@ -43,14 +43,14 @@ func TestPool(t *testing.T) {
 			t.Fatalf("call %d: got %d, %v", want, n, err)
 		}
 	}
-	if err := p.Do(func(*quickjs.VM) error { return errors.New("broken") }); err == nil {
-		t.Fatal("no error")
+	if err := p.Do(func(*quickjs.VM) error { return errors.New("broken") }); err == nil || errors.Is(err, ErrTimeout) {
+		t.Fatalf("an error: %v, want it, not a timeout", err)
 	}
 	if n, err := count(p); err != nil || n != 1 {
 		t.Errorf("after an error: got %d, %v; want a fresh engine", n, err)
 	}
-	if err := p.Do(func(vm *quickjs.VM) error { _, err := vm.Call("spin"); return err }); err == nil {
-		t.Fatal("no error from a call past the limit")
+	if err := p.Do(func(vm *quickjs.VM) error { _, err := vm.Call("spin"); return err }); !errors.Is(err, ErrTimeout) {
+		t.Fatalf("a call past the limit: %v, want ErrTimeout", err)
 	}
 	if n, err := count(p); err != nil || n != 1 {
 		t.Errorf("after the limit: got %d, %v; want a fresh engine", n, err)
@@ -139,8 +139,8 @@ func TestBytecode(t *testing.T) {
 	if len(code) == 0 {
 		t.Fatal("the script wasn't compiled")
 	}
-	if err := p.Do(func(*quickjs.VM) error { return errors.New("broken") }); err == nil {
-		t.Fatal("no error")
+	if err := p.Do(func(*quickjs.VM) error { return errors.New("broken") }); err == nil || errors.Is(err, ErrTimeout) {
+		t.Fatalf("an error: %v, want it, not a timeout", err)
 	}
 	if n, err := count(p); err != nil || n != 1 {
 		t.Errorf("a replacement engine: got %d, %v; want a fresh one", n, err)

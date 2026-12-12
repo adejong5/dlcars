@@ -10,8 +10,10 @@ import (
 	"io/fs"
 	"net/http"
 	"path"
+	"slices"
 	"sort"
 	"strings"
+	"sync"
 )
 
 //go:embed templates/*.html templates/pages/*.html
@@ -46,7 +48,11 @@ var haLCARSPrefixes = []string{"ha-lcars-", "lcards-"}
 
 // Themes lists the names THEME accepts: BaseTheme and one per
 // static/theme-<name>.css, the HA-LCARS themes last, each group by name.
-func Themes() []string {
+func Themes() []string { return slices.Clone(themes()) }
+
+// themes is the theme list, read from the stylesheets once; knownThemes is
+// the same as a set.
+var themes = sync.OnceValue(func() []string {
 	var template, haLCARS []string
 	files, _ := fs.Glob(staticFS, "static/theme-*.css")
 	for _, f := range files {
@@ -60,17 +66,18 @@ func Themes() []string {
 	sort.Strings(template)
 	sort.Strings(haLCARS)
 	return append(append([]string{BaseTheme}, template...), haLCARS...)
-}
+})
+
+var knownThemes = sync.OnceValue(func() map[string]bool {
+	set := map[string]bool{}
+	for _, t := range themes() {
+		set[t] = true
+	}
+	return set
+})
 
 // KnownTheme reports whether name is one of Themes.
-func KnownTheme(name string) bool {
-	for _, t := range Themes() {
-		if t == name {
-			return true
-		}
-	}
-	return false
-}
+func KnownTheme(name string) bool { return knownThemes()[name] }
 
 // HALCARSTheme reports whether a theme is one taken from HA-LCARS.
 func HALCARSTheme(name string) bool {

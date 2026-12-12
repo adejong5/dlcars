@@ -1,10 +1,13 @@
 package server
 
 import (
-	"crypto/sha256"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/adejong5/dlcars/internal/jsvm"
@@ -23,59 +26,135 @@ const themeScript = `globalThis.dlcarsTheme = function (json) {
   return v == null ? '' : String(v);
 };`
 
-// themeEngine runs themes' templates: one engine, small, as a template only
-// picks a name.
+const (
+	// themeGap is a page's least time between two theme reloads: a
+	// template on a noisy entity that flips back and forth doesn't
+	// reload old consoles every few seconds.
+	themeGap = 30 * time.Second
+	// themeRest is how long a template that ran past its time limit isn't
+	// run again, whatever its states do; its pages have the default theme
+	// meanwhile.
+	themeRest = time.Minute
+)
+
+// themeEngine runs themes' templates (one engine, small, as a template only
+// picks a name) and keeps what following a theme needs.
 type themeEngine struct {
 	once sync.Once
 	pool *jsvm.Pool
+	gap  time.Duration // themeGap; the tests shorten it
+	made atomic.Int64  // runs made (the tests count them)
 	mu   sync.Mutex
-	kept map[string]themeResult // by template: the last result, with the states it was run on
+	// runs is each template's last run, or the one under way, by
+	// site|template.
+	runs map[string]*themeRun
 	// logged is the last unusable value each theme gave, by its owner
 	// (site|page), so it's logged once per change.
 	logged map[string]string
+	// reloads is the last theme reload each page was sent, by site|page.
+	reloads map[string]themeReload
 }
 
-type themeResult struct {
-	print [32]byte
+// themeRun is a template's run on its states (stamp). Requests that find it
+// under way wait for it rather than run the template again.
+type themeRun struct {
+	stamp string
+	done  chan struct{} // closed once name, err and ended are set
 	name  string
 	err   error
+	ended time.Time
+}
+
+type themeReload struct {
+	at    time.Time
+	theme string
+}
+
+// resting reports whether r ran past its time limit less than themeRest
+// ago. e.mu is held.
+func (r *themeRun) resting(now time.Time) bool {
+	return !r.ended.IsZero() && errors.Is(r.err, jsvm.ErrTimeout) && now.Sub(r.ended) < themeRest
+}
+
+// forget drops what the engine keeps of a site, on its reload: its
+// templates' runs, the values it logged, and its pages' reloads.
+func (e *themeEngine) forget(siteName string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	mine := func(key string) bool { return strings.HasPrefix(key, siteName+"|") }
+	for k := range e.runs {
+		if mine(k) {
+			delete(e.runs, k)
+		}
+	}
+	for k := range e.logged {
+		if mine(k) {
+			delete(e.logged, k)
+		}
+	}
+	for k := range e.reloads {
+		if mine(k) {
+			delete(e.reloads, k)
+		}
+	}
 }
 
 // pageTheme is the theme a site's page shows: its own, its site's, or the
 // server's default, with an entity's state or a template's result worked out
 // now. An entity or template that names no theme gives the default. A page
 // or site that doesn't exist (the component demo's chart) has the default.
-func (s *Server) pageTheme(siteName, slug string) string {
+func (s *Server) pageTheme(ctx context.Context, siteName, slug string) string {
 	ix, ok := s.siteIndex(siteName)
 	if !ok {
 		return s.cfg.Theme
 	}
 	p, ok := ix.pageBySlug[slug]
 	if !ok {
-		return s.themeOf(siteName, "", ix.site.Theme)
+		return s.themeOf(ctx, siteName, "", ix.site.Theme)
 	}
-	return s.themeOf(siteName, slug, p.Theme)
+	return s.themeOf(ctx, siteName, slug, p.Theme)
 }
 
-// themeMoved reports whether a site's page drawn under theme would now be
-// drawn under another. A stream with no page (or one the site no longer
-// has, whose reload is on the way) has nothing to move.
-func (s *Server) themeMoved(siteName, page, theme string) bool {
+// nextTheme is the theme a stream's page, drawn under theme, reloads into
+// now: its page's theme, or theme itself when that is unchanged. When the
+// page was sent a reload into another theme less than the engine's gap
+// ago, it is theme, and wait is how long until the page may reload. A
+// stream with no page (or one the site no longer has, whose reload is on
+// the way) stays.
+func (s *Server) nextTheme(ctx context.Context, siteName, page, theme string) (next string, wait time.Duration) {
 	if siteName == "" || page == "" {
-		return false
+		return theme, 0
 	}
 	ix, ok := s.siteIndex(siteName)
 	if !ok {
-		return false
+		return theme, 0
 	}
 	if _, ok := ix.pageBySlug[page]; !ok {
-		return false
+		return theme, 0
 	}
-	return s.pageTheme(siteName, page) != theme
+	now := s.pageTheme(ctx, siteName, page)
+	if now == theme || ctx.Err() != nil {
+		return theme, 0
+	}
+	e := &s.themes
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	key, at := siteName+"|"+page, time.Now()
+	// The page's other streams reloading into the same theme go too.
+	if last := e.reloads[key]; last.theme != now {
+		if wait := last.at.Add(e.gap).Sub(at); wait > 0 {
+			return theme, wait
+		}
+		if e.reloads == nil {
+			e.reloads = map[string]themeReload{}
+		}
+		e.reloads[key] = themeReload{at: at, theme: now}
+	}
+	return now, 0
 }
 
 // themeOf works out a theme for its owner (site and page slug, for the log).
-func (s *Server) themeOf(siteName, slug string, t site.Theme) string {
+func (s *Server) themeOf(ctx context.Context, siteName, slug string, t site.Theme) string {
 	var v string
 	var err error
 	switch {
@@ -88,7 +167,10 @@ func (s *Server) themeOf(siteName, slug string, t site.Theme) string {
 		}
 		v = st.State
 	case t.Template != "":
-		v, err = s.runThemeTemplate(t)
+		v, err = s.runThemeTemplate(ctx, siteName, t)
+		if ctx.Err() != nil {
+			return s.cfg.Theme // the request has gone
+		}
 	default:
 		return s.cfg.Theme
 	}
@@ -125,43 +207,97 @@ func (s *Server) themeOf(siteName, slug string, t site.Theme) string {
 	return s.cfg.Theme
 }
 
-// runThemeTemplate runs a theme's template on the states it reads, or gives
-// the result of the last run on the same states.
-func (s *Server) runThemeTemplate(t site.Theme) (string, error) {
+// runThemeTemplate gives a site's theme template's result on the states it
+// reads: the last run's, when they are as they were, else a new run's.
+// Requests that come while a run on the same states is under way wait for
+// it. A template that ran past its time limit gives that error, without
+// running, for themeRest.
+func (s *Server) runThemeTemplate(ctx context.Context, siteName string, t site.Theme) (string, error) {
+	key, stamp := siteName+"|"+t.Template, s.themeStamp(t.Reads)
+	e := &s.themes
+	for {
+		e.mu.Lock()
+		r := e.runs[key]
+		if r == nil || r.stamp != stamp && !r.resting(time.Now()) {
+			r = &themeRun{stamp: stamp, done: make(chan struct{})}
+			if e.runs == nil {
+				e.runs = map[string]*themeRun{}
+			}
+			e.runs[key] = r
+			e.mu.Unlock()
+			s.runTheme(ctx, key, r, t)
+			return r.name, r.err
+		}
+		e.mu.Unlock()
+		select {
+		case <-r.done:
+		case <-ctx.Done():
+			return "", ctx.Err()
+		}
+		// The request running it went away while it waited for the
+		// engine: this one runs it.
+		if (errors.Is(r.err, context.Canceled) || errors.Is(r.err, context.DeadlineExceeded)) && ctx.Err() == nil {
+			continue
+		}
+		return r.name, r.err
+	}
+}
+
+// runTheme runs r, the run of template t kept under key, and releases the
+// requests waiting for it. A run that its request gave up before it began
+// isn't kept.
+func (s *Server) runTheme(ctx context.Context, key string, r *themeRun, t site.Theme) {
+	var name string
+	err := errors.New("theme template: stopped")
+	defer func() {
+		e := &s.themes
+		e.mu.Lock()
+		r.name, r.err, r.ended = name, err, time.Now()
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			if e.runs[key] == r {
+				delete(e.runs, key)
+			}
+		}
+		e.mu.Unlock()
+		close(r.done)
+	}()
 	states := map[string]any{}
 	for _, id := range t.Reads {
 		if st, ok := s.src.State(id); ok {
 			states[id] = st
 		}
 	}
-	in, err := json.Marshal(map[string]any{"code": t.Template, "states": states})
-	if err != nil {
-		return "", err
+	in, jerr := json.Marshal(map[string]any{"code": t.Template, "states": states})
+	if jerr != nil {
+		err = jerr
+		return
 	}
-	print := sha256.Sum256(in)
-	s.themes.mu.Lock()
-	if r, ok := s.themes.kept[t.Template]; ok && r.print == print {
-		s.themes.mu.Unlock()
-		return r.name, r.err
-	}
-	s.themes.mu.Unlock()
+	s.themes.made.Add(1)
 	s.themes.once.Do(func() {
 		s.themes.pool = jsvm.New("theme", themeScript, 1, time.Second, 16<<20)
 	})
-	var out string
-	err = s.themes.pool.Do(func(vm *quickjs.VM) error {
+	err = s.themes.pool.DoContext(ctx, func(vm *quickjs.VM) error {
 		v, err := vm.Call("dlcarsTheme", string(in))
 		if err != nil {
 			return fmt.Errorf("theme template: %w", err)
 		}
-		out, _ = v.(string)
+		name, _ = v.(string)
 		return nil
 	})
-	s.themes.mu.Lock()
-	if s.themes.kept == nil {
-		s.themes.kept = map[string]themeResult{}
+}
+
+// themeStamp is the states of the entities a template reads, each with
+// when it was last updated: an attribute's change moves it too.
+func (s *Server) themeStamp(reads []string) string {
+	var b strings.Builder
+	for _, id := range reads {
+		st, _ := s.src.State(id)
+		b.WriteString(id)
+		b.WriteByte('=')
+		b.WriteString(st.State)
+		b.WriteByte('@')
+		b.WriteString(st.LastUpdated.UTC().Format(time.RFC3339Nano))
+		b.WriteByte('\n')
 	}
-	s.themes.kept[t.Template] = themeResult{print: print, name: out, err: err}
-	s.themes.mu.Unlock()
-	return out, err
+	return b.String()
 }
