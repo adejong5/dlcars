@@ -977,8 +977,19 @@ func TestSliderStates(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"climate.bridge", "input_number.demo_high", "input_number.demo_low", "sensor.demo_mean"}
-	if got := s.Pages[0].Cols[0][0].Slider.States; !slices.Equal(got, want) {
-		t.Errorf("states %v, want %v", got, want)
+	sl := s.Pages[0].Cols[0][0].Slider
+	if !slices.Equal(sl.States, want) {
+		t.Errorf("states %v, want %v", sl.States, want)
+	}
+	// what each is read for: a token's state or attribute; a template's, all of it
+	reads := map[string]SliderRead{
+		"climate.bridge":         {Attributes: []string{"temperature"}},
+		"input_number.demo_high": {All: true},
+		"input_number.demo_low":  {State: true},
+		"sensor.demo_mean":       {State: true},
+	}
+	if fmt.Sprint(sl.Reads) != fmt.Sprint(reads) {
+		t.Errorf("reads %v, want %v", sl.Reads, reads)
 	}
 	_, err = Parse("test.yaml", []byte(sliderPage("          entity: light.x\n          text:\n            name: { content: \"{states.state}\" }\n")))
 	if want := `test.yaml:7: text: "{states." names no entity: write {states.domain.object_id.state}`; err == nil || !strings.Contains(err.Error(), want) {

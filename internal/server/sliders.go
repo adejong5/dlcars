@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -53,18 +55,54 @@ func (s *Server) sliderRequest(r *http.Request, id string, sl *site.Slider) slid
 	height, _ := strconv.Atoi(r.FormValue("h"))
 	req := slider.Request{Config: sl.Config, Width: fitSize(width, sliderWidth), Height: fitSize(height, sliderHeight),
 		Vars: s.alertVarsFor(s.shownAlert(r, r.PathValue("site"))), ID: id, Page: sliderPage(id)}
-	if st, ok := s.src.State(sl.Entity); ok {
-		req.State = &slider.State{State: st.State, Attributes: st.Attributes}
-	}
-	for _, id := range sl.States {
-		if st, ok := s.src.State(id); ok {
-			if req.States == nil {
-				req.States = map[string]slider.State{}
-			}
-			req.States[id] = slider.State{State: st.State, Attributes: st.Attributes}
-		}
-	}
+	req.State, req.States = s.sliderStates(sl)
 	return req
+}
+
+// sliderStates are the states a slider is drawn with: its entity's (nil
+// while unknown), and of each other entity its settings name, what they
+// read of it (site.Slider's Reads), for those known. A change to anything
+// else of theirs leaves the drawing as it is.
+func (s *Server) sliderStates(sl *site.Slider) (*slider.State, map[string]slider.State) {
+	var own *slider.State
+	if st, ok := s.src.State(sl.Entity); ok {
+		own = &slider.State{State: st.State, Attributes: st.Attributes}
+	}
+	var others map[string]slider.State
+	for _, id := range sl.States {
+		st, ok := s.src.State(id)
+		if !ok {
+			continue
+		}
+		if others == nil {
+			others = map[string]slider.State{}
+		}
+		rd := sl.Reads[id]
+		if rd.All {
+			others[id] = slider.State{State: st.State, Attributes: st.Attributes}
+			continue
+		}
+		o := slider.State{Attributes: map[string]any{}}
+		if rd.State {
+			o.State = st.State
+		}
+		for _, a := range rd.Attributes {
+			if v, ok := st.Attributes[a]; ok {
+				o.Attributes[a] = v
+			}
+		}
+		others[id] = o
+	}
+	return own, others
+}
+
+// sliderPrint is a digest of the states a slider is drawn with
+// (sliderStates): a change that leaves it as it was doesn't change the
+// drawing.
+func (s *Server) sliderPrint(sl *site.Slider) [32]byte {
+	own, others := s.sliderStates(sl)
+	b, _ := json.Marshal([]any{own, others})
+	return sha256.Sum256(b)
 }
 
 // serveSlider answers a slider's request with its drawing and control, or a

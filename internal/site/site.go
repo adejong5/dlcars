@@ -193,9 +193,19 @@ type Slider struct {
 	Config map[string]any // the lcards-slider card config, less its type
 	// States are the other entities its text and style name, in
 	// {states.domain.object_id.…} tokens or states['domain.object_id'] in a
-	// template, sorted: it is drawn with their states too, and redrawn when
-	// one changes.
+	// template, sorted: it is drawn with what it reads of them (Reads), and
+	// redrawn when that changes.
 	States []string
+	Reads  map[string]SliderRead // by entity, for each of States
+}
+
+// SliderRead is what a slider's settings read of another entity: its
+// state, some of its attributes, or all of it (a template's
+// states['…'], which may read any of it).
+type SliderRead struct {
+	All        bool
+	State      bool
+	Attributes []string // sorted
 }
 
 // SliderPresets are LCARdS's slider presets, and SliderComponents the

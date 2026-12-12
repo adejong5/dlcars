@@ -1830,10 +1830,12 @@ func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 }
 
 // statesToken is LCARdS's token for another entity's state or attribute,
-// {states.domain.object_id.state}; its group is the entity, "" when the
-// token doesn't name one. statesIndex is a template's states['entity'].
+// {states.domain.object_id.state} or {states.domain.object_id.attributes.name}.
+// Its groups are the entity ("" when the token doesn't name one), "state"
+// when it reads the state, and the attribute it reads. statesIndex is a
+// template's states['entity'].
 var (
-	statesToken = regexp.MustCompile(`\{\s*states\.(?:([a-z_]+\.[a-z0-9_]+)\.)?`)
+	statesToken = regexp.MustCompile(`\{\s*states\.(?:([a-z_]+\.[a-z0-9_]+)\.(?:(state)\b|attributes\.(\w+))?)?`)
 	statesIndex = regexp.MustCompile(`states\[\s*['"]([a-z_]+\.[a-z0-9_]+)['"]\s*\]`)
 	// jinjaTemplate is the start of a Jinja2 template, as LCARdS recognizes
 	// one: an expression, a statement or a comment.
@@ -1911,7 +1913,13 @@ func (b *builder) slider(sy *sliderYAML) *Slider {
 		}
 		sl.Config["control"] = ctl
 	}
-	named := map[string]bool{}
+	named := map[string]*SliderRead{}
+	read := func(id string) *SliderRead {
+		if named[id] == nil {
+			named[id] = &SliderRead{}
+		}
+		return named[id]
+	}
 	for _, k := range []string{"style", "text"} {
 		line, ok := sy.keys[k]
 		if !ok {
@@ -1930,16 +1938,29 @@ func (b *builder) slider(sy *sliderYAML) *Slider {
 					b.add(line, "%s: %q names no entity: write {states.domain.object_id.state}, like {states.sensor.demo_temperature.state}", k, m[0])
 					continue
 				}
-				named[m[1]] = true
+				switch r := read(m[1]); {
+				case m[2] != "":
+					r.State = true
+				case m[3] != "":
+					r.Attributes = append(r.Attributes, m[3])
+				default: // another field of the state object (last_changed …)
+					r.All = true
+				}
 			}
 			for _, m := range statesIndex.FindAllStringSubmatch(s, -1) {
-				named[m[1]] = true
+				read(m[1]).All = true // a template may read any of it
 			}
 		})
 	}
 	delete(named, sy.Entity)
-	for id := range named {
+	if len(named) > 0 {
+		sl.Reads = map[string]SliderRead{}
+	}
+	for id, r := range named {
 		sl.States = append(sl.States, id)
+		sort.Strings(r.Attributes)
+		r.Attributes = slices.Compact(r.Attributes)
+		sl.Reads[id] = *r
 	}
 	sort.Strings(sl.States)
 	for k, v := range map[string]string{"ranges_attribute": sy.RangesAttribute, "state_attribute": sy.StateAttribute} {

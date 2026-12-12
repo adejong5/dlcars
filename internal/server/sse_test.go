@@ -232,3 +232,95 @@ func TestSSESharedChanges(t *testing.T) {
 		last = first
 	}
 }
+
+// A slider redraws once a pass however many of its entities changed, and
+// not for a change to something its settings don't read of another entity.
+func TestSSESliderRedraws(t *testing.T) {
+	st, err := site.Parse("t.yaml", []byte(`
+pages:
+  - slug: a
+    title: A
+    columns:
+      - - type: slider
+          entity: sensor.demo_temperature
+          preset: gauge-left-border
+          style:
+            ranges:
+              - { min: "{states.input_number.demo_low.state}", max: "{states.input_number.demo_high.state}" }
+              - { value: "{states.climate.bridge.attributes.target_temp_low}" }
+        - type: cells
+          items:
+            - { entity: switch.demo_trigger }
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := exampleServer(t)
+	srv.SetSite("t", "t.yaml", st)
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/t/_/sse?boot="+render.BootID()+"&page=a", nil)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	lines := make(chan string, 100)
+	go func() {
+		rd := bufio.NewReader(resp.Body)
+		for {
+			line, err := rd.ReadString('\n')
+			if err != nil {
+				close(lines)
+				return
+			}
+			lines <- strings.TrimSpace(line)
+		}
+	}()
+	// redraws counts the slider's redraws until the stream is quiet.
+	redraws := func() int {
+		n := 0
+		for {
+			select {
+			case l, ok := <-lines:
+				if !ok {
+					t.Fatal("the stream ended")
+				}
+				if l == "event: a-slider0" {
+					n++
+				}
+			case <-time.After(700 * time.Millisecond):
+				return n
+			}
+		}
+	}
+	call := func(domain, service string, data map[string]any, id string) {
+		if err := srv.src.CallService(domain, service, data, map[string]any{"entity_id": id}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// The stream takes the switch's change and waits for the site; the
+	// slider's three entities change meanwhile, so the next pass has them all.
+	srv.mu.Lock()
+	call("switch", "toggle", nil, "switch.demo_trigger")
+	time.Sleep(100 * time.Millisecond)
+	call("input_number", "set_value", map[string]any{"value": 60}, "input_number.demo_low")
+	call("input_number", "set_value", map[string]any{"value": 80}, "input_number.demo_high")
+	call("climate", "set_temperature", map[string]any{"target_temp_low": 65.0}, "climate.bridge")
+	srv.mu.Unlock()
+	if n := redraws(); n != 1 {
+		t.Errorf("three of its entities changed: %d redraws, want 1", n)
+	}
+
+	call("climate", "set_temperature", map[string]any{"temperature": 70.0}, "climate.bridge")
+	if n := redraws(); n != 0 {
+		t.Errorf("an attribute it doesn't read changed: %d redraws, want 0", n)
+	}
+	call("climate", "set_temperature", map[string]any{"target_temp_low": 66.0}, "climate.bridge")
+	if n := redraws(); n != 1 {
+		t.Errorf("the attribute it reads changed: %d redraws, want 1", n)
+	}
+}

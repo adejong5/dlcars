@@ -112,7 +112,8 @@ A marker or band in `style.ranges`, a range's `label.text` and any `text`
 field can show another entity's state or attribute with LCARdS's
 `{states.domain.object_id.state}` token (or `.attributes.name`), or
 `states['domain.object_id']` in a `[[[ … ]]]` template. The slider is drawn
-with those entities' states, and redrawn when one changes:
+with those entities' states, and redrawn when what it reads of them
+changes: a token's state or attribute, or for a template the whole entity:
 
 ```yaml
 - heading: Main bridge

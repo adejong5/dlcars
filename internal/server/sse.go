@@ -75,6 +75,10 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 		cameraTick = cameraTimer.C
 	}
 	sentPics := map[string]string{}
+	// sentSliders are the states each slider was last redrawn for
+	// (sliderPrint): a change to something it doesn't read, or that leaves
+	// what it reads as it was, doesn't redraw it.
+	sentSliders := map[string][32]byte{}
 	ctx := r.Context()
 
 	emit := func(event, frag string) bool {
@@ -123,6 +127,16 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 			// Each entity changed since the last pass, once, at its latest state.
 			ids := changes.Take()
 			version := s.src.Version()
+			// Sliders and pies, donuts and gauges redraw once a pass, however
+			// many of their entities changed, after the rest.
+			var redraws []string
+			queued := map[string]bool{}
+			redraw := func(id string) {
+				if !queued[id] {
+					queued[id] = true
+					redraws = append(redraws, id)
+				}
+			}
 			for _, id := range ids {
 				if ev := s.alertEvent(siteName, id); ev != "" && !emit(ev, ev) {
 					return
@@ -173,11 +187,8 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 				// A pie, donut or gauge redraws with any of its entities: each
 				// console asks for it again at its own size (dash.html).
 				for _, cid := range ix.chartsByEnt[id] {
-					if !mine(cid) {
-						continue
-					}
-					if !emit(cid, "redraw") {
-						return
+					if mine(cid) {
+						redraw(cid)
 					}
 				}
 				// An entity's picture shows its new address (pictureSrc).
@@ -189,11 +200,8 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 				// A slider redraws with its entity, or one its settings name,
 				// unless it is being dragged (frame.html).
 				for _, sid := range ix.slidersByEnt[id] {
-					if !mine(sid) {
-						continue
-					}
-					if !emit(sid, "redraw") {
-						return
+					if mine(sid) {
+						redraw(sid)
 					}
 				}
 				// Entity buttons show the state.
@@ -225,6 +233,20 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 								}
 							}
 						}
+					}
+				}
+			}
+			if ix, ok := s.siteIndex(siteName); ok {
+				for _, id := range redraws {
+					if sl, ok := ix.sliderByID[id]; ok {
+						p := s.sliderPrint(sl)
+						if sent, ok := sentSliders[id]; ok && sent == p {
+							continue
+						}
+						sentSliders[id] = p
+					}
+					if !emit(id, "redraw") {
+						return
 					}
 				}
 			}
