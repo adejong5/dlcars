@@ -45,7 +45,7 @@ const registerEvery = 10 * time.Minute
 
 // lcards is the source's LCARdS integration, if it reaches one.
 func (s *Server) lcards() (ha.LCARdS, bool) {
-	l, ok := s.src.(ha.LCARdS)
+	l, ok := s.ha.(ha.LCARdS)
 	return l, ok && s.devices != nil
 }
 

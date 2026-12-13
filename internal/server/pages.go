@@ -150,8 +150,9 @@ type index struct {
 	picByID   map[string]*site.Picture
 	picsByEnt map[string][]string
 	cameras   []string
-	// themeReads are the entities the pages' themes follow, with the pages
-	// whose theme follows each (site.Theme's Reads).
+	// themeReads are the states the pages' themes follow, with the pages
+	// whose theme follows each: an entity, or a template's result
+	// (themeFollows).
 	themeReads map[string][]string
 }
 
@@ -199,7 +200,7 @@ func newIndex(st *site.Site) *index {
 	}
 	for _, p := range st.Pages {
 		ix.pageBySlug[p.Slug] = p
-		for _, id := range p.Theme.Reads {
+		for _, id := range themeFollows(p.Theme) {
 			ix.themeReads[id] = append(ix.themeReads[id], p.Slug)
 		}
 		for _, pl := range p.Controls {

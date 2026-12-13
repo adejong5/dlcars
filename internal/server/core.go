@@ -109,7 +109,7 @@ func editPath(info ha.AddonInfo, path string) string {
 // haUser is whether Home Assistant's token is an administrator's ("admin")
 // or a user's ("user"), once Home Assistant has said; "" with mock data.
 func (s *Server) haUser() string {
-	a, ok := s.src.(interface{ Admin() (admin, known bool) })
+	a, ok := s.ha.(interface{ Admin() (admin, known bool) })
 	if !ok || s.cfg.Mock {
 		return ""
 	}
@@ -266,7 +266,7 @@ func (s *Server) haState() string {
 	if s.cfg.Mock {
 		return ""
 	}
-	if c, ok := s.src.(interface{ Connected() bool }); ok && !c.Connected() {
+	if c, ok := s.ha.(interface{ Connected() bool }); ok && !c.Connected() {
 		return "not connected"
 	}
 	return "connected"

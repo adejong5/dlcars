@@ -66,6 +66,14 @@ func (s *Store) Set(st State) {
 	}
 }
 
+// Delete drops a state, if there is one, and tells no one: a state no
+// one shows any more.
+func (s *Store) Delete(id string) {
+	s.mu.Lock()
+	delete(s.m, id)
+	s.mu.Unlock()
+}
+
 // Version counts the changes Set has made: it moves whenever a state's
 // value or attributes change (a new entity included), and only then.
 func (s *Store) Version() uint64 { return s.version.Load() }
@@ -129,6 +137,13 @@ func (c *Changes) Take() []string {
 func (s *Store) Subscribe(want func(id string) bool) (*Changes, func()) {
 	wake := make(chan struct{}, 1)
 	c := &Changes{C: wake, want: want, wake: wake, pending: map[string]struct{}{}}
+	return c, s.Join(c)
+}
+
+// Join adds this store's changes to c, a subscription to another store,
+// with the same want, and returns a cancel func: one subscriber follows
+// both.
+func (s *Store) Join(c *Changes) func() {
 	s.mu.Lock()
 	if s.subs == nil {
 		s.subs = make(map[int]*Changes)
@@ -138,7 +153,7 @@ func (s *Store) Subscribe(want func(id string) bool) (*Changes, func()) {
 	s.subs[id] = c
 	s.mu.Unlock()
 
-	return c, func() {
+	return func() {
 		s.mu.Lock()
 		delete(s.subs, id)
 		s.mu.Unlock()

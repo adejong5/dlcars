@@ -23,6 +23,7 @@ import (
 	"github.com/adejong5/dlcars/internal/render"
 	"github.com/adejong5/dlcars/internal/site"
 	"github.com/adejong5/dlcars/internal/slider"
+	"github.com/adejong5/dlcars/internal/tpl"
 )
 
 // chartEngines is how many charts are drawn at once, each on its own
@@ -35,9 +36,15 @@ type Server struct {
 	signIns    signInLimit // wrong admin keys of the last minute
 	copyWarned onceAMinute // when a swapped-out console token was last logged
 
-	cfg     config.Config
-	log     *slog.Logger
+	cfg config.Config
+	log *slog.Logger
+	// src is Home Assistant's states with the templates' results among
+	// them (tpl.<hash>), which the pages follow as they follow entities;
+	// ha is Home Assistant's alone, for what else the source does
+	// (history, files, LCARdS's events).
 	src     ha.Source
+	ha      ha.Source
+	tpl     *tpl.Resolver
 	hist    *historyCache // nil when the source keeps no history
 	render  *render.Renderer
 	charts  *echarts.Engine
@@ -76,7 +83,8 @@ type Server struct {
 // New builds a Server with its routes registered, serving no site (only the
 // Core and component demo) until SetSite is called.
 func New(cfg config.Config, log *slog.Logger, src ha.Source, rnd *render.Renderer) *Server {
-	s := &Server{cfg: cfg, log: log, src: src, render: rnd, mux: http.NewServeMux(),
+	resolver := tpl.New(src, log)
+	s := &Server{cfg: cfg, log: log, src: resolver.Source(), ha: src, tpl: resolver, render: rnd, mux: http.NewServeMux(),
 		sites: map[string]*siteSlot{}, streams: map[chan string]stream{},
 		charts: echarts.New(chartEngines), sliders: slider.New(sliderEngines)}
 	s.chartDrawings.max, s.sliderDrawings.max = chartsKept, slidersKept

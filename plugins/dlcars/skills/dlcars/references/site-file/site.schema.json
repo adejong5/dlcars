@@ -1130,7 +1130,7 @@
           "type": "string"
         },
         "theme": {
-          "description": "The page's theme, in place of the site's: a theme's name, { entity } or a [[ … ]]]` template ([Themes).",
+          "description": "The page's theme, in place of the site's: a theme's name, { entity } or a template (Themes).",
           "oneOf": [
             {
               "enum": [
@@ -1167,6 +1167,10 @@
               "type": "string"
             },
             {
+              "pattern": "(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            },
+            {
               "additionalProperties": false,
               "properties": {
                 "entity": {
@@ -1185,6 +1189,13 @@
         "title": {
           "description": "Shown on the page's sidebar block and in its banner.",
           "type": "string"
+        },
+        "variables": {
+          "description": "The page's own variables, over its site's of the same names.",
+          "propertyNames": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "type": "object"
         }
       },
       "required": [
@@ -2317,7 +2328,7 @@
       "type": "string"
     },
     "theme": {
-      "description": "The pages' theme (Themes): a theme's name, { entity } for an entity whose state is one, or a [[[ … ]]] template that returns one. Default: the server's default theme (THEME, the app's **Default theme**).",
+      "description": "The pages' theme (Themes): a theme's name, { entity } for an entity whose state is one, or a template that returns one: [[[ … ]]], or text with tokens such as {states.input_select.lcars_theme.state}. Default: the server's default theme (THEME, the app's **Default theme**).",
       "oneOf": [
         {
           "enum": [
@@ -2354,6 +2365,10 @@
           "type": "string"
         },
         {
+          "pattern": "(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+          "type": "string"
+        },
+        {
           "additionalProperties": false,
           "properties": {
             "entity": {
@@ -2368,6 +2383,13 @@
           "type": "object"
         }
       ]
+    },
+    "variables": {
+      "description": "Values the templates read as variables.name ({variables.name} in a token): any value, or a template whose result is the value (Variables).",
+      "propertyNames": {
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+      },
+      "type": "object"
     }
   },
   "title": "Duotronic LCARS site file",

@@ -45,12 +45,13 @@ type siteStatus struct {
 // SetSite serves st as the site name, read from path, and tells its open
 // pages to reload, since their elements may have changed.
 func (s *Server) SetSite(name, path string, st *site.Site) {
-	if h, ok := s.src.(ha.RangeHinter); ok {
+	if h, ok := s.ha.(ha.RangeHinter); ok {
 		hintRanges(h, st)
 	}
 	ix := newIndex(st)
 	s.forgetCharts(name)
 	s.themes.forget(name, false)
+	s.tpl.SetSite(name, siteTemplates(st))
 	s.sliderReads.forget(name)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -91,6 +92,7 @@ func (s *Server) SetSiteWarnings(name string, w []string) {
 func (s *Server) RemoveSite(name string) {
 	s.forgetCharts(name)
 	s.themes.forget(name, true)
+	s.tpl.SetSite(name, nil)
 	s.sliderReads.forget(name)
 	s.mu.Lock()
 	defer s.mu.Unlock()

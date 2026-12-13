@@ -30,6 +30,9 @@ type Pool struct {
 	slots   chan struct{} // engines that may still be started
 	timeout time.Duration
 	memory  uintptr // the most an engine may allocate, in bytes
+	// setup runs on each engine once its script is loaded: Go functions
+	// the script calls (Setup).
+	setup func(*quickjs.VM) error
 
 	codeMu sync.Mutex
 	code   []byte // the script compiled, once an engine has compiled it
@@ -62,6 +65,11 @@ func New(name, script string, n int, timeout time.Duration, memory uintptr) *Poo
 	}
 	return p
 }
+
+// Setup gives each engine the pool starts the Go functions its script
+// calls (quickjs.VM's RegisterHostFunc), once the script is loaded. Call it
+// before the pool's first call.
+func (p *Pool) Setup(f func(*quickjs.VM) error) { p.setup = f }
 
 // ErrTimeout is matched (errors.Is) by the error of a call that ran past
 // the pool's time limit.
@@ -233,6 +241,12 @@ func (p *Pool) start() (vm *quickjs.VM, err error) {
 	if err != nil {
 		vm.Close()
 		return nil, fmt.Errorf("%s: load: %w", p.name, err)
+	}
+	if p.setup != nil {
+		if err := p.setup(vm); err != nil {
+			vm.Close()
+			return nil, fmt.Errorf("%s: setup: %w", p.name, err)
+		}
 	}
 	return vm, nil
 }

@@ -303,7 +303,7 @@ func (s *Server) learnSliderReads(siteName, id string, sl *site.Slider, res *sli
 		return false
 	}
 	fresh, grown := s.sliderReads.learn(siteName, id, ids, reads)
-	if h, ok := s.src.(ha.RangeHinter); ok && len(fresh) > 0 {
+	if h, ok := s.ha.(ha.RangeHinter); ok && len(fresh) > 0 {
 		if lo, hi, ok := sliderRange(sl); ok {
 			for _, e := range fresh {
 				h.HintRange(e, lo, hi)

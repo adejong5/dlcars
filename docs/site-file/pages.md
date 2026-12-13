@@ -29,7 +29,8 @@ pages:
 | `title` | yes | Shown on the page's sidebar block and in its banner. |
 | `banner` |  | The large banner text. Default: the site name and title in capitals, `EXAMPLE • CLIMATE`. |
 | `screen` |  | The console size the page is laid out for, in pixels: `1280x800`, from `320x240` to `7680x4320`. In a window of another size the page is scaled to fit. Default: `1920x1080`. |
-| `theme` |  | The page's theme, in place of the site's: a theme's name, `{ entity }` or a `[[[ … ]]]` template ([Themes](pages.md#themes)). |
+| `theme` |  | The page's theme, in place of the site's: a theme's name, `{ entity }` or a template ([Themes](pages.md#themes)). |
+| `variables` |  | The page's own [variables](pages.md#variables), over its site's of the same names. |
 | `controls` |  | Control ids for the quick-action buttons under the banner ([Controls](controls.md)), or `{ control, show_name, show_state, state_content }` ([What a button shows](controls.md#what-a-button-shows)). Keep it to one or two. |
 | `columns` | yes | Columns left to right; each is a list of [sections](sections.md) top to bottom, or `{ width, sections }` ([Column widths](pages.md#column-widths)). |
 <!-- end generated -->
@@ -84,12 +85,23 @@ A theme is one of three things:
   `theme: { entity: input_select.lcars_theme }`. An `input_select` of
   themes' names lets a control, an automation or Home Assistant's own
   screens change the theme.
-- **A template that returns one**, LCARdS's JavaScript in `[[[ … ]]]`, run on
-  the server, reading `states['…']`:
+- **A template that returns one**, run on the server: LCARdS's JavaScript
+  in `[[[ … ]]]`, reading `states['…']`, or text with LCARdS's tokens,
+  `{states.domain.object_id.state}` or `….attributes.name}`:
 
   ```yaml
   theme: "[[[ return states['sun.sun'].state === 'below_horizon' ? 'nemesis-blue' : 'classic' ]]]"
+  theme: "{states.input_select.lcars_theme.state}"
   ```
+
+  A JavaScript template may build an id in code
+  (`states['input_select.' + states['input_select.shift'].state + '_theme']`):
+  it follows the entity it names each time it runs. It runs again when
+  what it read changes (a state, or an attribute it named), when an entity
+  it asked for that Home Assistant didn't have comes, each minute when it
+  reads the clock (`new Date()`, `Date.now()`), and at most once a minute
+  when it lists every state (`Object.keys(states)`), as Home Assistant does
+  with its own templates. A token gives the raw state or attribute.
 
   Jinja2 templates (`{{ … }}`) need Home Assistant to run them and aren't
   taken.
@@ -107,8 +119,36 @@ theme, at most once every 30 seconds: a page whose theme changed again
 within them loads in the theme it has when they end. `classic` and a
 default of `classic` are the same theme, and don't reload a page. A
 template gets 1 second to run; one that takes longer counts as an error,
-and isn't run again for a minute. `dlcars check` warns about an
+and isn't run again for a minute, whatever its states do. `dlcars check` warns about an
 `input_select` with options that aren't themes' names.
+
+## Variables
+
+Templates read variables, as LCARdS's cards' templates do: `variables.name`
+in JavaScript, `{variables.name}` in a token. They are given at the top
+for every page, and on a page for that page, over the site's of the same
+names:
+
+```yaml
+variables:
+  accent: blue                                   # a value
+  deck: { name: Bridge, number: 1 }              # any YAML: {variables.deck.name}
+  shift: "{states.input_select.shift.state}"     # a template's result
+theme: "[[[ return variables.shift === 'night' ? 'nemesis-' + variables.accent : 'classic' ]]]"
+pages:
+  - slug: alert
+    title: Alert
+    variables:
+      accent: red                                # this page's
+    theme: "nemesis-{variables.accent}"
+    columns: [...]
+```
+
+A variable that is a template runs once, however many templates read it,
+and they run again when its result changes. A variable's template reads
+states, not other variables. A site's `theme` reads the site's variables,
+including on a page that has variables of its own; a page's `theme`, the
+page's.
 
 ## Column widths
 

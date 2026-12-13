@@ -129,29 +129,31 @@ const defaultLabel = "LCARS"
 // ── file schema ─────────────────────────────────────────────
 
 type fileYAML struct {
-	Site     string               `yaml:"site"`
-	Alert    string               `yaml:"alert"`
-	Overlay  *overlayYAML         `yaml:"alert_overlay"`
-	Theme    themeYAML            `yaml:"theme"`
-	Presets  orderedMap[itemYAML] `yaml:"presets"`
-	Controls orderedMap[ctlYAML]  `yaml:"controls"`
-	Panels   []panelYAML          `yaml:"panels"`
-	Sidebar  []buttonYAML         `yaml:"sidebar"`
-	Pages    []pageYAML           `yaml:"pages"`
-	line     int
-	keys     map[string]int // setting → its line
+	Site      string               `yaml:"site"`
+	Alert     string               `yaml:"alert"`
+	Overlay   *overlayYAML         `yaml:"alert_overlay"`
+	Theme     themeYAML            `yaml:"theme"`
+	Variables variablesYAML        `yaml:"variables"`
+	Presets   orderedMap[itemYAML] `yaml:"presets"`
+	Controls  orderedMap[ctlYAML]  `yaml:"controls"`
+	Panels    []panelYAML          `yaml:"panels"`
+	Sidebar   []buttonYAML         `yaml:"sidebar"`
+	Pages     []pageYAML           `yaml:"pages"`
+	line      int
+	keys      map[string]int // setting → its line
 }
 
 type pageYAML struct {
-	Slug     string       `yaml:"slug"`
-	Title    string       `yaml:"title"`
-	Banner   string       `yaml:"banner"`
-	Screen   string       `yaml:"screen"`
-	Theme    themeYAML    `yaml:"theme"`
-	Controls []placeYAML  `yaml:"controls"`
-	Columns  []columnYAML `yaml:"columns"`
-	line     int
-	keys     map[string]int // setting → its line
+	Slug      string        `yaml:"slug"`
+	Title     string        `yaml:"title"`
+	Banner    string        `yaml:"banner"`
+	Screen    string        `yaml:"screen"`
+	Theme     themeYAML     `yaml:"theme"`
+	Variables variablesYAML `yaml:"variables"`
+	Controls  []placeYAML   `yaml:"controls"`
+	Columns   []columnYAML  `yaml:"columns"`
+	line      int
+	keys      map[string]int // setting → its line
 }
 
 type sectionYAML struct {
@@ -1301,7 +1303,8 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 		b.add(f.keys["alert"], "alert %q: use follow or ignore", f.Alert)
 	}
 	s.Overlay = b.overlay(f.Overlay)
-	s.Theme = b.theme(f.Theme, "")
+	s.Variables = b.variables(f.Variables, nil, "")
+	s.Theme = b.theme(f.Theme, s.Variables, "")
 
 	ctlIDs := map[string]bool{}
 	b.looks = map[string]ButtonLook{}
@@ -1334,8 +1337,9 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 	slugs := map[string]int{}
 	for _, py := range f.Pages {
 		p := Page{Slug: py.Slug, Title: py.Title, Banner: py.Banner, Screen: DefaultScreen, Panels: panels, Theme: s.Theme}
+		p.Variables = b.variables(py.Variables, s.Variables, fmt.Sprintf("page %q", py.Slug))
 		if py.Theme.set {
-			p.Theme = b.theme(py.Theme, fmt.Sprintf("page %q", py.Slug))
+			p.Theme = b.theme(py.Theme, p.Variables, fmt.Sprintf("page %q", py.Slug))
 		}
 		if py.Screen != "" {
 			if sc, ok := parseScreen(py.Screen); ok {

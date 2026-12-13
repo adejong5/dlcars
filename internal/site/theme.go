@@ -2,9 +2,6 @@ package site
 
 import (
 	"fmt"
-	"regexp"
-	"slices"
-	"sort"
 	"strings"
 
 	"github.com/adejong5/dlcars/internal/render"
@@ -17,13 +14,13 @@ import (
 type Theme struct {
 	Name     string   // a theme's name, one of render.Themes
 	Entity   string   // an entity whose state is a theme's name
-	Template string   // the JavaScript of a [[[ … ]]] template that returns a theme's name
-	Reads    []string // the entities the theme follows: Entity, or those Template names; sorted
+	Template Template // a template whose result is a theme's name
+	Reads    []string // the entities it names: Entity, or those Template names (Template.Reads)
 	Line     int      // its line in the site file
 }
 
 // IsZero reports whether t is the default theme.
-func (t Theme) IsZero() bool { return t.Name == "" && t.Entity == "" && t.Template == "" }
+func (t Theme) IsZero() bool { return t.Name == "" && t.Entity == "" && t.Template.IsZero() }
 
 // ThemeName is the theme a theme's state or template result names, or ""
 // when it names none: the name, trimmed and in lower case, if it is one of
@@ -65,16 +62,14 @@ func (t *themeYAML) UnmarshalYAML(n *yaml.Node) error {
 		}
 		return nil
 	}
-	t.bad = "write a theme's name, { entity: … }, or a [[[ … ]]] template"
+	t.bad = "write a theme's name, { entity: … }, or a template: [[[ … ]]], or a token such as {states.input_select.lcars_theme.state}"
 	return nil
 }
 
-// jsTemplate is a [[[ … ]]] template, its code in group 1.
-var jsTemplate = regexp.MustCompile(`(?s)^\[\[\[(.*)\]\]\]$`)
-
-// theme checks a site's or a page's theme setting; where names the
-// setting's owner in problems ("" for the site).
-func (b *builder) theme(t themeYAML, where string) Theme {
+// theme checks a site's or a page's theme setting, whose template reads
+// the variables of scope; where names the setting's owner in problems (""
+// for the site).
+func (b *builder) theme(t themeYAML, scope Variables, where string) Theme {
 	if !t.set {
 		return Theme{}
 	}
@@ -95,19 +90,16 @@ func (b *builder) theme(t themeYAML, where string) Theme {
 		return Theme{Entity: t.entity, Reads: []string{t.entity}, Line: t.line}
 	case jinjaTemplate.MatchString(t.value):
 		say("theme: %q is a Jinja2 template, which needs Home Assistant to run it, and the theme is chosen on the server: write a [[[ … ]]] template, like [[[ return states['input_select.lcars_theme'].state ]]], or theme: { entity: … }", t.value)
-	case jsTemplate.MatchString(t.value):
-		code := strings.TrimSpace(jsTemplate.FindStringSubmatch(t.value)[1])
-		if code == "" {
-			say("theme: the template is empty: write [[[ return 'nemesis-blue' ]]] or a test of states['…']")
+	case isTemplate(t.value):
+		tp, _, err := ParseTemplate(t.value, "", t.line)
+		if err == nil {
+			err = tp.bind(scope)
+		}
+		if err != nil {
+			say("theme: %s", err)
 			return Theme{}
 		}
-		th := Theme{Template: code, Line: t.line}
-		for _, m := range statesIndex.FindAllStringSubmatch(code, -1) {
-			th.Reads = append(th.Reads, m[1])
-		}
-		sort.Strings(th.Reads)
-		th.Reads = slices.Compact(th.Reads)
-		return th
+		return Theme{Template: tp, Reads: tp.Reads(), Line: t.line}
 	case t.value == "":
 		say("theme: give a theme's name: %s", strings.Join(render.Themes(), ", "))
 	case ThemeName(t.value) != t.value:
@@ -170,4 +162,10 @@ func CheckThemes(s *Site, states map[string]string, options map[string][]string)
 		check(p.Theme)
 	}
 	return ps
+}
+
+// isTemplate reports whether s is written as a template.
+func isTemplate(s string) bool {
+	_, ok, _ := ParseTemplate(s, "", 0)
+	return ok
 }

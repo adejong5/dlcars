@@ -1,6 +1,7 @@
 # 0026 — The site file chooses the theme; THEME is the default
 
-- **Status:** Accepted
+- **Status:** Accepted; how its templates run superseded by
+  [0027](0027-templates-are-states.md)
 - **Date:** 2026-12-12
 - **Builds on:** [0008](0008-site-file.md), [0011](0011-ha-lcars-themes.md),
   [0017](0017-lcards-sliders-in-quickjs.md),

@@ -40,6 +40,7 @@ var (
 	tTheme = map[string]any{"oneOf": []any{
 		map[string]any{"type": "string", "enum": render.Themes()},
 		map[string]any{"type": "string", "pattern": `^\[\[\[[\s\S]*\]\]\]$`},
+		map[string]any{"type": "string", "pattern": `(^|[^{])\{(states|entity|variables)\.[^{}]+\}`},
 		map[string]any{"type": "object", "required": []string{"entity"}, "additionalProperties": false,
 			"properties": map[string]any{"entity": map[string]any{"type": "string", "pattern": entityRe.String(),
 				"description": "An entity whose state is a theme's name, such as an input_select of theme names."}}},
@@ -47,7 +48,9 @@ var (
 	// tCtlPlace is a control in a place: its id, or its id with how it
 	// looks there.
 	tCtlPlace = map[string]any{"oneOf": []any{tCtlRef, map[string]any{"$ref": "#/definitions/control_place"}}}
-	tCtlColor = map[string]any{"oneOf": []any{tColor, map[string]any{"type": "object", "additionalProperties": false, "minProperties": 1,
+	// tVariables are variables: names and their values or templates.
+	tVariables = map[string]any{"type": "object", "propertyNames": map[string]any{"pattern": varName.String()}}
+	tCtlColor  = map[string]any{"oneOf": []any{tColor, map[string]any{"type": "object", "additionalProperties": false, "minProperties": 1,
 		"properties": map[string]any{"active": tColor, "inactive": tColor, "unavailable": tColor}}}}
 	tBool = map[string]any{"type": "boolean"}
 	tDur  = map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?\s*[a-zA-Z]+$`}
@@ -77,7 +80,8 @@ var topSettings = []setting{
 		map[string]any{"type": "string", "enum": []string{string(AlertFollow), string(AlertIgnore)}}},
 	{"alert_overlay", false, "How the pages show an alert, with LCARdS's alert overlay card's settings: the alert symbol over the page, or in a band across it ([The overlay](alerts.md#the-overlay)). `false` turns it off.",
 		map[string]any{"oneOf": []any{map[string]any{"enum": []any{false}}, map[string]any{"$ref": "#/definitions/alert_overlay"}}}},
-	{"theme", false, "The pages' theme ([Themes](pages.md#themes)): a theme's name, `{ entity }` for an entity whose state is one, or a `[[[ … ]]]` template that returns one. Default: the server's default theme (`THEME`, the app's **Default theme**).", tTheme},
+	{"theme", false, "The pages' theme ([Themes](pages.md#themes)): a theme's name, `{ entity }` for an entity whose state is one, or a template that returns one: `[[[ … ]]]`, or text with tokens such as `{states.input_select.lcars_theme.state}`. Default: the server's default theme (`THEME`, the app's **Default theme**).", tTheme},
+	{"variables", false, "Values the templates read as `variables.name` (`{variables.name}` in a token): any value, or a template whose result is the value ([Variables](pages.md#variables)).", tVariables},
 	{"presets", false, "Your own [presets](presets.md): named sets of item settings.",
 		map[string]any{"type": "object", "propertyNames": map[string]any{"pattern": idRe.String()},
 			"additionalProperties": map[string]any{"$ref": "#/definitions/preset"}}},
@@ -100,7 +104,8 @@ var pageSettings = []setting{
 	{"screen", false, fmt.Sprintf("The console size the page is laid out for, in pixels: `1280x800`, from `%v` to `%v`. "+
 		"In a window of another size the page is scaled to fit. Default: `%v`.", MinScreen, MaxScreen, DefaultScreen),
 		map[string]any{"type": "string", "pattern": screenRe.String()}},
-	{"theme", false, "The page's theme, in place of the site's: a theme's name, `{ entity }` or a `[[[ … ]]]` template ([Themes](pages.md#themes)).", tTheme},
+	{"theme", false, "The page's theme, in place of the site's: a theme's name, `{ entity }` or a template ([Themes](pages.md#themes)).", tTheme},
+	{"variables", false, "The page's own [variables](pages.md#variables), over its site's of the same names.", tVariables},
 	{"controls", false, "Control ids for the quick-action buttons under the banner ([Controls](controls.md)), or `{ control, show_name, show_state, state_content }` ([What a button shows](controls.md#what-a-button-shows)). Keep it to one or two.",
 		map[string]any{"type": "array", "items": tCtlPlace}},
 	{"columns", true, "Columns left to right; each is a list of [sections](sections.md) top to bottom, or `{ width, sections }` ([Column widths](pages.md#column-widths)).",

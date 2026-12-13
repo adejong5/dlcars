@@ -48,8 +48,12 @@ func TestTheme(t *testing.T) {
 			Theme{Entity: "input_select.lcars_theme", Reads: []string{"input_select.lcars_theme"}}},
 		{"a template", "", `"[[[ return states['sun.sun'].state === 'below_horizon' ? states[\"input_select.night\"].state : 'classic' ]]]"`,
 			Theme{}, Theme{},
-			Theme{Template: `return states['sun.sun'].state === 'below_horizon' ? states["input_select.night"].state : 'classic'`,
+			Theme{Template: Template{Syntax: SyntaxJS, Source: `return states['sun.sun'].state === 'below_horizon' ? states["input_select.night"].state : 'classic'`, Line: 9},
 				Reads: []string{"input_select.night", "sun.sun"}}},
+		{"a token", "", `"nemesis-{states.input_select.shade.state}"`,
+			Theme{}, Theme{},
+			Theme{Template: Template{Syntax: SyntaxToken, Source: "nemesis-{states.input_select.shade.state}", Line: 9},
+				Reads: []string{"input_select.shade"}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			st, err := Parse("t.yaml", []byte(themeSite(tc.theme, tc.page)))
@@ -84,7 +88,10 @@ func TestThemeProblems(t *testing.T) {
 		{"an entity that isn't one", "{ entity: lcars_theme }", "", `entity "lcars_theme" is not an entity id`},
 		{"no entity", "{ entity: '' }", "", `give the entity whose state is a theme's name`},
 		{"another setting", "{ state: classic }", "", `unknown setting "state" in theme`},
-		{"a list", "[classic]", "", `write a theme's name, { entity: … }, or a [[[ … ]]] template`},
+		{"a list", "[classic]", "", `write a theme's name, { entity: … }, or a template`},
+		{"a token without an entity", `"{states.state}"`, "", `{states.state} names no entity`},
+		{"a token of no entity", `"{entity.state}"`, "", `{entity.state}: there is no entity here`},
+		{"a token of another field", `"{states.input_select.x.last_changed}"`, "", `a token reads a state or an attribute`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := Parse("t.yaml", []byte(themeSite(tc.theme, tc.page)))
