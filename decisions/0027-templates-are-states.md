@@ -57,6 +57,12 @@ read, to fail, and to reach the pages.
 
 - A theme template follows the entities it reads, whatever builds their
   ids, and a change to something it doesn't read runs it no more.
+- A template that lists every state (`Object.keys(states)`) costs in
+  proportion to the install: it fetches every state in one call, without
+  attributes, which come when read. Over 2,000 entities that is some 25
+  ms on a desktop processor (`BenchmarkEvery`); a Raspberry Pi 3, some
+  ten times slower, should stay well within the 1 second limit, though
+  that is not measured.
 - A change of a template's result costs one state change, whatever reads
   it: its pages' fragments are rendered once and shared, as for an entity.
 - The resolver's results aren't Home Assistant's: `All` lists Home

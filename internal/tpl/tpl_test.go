@@ -299,3 +299,30 @@ func TestVariables(t *testing.T) {
 		t.Error("other variables, the same id")
 	}
 }
+
+// Attributes come when first read, whether a template looked a state up
+// or listed every state, and a whole state has them.
+func TestAttributesWhenRead(t *testing.T) {
+	src := newStates()
+	src.Set(ha.State{EntityID: "light.a", State: "on", Attributes: map[string]any{"kind": "deck"}})
+	src.Set(ha.State{EntityID: "light.b", State: "off", Attributes: map[string]any{"kind": "deck"}})
+	src.Set(ha.State{EntityID: "light.c", State: "on", Attributes: map[string]any{"kind": "hull"}})
+	r := newResolver(t, src)
+	listed := js("return Object.keys(states).filter(k => states[k].attributes.kind === 'deck').length + '/' + JSON.stringify(states['light.c'])")
+	whole := js("return JSON.stringify(states['light.a'])")
+	r.SetSite("a", []site.Template{listed, whole})
+	if got := get(t, r, listed).State; !strings.HasPrefix(got, "2/") || !strings.Contains(got, `"kind":"hull"`) {
+		t.Errorf("listed: %q", got)
+	}
+	if got := get(t, r, whole).State; !strings.Contains(got, `"kind":"deck"`) || !strings.Contains(got, `"state":"on"`) {
+		t.Errorf("whole: %q", got)
+	}
+	r.mu.Lock()
+	if rd := r.runs[ID(whole)].reads["light.a"]; !rd.All {
+		t.Errorf("a whole state's read: %+v, want all of it", rd)
+	}
+	if n := len(r.runs[ID(listed)].parts); n != 0 {
+		t.Errorf("listing every state kept %d parts, want none", n)
+	}
+	r.mu.Unlock()
+}

@@ -27,40 +27,92 @@ globalThis.dlcarsRun = function (code, entityId, varsJSON) {
     }
     return cache[id];
   }
-  function listed(id) {
-    return function (t) { readOf(id).all = true; return Reflect.ownKeys(t); };
+  // A state's attributes come from Go when first read (dlcarsAttrs): a
+  // template that reads only states, over many, doesn't pay for them.
+  function withAttrs(id, st) {
+    if (!hasOwn.call(st, 'attributes')) {
+      var j = dlcarsAttrs(id);
+      st.attributes = j ? JSON.parse(j) : {};
+    }
+    return st;
   }
   function wrap(id, st) {
-    var attrs = st.attributes && typeof st.attributes === 'object'
-      ? new Proxy(st.attributes, {
-        get: function (t, k) { if (typeof k === 'string') readOf(id).attributes[k] = true; return t[k]; },
-        has: function (t, k) { if (typeof k === 'string') readOf(id).attributes[k] = true; return k in t; },
-        ownKeys: listed(id)
-      })
-      : st.attributes;
+    var attrs;
+    function attributes() {
+      if (attrs === undefined) {
+        var a = withAttrs(id, st).attributes;
+        attrs = a && typeof a === 'object'
+          ? new Proxy(a, {
+            get: function (t, k) { if (typeof k === 'string') readOf(id).attributes[k] = true; return t[k]; },
+            has: function (t, k) { if (typeof k === 'string') readOf(id).attributes[k] = true; return k in t; },
+            ownKeys: function (t) { readOf(id).all = true; return Reflect.ownKeys(t); }
+          })
+          : a;
+      }
+      return attrs;
+    }
     return new Proxy(st, {
       get: function (t, k) {
+        if (k === 'attributes') return attributes();
         if (k === 'state') readOf(id).state = true;
-        else if (k !== 'attributes' && k !== 'entity_id' && typeof k === 'string') readOf(id).all = true;
-        return k === 'attributes' ? attrs : t[k];
+        else if (k !== 'entity_id' && typeof k === 'string') readOf(id).all = true;
+        return t[k];
       },
-      ownKeys: listed(id)
+      has: function (t, k) { if (k === 'attributes') return true; return k in t; },
+      ownKeys: function (t) { readOf(id).all = true; withAttrs(id, t); return Reflect.ownKeys(t); },
+      getOwnPropertyDescriptor: function (t, k) {
+        if (k === 'attributes') withAttrs(id, t);
+        return Reflect.getOwnPropertyDescriptor(t, k);
+      }
     });
+  }
+  // A state as it is, its attributes coming when first read: once a
+  // template has listed every state, any change runs it again, so what it
+  // reads of each needn't be noted.
+  function plain(id, st) {
+    if (!hasOwn.call(st, 'attributes')) {
+      Object.defineProperty(st, 'attributes', {
+        configurable: true, enumerable: true,
+        get: function () {
+          var j = dlcarsAttrs(id), a = j ? JSON.parse(j) : {};
+          Object.defineProperty(st, 'attributes', { value: a, writable: true, enumerable: true, configurable: true });
+          return a;
+        }
+      });
+    }
+    return st;
   }
   function get(k) {
     if (typeof k !== 'string') return undefined;
     var st = lookup(k);
     if (st === undefined) {
-      if (entityID.test(k)) missing[k] = true;
+      if (!every && entityID.test(k)) missing[k] = true;
       return undefined;
     }
+    if (hasOwn.call(wrapped, k)) return wrapped[k];
+    if (every) return plain(k, st);
     readOf(k);
-    return wrapped[k] || (wrapped[k] = wrap(k, st));
+    return (wrapped[k] = wrap(k, st));
+  }
+  // Listing every state fetches them all at once, without attributes.
+  var ids;
+  function list() {
+    if (ids === undefined) {
+      every = true;
+      var all = JSON.parse(dlcarsStates());
+      ids = [];
+      for (var i = 0; i < all.length; i++) {
+        var a = all[i];
+        ids.push(a[0]);
+        if (!hasOwn.call(cache, a[0])) cache[a[0]] = { entity_id: a[0], state: a[1], last_updated: a[2] };
+      }
+    }
+    return ids.slice();
   }
   var states = new Proxy({}, {
     get: function (t, k) { return get(k); },
     has: function (t, k) { return get(k) !== undefined; },
-    ownKeys: function () { every = true; return JSON.parse(dlcarsStateIDs()); },
+    ownKeys: function () { return list(); },
     getOwnPropertyDescriptor: function (t, k) {
       var v = get(k);
       return v === undefined ? undefined : { value: v, writable: false, enumerable: true, configurable: true };
@@ -101,8 +153,10 @@ globalThis.dlcarsRun = function (code, entityId, varsJSON) {
   } catch (e) {
     out.error = String(e && e.message !== undefined ? e.message : e);
   }
+  // A template that listed every state runs again on any change: what it
+  // read of each isn't needed.
   out.reads = {};
-  for (var id in reads) {
+  if (!every) for (var id in reads) {
     var r = reads[id];
     out.reads[id] = { state: r.state, attributes: Object.keys(r.attributes).sort(), all: r.all };
   }

@@ -452,8 +452,13 @@ func (r *Resolver) runOne(id string, rn *run) {
 		r.dueAt(id, rn.resting)
 	}
 	if !timedOut {
-		// What it read; a run that timed out keeps the last.
+		// What it read; a run that timed out keeps the last. One that
+		// listed every state runs again on any change (changed), so what
+		// it read of each isn't kept.
 		rn.reads, rn.parts = map[string]read{}, map[string]string{}
+		if res.Every {
+			res.Reads, res.Missing = nil, nil
+		}
 		for e, rd := range res.Reads {
 			if len(rd.Attributes) > maxAttributes {
 				rd = read{All: true}
@@ -583,7 +588,19 @@ func (r *Resolver) runJS(t site.Template) (result, error) {
 				if !ok {
 					return "", nil
 				}
-				b, err := json.Marshal(st)
+				// its attributes come when read (dlcarsAttrs)
+				b, err := json.Marshal(map[string]any{"entity_id": st.EntityID, "state": st.State, "last_updated": st.LastUpdated})
+				return string(b), err
+			}); err != nil {
+				return err
+			}
+			if err := vm.RegisterHostFunc("dlcarsAttrs", func(args []any) (any, error) {
+				id, _ := args[0].(string)
+				st, ok := r.src.State(id)
+				if !ok || IsID(id) {
+					return "", nil
+				}
+				b, err := json.Marshal(st.Attributes)
 				return string(b), err
 			}); err != nil {
 				return err
@@ -601,12 +618,15 @@ func (r *Resolver) runJS(t site.Template) (result, error) {
 			}); err != nil {
 				return err
 			}
-			return vm.RegisterHostFunc("dlcarsStateIDs", func([]any) (any, error) {
-				var ids []string
-				for _, st := range r.src.All() {
-					ids = append(ids, st.EntityID)
+			// every state, as [id, state, last updated], for a template
+			// that lists them
+			return vm.RegisterHostFunc("dlcarsStates", func([]any) (any, error) {
+				all := r.src.All()
+				out := make([][3]any, len(all))
+				for i, st := range all {
+					out[i] = [3]any{st.EntityID, st.State, st.LastUpdated}
 				}
-				b, err := json.Marshal(ids)
+				b, err := json.Marshal(out)
 				return string(b), err
 			})
 		})
