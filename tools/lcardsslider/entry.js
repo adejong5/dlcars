@@ -64,8 +64,9 @@ import { LCARDS_POWER_PACK } from '@lcards/core/packs/lcards-power-pack.js';
  * @property {string[]} missing - the entities the card asked for that it wasn't given,
  *   such as one a template builds the id of (states['sensor.' + room]), sorted
  * @property {Record<string, {state: boolean, attributes: string[], all: boolean}>} reads - what
- *   was read of each entity given but its own: its state, its attributes by name (sorted),
- *   or all of it (its keys were listed)
+ *   was read of each entity given but its own that the card looked up: its state, its
+ *   attributes by name (sorted), or all of it (its keys were listed); nothing more when
+ *   it only looked it up
  * @property {string[]} errors - LCARdS's findings on the config
  * @property {string[]} warnings
  */
@@ -164,6 +165,7 @@ async function draw(req) {
       return undefined;
     }
     if (k === entityId) return given[k]; // the card's own, read whole
+    readOf(k); // looked up, if nothing more: still one the drawing asks for
     return (wrapped[k] ??= wrap(k, given[k]));
   };
   const states = new Proxy(given, {

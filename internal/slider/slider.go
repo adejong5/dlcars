@@ -72,7 +72,7 @@ type Result struct {
 	// room]), sorted.
 	Missing []string `json:"missing"`
 	// Reads are what the drawing read of each entity it was given but
-	// its own.
+	// its own and looked up: nothing more when it only looked it up.
 	Reads    map[string]Read `json:"reads"`
 	Errors   []string        `json:"errors"` // LCARdS's findings on the config
 	Warnings []string        `json:"warnings"`

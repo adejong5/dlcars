@@ -183,3 +183,94 @@ pages:
 		t.Error("a change to an attribute it doesn't read changes what it is drawn with")
 	}
 }
+
+// A drawing that didn't ask for an entity a slider learned drops it, and
+// what is read of it, both ways round, freeing its place; an earlier
+// snapshot is left as it was.
+func TestSliderReadsKeep(t *testing.T) {
+	var r sliderReads
+	r.learn("a", "s1", []string{"sensor.x", "sensor.y"}, map[string]site.SliderRead{"sensor.x": {State: true}})
+	r.learn("a", "s2", []string{"sensor.x"}, nil)
+	before := r.snap.Load()
+	if r.keep("a", "s1", []string{"sensor.y", "sensor.x"}) {
+		t.Error("dropped one it asked for")
+	}
+	if !r.keep("a", "s1", []string{"sensor.y", "sensor.other"}) {
+		t.Fatal("kept one it didn't ask for")
+	}
+	if got := r.of("a", "s1"); !slices.Equal(got, []string{"sensor.y"}) {
+		t.Errorf("of: %v", got)
+	}
+	if got := r.sliders("a", "sensor.x"); !slices.Equal(got, []string{"s2"}) {
+		t.Errorf("sliders of sensor.x: %v, want s2 alone", got)
+	}
+	if _, ok := r.read("a", "s1", "sensor.x"); ok {
+		t.Error("what was read of it is kept")
+	}
+	if got := before.bySlider["a"]["s1"]; len(got) != 2 || len(before.byEntity["a"]["sensor.x"]) != 2 {
+		t.Errorf("the earlier snapshot changed: %v", got)
+	}
+	r.keep("a", "s1", nil)
+	if r.of("a", "s1") != nil || r.sliders("a", "sensor.y") != nil {
+		t.Errorf("after a drawing that asked for none: %v", r.of("a", "s1"))
+	}
+}
+
+// Past sliderReadsMax attribute names, all of an entity is read: the list
+// stops growing, and only that step counts as more than it was given.
+func TestSliderReadsAttributeCap(t *testing.T) {
+	var r sliderReads
+	r.learn("a", "s1", []string{"sensor.x"}, nil)
+	grows := 0
+	for i := range 3 * sliderReadsMax {
+		if _, grown := r.learn("a", "s1", nil, map[string]site.SliderRead{"sensor.x": {Attributes: []string{fmt.Sprintf("a%d", i)}}}); grown {
+			grows++
+		}
+	}
+	if rd, _ := r.read("a", "s1", "sensor.x"); !rd.All || len(rd.Attributes) != 0 {
+		t.Errorf("read %d attributes, all %v; want all of it", len(rd.Attributes), rd.All)
+	}
+	// the first name is the first read known; each of the next 31 is
+	// more, and then the step to all of it
+	if grows != sliderReadsMax {
+		t.Errorf("more than given %d times, want %d", grows, sliderReadsMax)
+	}
+}
+
+// A slider whose template builds an id from another entity's state stops
+// following the old entity once the id changes.
+func TestSliderBuiltIDMoves(t *testing.T) {
+	st, err := site.Parse("site.yaml", []byte(`
+pages:
+  - slug: bridge
+    title: Bridge
+    columns:
+      - - type: slider
+          entity: sensor.demo_temperature
+          preset: gauge-left-border
+          control: { min: 50, max: 90 }
+          style:
+            ranges:
+              - { value: "[[[ return states['input_number.' + states['input_select.demo_room'].state + '_target'].state ]]]", color: "#00ff00" }
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := exampleServer(t)
+	srv.SetSite("ex", "site.yaml", st)
+	room := func(r string) {
+		srv.src.CallService("input_select", "select_option", map[string]any{"option": r}, map[string]any{"entity_id": "input_select.demo_room"})
+		get(t, srv.Handler(), "/ex/_/cells/bridge-slider0?w=400&h=90", nil)
+	}
+	room("bridge")
+	if got := srv.sliderReads.of("ex", "bridge-slider0"); !slices.Equal(got, []string{"input_number.bridge_target"}) {
+		t.Fatalf("learned %v", got)
+	}
+	room("galley")
+	if got := srv.sliderReads.of("ex", "bridge-slider0"); !slices.Equal(got, []string{"input_number.galley_target"}) {
+		t.Errorf("after the room changed: %v, want input_number.galley_target alone", got)
+	}
+	if got := srv.sliderReads.sliders("ex", "input_number.bridge_target"); got != nil {
+		t.Errorf("input_number.bridge_target still redraws %v", got)
+	}
+}

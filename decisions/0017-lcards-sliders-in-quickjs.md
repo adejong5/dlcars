@@ -83,8 +83,9 @@ the console's browser needs a modern browser.
   file and redraws it for. The glue hands LCARdS a `hass.states` that notes
   each other entity asked for (a template that builds an id) and what is
   read of each (its state, attributes by name, or all of it), and the
-  server draws the slider again with it and follows that part of it from
-  then on, as LCARdS only looks entities up one at a time. The site file is the admin's, so it is trusted
+  server draws the slider again with it and follows that part of it until
+  a drawing no longer asks for it, as LCARdS only looks entities up one at
+  a time. The site file is the admin's, so it is trusted
   as its other settings are; each draw has a time limit.
 
 ## Alternatives considered

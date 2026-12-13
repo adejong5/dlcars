@@ -10,15 +10,17 @@ import (
 )
 
 // sliderReadsMax is how many entities a slider's drawings may add to what it
-// reads: a template that builds ids without end (from the time, say) can't
-// make the server follow ever more of them.
+// reads, and how many attributes of each by name, past which all of it is
+// read: a template that builds ids or attribute names without end (from the
+// time, say) can't make the server follow ever more of them.
 const sliderReadsMax = 32
 
 // sliderReads are the entities each slider's drawings asked for that its
 // settings don't name, such as one a template builds the id of
 // (states['sensor.' + room]), and what the drawings read of each: learned
 // as sliders are drawn (slider.Result's Missing and Reads), drawn with from
-// then on, and followed for redraws. They are kept until the site reloads.
+// then on, and followed for redraws, until a drawing no longer asks for
+// one (keep) or the site reloads (forget).
 // Readers take no lock: a stream's filter runs wherever a state is set
 // (ha.Source's Subscribe), so the sets are a snapshot, replaced whole when a
 // slider learns something.
@@ -132,15 +134,74 @@ func (r *sliderReads) learn(siteName, slider string, ids []string, reads map[str
 	return fresh, grown
 }
 
-// mergeRead is what is read of an entity in either a or b.
+// mergeRead is what is read of an entity in either a or b: all of it past
+// sliderReadsMax attributes.
 func mergeRead(a, b site.SliderRead) site.SliderRead {
+	if a.All || b.All {
+		return site.SliderRead{All: true}
+	}
 	attrs := slices.Concat(a.Attributes, b.Attributes)
 	slices.Sort(attrs)
-	return site.SliderRead{All: a.All || b.All, State: a.State || b.State, Attributes: slices.Compact(attrs)}
+	attrs = slices.Compact(attrs)
+	if len(attrs) > sliderReadsMax {
+		return site.SliderRead{All: true}
+	}
+	return site.SliderRead{State: a.State || b.State, Attributes: attrs}
 }
 
 func sameRead(a, b site.SliderRead) bool {
 	return a.All == b.All && a.State == b.State && slices.Equal(a.Attributes, b.Attributes)
+}
+
+// keep drops the entities a site's slider learned that a drawing didn't ask
+// for (asked: those it was missing, and those it looked up), and what is
+// read of them, and reports whether it dropped any: a template that builds
+// another id now (from another entity's state, say) stops following the
+// old one, and frees its place.
+func (r *sliderReads) keep(siteName, slider string, asked []string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	old := r.snap.Load()
+	if old == nil {
+		return false
+	}
+	had := old.bySlider[siteName][slider]
+	var gone []string
+	for _, e := range had {
+		if !slices.Contains(asked, e) {
+			gone = append(gone, e)
+		}
+	}
+	if len(gone) == 0 {
+		return false
+	}
+	next := old.clone()
+	next.bySlider[siteName] = maps.Clone(next.bySlider[siteName])
+	next.byEntity[siteName] = maps.Clone(next.byEntity[siteName])
+	next.reads[siteName] = maps.Clone(next.reads[siteName])
+	mine := slices.DeleteFunc(slices.Clone(had), func(e string) bool { return slices.Contains(gone, e) })
+	if len(mine) == 0 {
+		delete(next.bySlider[siteName], slider)
+	} else {
+		next.bySlider[siteName][slider] = mine
+	}
+	for _, e := range gone {
+		others := slices.DeleteFunc(slices.Clone(next.byEntity[siteName][e]), func(s string) bool { return s == slider })
+		if len(others) == 0 {
+			delete(next.byEntity[siteName], e)
+		} else {
+			next.byEntity[siteName][e] = others
+		}
+	}
+	if rd := next.reads[siteName][slider]; rd != nil {
+		rd = maps.Clone(rd)
+		for _, e := range gone {
+			delete(rd, e)
+		}
+		next.reads[siteName][slider] = rd
+	}
+	r.snap.Store(next)
+	return true
 }
 
 // forget drops what a site's sliders learned, on its reload: its sliders

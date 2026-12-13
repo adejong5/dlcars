@@ -261,6 +261,7 @@ func TestReads(t *testing.T) {
 		{"return states['climate.bridge'].state + states['climate.bridge'].attributes.unit", Read{State: true, Attributes: []string{"unit"}}},
 		{"return Object.keys(states['climate.bridge'].attributes).length", Read{All: true}},
 		{"return JSON.stringify(states['climate.bridge']).length", Read{All: true}},
+		{"return states['climate.bridge'] ? 'here' : 'gone'", Read{}}, // looked up alone
 	} {
 		req := request("gauge-left-border", 400, 90)
 		req.Config["text"] = map[string]any{"name": map[string]any{"show": true, "content": "[[[ " + tc.template + " ]]]"}}
@@ -269,7 +270,10 @@ func TestReads(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := r.Reads["climate.bridge"]
+		got, asked := r.Reads["climate.bridge"]
+		if !asked {
+			t.Errorf("%s: not among those it looked up", tc.template)
+		}
 		if got.All != tc.want.All || !tc.want.All && (got.State != tc.want.State || !slices.Equal(got.Attributes, tc.want.Attributes)) {
 			t.Errorf("%s: read %+v, want %+v", tc.template, got, tc.want)
 		}

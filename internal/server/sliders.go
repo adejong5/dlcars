@@ -274,7 +274,8 @@ func (s *Server) handleSlider(w http.ResponseWriter, r *http.Request) {
 // learnSliderReads adds to what a site's slider reads the entities its
 // drawing asked for (slider.Result's Missing), less those its settings name
 // (asked for while Home Assistant doesn't have them), and what the drawing
-// read of those (slider.Result's Reads). It reports whether the slider
+// read of those (slider.Result's Reads); it drops those it learned that the
+// drawing didn't ask for. It reports whether the slider
 // should be drawn again: it learned an entity Home Assistant has, or the
 // drawing read more of one than it was given. In mock mode a new entity
 // takes the slider's range, as the entities its settings name do.
@@ -285,6 +286,9 @@ func (s *Server) learnSliderReads(siteName, id string, sl *site.Slider, res *sli
 			ids = append(ids, e)
 		}
 	}
+	// It stops following those the drawing didn't ask for.
+	asked := slices.Concat(res.Missing, slices.Collect(maps.Keys(res.Reads)))
+	s.sliderReads.keep(siteName, id, asked)
 	var reads map[string]site.SliderRead
 	for e, rd := range res.Reads {
 		if e == sl.Entity || slices.Contains(sl.States, e) {

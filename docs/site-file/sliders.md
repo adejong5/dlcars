@@ -134,9 +134,11 @@ changes: a token's state or attribute, or for a template the whole entity:
 A template can also build the id in code (`states['sensor.' + room]`): the
 first time the slider is drawn, it notes the entities it asked for and
 wasn't given, and is drawn again with them, noting what it reads of each:
-the state, the attributes it names, or all of it when it lists them. From
-then on it is drawn with that and redrawn when that changes, until the site
-file reloads. A slider follows at most 32 entities this way.
+the state, the attributes it names, or all of it when it lists them (or
+names more than 32). From then on it is drawn with that and redrawn when
+that changes, until a drawing no longer asks for the entity (the id it
+builds has changed) or the site file reloads. A slider follows at most 32
+entities this way.
 
 A marker whose entity Home Assistant doesn't have, or whose state isn't a
 number, isn't drawn. `dlcars check` names an entity Home Assistant doesn't
