@@ -21,18 +21,18 @@ import (
 // its own.
 func TestSliderReads(t *testing.T) {
 	var r sliderReads
-	if got := r.learn("a", "s1", []string{"sensor.y", "sensor.x", "sensor.x"}); !slices.Equal(got, []string{"sensor.y", "sensor.x"}) {
+	if got, _ := r.learn("a", "s1", []string{"sensor.y", "sensor.x", "sensor.x"}, nil); !slices.Equal(got, []string{"sensor.y", "sensor.x"}) {
 		t.Errorf("learned %v", got)
 	}
 	before := r.snap.Load()
-	if got := r.learn("a", "s1", []string{"sensor.x", "sensor.z"}); !slices.Equal(got, []string{"sensor.z"}) {
+	if got, _ := r.learn("a", "s1", []string{"sensor.x", "sensor.z"}, nil); !slices.Equal(got, []string{"sensor.z"}) {
 		t.Errorf("learned again %v, want sensor.z alone", got)
 	}
 	if got := before.bySlider["a"]["s1"]; len(got) != 2 {
 		t.Errorf("the earlier snapshot changed: %v", got)
 	}
-	r.learn("a", "s2", []string{"sensor.x"})
-	r.learn("b", "s1", []string{"sensor.x"})
+	r.learn("a", "s2", []string{"sensor.x"}, nil)
+	r.learn("b", "s1", []string{"sensor.x"}, nil)
 	if got := r.of("a", "s1"); !slices.Equal(got, []string{"sensor.x", "sensor.y", "sensor.z"}) {
 		t.Errorf("of: %v", got)
 	}
@@ -43,10 +43,33 @@ func TestSliderReads(t *testing.T) {
 	for i := range 2 * sliderReadsMax {
 		many = append(many, fmt.Sprintf("sensor.n%d", i))
 	}
-	r.learn("a", "s3", many)
+	r.learn("a", "s3", many, nil)
 	if n := len(r.of("a", "s3")); n != sliderReadsMax {
 		t.Errorf("%d learned, want at most %d", n, sliderReadsMax)
 	}
+
+	// What drawings read of a learned entity: unknown until one was given
+	// it, then the union; more than was known is reported, and an entity
+	// it didn't learn is left alone.
+	if _, ok := r.read("a", "s1", "sensor.x"); ok {
+		t.Error("a read known before a drawing was given the entity")
+	}
+	if _, grown := r.learn("a", "s1", nil, map[string]site.SliderRead{"sensor.x": {State: true}, "sensor.other": {All: true}}); grown {
+		t.Error("the first read known counts as more than was given")
+	}
+	if _, ok := r.read("a", "s1", "sensor.other"); ok {
+		t.Error("a read kept for an entity it didn't learn")
+	}
+	if _, grown := r.learn("a", "s1", nil, map[string]site.SliderRead{"sensor.x": {State: true}}); grown {
+		t.Error("the same read counts as more")
+	}
+	if _, grown := r.learn("a", "s1", nil, map[string]site.SliderRead{"sensor.x": {Attributes: []string{"unit"}}}); !grown {
+		t.Error("an attribute it wasn't given doesn't count as more")
+	}
+	if rd, _ := r.read("a", "s1", "sensor.x"); !rd.State || !slices.Equal(rd.Attributes, []string{"unit"}) {
+		t.Errorf("read %+v, want its state and unit", rd)
+	}
+
 	r.forget("a")
 	if r.of("a", "s1") != nil || r.sliders("a", "sensor.x") != nil || len(r.of("b", "s1")) != 1 {
 		t.Errorf("after forgetting a: a %v, b %v", r.of("a", "s1"), r.of("b", "s1"))
@@ -85,6 +108,14 @@ pages:
 	if got := srv.sliderReads.of("ex", "bridge-slider0"); !slices.Equal(got, []string{"input_number.demo_target"}) {
 		t.Errorf("learned %v, want input_number.demo_target alone", got)
 	}
+	if rd, ok := srv.sliderReads.read("ex", "bridge-slider0", "input_number.demo_target"); !ok || !rd.State || rd.All || len(rd.Attributes) != 0 {
+		t.Errorf("read of it %+v (known %v), want its state alone", rd, ok)
+	}
+	// The next console's request carries it, and finds the drawing kept.
+	get(t, srv.Handler(), "/ex/_/cells/bridge-slider0?w=400&h=90", nil)
+	if n := srv.sliderDrawings.draws.Load(); n != 1 {
+		t.Errorf("%d drawings made for two consoles, want 1", n)
+	}
 	target, _ := srv.src.State("input_number.demo_target")
 	if f, err := strconv.ParseFloat(target.State, 64); err != nil || f < 50 || f > 90 {
 		t.Errorf("mock target %q, want a number from 50 to 90", target.State)
@@ -117,5 +148,38 @@ pages:
 	srv.SetSite("ex", "site.yaml", st)
 	if got := srv.sliderReads.of("ex", "bridge-slider0"); got != nil {
 		t.Errorf("after the site's reload: %v", got)
+	}
+}
+
+// A slider follows only what its drawings read of an entity a template
+// builds the id of: a change to an attribute they don't read leaves what it
+// is drawn with as it was.
+func TestSliderBuiltIDRead(t *testing.T) {
+	st, err := site.Parse("site.yaml", []byte(`
+pages:
+  - slug: bridge
+    title: Bridge
+    columns:
+      - - type: slider
+          entity: sensor.demo_temperature
+          preset: gauge-left-border
+          control: { min: 50, max: 90 }
+          text:
+            name: { show: true, content: "[[[ const room = 'bridge'; return states['climate.' + room].state ]]]" }
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := exampleServer(t)
+	srv.SetSite("ex", "site.yaml", st)
+	sl := exIndex(srv).sliderByID["bridge-slider0"]
+	get(t, srv.Handler(), "/ex/_/cells/bridge-slider0?w=400&h=90", nil)
+	if rd, ok := srv.sliderReads.read("ex", "bridge-slider0", "climate.bridge"); !ok || !rd.State || rd.All || len(rd.Attributes) != 0 {
+		t.Fatalf("read of climate.bridge %+v (known %v), want its state alone", rd, ok)
+	}
+	before := srv.sliderPrint("ex", "bridge-slider0", sl)
+	srv.src.CallService("climate", "set_temperature", map[string]any{"temperature": 72.0}, map[string]any{"entity_id": "climate.bridge"})
+	if srv.sliderPrint("ex", "bridge-slider0", sl) != before {
+		t.Error("a change to an attribute it doesn't read changes what it is drawn with")
 	}
 }

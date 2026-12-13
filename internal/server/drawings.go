@@ -125,6 +125,15 @@ func (d *drawings[K, V]) keep(dk drawingKey[K], k keptDrawing[V], now time.Time)
 	d.kept[dk.key] = k
 }
 
+// add keeps a drawing made elsewhere under key for version, fresh for as
+// long as fresh.
+func (d *drawings[K, V]) add(key K, version string, v V, fresh time.Duration) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	now := time.Now()
+	d.keep(drawingKey[K]{key, version}, keptDrawing[V]{v: v, version: version, at: now, until: now.Add(fresh)}, now)
+}
+
 // forget drops the drawings kept whose keys match.
 func (d *drawings[K, V]) forget(match func(K) bool) {
 	d.mu.Lock()

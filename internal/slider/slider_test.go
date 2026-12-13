@@ -243,4 +243,38 @@ func TestMissing(t *testing.T) {
 	if len(r.Missing) != 0 || !strings.Contains(r.HTML, "#00ff00") {
 		t.Errorf("given it: missing %v, marker drawn %v", r.Missing, strings.Contains(r.HTML, "#00ff00"))
 	}
+	if rd := r.Reads["input_number.bridge_target"]; !rd.State || rd.All || len(rd.Attributes) != 0 {
+		t.Errorf("read of it %+v, want its state alone", rd)
+	}
+}
+
+// A drawing says what it read of each entity it was given: its state, its
+// attributes by name, or all of it when a template lists its keys.
+func TestReads(t *testing.T) {
+	e := New(1)
+	defer e.Close()
+	for _, tc := range []struct {
+		template string
+		want     Read
+	}{
+		{"return states['climate.bridge'].attributes.temperature", Read{Attributes: []string{"temperature"}}},
+		{"return states['climate.bridge'].state + states['climate.bridge'].attributes.unit", Read{State: true, Attributes: []string{"unit"}}},
+		{"return Object.keys(states['climate.bridge'].attributes).length", Read{All: true}},
+		{"return JSON.stringify(states['climate.bridge']).length", Read{All: true}},
+	} {
+		req := request("gauge-left-border", 400, 90)
+		req.Config["text"] = map[string]any{"name": map[string]any{"show": true, "content": "[[[ " + tc.template + " ]]]"}}
+		req.States = map[string]State{"climate.bridge": {State: "heat", Attributes: map[string]any{"temperature": 70, "unit": "F"}}}
+		r, err := e.Draw(context.Background(), req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := r.Reads["climate.bridge"]
+		if got.All != tc.want.All || !tc.want.All && (got.State != tc.want.State || !slices.Equal(got.Attributes, tc.want.Attributes)) {
+			t.Errorf("%s: read %+v, want %+v", tc.template, got, tc.want)
+		}
+		if _, own := r.Reads[req.Config["entity"].(string)]; own {
+			t.Errorf("%s: its own entity's read is reported", tc.template)
+		}
+	}
 }

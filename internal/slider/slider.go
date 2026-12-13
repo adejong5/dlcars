@@ -43,6 +43,14 @@ type State struct {
 	Attributes map[string]any `json:"attributes"`
 }
 
+// Read is what a drawing read of an entity: its state, some of its
+// attributes (sorted), or all of it (its keys were listed).
+type Read struct {
+	State      bool     `json:"state"`
+	Attributes []string `json:"attributes"`
+	All        bool     `json:"all"`
+}
+
 // Point is where a vertical slider's or a ring's overlay was touched, as
 // fractions of its box from the top left. Prev is the ring's last fraction
 // (Result.Fraction) in the same drag, which keeps a drag past an end there.
@@ -62,9 +70,12 @@ type Result struct {
 	// Missing are the entities the card asked for that the request didn't
 	// carry, such as one a template builds the id of (states['sensor.' +
 	// room]), sorted.
-	Missing  []string `json:"missing"`
-	Errors   []string `json:"errors"` // LCARdS's findings on the config
-	Warnings []string `json:"warnings"`
+	Missing []string `json:"missing"`
+	// Reads are what the drawing read of each entity it was given but
+	// its own.
+	Reads    map[string]Read `json:"reads"`
+	Errors   []string        `json:"errors"` // LCARdS's findings on the config
+	Warnings []string        `json:"warnings"`
 }
 
 // Control is where the card's control goes, in pixels from the drawing's

@@ -28,10 +28,23 @@ const (
 func (s *Server) keptSliderDraw(ctx context.Context, siteName, id string, sl *site.Slider, req slider.Request) (*slider.Result, error) {
 	b, err := json.Marshal(req)
 	if err != nil {
-		return s.drawSlider(ctx, siteName, id, sl, req)
+		res, _, err := s.drawSlider(ctx, siteName, id, sl, req)
+		return res, err
 	}
-	return s.sliderDrawings.get(ctx, sha256.Sum256(b), "", func() (*slider.Result, time.Duration, error) {
-		res, err := s.drawSlider(ctx, siteName, id, sl, req)
+	key := sha256.Sum256(b)
+	return s.sliderDrawings.get(ctx, key, "", func() (*slider.Result, time.Duration, error) {
+		res, drawn, err := s.drawSlider(ctx, siteName, id, sl, req)
+		if err == nil {
+			// drawn again with entities it learned: kept too under the
+			// request the next console makes, which carries them
+			next := drawn
+			next.States = s.learnedPart(siteName, id, drawn.States)
+			if b, err := json.Marshal(next); err == nil {
+				if k := sha256.Sum256(b); k != key {
+					s.sliderDrawings.add(k, "", res, sliderFresh)
+				}
+			}
+		}
 		return res, sliderFresh, err
 	})
 }

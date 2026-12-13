@@ -81,9 +81,10 @@ the console's browser needs a modern browser.
   engine, with the slider's own entity and the entities its settings name
   (`{states.…}` tokens, `states['…']`), which the server finds in the site
   file and redraws it for. The glue hands LCARdS a `hass.states` that notes
-  each other entity asked for (a template that builds an id), and the
-  server draws the slider again with it and follows it from then on, as
-  LCARdS only looks entities up one at a time. The site file is the admin's, so it is trusted
+  each other entity asked for (a template that builds an id) and what is
+  read of each (its state, attributes by name, or all of it), and the
+  server draws the slider again with it and follows that part of it from
+  then on, as LCARdS only looks entities up one at a time. The site file is the admin's, so it is trusted
   as its other settings are; each draw has a time limit.
 
 ## Alternatives considered

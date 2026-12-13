@@ -63,52 +63,84 @@ func (s *Server) sliderRequest(r *http.Request, siteName, id string, sl *site.Sl
 }
 
 // sliderStates are the states a site's slider is drawn with: its entity's
-// (nil while unknown); of each other entity its settings name, what they
-// read of it (site.Slider's Reads); and the whole of each entity its
-// drawings asked for (sliderReads), for those known. A change to anything
-// else of theirs leaves the drawing as it is.
+// (nil while unknown), and of each other entity it reads, what it reads of
+// it, for those known: of those its settings name, what they read
+// (site.Slider's Reads); of those its drawings asked for, what they read
+// (sliderReads), all of it until a drawing was given it. A change to
+// anything else of theirs leaves the drawing as it is.
 func (s *Server) sliderStates(siteName, id string, sl *site.Slider) (*slider.State, map[string]slider.State) {
 	var own *slider.State
 	if st, ok := s.src.State(sl.Entity); ok {
 		own = &slider.State{State: st.State, Attributes: st.Attributes}
 	}
 	var others map[string]slider.State
-	for _, id := range sl.States {
-		st, ok := s.src.State(id)
+	add := func(e string, rd site.SliderRead) {
+		st, ok := s.src.State(e)
 		if !ok {
-			continue
+			return
 		}
 		if others == nil {
 			others = map[string]slider.State{}
 		}
-		rd := sl.Reads[id]
-		if rd.All {
-			others[id] = slider.State{State: st.State, Attributes: st.Attributes}
-			continue
-		}
-		o := slider.State{Attributes: map[string]any{}}
-		if rd.State {
-			o.State = st.State
-		}
-		for _, a := range rd.Attributes {
-			if v, ok := st.Attributes[a]; ok {
-				o.Attributes[a] = v
-			}
-		}
-		others[id] = o
+		others[e] = readOf(slider.State{State: st.State, Attributes: st.Attributes}, rd)
+	}
+	for _, e := range sl.States {
+		add(e, sl.Reads[e])
 	}
 	for _, e := range s.sliderReads.of(siteName, id) {
-		if _, named := others[e]; named {
+		if _, named := sl.Reads[e]; named || slices.Contains(sl.States, e) {
 			continue
 		}
-		if st, ok := s.src.State(e); ok {
-			if others == nil {
-				others = map[string]slider.State{}
-			}
-			others[e] = slider.State{State: st.State, Attributes: st.Attributes}
+		rd, ok := s.sliderReads.read(siteName, id, e)
+		if !ok {
+			rd = site.SliderRead{All: true}
 		}
+		add(e, rd)
 	}
 	return own, others
+}
+
+// readOf is the part of an entity's state rd reads.
+func readOf(st slider.State, rd site.SliderRead) slider.State {
+	if rd.All {
+		return st
+	}
+	o := slider.State{Attributes: map[string]any{}}
+	if rd.State {
+		o.State = st.State
+	}
+	for _, a := range rd.Attributes {
+		if v, ok := st.Attributes[a]; ok {
+			o.Attributes[a] = v
+		}
+	}
+	return o
+}
+
+// learnedPart is states, a site's slider's drawing's, with each entity its
+// drawings asked for cut to what they read of it (sliderReads), as
+// sliderStates gives it now: the states of the request the next console
+// makes while nothing changes.
+func (s *Server) learnedPart(siteName, id string, states map[string]slider.State) map[string]slider.State {
+	var out map[string]slider.State
+	for _, e := range s.sliderReads.of(siteName, id) {
+		st, ok := states[e]
+		if !ok {
+			continue
+		}
+		rd, ok := s.sliderReads.read(siteName, id, e)
+		if !ok || rd.All {
+			continue
+		}
+		if out == nil {
+			out = maps.Clone(states)
+		}
+		out[e] = readOf(st, rd)
+	}
+	if out == nil {
+		return states
+	}
+	return out
 }
 
 // sliderPrint is a digest of the states a site's slider is drawn with
@@ -136,38 +168,35 @@ func (s *Server) serveSlider(w http.ResponseWriter, r *http.Request, siteName, i
 }
 
 // drawSlider draws a site's slider, logging what LCARdS finds in its
-// config. When the drawing asked for entities it wasn't given and hadn't
-// asked for before (a template that builds an id), the slider reads them
-// from then on (sliderReads), and is drawn again with those Home Assistant
-// has.
-func (s *Server) drawSlider(ctx context.Context, siteName, id string, sl *site.Slider, req slider.Request) (*slider.Result, error) {
+// config, and returns the request it was drawn for. When the drawing asked
+// for an entity it wasn't given and hadn't asked for before (a template that
+// builds an id), the slider reads it from then on (sliderReads); when that
+// is one Home Assistant has, or the drawing read more of one than it was
+// given, the slider is drawn again with them.
+func (s *Server) drawSlider(ctx context.Context, siteName, id string, sl *site.Slider, req slider.Request) (*slider.Result, slider.Request, error) {
 	res, err := s.sliders.Draw(ctx, req)
 	if err != nil {
 		s.log.Error("draw slider", "slider", id, "err", err)
-		return nil, err
+		return nil, req, err
 	}
-	if fresh := s.learnSliderReads(siteName, id, sl, res.Missing); len(fresh) > 0 {
-		states := maps.Clone(req.States)
-		for _, e := range fresh {
-			if st, ok := s.src.State(e); ok {
-				if states == nil {
-					states = map[string]slider.State{}
-				}
-				states[e] = slider.State{State: st.State, Attributes: st.Attributes}
-			}
-		}
-		if len(states) > len(req.States) {
-			req.States = states
-			if res, err = s.sliders.Draw(ctx, req); err != nil {
+	if s.learnSliderReads(siteName, id, sl, res) {
+		next := req
+		_, next.States = s.sliderStates(siteName, id, sl)
+		a, _ := json.Marshal(req.States)
+		b, _ := json.Marshal(next.States)
+		if string(a) != string(b) {
+			if res, err = s.sliders.Draw(ctx, next); err != nil {
 				s.log.Error("draw slider", "slider", id, "err", err)
-				return nil, err
+				return nil, next, err
 			}
+			req = next
+			s.learnSliderReads(siteName, id, sl, res) // what it read of them
 		}
 	}
 	for _, e := range res.Errors {
 		s.log.Warn("slider config", "slider", id, "lcards", e)
 	}
-	return res, nil
+	return res, req, nil
 }
 
 // handleSlider sets a slider's entity to the value the page sends (v), or to
@@ -207,7 +236,7 @@ func (s *Server) handleSlider(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no value", http.StatusBadRequest)
 		return
 	}
-	res, err := s.drawSlider(context.Background(), siteName, id, sl, req) // a change the user made: drawn and set even if the browser goes
+	res, _, err := s.drawSlider(context.Background(), siteName, id, sl, req) // a change the user made: drawn and set even if the browser goes
 	if err != nil {
 		http.Error(w, "slider error", http.StatusInternalServerError)
 		return
@@ -242,28 +271,45 @@ func (s *Server) handleSlider(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// learnSliderReads adds the entities a site's slider's drawing asked for
-// (slider.Result's Missing) to what it reads, less those its settings name
-// (asked for while Home Assistant doesn't have them), and returns those it
-// didn't read before. In mock mode they take the slider's range, as the
-// entities its settings name do.
-func (s *Server) learnSliderReads(siteName, id string, sl *site.Slider, missing []string) []string {
+// learnSliderReads adds to what a site's slider reads the entities its
+// drawing asked for (slider.Result's Missing), less those its settings name
+// (asked for while Home Assistant doesn't have them), and what the drawing
+// read of those (slider.Result's Reads). It reports whether the slider
+// should be drawn again: it learned an entity Home Assistant has, or the
+// drawing read more of one than it was given. In mock mode a new entity
+// takes the slider's range, as the entities its settings name do.
+func (s *Server) learnSliderReads(siteName, id string, sl *site.Slider, res *slider.Result) bool {
 	var ids []string
-	for _, e := range missing {
+	for _, e := range res.Missing {
 		if e != sl.Entity && !slices.Contains(sl.States, e) {
 			ids = append(ids, e)
 		}
 	}
-	if len(ids) == 0 {
-		return nil
+	var reads map[string]site.SliderRead
+	for e, rd := range res.Reads {
+		if e == sl.Entity || slices.Contains(sl.States, e) {
+			continue
+		}
+		if reads == nil {
+			reads = map[string]site.SliderRead{}
+		}
+		reads[e] = site.SliderRead{All: rd.All, State: rd.State, Attributes: rd.Attributes}
 	}
-	fresh := s.sliderReads.learn(siteName, id, ids)
-	if h, ok := s.src.(ha.RangeHinter); ok {
+	if len(ids) == 0 && len(reads) == 0 {
+		return false
+	}
+	fresh, grown := s.sliderReads.learn(siteName, id, ids, reads)
+	if h, ok := s.src.(ha.RangeHinter); ok && len(fresh) > 0 {
 		if lo, hi, ok := sliderRange(sl); ok {
 			for _, e := range fresh {
 				h.HintRange(e, lo, hi)
 			}
 		}
 	}
-	return fresh
+	for _, e := range fresh {
+		if _, ok := s.src.State(e); ok {
+			return true
+		}
+	}
+	return grown
 }

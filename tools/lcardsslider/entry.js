@@ -63,6 +63,9 @@ import { LCARDS_POWER_PACK } from '@lcards/core/packs/lcards-power-pack.js';
  * @property {{domain: string, service: string, data: Record<string, any>}|null} call
  * @property {string[]} missing - the entities the card asked for that it wasn't given,
  *   such as one a template builds the id of (states['sensor.' + room]), sorted
+ * @property {Record<string, {state: boolean, attributes: string[], all: boolean}>} reads - what
+ *   was read of each entity given but its own: its state, its attributes by name (sorted),
+ *   or all of it (its keys were listed)
  * @property {string[]} errors - LCARdS's findings on the config
  * @property {string[]} warnings
  */
@@ -129,14 +132,43 @@ async function draw(req) {
   // The card and its templates look entities up one at a time, so each one
   // asked for that wasn't given is noted: the server draws the slider with
   // it from then on. A part id (LCARdS's own scan of states['sensor.' + room]
-  // finds 'sensor.') isn't an entity.
+  // finds 'sensor.') isn't an entity. Of each other entity given, what is
+  // read is noted too, its state or attributes, or all of it when its keys
+  // are listed: the server passes only that, and redraws only when it
+  // changes.
   const missing = new Set();
-  const note = (k) => {
-    if (typeof k === 'string' && !Object.prototype.hasOwnProperty.call(given, k) && entityID.test(k)) missing.add(k);
+  const reads = {};
+  const readOf = (id) => (reads[id] ??= { state: false, attributes: new Set(), all: false });
+  const listed = (id) => (t) => { readOf(id).all = true; return Reflect.ownKeys(t); };
+  const wrapped = {};
+  const wrap = (id, st) => {
+    const attrs = st.attributes && typeof st.attributes === 'object'
+      ? new Proxy(st.attributes, {
+        get(t, k) { if (typeof k === 'string') readOf(id).attributes.add(k); return t[k]; },
+        has(t, k) { if (typeof k === 'string') readOf(id).attributes.add(k); return k in t; },
+        ownKeys: listed(id)
+      })
+      : st.attributes;
+    return new Proxy(st, {
+      get(t, k) {
+        if (k === 'state') readOf(id).state = true;
+        return k === 'attributes' ? attrs : t[k];
+      },
+      ownKeys: listed(id)
+    });
+  };
+  const look = (k) => {
+    if (typeof k !== 'string') return undefined;
+    if (!Object.prototype.hasOwnProperty.call(given, k)) {
+      if (entityID.test(k)) missing.add(k);
+      return undefined;
+    }
+    if (k === entityId) return given[k]; // the card's own, read whole
+    return (wrapped[k] ??= wrap(k, given[k]));
   };
   const states = new Proxy(given, {
-    get(t, k) { note(k); return t[k]; },
-    has(t, k) { note(k); return k in t; }
+    get(t, k) { return typeof k === 'string' ? look(k) : t[k]; },
+    has(t, k) { look(k); return k in t; }
   });
   const hass = {
     states,
@@ -210,6 +242,7 @@ async function draw(req) {
     fraction: card._ringDragFraction ?? null,
     call,
     missing: [...missing].sort(),
+    reads: Object.fromEntries(Object.entries(reads).map(([id, r]) => [id, { state: r.state, attributes: [...r.attributes].sort(), all: r.all }])),
     errors: lines(checked?.errors),
     warnings: lines(checked?.warnings)
   };
