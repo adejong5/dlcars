@@ -18,6 +18,9 @@ const (
 	// SyntaxToken is text with LCARdS's tokens in it:
 	// {states.sensor.demo_temperature.state}, {entity.attributes.unit}.
 	SyntaxToken Syntax = "token"
+	// SyntaxJinja is Home Assistant's Jinja2, {{ … }}, which Home
+	// Assistant renders.
+	SyntaxJinja Syntax = "jinja"
 )
 
 // Template is a value worked out from Home Assistant's states, again
@@ -25,7 +28,7 @@ const (
 type Template struct {
 	Syntax Syntax
 	// Source is the JavaScript between [[[ and ]]], trimmed, or the text
-	// with tokens.
+	// with tokens or Jinja2.
 	Source string
 	// Entity is the entity a template's entity (and {entity.…}) is: the
 	// element's own; "" where there is none, as for a theme.
@@ -65,6 +68,10 @@ func (t Template) Reads() []string {
 				ids = append(ids, id)
 			}
 		}
+	case SyntaxJinja:
+		for _, m := range jinjaReads.FindAllStringSubmatch(t.Source, -1) {
+			ids = append(ids, m[1]+m[2])
+		}
 	}
 	sort.Strings(ids)
 	return slices.Compact(ids)
@@ -73,8 +80,20 @@ func (t Template) Reads() []string {
 // jsTemplate is a [[[ … ]]] template, its code in group 1.
 var jsTemplate = regexp.MustCompile(`(?s)^\[\[\[(.*)\]\]\]$`)
 
-// ParseTemplate reads a setting's text as a template: [[[ … ]]], or text
-// with at least one LCARdS token. ok is false for plain text, which is
+// jinjaReads are the entities a Jinja2 template names: states('…'),
+// is_state('…', …), state_attr('…', …) and the like, or states.domain.id.
+var jinjaReads = regexp.MustCompile(`(?:\b(?:states|is_state|state_attr|is_state_attr|state_translated)\(\s*['"]([a-z_]+\.[a-z0-9_]+)['"]|\bstates\.([a-z_]+\.[a-z0-9_]+)\b)`)
+
+// isJinja reports whether s is Jinja2, as LCARdS finds it: {{ … }},
+// {% … %} or {# … #}.
+func isJinja(s string) bool {
+	return strings.Contains(s, "{{") && strings.Contains(s, "}}") ||
+		strings.Contains(s, "{%") && strings.Contains(s, "%}") ||
+		strings.Contains(s, "{#") && strings.Contains(s, "#}")
+}
+
+// ParseTemplate reads a setting's text as a template: [[[ … ]]], Jinja2,
+// or text with at least one LCARdS token. ok is false for plain text, which is
 // the value itself. A template that can't be worked out (an empty one, a
 // token that names nothing) gives an error that says how to write it.
 func ParseTemplate(s, entity string, line int) (t Template, ok bool, err error) {
@@ -85,6 +104,9 @@ func ParseTemplate(s, entity string, line int) (t Template, ok bool, err error) 
 			return Template{}, true, fmt.Errorf("the template is empty: write the code that gives the value, like [[[ return states['input_select.lcars_theme'].state ]]]")
 		}
 		return Template{Syntax: SyntaxJS, Source: code, Entity: entity, Line: line}, true, nil
+	}
+	if isJinja(s) {
+		return Template{Syntax: SyntaxJinja, Source: s, Entity: entity, Line: line}, true, nil
 	}
 	tks := Tokens(s)
 	if len(tks) == 0 {

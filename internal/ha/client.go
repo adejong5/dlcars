@@ -45,6 +45,12 @@ type LiveClient struct {
 
 	onLCARdS func(LCARdSEvent) // lcards_event's handler (lcards.go); nil: none
 
+	// tmpls are the Jinja2 templates kept rendered (template.go), and
+	// tmplByID them by their subscription's id on this connection.
+	tmplMu   sync.Mutex
+	tmpls    map[*templateSub]bool
+	tmplByID map[int]*templateSub
+
 	admin atomic.Int32 // the token's user: 0 not known yet, 1 a user, 2 an administrator
 }
 
@@ -129,9 +135,17 @@ func (c *LiveClient) CallService(domain, service string, data, target map[string
 
 // request sends a command (its "id" is added) and waits for HA's result.
 func (c *LiveClient) request(ctx context.Context, cmd map[string]any) (json.RawMessage, error) {
+	ch := make(chan callResult, 1)
+	// The id is taken with the connection's lock held, so ids go out in
+	// the order they are taken: Home Assistant refuses one no greater
+	// than the last.
+	c.mu.Lock()
+	if c.conn == nil {
+		c.mu.Unlock()
+		return nil, ErrNotConnected
+	}
 	id := int(c.nextID.Add(1))
 	cmd["id"] = id
-	ch := make(chan callResult, 1)
 	c.pendingMu.Lock()
 	c.pending[id] = ch
 	c.pendingMu.Unlock()
@@ -140,12 +154,6 @@ func (c *LiveClient) request(ctx context.Context, cmd map[string]any) (json.RawM
 		delete(c.pending, id)
 		c.pendingMu.Unlock()
 	}()
-
-	c.mu.Lock()
-	if c.conn == nil {
-		c.mu.Unlock()
-		return nil, ErrNotConnected
-	}
 	wctx, wcancel := context.WithTimeout(ctx, 5*time.Second)
 	err := wsjson.Write(wctx, c.conn, cmd)
 	wcancel()
@@ -216,13 +224,14 @@ func (c *LiveClient) connectOnce(ctx context.Context) error {
 	if err := wsjson.Write(ctx, conn, cmdMsg{ID: idGetConfig, Type: "get_config"}); err != nil {
 		return err
 	}
-	if err := wsjson.Write(ctx, conn, cmdMsg{ID: idUser, Type: "auth/current_user"}); err != nil {
-		return err
-	}
+	// Home Assistant refuses an id no greater than the last: in order.
 	if c.onLCARdS != nil {
 		if err := wsjson.Write(ctx, conn, cmdMsg{ID: idLCARdS, Type: "subscribe_events", EventType: "lcards_event"}); err != nil {
 			return err
 		}
+	}
+	if err := wsjson.Write(ctx, conn, cmdMsg{ID: idUser, Type: "auth/current_user"}); err != nil {
+		return err
 	}
 
 	// Publish the connection so CallService can write to it.
@@ -234,7 +243,9 @@ func (c *LiveClient) connectOnce(ctx context.Context) error {
 		c.conn = nil
 		c.mu.Unlock()
 		c.failPending() // unblock any in-flight CallService waiters
+		c.dropTemplateIDs()
 	}()
+	c.subscribeTemplates()
 
 	for {
 		var msg wsMsg
@@ -270,6 +281,9 @@ func authenticate(ctx context.Context, conn *websocket.Conn, token string) error
 // handle applies one decoded message to the store. It performs no I/O, so it is
 // unit-tested directly with captured fixtures.
 func (c *LiveClient) handle(m wsMsg) {
+	if (m.Type == "result" || m.Type == "event") && c.templateMessage(m) {
+		return
+	}
 	switch m.Type {
 	case "result":
 		if m.ID == idGetConfig && m.Success != nil && *m.Success {
@@ -438,4 +452,9 @@ func errText(e *wsError) string {
 type wsEvent struct {
 	EventType string          `json:"event_type"`
 	Data      json.RawMessage `json:"data"`
+	// A template's (render_template): its result, or its error and how bad
+	// it is (ERROR, WARNING).
+	Result        json.RawMessage `json:"result"`
+	TemplateError string          `json:"error"`
+	Level         string          `json:"level"`
 }

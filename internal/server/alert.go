@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/adejong5/dlcars/internal/render"
+	"github.com/adejong5/dlcars/internal/tpl"
 )
 
 // LCARdS's alert mode (ADR 0021): Home Assistant's
@@ -241,26 +242,32 @@ func (s *Server) handleAlert(w http.ResponseWriter, r *http.Request) {
 }
 
 // isAlertEntity reports whether id is one of the helpers LCARdS's alert
-// mode follows: the mode, its message, or an Alert Mode Lab setting.
+// mode follows: the mode or an Alert Mode Lab setting. The alert message
+// helper is shown by a template (overlayTemplates).
 func isAlertEntity(id string) bool {
-	return id == alertEntity || id == alertMessage || strings.HasPrefix(id, alertLabPrefix)
+	return id == alertEntity || strings.HasPrefix(id, alertLabPrefix)
 }
 
 // alertEvent is the event a site's stream sends for a changed entity: one
-// of the alert's, for a site that follows it; "" otherwise.
+// of the alert's, or the result of a template of its overlay's texts, for
+// a site that follows it; "" otherwise.
 func (s *Server) alertEvent(siteName, id string) string {
-	if !isAlertEntity(id) {
+	if !isAlertEntity(id) && !tpl.IsID(id) {
 		return ""
 	}
 	ix, ok := s.siteIndex(siteName)
 	if !ok || !ix.site.Follows() {
 		return ""
 	}
+	if tpl.IsID(id) {
+		if ix.hasOverlayText(id) {
+			return evAlertMessage // a text's template's result
+		}
+		return ""
+	}
 	switch id {
 	case alertEntity:
 		return evAlert
-	case alertMessage:
-		return evAlertMessage
 	}
 	return evAlertLab
 }

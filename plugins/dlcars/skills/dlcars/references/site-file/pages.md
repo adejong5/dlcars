@@ -87,13 +87,16 @@ A theme is one of three things:
   `theme: { entity: input_select.lcars_theme }`. An `input_select` of
   themes' names lets a control, an automation or Home Assistant's own
   screens change the theme.
-- **A template that returns one**, run on the server: LCARdS's JavaScript
-  in `[[[ … ]]]`, reading `states['…']`, or text with LCARdS's tokens,
-  `{states.domain.object_id.state}` or `….attributes.name}`:
+- **A template that returns one:** LCARdS's JavaScript in `[[[ … ]]]`,
+  reading `states['…']`, or text with LCARdS's tokens,
+  `{states.domain.object_id.state}` or `….attributes.name}`, both run on
+  the server; or Home Assistant's Jinja2, `{{ … }}`, which Home Assistant
+  renders:
 
   ```yaml
   theme: "[[[ return states['sun.sun'].state === 'below_horizon' ? 'nemesis-blue' : 'classic' ]]]"
   theme: "{states.input_select.lcars_theme.state}"
+  theme: "{{ 'nemesis-blue' if is_state('sun.sun', 'below_horizon') else 'classic' }}"
   ```
 
   A JavaScript template may build an id in code
@@ -105,8 +108,13 @@ A theme is one of three things:
   when it lists every state (`Object.keys(states)`), as Home Assistant does
   with its own templates. A token gives the raw state or attribute.
 
-  Jinja2 templates (`{{ … }}`) need Home Assistant to run them and aren't
-  taken.
+  Home Assistant renders a Jinja2 template again whenever what it reads
+  changes, as it does for its own template entities. It is sent the
+  variables it names, as LCARdS sends them: `variables`, and `entity` and
+  `config` where a setting has them. Without Home Assistant (in mock mode)
+  only `{{ states('…') }}` is rendered; another counts as an error. A
+  template whose first result takes longer than 5 seconds counts as an
+  error until it comes.
 
 The state or the result is a theme's name in any case. When it names no
 theme (`unavailable` while Home Assistant restarts, a typo, a template's
@@ -127,7 +135,7 @@ and isn't run again for a minute, whatever its states do. `dlcars check` warns a
 ## Variables
 
 Templates read variables, as LCARdS's cards' templates do: `variables.name`
-in JavaScript, `{variables.name}` in a token. They are given at the top
+in JavaScript and Jinja2, `{variables.name}` in a token. They are given at the top
 for every page, and on a page for that page, over the site's of the same
 names:
 

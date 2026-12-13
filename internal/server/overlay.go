@@ -3,9 +3,12 @@ package server
 import (
 	"fmt"
 	"html/template"
+	"maps"
 	"net/http"
+	"slices"
 
 	"github.com/adejong5/dlcars/internal/site"
+	"github.com/adejong5/dlcars/internal/tpl"
 )
 
 // The alert overlay (ADR 0021): while a page shows an alert, it shows
@@ -14,7 +17,6 @@ import (
 // mode changes. A dismiss is kept in a session cookie, so the server's own
 // reloads keep it; reset dismiss modes also clear the alert everywhere.
 const (
-	alertMessage   = "input_text.lcards_alert_message"
 	alertDismissed = "dlcars_alert_dismissed"
 	evAlertMessage = "alert-message"
 )
@@ -79,6 +81,40 @@ func (o overlayView) Vals() template.HTMLAttr {
 	return template.HTMLAttr(fmt.Sprintf(`hx-vals='{"mode":"%s"}'`, o.Mode))
 }
 
+// overlayText is a text of the symbol: its words, or its template's
+// result as written, as LCARdS's symbol shows it; def while there is
+// neither, or the result is empty, unknown or unavailable (the alert
+// message helper with no message).
+func (s *Server) overlayText(words string, t site.Template, def string) string {
+	if !t.IsZero() {
+		if st, ok := s.src.State(tpl.ID(t)); ok && st.State != "" && st.State != "unknown" && st.State != "unavailable" {
+			return st.State
+		}
+		return def
+	}
+	if words != "" {
+		return words
+	}
+	return def
+}
+
+// overlayTemplates are a site's alert overlay's texts' templates.
+func overlayTemplates(st *site.Site) []site.Template {
+	ov := st.Overlay
+	if ov == nil {
+		return nil
+	}
+	var ts []site.Template
+	for _, l := range append([]site.OverlayLook{ov.Look}, slices.Collect(maps.Values(ov.Conditions))...) {
+		for _, t := range []site.Template{l.AlertTextTpl, l.SubTextTpl} {
+			if !t.IsZero() {
+				ts = append(ts, t)
+			}
+		}
+	}
+	return ts
+}
+
 // overlayFor is the overlay a site's page showing mode draws for r.
 func (s *Server) overlayFor(r *http.Request, ix *index, mode string) overlayView {
 	text, ok := conditionText[mode]
@@ -96,18 +132,8 @@ func (s *Server) overlayFor(r *http.Request, ix *index, mode string) overlayView
 	if l.DismissMode == "auto-dismiss" || l.DismissMode == "auto-reset" {
 		v.Auto = l.AutoSeconds
 	}
-	if l.AlertText != "" {
-		v.AlertText = l.AlertText
-	}
-	switch l.SubText {
-	case "":
-	case site.MessageHelper:
-		if st, ok := s.src.State(alertMessage); ok && st.State != "" && st.State != "unknown" && st.State != "unavailable" {
-			v.SubText = st.State // as written, as LCARdS's symbol shows it
-		}
-	default:
-		v.SubText = l.SubText
-	}
+	v.AlertText = s.overlayText(l.AlertText, l.AlertTextTpl, v.AlertText)
+	v.SubText = s.overlayText(l.SubText, l.SubTextTpl, v.SubText)
 	if l.BandHeight > 0 {
 		v.BandH = l.BandHeight
 	}

@@ -1262,6 +1262,7 @@ type builder struct {
 	warns   []Problem
 	presets map[string]itemYAML
 	img     *imageFiles // pictures' image files
+	vars    Variables   // the site's variables, for its settings' templates
 }
 
 func (b *builder) add(line int, format string, a ...any) {
@@ -1302,8 +1303,9 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 	default:
 		b.add(f.keys["alert"], "alert %q: use follow or ignore", f.Alert)
 	}
-	s.Overlay = b.overlay(f.Overlay)
 	s.Variables = b.variables(f.Variables, nil, "")
+	b.vars = s.Variables
+	s.Overlay = b.overlay(f.Overlay)
 	s.Theme = b.theme(f.Theme, s.Variables, "")
 
 	ctlIDs := map[string]bool{}

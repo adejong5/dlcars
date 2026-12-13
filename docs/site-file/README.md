@@ -109,7 +109,7 @@ so on).
 | `site` |  | The installation's name, shown in the frame and in default banners. |
 | `alert` |  | Whether the pages follow LCARdS's alert mode (`input_select.lcards_alert_mode`): `follow` (the default) recolors them for a red, yellow, blue, gray or black alert; `ignore` keeps the theme's colors ([Alerts](alerts.md)). |
 | `alert_overlay` |  | How the pages show an alert, with LCARdS's alert overlay card's settings: the alert symbol over the page, or in a band across it ([The overlay](alerts.md#the-overlay)). `false` turns it off. |
-| `theme` |  | The pages' theme ([Themes](pages.md#themes)): a theme's name, `{ entity }` for an entity whose state is one, or a template that returns one: `[[[ … ]]]`, or text with tokens such as `{states.input_select.lcars_theme.state}`. Default: the server's default theme (`THEME`, the app's **Default theme**). |
+| `theme` |  | The pages' theme ([Themes](pages.md#themes)): a theme's name, `{ entity }` for an entity whose state is one, or a template that returns one: `[[[ … ]]]`, Jinja2 (`{{ … }}`), or text with tokens such as `{states.input_select.lcars_theme.state}`. Default: the server's default theme (`THEME`, the app's **Default theme**). |
 | `variables` |  | Values the templates read as `variables.name` (`{variables.name}` in a token): any value, or a template whose result is the value ([Variables](pages.md#variables)). |
 | `presets` |  | Your own [presets](presets.md): named sets of item settings. |
 | `controls` |  | The [controls](controls.md): buttons, by id, for pages and controls sections to use. |

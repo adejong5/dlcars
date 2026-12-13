@@ -187,8 +187,9 @@ everything needed; then use sensible defaults and say what you chose.
 - **Themes.** `theme` at the top of the file, or on a page, chooses the
   colors: a theme's name (`nemesis-blue`, `ha-lcars-modern`; the list is in
   the schema), `{ entity: input_select.… }` whose state is one, or a
-  `[[[ … ]]]` JavaScript template that returns one, reading `states['…']`;
-  no Jinja2. Leave it out to take the server's default theme. Ask which
+  template that returns one: `[[[ … ]]]` JavaScript reading `states['…']`,
+  a `{states.….state}` token, or Jinja2 (`{{ … }}`, which Home Assistant
+  renders). Leave it out to take the server's default theme. Ask which
   theme the user wants before choosing one; an HA-LCARS user usually wants
   the `ha-lcars-*` theme they use in Home Assistant
   (`references/site-file/pages.md#themes`).

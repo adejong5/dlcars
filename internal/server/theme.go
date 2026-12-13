@@ -255,9 +255,10 @@ func themeFollows(t site.Theme) []string {
 	return nil
 }
 
-// siteTemplates are a site's templates, for the resolver: its themes'.
+// siteTemplates are a site's templates, for the resolver: its themes' and
+// its alert overlay's texts'.
 func siteTemplates(st *site.Site) []site.Template {
-	var ts []site.Template
+	ts := overlayTemplates(st)
 	for _, t := range append([]site.Theme{st.Theme}, pageThemes(st)...) {
 		if !t.Template.IsZero() {
 			ts = append(ts, t.Template)

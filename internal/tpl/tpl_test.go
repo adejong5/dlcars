@@ -5,6 +5,7 @@ import (
 	"io"
 	"log/slog"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -325,4 +326,155 @@ func TestAttributesWhenRead(t *testing.T) {
 		t.Errorf("listing every state kept %d parts, want none", n)
 	}
 	r.mu.Unlock()
+}
+
+// renderer is a source that renders Jinja2 as the test says: each
+// subscription's template and variables, and a way to report to it.
+type renderer struct {
+	states
+	mu   sync.Mutex
+	subs []*rendered
+}
+
+type rendered struct {
+	template  string
+	variables map[string]any
+	report    func(ha.TemplateResult)
+	cancelled bool
+}
+
+func (rr *renderer) RenderTemplate(template string, variables map[string]any, report func(ha.TemplateResult)) func() {
+	s := &rendered{template: template, variables: variables, report: report}
+	rr.mu.Lock()
+	rr.subs = append(rr.subs, s)
+	rr.mu.Unlock()
+	return func() {
+		rr.mu.Lock()
+		s.cancelled = true
+		rr.mu.Unlock()
+	}
+}
+
+// live is the subscriptions not cancelled.
+func (rr *renderer) live() []*rendered {
+	rr.mu.Lock()
+	defer rr.mu.Unlock()
+	var out []*rendered
+	for _, s := range rr.subs {
+		if !s.cancelled {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// Home Assistant renders a Jinja2 template: its results are the
+// template's, an error keeps the value, and it is sent the variables it
+// names; a change of a variable that is a template subscribes it again.
+func TestJinja(t *testing.T) {
+	src := &renderer{states: newStates("input_select.shift", "night")}
+	r := newResolver(t, src)
+	shift := site.Template{Syntax: site.SyntaxToken, Source: "{states.input_select.shift.state}"}
+	tp := site.Template{Syntax: site.SyntaxJinja, Source: "{{ variables.accent }}-{{ variables.shift }}",
+		Vars: site.Variables{"accent": {Value: "blue"}, "shift": {Template: &shift}}}
+	plain := site.Template{Syntax: site.SyntaxJinja, Source: "{{ states('sun.sun') }}", Entity: "light.bridge"}
+	r.SetSite("a", []site.Template{tp, plain})
+	r.Settle()
+	subs := src.live()
+	if len(subs) != 2 {
+		t.Fatalf("%d subscriptions, want 2", len(subs))
+	}
+	var mine, other *rendered
+	for _, s := range subs {
+		if s.template == tp.Source {
+			mine = s
+		} else {
+			other = s
+		}
+	}
+	if v := mine.variables["variables"].(map[string]any); v["accent"] != "blue" || v["shift"] != "night" {
+		t.Errorf("variables sent: %v", mine.variables)
+	}
+	if len(other.variables) != 0 {
+		t.Errorf("a template naming no variables was sent %v", other.variables)
+	}
+	mine.report(ha.TemplateResult{Value: "blue-night"})
+	if got := get(t, r, tp).State; got != "blue-night" {
+		t.Errorf("result: %q", got)
+	}
+	mine.report(ha.TemplateResult{Error: "UndefinedError"})
+	if st, _ := r.Source().State(ID(tp)); st.State != "blue-night" || Error(st) != "UndefinedError" {
+		t.Errorf("after an error: %q, %q", st.State, Error(st))
+	}
+	// The variable's template changes: subscribed again with it.
+	src.Set(ha.State{EntityID: "input_select.shift", State: "day"})
+	r.Settle()
+	subs = src.live()
+	var again *rendered
+	for _, s := range subs {
+		if s.template == tp.Source {
+			again = s
+		}
+	}
+	if again == nil || again == mine || again.variables["variables"].(map[string]any)["shift"] != "day" {
+		t.Fatalf("not subscribed again with the new variable: %+v", again)
+	}
+	// A dropped template's subscription ends.
+	r.SetSite("a", nil)
+	deadline := time.Now().Add(5 * time.Second)
+	for len(src.live()) != 0 {
+		if time.Now().After(deadline) {
+			t.Fatalf("%d subscriptions after the site dropped them", len(src.live()))
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// A Jinja2 template without Home Assistant has an error; one whose first
+// result is late has one until it comes.
+func TestJinjaWithout(t *testing.T) {
+	tp := site.Template{Syntax: site.SyntaxJinja, Source: "{{ 1 }}"}
+	r := newResolver(t, newStates())
+	r.SetSite("a", []site.Template{tp})
+	if st := get(t, r, tp); !strings.Contains(Error(st), "need Home Assistant") {
+		t.Errorf("without Home Assistant: %+v", st)
+	}
+	src := &renderer{states: newStates()}
+	r = newResolver(t, src)
+	r.FirstWait = 20 * time.Millisecond
+	r.SetSite("a", []site.Template{tp})
+	if st := get(t, r, tp); !strings.Contains(Error(st), "gave no result") {
+		t.Errorf("late: %+v", st)
+	}
+	src.live()[0].report(ha.TemplateResult{Value: "1"})
+	until(t, r, tp, "1")
+}
+
+// flipping is a source whose state changes while a template reads it: the
+// read sees the old state.
+type flipping struct {
+	states
+	once sync.Once
+}
+
+func (f *flipping) State(id string) (ha.State, bool) {
+	st, ok := f.states.State(id)
+	if id == "sensor.a" {
+		f.once.Do(func() { f.Set(ha.State{EntityID: id, State: "2"}) })
+	}
+	return st, ok
+}
+
+// A state that changes while a template runs, before it is followed, runs
+// it again.
+func TestChangeWhileRunning(t *testing.T) {
+	for _, tp := range []site.Template{
+		{Syntax: site.SyntaxToken, Source: "{states.sensor.a.state}"},
+		js("return states['sensor.a'].state"),
+	} {
+		src := &flipping{states: newStates("sensor.a", "1")}
+		r := newResolver(t, src)
+		r.SetSite("a", []site.Template{tp})
+		until(t, r, tp, "2")
+	}
 }

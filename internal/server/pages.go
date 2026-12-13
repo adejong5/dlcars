@@ -15,6 +15,7 @@ import (
 	"github.com/adejong5/dlcars/internal/chart"
 	"github.com/adejong5/dlcars/internal/ha"
 	"github.com/adejong5/dlcars/internal/site"
+	"github.com/adejong5/dlcars/internal/tpl"
 	"github.com/adejong5/dlcars/internal/view"
 )
 
@@ -154,6 +155,9 @@ type index struct {
 	// whose theme follows each: an entity, or a template's result
 	// (themeFollows).
 	themeReads map[string][]string
+	// overlayTexts are the alert overlay's texts' templates, by their
+	// results' ids: a change sends the overlay again.
+	overlayTexts map[string]site.Template
 }
 
 // stateButton is an entity button with its color while not lit: the
@@ -190,6 +194,7 @@ func newIndex(st *site.Site) *index {
 		picByID:       map[string]*site.Picture{},
 		picsByEnt:     map[string][]string{},
 		themeReads:    map[string][]string{},
+		overlayTexts:  map[string]site.Template{},
 		images:        st.Images,
 		locals:        st.LocalImages(),
 	}
@@ -197,6 +202,9 @@ func newIndex(st *site.Site) *index {
 		if !slices.ContainsFunc(ix.looks[id], func(x site.ButtonLook) bool { return sameLook(x, l) }) {
 			ix.looks[id] = append(ix.looks[id], l)
 		}
+	}
+	for _, t := range overlayTemplates(st) {
+		ix.overlayTexts[tpl.ID(t)] = t
 	}
 	for _, p := range st.Pages {
 		ix.pageBySlug[p.Slug] = p
@@ -302,7 +310,7 @@ func newIndex(st *site.Site) *index {
 func (ix *index) shows(id string) bool {
 	return len(ix.elemsByEntity[id]) > 0 || len(ix.cascadesByEnt[id]) > 0 || len(ix.chartsByEnt[id]) > 0 ||
 		len(ix.slidersByEnt[id]) > 0 || len(ix.stateSlots[id]) > 0 || len(ix.controlsByEnt[id]) > 0 ||
-		len(ix.picsByEnt[id]) > 0 || len(ix.themeReads[id]) > 0
+		len(ix.picsByEnt[id]) > 0 || len(ix.themeReads[id]) > 0 || ix.hasOverlayText(id)
 }
 
 // sameLook reports whether two buttons look the same: what they show and
@@ -1102,4 +1110,11 @@ func digits(rnd *rand.Rand, n int) string {
 // its padding.
 func readoutValueW(n float64) string {
 	return fmt.Sprintf("calc(%.2fch + 0.7rem)", n)
+}
+
+// hasOverlayText reports whether id is the result of a template of the
+// alert overlay's texts.
+func (ix *index) hasOverlayText(id string) bool {
+	_, ok := ix.overlayTexts[id]
+	return ok
 }

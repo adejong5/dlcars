@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-// A setting's text is a template when it is [[[ … ]]] or has a token that
-// reads a state; other braces, and Jinja2's, are text.
+// A setting's text is a template when it is [[[ … ]]], Jinja2 as LCARdS
+// finds it, or has a token that reads a state; other braces are text.
 func TestParseTemplate(t *testing.T) {
 	for _, tc := range []struct {
 		text, entity string
@@ -18,7 +18,9 @@ func TestParseTemplate(t *testing.T) {
 	}{
 		{"nemesis-blue", "", false, "", nil, ""},
 		{"{not a token}", "", false, "", nil, ""},
-		{"{{ states('sensor.x') }}", "", false, "", nil, ""},
+		{"{{ states('sensor.x') }} {{ state_attr('light.y', 'a') }} {{ states.sun.sun.state }}", "", true, SyntaxJinja, []string{"light.y", "sensor.x", "sun.sun"}, ""},
+		{"{% if is_state('input_boolean.z', 'on') %}a{% endif %}", "", true, SyntaxJinja, []string{"input_boolean.z"}, ""},
+		{"a {{ b", "", false, "", nil, ""},
 		{"[[[ return states['sensor.a'].state + states[\"sensor.b\"].state ]]]", "", true, SyntaxJS, []string{"sensor.a", "sensor.b"}, ""},
 		{"[[[ return entity.state ]]]", "light.bridge", true, SyntaxJS, []string{"light.bridge"}, ""},
 		{"[[[ ]]]", "", true, "", nil, "the template is empty"},

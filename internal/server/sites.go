@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
 	"sort"
@@ -9,6 +10,7 @@ import (
 	"github.com/adejong5/dlcars/internal/devices"
 	"github.com/adejong5/dlcars/internal/ha"
 	"github.com/adejong5/dlcars/internal/site"
+	"github.com/adejong5/dlcars/internal/tpl"
 )
 
 // Sites (decisions/0020): the server serves every site file SITE names, each
@@ -23,14 +25,14 @@ type siteSlot struct {
 	status siteStatus
 	// status.Warnings are these together (joinWarnings): the site file's
 	// and its entities' (SetSiteWarnings), its /local/ images' (local.go),
-	// and its followed themes' (theme.go).
-	fileWarnings, imageWarnings, themeWarnings []string
+	// its followed themes' (theme.go), and its other templates' that fail.
+	fileWarnings, imageWarnings, themeWarnings, tplWarnings []string
 }
 
 // joinWarnings sets status.Warnings from the slot's warnings. Server.mu is
 // held.
 func (sl *siteSlot) joinWarnings() {
-	sl.status.Warnings = slices.Concat(sl.fileWarnings, sl.imageWarnings, sl.themeWarnings)
+	sl.status.Warnings = slices.Concat(sl.fileWarnings, sl.imageWarnings, sl.themeWarnings, sl.tplWarnings)
 }
 
 // siteStatus is a site file's state as /healthz and the Core report it.
@@ -39,7 +41,7 @@ type siteStatus struct {
 	Path     string   `json:"path"`
 	Pages    int      `json:"pages"`
 	Errors   []string `json:"errors,omitempty"`   // the last load's problems; the previous good site still serves
-	Warnings []string `json:"warnings,omitempty"` // the file's own, entity mismatches with Home Assistant (live mode), and followed themes that name no theme
+	Warnings []string `json:"warnings,omitempty"` // the file's own, entity mismatches with Home Assistant (live mode), followed themes that name no theme, and templates that fail
 }
 
 // SetSite serves st as the site name, read from path, and tells its open
@@ -61,6 +63,7 @@ func (s *Server) SetSite(name, path string, st *site.Site) {
 	sl.themeWarnings = nil // their lines may have moved: the pages find them again
 	sl.joinWarnings()
 	s.signalSite(name)
+	go s.showTemplateProblems(name)
 	if len(ix.locals) > 0 {
 		s.wantLocal()
 	}
@@ -298,4 +301,49 @@ func (s *Server) place(hash, siteName, page string) error {
 		s.mu.Unlock()
 	}
 	return err
+}
+
+// templateFailed shows, for each site that has it, that a template's
+// error came, changed or went (the resolver's OnError).
+func (s *Server) templateFailed(id string) {
+	var names []string
+	s.mu.Lock()
+	for name, sl := range s.sites {
+		if sl.ix != nil && sl.ix.hasOverlayText(id) {
+			names = append(names, name)
+		}
+	}
+	s.mu.Unlock()
+	for _, name := range names {
+		s.showTemplateProblems(name)
+	}
+}
+
+// showTemplateProblems shows in the Core the site's templates that fail,
+// as they are now; its themes show their own (showThemeProblems).
+func (s *Server) showTemplateProblems(name string) {
+	ix, ok := s.siteIndex(name)
+	if !ok || ix == nil {
+		return
+	}
+	var ps []site.Problem
+	for id, t := range ix.overlayTexts {
+		if st, _ := s.src.State(id); tpl.Error(st) != "" {
+			ps = append(ps, site.Problem{Line: t.Line, Msg: fmt.Sprintf("the template failed (%s): it shows its last value, or its default until it has one", tpl.Error(st))})
+		}
+	}
+	sort.Slice(ps, func(i, j int) bool { return ps[i].Line < ps[j].Line })
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sl, ok := s.sites[name]
+	if !ok || sl.ix != ix {
+		return // replaced: its own call shows the new one's
+	}
+	w := site.Format(sl.status.Path, "", ps)
+	if slices.Equal(w, sl.tplWarnings) {
+		return
+	}
+	sl.tplWarnings = w
+	sl.joinWarnings()
+	s.signalStatus()
 }

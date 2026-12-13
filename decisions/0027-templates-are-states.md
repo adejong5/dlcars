@@ -13,7 +13,7 @@
 Templates came to the site file one setting at a time, each with its own
 machinery: a theme's ran in a QuickJS engine of its own, on the entities
 its text names; a slider's run inside LCARdS's card, which learns the
-entities it asks for as it draws; the alert overlay's message helper is
+entities it asks for as it draws; the alert overlay's message helper was
 one Jinja2 string recognized by its text. A theme template that builds an
 id (`states['input_select.' + x]`) got nothing. The plan (#85) is for any
 setting to take a template, so they need one way to run, to know what they
@@ -25,7 +25,15 @@ read, to fail, and to reach the pages.
   (`[[[ … ]]]`) in a QuickJS engine of its own, run as LCARdS runs its
   cards' templates (`entity`, `config`, `hass`, `states`, `user`,
   `variables`, `theme`), and LCARdS's tokens (`{states.sensor.x.state}`,
-  `{entity.attributes.unit}`) in Go, as their raw values.
+  `{entity.attributes.unit}`) in Go, as their raw values. Jinja2 (`{{ … }}`,
+  `{% … %}`, `{# … #}`, found as LCARdS finds it) is rendered by Home
+  Assistant: each is a `render_template` subscription on the websocket, as
+  LCARdS's cards subscribe, which the app's token may use (the REST
+  template API needs an administrator's). Home Assistant renders it again
+  when what it reads changes, and the client subscribes again after a
+  reconnect. It is sent the variables it names, as LCARdS sends them:
+  `variables`, `entity` and `config`; a change of a variable that is a
+  template's result subscribes it again with the new value.
 - **Each template's result is a state**, `tpl.<hash>` of its syntax, text
   and entity, set only when it changes. The server's source has them among
   Home Assistant's states (`Resolver.Source`), so the pages follow a template
@@ -47,9 +55,13 @@ read, to fail, and to reach the pages.
   same text on two pages with other variables is two templates. A
   variable's template reads no variables, so they can't loop.
 - **A template that fails keeps the value it gave last**, with the error in
-  its state's `error` attribute for its consumer to show (the Core, for a
-  theme). One that runs past its 1 second limit isn't run again for a
-  minute, whatever its states do.
+  its state's `error` attribute for its consumer to show: the Core shows a
+  theme's with its own words, and any other template's that fails
+  (`Resolver.OnError`). One that runs past its 1 second limit isn't run
+  again for a minute, whatever its states do; a Jinja2 template whose
+  first result takes more than 5 seconds, LCARdS's wait, has an error
+  until it comes. Without Home Assistant, the mock renders
+  `{{ states('…') }}` alone.
 - **Runs are the resolver's, in the background**: a request waits only for
   a template's first result.
 
@@ -68,6 +80,11 @@ read, to fail, and to reach the pages.
 - The resolver's results aren't Home Assistant's: `All` lists Home
   Assistant's alone, and the code that needs the source itself (history,
   files, LCARdS's events, the mock's ranges) uses it directly.
+- The alert overlay's texts are templates like any other: LCARdS's alert
+  message helper, `{{ states('input_text.lcards_alert_message') }}`, needs
+  no case of its own.
+- A Jinja2 template costs a subscription in Home Assistant, which does the
+  rendering, rather than the server's processor.
 - Slider templates still run inside LCARdS's card, which learns what they
   read (0017). Moving their Jinja2 and the other settings onto the
   resolver follows #85's build order.
@@ -79,5 +96,9 @@ read, to fail, and to reach the pages.
   doesn't read.
 - **Learning by drawing twice**, as sliders do: a lookup from Go gives the
   same in one run.
+- **Rendering Jinja2 on the server**: no Go or JavaScript Jinja2 has Home
+  Assistant's functions and filters (`states`, `area_entities`,
+  `as_timestamp` …), and Home Assistant already knows what each template
+  reads.
 - **A results store of its own, with its own fan-out to the pages**: every
   consumer would need a second kind of key. As states, results need none.

@@ -106,7 +106,7 @@ func (b *builder) variables(v variablesYAML, outer Variables, where string) Vari
 // or JavaScript that names them.
 func (t Template) readsVariables() bool {
 	switch t.Syntax {
-	case SyntaxJS:
+	case SyntaxJS, SyntaxJinja:
 		return strings.Contains(t.Source, "variables")
 	case SyntaxToken:
 		return slices.ContainsFunc(Tokens(t.Source), func(tk Token) bool { return tk.Path[0] == "variables" })
@@ -115,7 +115,7 @@ func (t Template) readsVariables() bool {
 }
 
 // bind gives t the variables of scope it reads: those its tokens name, or
-// for JavaScript that names variables, all of them. A token that names a
+// for JavaScript or Jinja2 that names variables, all of them. A token that names a
 // variable the scope doesn't have is an error.
 func (t *Template) bind(scope Variables) error {
 	if !t.readsVariables() {
@@ -123,7 +123,7 @@ func (t *Template) bind(scope Variables) error {
 	}
 	vars := Variables{}
 	switch t.Syntax {
-	case SyntaxJS:
+	case SyntaxJS, SyntaxJinja:
 		vars = scope
 	case SyntaxToken:
 		for _, tk := range Tokens(t.Source) {

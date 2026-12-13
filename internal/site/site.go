@@ -392,6 +392,10 @@ type OverlayLook struct {
 	NoEmblem     bool   // band.emblem: false
 	AlertText    string // alert_button.text.alert_text.content
 	SubText      string // alert_button.text.sub_text.content
+	// AlertTextTpl and SubTextTpl are the texts when they are templates,
+	// such as LCARdS's alert message helper's,
+	// {{ states('input_text.lcards_alert_message') }}.
+	AlertTextTpl, SubTextTpl Template
 }
 
 // For is the overlay's settings for mode: its condition's over its own,
@@ -418,11 +422,11 @@ func (o *AlertOverlay) For(mode string) OverlayLook {
 			l.BandHeight = x.BandHeight
 		}
 		l.NoEmblem = l.NoEmblem || x.NoEmblem
-		if x.AlertText != "" {
-			l.AlertText = x.AlertText
+		if x.AlertText != "" || !x.AlertTextTpl.IsZero() {
+			l.AlertText, l.AlertTextTpl = x.AlertText, x.AlertTextTpl
 		}
-		if x.SubText != "" {
-			l.SubText = x.SubText
+		if x.SubText != "" || !x.SubTextTpl.IsZero() {
+			l.SubText, l.SubTextTpl = x.SubText, x.SubTextTpl
 		}
 	}
 	return l

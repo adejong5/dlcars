@@ -47,6 +47,10 @@ const (
 	// maxAttributes is how many attributes of a state a template may read
 	// by name before all of it is followed.
 	maxAttributes = 32
+	// firstWait is how long a Jinja2 template's first result may take, as
+	// LCARdS waits for it: past it, the template has an error until its
+	// result comes.
+	firstWait = 5 * time.Second
 )
 
 // ID is the entity id of a template's result.
@@ -89,10 +93,21 @@ type Resolver struct {
 	// runMu is held while changes are taken and templates run: by the
 	// loop, and by Settle.
 	runMu sync.Mutex
+	// seen is the states the running template has looked up, as it first
+	// saw them (the zero state for one that wasn't there): its later
+	// lookups see the same, and what it read of each is noted from them, so
+	// a change while it runs runs it again. Held with runMu.
+	seen map[string]ha.State
 
-	// Rest and Every are restFor and everyGap; the tests shorten them.
-	Rest, Every time.Duration
-	made        atomic.Int64 // runs made (the tests count them)
+	// Rest, Every and FirstWait are restFor, everyGap and firstWait; the
+	// tests shorten them.
+	Rest, Every, FirstWait time.Duration
+	made                   atomic.Int64 // runs made (the tests count them)
+
+	// OnError, if set before the first SetSite, hears of each template
+	// whose error comes, changes or goes, by its ID, on a goroutine of its
+	// own.
+	OnError func(id string)
 }
 
 // run is a template and what its last run read.
@@ -106,6 +121,10 @@ type run struct {
 	time    bool
 	lastRun time.Time
 	resting time.Time // until when it isn't run again: it ran past its time limit
+	// A Jinja2 template's subscription (Home Assistant renders it), and
+	// the variables it was sent with.
+	cancel func()
+	sent   string
 }
 
 // read is what a run read of a state: its state, attributes by name, or
@@ -119,7 +138,7 @@ type read struct {
 // New returns a resolver of templates on src's states.
 func New(src ha.Source, log *slog.Logger) *Resolver {
 	r := &Resolver{src: src, store: ha.NewStore(), log: log, runs: map[string]*run{}, sites: map[string][]string{},
-		due: map[string]time.Time{}, wake: make(chan struct{}, 1), Rest: restFor, Every: everyGap}
+		due: map[string]time.Time{}, wake: make(chan struct{}, 1), Rest: restFor, Every: everyGap, FirstWait: firstWait}
 	r.follow.Store(&map[string][]string{})
 	return r
 }
@@ -151,6 +170,9 @@ func (r *Resolver) SetSite(siteName string, ts []site.Template) {
 			if !rn.ran { // its waiters find it gone
 				rn.ran = true
 				close(rn.first)
+			}
+			if rn.cancel != nil {
+				go rn.cancel()
 			}
 			delete(r.runs, id)
 			delete(r.due, id)
@@ -330,6 +352,12 @@ func (r *Resolver) dueAt(id string, t time.Time) {
 // Assistant doesn't have it.
 func (r *Resolver) part(e string, rd read) string {
 	st, ok := r.Source().State(e)
+	return partOf(st, ok, rd)
+}
+
+// partOf is what a read of st reads of it; "-" for a state that isn't
+// there (ok false).
+func partOf(st ha.State, ok bool, rd read) string {
 	if !ok {
 		return "-"
 	}
@@ -412,6 +440,11 @@ func (r *Resolver) runOne(id string, rn *run) {
 		return
 	}
 	r.made.Add(1)
+	r.seen = map[string]ha.State{}
+	if rn.t.Syntax == site.SyntaxJinja {
+		r.runJinja(id, rn)
+		return
+	}
 	var res result
 	var err error
 	switch rn.t.Syntax {
@@ -445,7 +478,7 @@ func (r *Resolver) runOne(id string, rn *run) {
 	if r.runs[id] != rn {
 		return // dropped while it ran
 	}
-	r.store.Set(st)
+	r.setResult(st, old)
 	rn.lastRun = now
 	if timedOut {
 		rn.resting = now.Add(r.Rest)
@@ -464,22 +497,209 @@ func (r *Resolver) runOne(id string, rn *run) {
 				rd = read{All: true}
 			}
 			rn.reads[e] = rd
-			rn.parts[e] = r.part(e, rd)
+			rn.parts[e] = r.seenPart(e, rd)
 		}
 		for _, e := range res.Missing {
 			rn.reads[e] = read{}
-			rn.parts[e] = r.part(e, read{})
+			rn.parts[e] = "-" // as it was when looked up
 		}
 		rn.every, rn.time = res.Every, res.Time
+		r.stale(id, rn, now)
 	}
 	if rn.time {
 		r.dueAt(id, now.Truncate(time.Minute).Add(time.Minute))
 	}
+	// What it follows is published before its first result is waited
+	// for no more: a change from then on runs it again.
+	r.refollow()
 	if !rn.ran {
 		rn.ran = true
 		close(rn.first)
 	}
+}
+
+// stale makes a template that ran due again if what it read has changed
+// since: a change while it ran, before it was followed, passed it by. r.mu
+// is held.
+func (r *Resolver) stale(id string, rn *run, now time.Time) {
+	for e, rd := range rn.reads {
+		if rn.parts[e] != r.part(e, rd) {
+			r.dueAt(id, now)
+			r.poke()
+			return
+		}
+	}
+}
+
+// look is a state for the running template, as it first saw it (seen).
+func (r *Resolver) look(id string) (ha.State, bool) {
+	if st, ok := r.seen[id]; ok {
+		return st, st.EntityID != ""
+	}
+	st, ok := r.Source().State(id)
+	if !ok {
+		st = ha.State{}
+	}
+	r.seen[id] = st
+	return st, ok
+}
+
+// seenPart is what the running template read of e, from what it saw.
+func (r *Resolver) seenPart(e string, rd read) string {
+	st, ok := r.seen[e]
+	if !ok {
+		return r.part(e, rd) // not looked up through look
+	}
+	return partOf(st, st.EntityID != "", rd)
+}
+
+// runJinja has Home Assistant render a Jinja2 template, which reports each
+// result as what it reads changes (jinjaResult). It is sent the variables
+// it names, as LCARdS sends them: variables, entity (its entity's id) and
+// config; a change of a variable that is a template's result runs this
+// again, which subscribes again with it.
+func (r *Resolver) runJinja(id string, rn *run) {
+	renderer, ok := r.src.(ha.TemplateRenderer)
+	if !ok {
+		r.jinjaResult(id, rn, ha.TemplateResult{Error: "Jinja2 templates need Home Assistant to render them"})
+		return
+	}
+	reads := map[string]read{}
+	vars := r.jinjaVars(rn.t, reads)
+	b, _ := json.Marshal(vars)
+	key := string(b)
+	r.mu.Lock()
+	if r.runs[id] != rn {
+		r.mu.Unlock()
+		return
+	}
+	r.keepReads(id, rn, reads)
+	if rn.cancel != nil && rn.sent == key {
+		r.mu.Unlock()
+		return
+	}
+	old := rn.cancel
+	rn.cancel, rn.sent = nil, key
+	first := !rn.ran
+	r.mu.Unlock()
+	if old != nil {
+		old()
+	}
+	cancel := renderer.RenderTemplate(rn.t.Source, vars, func(res ha.TemplateResult) { r.jinjaResult(id, rn, res) })
+	r.mu.Lock()
+	if r.runs[id] != rn || rn.sent != key {
+		r.mu.Unlock()
+		cancel()
+		return
+	}
+	rn.cancel = cancel
+	r.mu.Unlock()
+	if first {
+		time.AfterFunc(r.FirstWait, func() {
+			r.mu.Lock()
+			late := !rn.ran
+			r.mu.Unlock()
+			if late {
+				r.jinjaResult(id, rn, ha.TemplateResult{Error: fmt.Sprintf("Home Assistant gave no result in %s", r.FirstWait)})
+			}
+		})
+	}
+}
+
+// jinjaVars are the variables a Jinja2 template names, noting in reads the
+// variables' templates it reads.
+func (r *Resolver) jinjaVars(t site.Template, reads map[string]read) map[string]any {
+	vars := map[string]any{}
+	if names(t.Source, "variables") && len(t.Vars) > 0 {
+		vs := map[string]any{}
+		for k, v := range t.Vars {
+			if v.Template == nil {
+				vs[k] = v.Value
+				continue
+			}
+			vid := ID(*v.Template)
+			reads[vid] = read{State: true}
+			st, _ := r.look(vid)
+			vs[k] = st.State
+		}
+		vars["variables"] = vs
+	}
+	if t.Entity != "" && names(t.Source, "entity") {
+		vars["entity"] = t.Entity
+	}
+	if names(t.Source, "config") {
+		vars["config"] = map[string]any{}
+	}
+	return vars
+}
+
+// names reports whether a template's text has word as a word, as LCARdS
+// decides which variables to send.
+func names(src, word string) bool {
+	for i := 0; ; {
+		j := strings.Index(src[i:], word)
+		if j < 0 {
+			return false
+		}
+		j += i
+		before := j == 0 || !isWord(src[j-1])
+		after := j+len(word) == len(src) || !isWord(src[j+len(word)])
+		if before && after {
+			return true
+		}
+		i = j + 1
+	}
+}
+
+func isWord(c byte) bool {
+	return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+}
+
+// keepReads makes reads what a run read, for its changes to run it again.
+// r.mu is held.
+func (r *Resolver) keepReads(id string, rn *run, reads map[string]read) {
+	rn.reads, rn.parts = map[string]read{}, map[string]string{}
+	for e, rd := range reads {
+		rn.reads[e] = rd
+		rn.parts[e] = r.seenPart(e, rd)
+	}
 	r.refollow()
+	r.stale(id, rn, time.Now())
+}
+
+// jinjaResult sets a Jinja2 template's result as Home Assistant reports
+// it: a value, or an error, which keeps the value it had.
+func (r *Resolver) jinjaResult(id string, rn *run, res ha.TemplateResult) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.runs[id] != rn {
+		return
+	}
+	old, _ := r.store.Get(id)
+	st := ha.State{EntityID: id, State: old.State, LastUpdated: time.Now()}
+	if res.Error == "" {
+		st.State = res.Value
+	} else {
+		st.Attributes = map[string]any{"error": res.Error}
+		if old.Attributes["error"] != res.Error {
+			r.log.Warn("template failed; its value stays as it was", "line", rn.t.Line, "error", res.Error)
+		}
+	}
+	r.setResult(st, old)
+	rn.lastRun = st.LastUpdated
+	if !rn.ran {
+		rn.ran = true
+		close(rn.first)
+	}
+}
+
+// setResult sets a template's result, old its last, and tells OnError of
+// a change of its error.
+func (r *Resolver) setResult(st, old ha.State) {
+	r.store.Set(st)
+	if Error(st) != Error(old) && r.OnError != nil {
+		go r.OnError(st.EntityID)
+	}
 }
 
 // runTokens works out a token template: each token's state or attribute,
@@ -497,7 +717,7 @@ func (r *Resolver) runTokens(t site.Template) result {
 		}
 		e := tk.Entity(t.Entity)
 		field, attr := tk.Field()
-		st, ok := r.src.State(e)
+		st, ok := r.look(e)
 		rd := res.Reads[e]
 		if !ok {
 			res.Missing = append(res.Missing, e)
@@ -536,7 +756,7 @@ func (r *Resolver) varText(v site.Var, path []string, reads map[string]read) str
 	if v.Template != nil {
 		id := ID(*v.Template)
 		reads[id] = read{State: true}
-		st, _ := r.store.Get(id)
+		st, _ := r.look(id)
 		return st.State
 	}
 	x := v.Value
@@ -584,7 +804,7 @@ func (r *Resolver) runJS(t site.Template) (result, error) {
 				if IsID(id) {
 					return "", nil
 				}
-				st, ok := r.src.State(id)
+				st, ok := r.look(id)
 				if !ok {
 					return "", nil
 				}
@@ -596,8 +816,11 @@ func (r *Resolver) runJS(t site.Template) (result, error) {
 			}
 			if err := vm.RegisterHostFunc("dlcarsAttrs", func(args []any) (any, error) {
 				id, _ := args[0].(string)
-				st, ok := r.src.State(id)
-				if !ok || IsID(id) {
+				if IsID(id) {
+					return "", nil
+				}
+				st, ok := r.look(id)
+				if !ok {
 					return "", nil
 				}
 				b, err := json.Marshal(st.Attributes)
@@ -610,7 +833,7 @@ func (r *Resolver) runJS(t site.Template) (result, error) {
 				if !IsID(id) {
 					return nil, nil
 				}
-				st, ok := r.store.Get(id)
+				st, ok := r.look(id)
 				if !ok {
 					return nil, nil
 				}

@@ -28,7 +28,7 @@
       "properties": {
         "alert_button": {
           "additionalProperties": false,
-          "description": "The symbol's text: text: { alert_text: { content: … }, sub_text: { content: … } }. Their defaults are ALERT and CONDITION: RED (and so on); sub_text may be {{ states('input_text.lcards_alert_message') }}, LCARdS's alert message helper.",
+          "description": "The symbol's text: text: { alert_text: { content: … }, sub_text: { content: … } }. Their defaults are ALERT and CONDITION: RED (and so on); either may be a template, such as {{ states('input_text.lcards_alert_message') }}, LCARdS's alert message helper.",
           "properties": {
             "text": {
               "additionalProperties": false,
@@ -90,7 +90,7 @@
       "properties": {
         "alert_button": {
           "additionalProperties": false,
-          "description": "The symbol's text: text: { alert_text: { content: … }, sub_text: { content: … } }. Their defaults are ALERT and CONDITION: RED (and so on); sub_text may be {{ states('input_text.lcards_alert_message') }}, LCARdS's alert message helper.",
+          "description": "The symbol's text: text: { alert_text: { content: … }, sub_text: { content: … } }. Their defaults are ALERT and CONDITION: RED (and so on); either may be a template, such as {{ states('input_text.lcards_alert_message') }}, LCARdS's alert message helper.",
           "properties": {
             "text": {
               "additionalProperties": false,
@@ -1130,8 +1130,7 @@
           "type": "string"
         },
         "theme": {
-          "description": "The page's theme, in place of the site's: a theme's name, { entity } or a template (Themes).",
-          "oneOf": [
+          "anyOf": [
             {
               "enum": [
                 "classic",
@@ -1167,6 +1166,10 @@
               "type": "string"
             },
             {
+              "pattern": "\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}",
+              "type": "string"
+            },
+            {
               "pattern": "(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
               "type": "string"
             },
@@ -1184,7 +1187,8 @@
               ],
               "type": "object"
             }
-          ]
+          ],
+          "description": "The page's theme, in place of the site's: a theme's name, { entity } or a template (Themes)."
         },
         "title": {
           "description": "Shown on the page's sidebar block and in its banner.",
@@ -2328,8 +2332,7 @@
       "type": "string"
     },
     "theme": {
-      "description": "The pages' theme (Themes): a theme's name, { entity } for an entity whose state is one, or a template that returns one: [[[ … ]]], or text with tokens such as {states.input_select.lcars_theme.state}. Default: the server's default theme (THEME, the app's **Default theme**).",
-      "oneOf": [
+      "anyOf": [
         {
           "enum": [
             "classic",
@@ -2365,6 +2368,10 @@
           "type": "string"
         },
         {
+          "pattern": "\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}",
+          "type": "string"
+        },
+        {
           "pattern": "(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
           "type": "string"
         },
@@ -2382,7 +2389,8 @@
           ],
           "type": "object"
         }
-      ]
+      ],
+      "description": "The pages' theme (Themes): a theme's name, { entity } for an entity whose state is one, or a template that returns one: [[[ … ]]], Jinja2 ({{ … }}), or text with tokens such as {states.input_select.lcars_theme.state}. Default: the server's default theme (THEME, the app's **Default theme**)."
     },
     "variables": {
       "description": "Values the templates read as variables.name ({variables.name} in a token): any value, or a template whose result is the value (Variables).",

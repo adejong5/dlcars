@@ -62,7 +62,7 @@ func (t *themeYAML) UnmarshalYAML(n *yaml.Node) error {
 		}
 		return nil
 	}
-	t.bad = "write a theme's name, { entity: … }, or a template: [[[ … ]]], or a token such as {states.input_select.lcars_theme.state}"
+	t.bad = "write a theme's name, { entity: … }, or a template: [[[ … ]]], {{ … }}, or a token such as {states.input_select.lcars_theme.state}"
 	return nil
 }
 
@@ -88,8 +88,6 @@ func (b *builder) theme(t themeYAML, scope Variables, where string) Theme {
 			return Theme{}
 		}
 		return Theme{Entity: t.entity, Reads: []string{t.entity}, Line: t.line}
-	case jinjaTemplate.MatchString(t.value):
-		say("theme: %q is a Jinja2 template, which needs Home Assistant to run it, and the theme is chosen on the server: write a [[[ … ]]] template, like [[[ return states['input_select.lcars_theme'].state ]]], or theme: { entity: … }", t.value)
 	case isTemplate(t.value):
 		tp, _, err := ParseTemplate(t.value, "", t.line)
 		if err == nil {
