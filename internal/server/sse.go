@@ -177,7 +177,7 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			for _, id := range ids {
-				if ev := s.alertEvent(siteName, id); ev != "" && !emit(ev, ev) {
+				if ev := s.alertEvent(r, siteName, id); ev != "" && !emit(ev, ev) {
 					return
 				}
 				ix, ok := s.siteIndex(siteName)

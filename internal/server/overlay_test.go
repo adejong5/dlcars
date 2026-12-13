@@ -161,9 +161,22 @@ func TestAlertOverlaySettings(t *testing.T) {
 	srv.tpl.Settle()
 	ix, _ := srv.siteIndex("t")
 	msg := tpl.ID(ix.site.Overlay.Conditions["blue_alert"].SubTextTpl)
-	if ev := srv.alertEvent("t", msg); ev != evAlertMessage {
+	if ev := srv.alertEvent(httptest.NewRequest("GET", "/", nil), "t", msg); ev != evAlertMessage {
 		t.Errorf("message event %q", ev)
 	}
+	// Only a console that shows the text is sent it.
+	if ev := srv.alertEvent(cookieReq("GET", "/t/a", nil, alertDismissed, "blue_alert"), "t", msg); ev != "" {
+		t.Errorf("dismissed: message event %q", ev)
+	}
+	setAlertMode(t, srv, "red_alert")
+	if ev := srv.alertEvent(httptest.NewRequest("GET", "/", nil), "t", msg); ev != "" {
+		t.Errorf("another condition's text: message event %q", ev)
+	}
+	setAlertMode(t, srv, alertGreen)
+	if ev := srv.alertEvent(httptest.NewRequest("GET", "/", nil), "t", msg); ev != "" {
+		t.Errorf("no alert: message event %q", ev)
+	}
+	setAlertMode(t, srv, "blue_alert")
 	if !ix.shows(msg) {
 		t.Error("the stream doesn't follow the message's template")
 	}
