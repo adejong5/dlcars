@@ -51,6 +51,7 @@ func (s *Server) SetSite(name, path string, st *site.Site) {
 	ix := newIndex(st)
 	s.forgetCharts(name)
 	s.themes.forget(name, false)
+	s.sliderReads.forget(name)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	sl := s.slot(name, path)
@@ -90,6 +91,7 @@ func (s *Server) SetSiteWarnings(name string, w []string) {
 func (s *Server) RemoveSite(name string) {
 	s.forgetCharts(name)
 	s.themes.forget(name, true)
+	s.sliderReads.forget(name)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.sites[name]; ok {

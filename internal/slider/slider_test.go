@@ -2,6 +2,7 @@ package slider
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -214,6 +215,70 @@ func TestOtherEntityMarker(t *testing.T) {
 		}
 		if len(r.Errors) > 0 {
 			t.Errorf("%v", r.Errors)
+		}
+	}
+}
+
+// A drawing names the entities the card asked for that it wasn't given,
+// such as one a template builds the id of, but not a part of an id (LCARdS
+// scans states['input_number.' + room …] for 'input_number.'); given it, the
+// marker is drawn and nothing is missing.
+func TestMissing(t *testing.T) {
+	e := New(1)
+	defer e.Close()
+	req := request("gauge-left-border", 400, 90)
+	req.Config["style"] = map[string]any{"ranges": []any{map[string]any{
+		"value": "[[[ const room = 'bridge'; return states['input_number.' + room + '_target'].state ]]]", "color": "#00ff00"}}}
+	r, err := e.Draw(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(r.Missing, []string{"input_number.bridge_target"}) || strings.Contains(r.HTML, "#00ff00") {
+		t.Errorf("not given it: missing %v, marker drawn %v", r.Missing, strings.Contains(r.HTML, "#00ff00"))
+	}
+	req.States = map[string]State{"input_number.bridge_target": {State: "60", Attributes: map[string]any{}}}
+	if r, err = e.Draw(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Missing) != 0 || !strings.Contains(r.HTML, "#00ff00") {
+		t.Errorf("given it: missing %v, marker drawn %v", r.Missing, strings.Contains(r.HTML, "#00ff00"))
+	}
+	if rd := r.Reads["input_number.bridge_target"]; !rd.State || rd.All || len(rd.Attributes) != 0 {
+		t.Errorf("read of it %+v, want its state alone", rd)
+	}
+}
+
+// A drawing says what it read of each entity it was given: its state, its
+// attributes by name, or all of it when a template lists its keys.
+func TestReads(t *testing.T) {
+	e := New(1)
+	defer e.Close()
+	for _, tc := range []struct {
+		template string
+		want     Read
+	}{
+		{"return states['climate.bridge'].attributes.temperature", Read{Attributes: []string{"temperature"}}},
+		{"return states['climate.bridge'].state + states['climate.bridge'].attributes.unit", Read{State: true, Attributes: []string{"unit"}}},
+		{"return Object.keys(states['climate.bridge'].attributes).length", Read{All: true}},
+		{"return JSON.stringify(states['climate.bridge']).length", Read{All: true}},
+		{"return states['climate.bridge'] ? 'here' : 'gone'", Read{}}, // looked up alone
+	} {
+		req := request("gauge-left-border", 400, 90)
+		req.Config["text"] = map[string]any{"name": map[string]any{"show": true, "content": "[[[ " + tc.template + " ]]]"}}
+		req.States = map[string]State{"climate.bridge": {State: "heat", Attributes: map[string]any{"temperature": 70, "unit": "F"}}}
+		r, err := e.Draw(context.Background(), req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, asked := r.Reads["climate.bridge"]
+		if !asked {
+			t.Errorf("%s: not among those it looked up", tc.template)
+		}
+		if got.All != tc.want.All || !tc.want.All && (got.State != tc.want.State || !slices.Equal(got.Attributes, tc.want.Attributes)) {
+			t.Errorf("%s: read %+v, want %+v", tc.template, got, tc.want)
+		}
+		if _, own := r.Reads[req.Config["entity"].(string)]; own {
+			t.Errorf("%s: its own entity's read is reported", tc.template)
 		}
 	}
 }

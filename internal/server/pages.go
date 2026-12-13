@@ -678,7 +678,7 @@ func (s *Server) handleCell(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if sl, ok := ix.sliderByID[id]; ok {
-		s.serveSlider(w, r, id, sl)
+		s.serveSlider(w, r, name, id, sl)
 		return
 	}
 	if elems, ok := ix.cascadeByID[id]; ok {

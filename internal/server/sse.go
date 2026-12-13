@@ -47,13 +47,14 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		siteName = name
-		// Only the changes of entities the site shows, or its alerts
-		// follow, wake the stream. The site is the one the stream opened
-		// with: when it changes, the page reloads and opens another. The
-		// filter takes no lock, as it runs wherever a state is set.
+		// Only the changes of entities the site shows, its alerts follow,
+		// or its sliders' drawings asked for (sliderReads) wake the
+		// stream. The site is the one the stream opened with: when it
+		// changes, the page reloads and opens another. The filter takes no
+		// lock, as it runs wherever a state is set.
 		var cancel func()
 		changes, cancel = s.src.Subscribe(func(id string) bool {
-			return isAlertEntity(id) || ix.shows(id)
+			return isAlertEntity(id) || ix.shows(id) || len(s.sliderReads.sliders(name, id)) > 0
 		})
 		defer cancel()
 		changed = changes.C
@@ -238,9 +239,10 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 						return
 					}
 				}
-				// A slider redraws with its entity, or one its settings name,
-				// unless it is being dragged (frame.html).
-				for _, sid := range ix.slidersByEnt[id] {
+				// A slider redraws with its entity, or one its settings name
+				// or its drawings asked for (sliderReads), unless it is being
+				// dragged (frame.html).
+				for _, sid := range slices.Concat(ix.slidersByEnt[id], s.sliderReads.sliders(siteName, id)) {
 					if mine(sid) {
 						redraw(sid)
 					}
@@ -280,7 +282,7 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 			if ix, ok := s.siteIndex(siteName); ok {
 				for _, id := range redraws {
 					if sl, ok := ix.sliderByID[id]; ok {
-						p := s.sliderPrint(sl)
+						p := s.sliderPrint(siteName, id, sl)
 						if sent, ok := sentSliders[id]; ok && sent == p {
 							continue
 						}

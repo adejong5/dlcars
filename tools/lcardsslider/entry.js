@@ -40,7 +40,8 @@ import { LCARDS_POWER_PACK } from '@lcards/core/packs/lcards-power-pack.js';
  * @property {Record<string, any>} config - an lcards-slider card config, without its type
  * @property {{state: string, attributes: Record<string, any>}|null} state - the entity's state
  * @property {Record<string, {state: string, attributes: Record<string, any>}>} [states] - the
- *   states of the other entities its settings name ({states.…} tokens, states['…'])
+ *   states of the other entities it reads: those its settings name ({states.…} tokens,
+ *   states['…']), and those its drawings asked for before (Result's missing)
  * @property {number} width - px
  * @property {number} height - px
  * @property {Record<string, string>} vars - CSS variables, for colors
@@ -60,6 +61,12 @@ import { LCARDS_POWER_PACK } from '@lcards/core/packs/lcards-power-pack.js';
  * @property {number} value - the value drawn, in the control's units
  * @property {number|null} fraction - a ring's value as a fraction of its sweep
  * @property {{domain: string, service: string, data: Record<string, any>}|null} call
+ * @property {string[]} missing - the entities the card asked for that it wasn't given,
+ *   such as one a template builds the id of (states['sensor.' + room]), sorted
+ * @property {Record<string, {state: boolean, attributes: string[], all: boolean}>} reads - what
+ *   was read of each entity given but its own that the card looked up: its state, its
+ *   attributes by name (sorted), or all of it (its keys were listed); nothing more when
+ *   it only looked it up
  * @property {string[]} errors - LCARdS's findings on the config
  * @property {string[]} warnings
  */
@@ -111,15 +118,60 @@ async function start() {
 // under the theme's own variables.
 const palette = Object.fromEntries(Object.entries(GREEN_ALERT_PALETTE).map(([k, v]) => ['--lcards-' + k, v]));
 
+// entityID is an entity's id, domain.object_id.
+const entityID = /^[a-z0-9_]+\.[a-z0-9_]+$/;
+
 /** draw draws a slider. @param {Request} req @returns {Promise<Result>} */
 async function draw(req) {
   await (core ??= start());
   setVars({ ...palette, ...req.vars });
   const entityId = req.config.entity;
   let call = null;
-  const states = {};
-  for (const [id, st] of Object.entries(req.states || {})) states[id] = { entity_id: id, ...st };
-  if (req.state && entityId) states[entityId] = { entity_id: entityId, ...req.state };
+  const given = {};
+  for (const [id, st] of Object.entries(req.states || {})) given[id] = { entity_id: id, ...st };
+  if (req.state && entityId) given[entityId] = { entity_id: entityId, ...req.state };
+  // The card and its templates look entities up one at a time, so each one
+  // asked for that wasn't given is noted: the server draws the slider with
+  // it from then on. A part id (LCARdS's own scan of states['sensor.' + room]
+  // finds 'sensor.') isn't an entity. Of each other entity given, what is
+  // read is noted too, its state or attributes, or all of it when its keys
+  // are listed: the server passes only that, and redraws only when it
+  // changes.
+  const missing = new Set();
+  const reads = {};
+  const readOf = (id) => (reads[id] ??= { state: false, attributes: new Set(), all: false });
+  const listed = (id) => (t) => { readOf(id).all = true; return Reflect.ownKeys(t); };
+  const wrapped = {};
+  const wrap = (id, st) => {
+    const attrs = st.attributes && typeof st.attributes === 'object'
+      ? new Proxy(st.attributes, {
+        get(t, k) { if (typeof k === 'string') readOf(id).attributes.add(k); return t[k]; },
+        has(t, k) { if (typeof k === 'string') readOf(id).attributes.add(k); return k in t; },
+        ownKeys: listed(id)
+      })
+      : st.attributes;
+    return new Proxy(st, {
+      get(t, k) {
+        if (k === 'state') readOf(id).state = true;
+        return k === 'attributes' ? attrs : t[k];
+      },
+      ownKeys: listed(id)
+    });
+  };
+  const look = (k) => {
+    if (typeof k !== 'string') return undefined;
+    if (!Object.prototype.hasOwnProperty.call(given, k)) {
+      if (entityID.test(k)) missing.add(k);
+      return undefined;
+    }
+    if (k === entityId) return given[k]; // the card's own, read whole
+    readOf(k); // looked up, if nothing more: still one the drawing asks for
+    return (wrapped[k] ??= wrap(k, given[k]));
+  };
+  const states = new Proxy(given, {
+    get(t, k) { return typeof k === 'string' ? look(k) : t[k]; },
+    has(t, k) { look(k); return k in t; }
+  });
   const hass = {
     states,
     locale: { language: 'en', number_format: 'language', time_format: 'language' },
@@ -191,6 +243,8 @@ async function draw(req) {
     value: Number(card._sliderValue),
     fraction: card._ringDragFraction ?? null,
     call,
+    missing: [...missing].sort(),
+    reads: Object.fromEntries(Object.entries(reads).map(([id, r]) => [id, { state: r.state, attributes: [...r.attributes].sort(), all: r.all }])),
     errors: lines(checked?.errors),
     warnings: lines(checked?.warnings)
   };

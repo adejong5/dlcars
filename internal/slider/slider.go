@@ -26,7 +26,7 @@ var script string
 type Request struct {
 	Config map[string]any    `json:"config"`           // without its type
 	State  *State            `json:"state"`            // nil when unknown
-	States map[string]State  `json:"states,omitempty"` // the other entities its settings name (site.Slider's States), those known
+	States map[string]State  `json:"states,omitempty"` // the other entities it reads, those known: its settings' (site.Slider's States), and its drawings' (Result's Missing)
 	Width  int               `json:"width"`            // px
 	Height int               `json:"height"`           // px
 	Vars   map[string]string `json:"vars"`             // CSS variables, for colors
@@ -41,6 +41,14 @@ type Request struct {
 type State struct {
 	State      string         `json:"state"`
 	Attributes map[string]any `json:"attributes"`
+}
+
+// Read is what a drawing read of an entity: its state, some of its
+// attributes (sorted), or all of it (its keys were listed).
+type Read struct {
+	State      bool     `json:"state"`
+	Attributes []string `json:"attributes"`
+	All        bool     `json:"all"`
 }
 
 // Point is where a vertical slider's or a ring's overlay was touched, as
@@ -59,8 +67,15 @@ type Result struct {
 	Value    float64  `json:"value"`    // the value drawn, in the control's units
 	Fraction *float64 `json:"fraction"` // a ring's value as a fraction of its sweep
 	Call     *Call    `json:"call"`     // the service call that sets Value, when asked
-	Errors   []string `json:"errors"`   // LCARdS's findings on the config
-	Warnings []string `json:"warnings"`
+	// Missing are the entities the card asked for that the request didn't
+	// carry, such as one a template builds the id of (states['sensor.' +
+	// room]), sorted.
+	Missing []string `json:"missing"`
+	// Reads are what the drawing read of each entity it was given but
+	// its own and looked up: nothing more when it only looked it up.
+	Reads    map[string]Read `json:"reads"`
+	Errors   []string        `json:"errors"` // LCARdS's findings on the config
+	Warnings []string        `json:"warnings"`
 }
 
 // Control is where the card's control goes, in pixels from the drawing's
