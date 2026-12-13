@@ -179,7 +179,7 @@ pages:
 	sl := exIndex(srv).sliderByID["bridge-slider0"]
 	srv.src.CallService("climate", "set_temperature", map[string]any{"target_temp_low": 65.0, "temperature": 70.0}, map[string]any{"entity_id": "climate.bridge"})
 	srv.src.CallService("climate", "set_temperature", map[string]any{"temperature": 71.0}, map[string]any{"entity_id": "climate.ready_room"})
-	_, others := srv.sliderStates(sl)
+	_, others := srv.sliderStates("ex", "bridge-slider0", sl)
 	if b := others["climate.bridge"]; b.State != "" || len(b.Attributes) != 1 || b.Attributes["target_temp_low"] != 65.0 {
 		t.Errorf("climate.bridge: %+v, want target_temp_low alone", b)
 	}
@@ -189,9 +189,9 @@ pages:
 	if r, _ := srv.src.State("climate.ready_room"); others["climate.ready_room"].State != r.State || others["climate.ready_room"].Attributes["temperature"] != 71.0 {
 		t.Errorf("climate.ready_room: %+v, want all of it", others["climate.ready_room"])
 	}
-	before := srv.sliderPrint(sl)
+	before := srv.sliderPrint("ex", "bridge-slider0", sl)
 	srv.src.CallService("climate", "set_temperature", map[string]any{"temperature": 72.0}, map[string]any{"entity_id": "climate.bridge"})
-	if srv.sliderPrint(sl) != before {
+	if srv.sliderPrint("ex", "bridge-slider0", sl) != before {
 		t.Error("a change to an attribute it doesn't read changes what it is drawn with")
 	}
 }

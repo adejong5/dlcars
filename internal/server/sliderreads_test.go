@@ -1,0 +1,121 @@
+package server
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/adejong5/dlcars/internal/render"
+	"github.com/adejong5/dlcars/internal/site"
+)
+
+// A slider learns entities once each, up to sliderReadsMax, both ways round;
+// a learn leaves an earlier snapshot as it was, and a site's reload forgets
+// its own.
+func TestSliderReads(t *testing.T) {
+	var r sliderReads
+	if got := r.learn("a", "s1", []string{"sensor.y", "sensor.x", "sensor.x"}); !slices.Equal(got, []string{"sensor.y", "sensor.x"}) {
+		t.Errorf("learned %v", got)
+	}
+	before := r.snap.Load()
+	if got := r.learn("a", "s1", []string{"sensor.x", "sensor.z"}); !slices.Equal(got, []string{"sensor.z"}) {
+		t.Errorf("learned again %v, want sensor.z alone", got)
+	}
+	if got := before.bySlider["a"]["s1"]; len(got) != 2 {
+		t.Errorf("the earlier snapshot changed: %v", got)
+	}
+	r.learn("a", "s2", []string{"sensor.x"})
+	r.learn("b", "s1", []string{"sensor.x"})
+	if got := r.of("a", "s1"); !slices.Equal(got, []string{"sensor.x", "sensor.y", "sensor.z"}) {
+		t.Errorf("of: %v", got)
+	}
+	if got := r.sliders("a", "sensor.x"); !slices.Equal(got, []string{"s1", "s2"}) {
+		t.Errorf("sliders: %v", got)
+	}
+	var many []string
+	for i := range 2 * sliderReadsMax {
+		many = append(many, fmt.Sprintf("sensor.n%d", i))
+	}
+	r.learn("a", "s3", many)
+	if n := len(r.of("a", "s3")); n != sliderReadsMax {
+		t.Errorf("%d learned, want at most %d", n, sliderReadsMax)
+	}
+	r.forget("a")
+	if r.of("a", "s1") != nil || r.sliders("a", "sensor.x") != nil || len(r.of("b", "s1")) != 1 {
+		t.Errorf("after forgetting a: a %v, b %v", r.of("a", "s1"), r.of("b", "s1"))
+	}
+}
+
+// A slider whose template builds an entity's id is drawn with that entity
+// the first time (in mock mode, with a value on its track), reads it from
+// then on, and is redrawn when it changes; the site's reload forgets it.
+func TestSliderBuiltID(t *testing.T) {
+	st, err := site.Parse("site.yaml", []byte(`
+pages:
+  - slug: bridge
+    title: Bridge
+    columns:
+      - - type: slider
+          entity: sensor.demo_temperature
+          preset: gauge-left-border
+          control: { min: 50, max: 90 }
+          style:
+            ranges:
+              - { value: "[[[ const room = 'demo'; return states['input_number.' + room + '_target'].state ]]]", color: "#00ff00" }
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := exampleServer(t)
+	srv.SetSite("ex", "site.yaml", st)
+	if ids := exIndex(srv).slidersByEnt["input_number.demo_target"]; len(ids) != 0 {
+		t.Fatalf("the site file names it: %v", ids)
+	}
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+
+	mustContain(t, get(t, srv.Handler(), "/ex/_/cells/bridge-slider0?w=400&h=90", nil), `fill="#00ff00" data-lcards-role="range-marker"`)
+	if got := srv.sliderReads.of("ex", "bridge-slider0"); !slices.Equal(got, []string{"input_number.demo_target"}) {
+		t.Errorf("learned %v, want input_number.demo_target alone", got)
+	}
+	target, _ := srv.src.State("input_number.demo_target")
+	if f, err := strconv.ParseFloat(target.State, 64); err != nil || f < 50 || f > 90 {
+		t.Errorf("mock target %q, want a number from 50 to 90", target.State)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	t.Cleanup(cancel)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/ex/_/sse?boot="+render.BootID()+"&page=bridge&theme=", nil)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	rd := bufio.NewReader(resp.Body)
+	rd.ReadString('\n') // ": connected"
+	srv.src.CallService("input_number", "set_value", map[string]any{"value": 61.0}, map[string]any{"entity_id": "input_number.demo_target"})
+	for {
+		line, err := rd.ReadString('\n')
+		if err != nil {
+			t.Fatal("no redraw for the entity it learned")
+		}
+		if ev, ok := strings.CutPrefix(strings.TrimSpace(line), "event: "); ok {
+			if ev != "bridge-slider0" {
+				t.Errorf("event %q, want the slider's redraw", ev)
+			}
+			break
+		}
+	}
+
+	srv.SetSite("ex", "site.yaml", st)
+	if got := srv.sliderReads.of("ex", "bridge-slider0"); got != nil {
+		t.Errorf("after the site's reload: %v", got)
+	}
+}

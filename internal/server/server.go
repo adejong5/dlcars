@@ -43,10 +43,13 @@ type Server struct {
 	charts  *echarts.Engine
 	sliders *slider.Engine
 
-	themes  themeEngine   // pages' themes from entities and templates (theme.go)
-	alert   alertColors   // each theme's colors in each alert mode
-	targets consoleAlerts // alerts aimed at single consoles (targets.go)
-	sound   alertSounds   // LCARdS's alert sounds (sound.go)
+	themes themeEngine // pages' themes from entities and templates (theme.go)
+	// sliderReads are the entities sliders' drawings asked for that their
+	// settings don't name (sliderreads.go).
+	sliderReads sliderReads
+	alert       alertColors   // each theme's colors in each alert mode
+	targets     consoleAlerts // alerts aimed at single consoles (targets.go)
+	sound       alertSounds   // LCARdS's alert sounds (sound.go)
 	// charts' drawings by site|id|width|height|alert|theme, for their
 	// entities' states, and sliders' by their whole request (drawings.go)
 	chartDrawings  drawings[string, template.HTML]

@@ -26,7 +26,7 @@ var script string
 type Request struct {
 	Config map[string]any    `json:"config"`           // without its type
 	State  *State            `json:"state"`            // nil when unknown
-	States map[string]State  `json:"states,omitempty"` // the other entities its settings name (site.Slider's States), those known
+	States map[string]State  `json:"states,omitempty"` // the other entities it reads, those known: its settings' (site.Slider's States), and its drawings' (Result's Missing)
 	Width  int               `json:"width"`            // px
 	Height int               `json:"height"`           // px
 	Vars   map[string]string `json:"vars"`             // CSS variables, for colors
@@ -59,7 +59,11 @@ type Result struct {
 	Value    float64  `json:"value"`    // the value drawn, in the control's units
 	Fraction *float64 `json:"fraction"` // a ring's value as a fraction of its sweep
 	Call     *Call    `json:"call"`     // the service call that sets Value, when asked
-	Errors   []string `json:"errors"`   // LCARdS's findings on the config
+	// Missing are the entities the card asked for that the request didn't
+	// carry, such as one a template builds the id of (states['sensor.' +
+	// room]), sorted.
+	Missing  []string `json:"missing"`
+	Errors   []string `json:"errors"` // LCARdS's findings on the config
 	Warnings []string `json:"warnings"`
 }
 

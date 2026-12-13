@@ -6,10 +6,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"html/template"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/adejong5/dlcars/internal/ha"
 	"github.com/adejong5/dlcars/internal/site"
 	"github.com/adejong5/dlcars/internal/slider"
 )
@@ -48,22 +51,23 @@ func sliderPage(id string) string {
 	return id
 }
 
-// sliderRequest is a slider's drawing request at the size the browser
-// gives (w and h).
-func (s *Server) sliderRequest(r *http.Request, id string, sl *site.Slider) slider.Request {
+// sliderRequest is a site's slider's drawing request at the size the
+// browser gives (w and h).
+func (s *Server) sliderRequest(r *http.Request, siteName, id string, sl *site.Slider) slider.Request {
 	width, _ := strconv.Atoi(r.FormValue("w"))
 	height, _ := strconv.Atoi(r.FormValue("h"))
 	req := slider.Request{Config: sl.Config, Width: fitSize(width, sliderWidth), Height: fitSize(height, sliderHeight),
-		Vars: s.alertVarsFor(s.pageTheme(r.Context(), r.PathValue("site"), sliderPage(id)), s.shownAlert(r, r.PathValue("site"))), ID: id, Page: sliderPage(id)}
-	req.State, req.States = s.sliderStates(sl)
+		Vars: s.alertVarsFor(s.pageTheme(r.Context(), siteName, sliderPage(id)), s.shownAlert(r, siteName)), ID: id, Page: sliderPage(id)}
+	req.State, req.States = s.sliderStates(siteName, id, sl)
 	return req
 }
 
-// sliderStates are the states a slider is drawn with: its entity's (nil
-// while unknown), and of each other entity its settings name, what they
-// read of it (site.Slider's Reads), for those known. A change to anything
+// sliderStates are the states a site's slider is drawn with: its entity's
+// (nil while unknown); of each other entity its settings name, what they
+// read of it (site.Slider's Reads); and the whole of each entity its
+// drawings asked for (sliderReads), for those known. A change to anything
 // else of theirs leaves the drawing as it is.
-func (s *Server) sliderStates(sl *site.Slider) (*slider.State, map[string]slider.State) {
+func (s *Server) sliderStates(siteName, id string, sl *site.Slider) (*slider.State, map[string]slider.State) {
 	var own *slider.State
 	if st, ok := s.src.State(sl.Entity); ok {
 		own = &slider.State{State: st.State, Attributes: st.Attributes}
@@ -93,22 +97,33 @@ func (s *Server) sliderStates(sl *site.Slider) (*slider.State, map[string]slider
 		}
 		others[id] = o
 	}
+	for _, e := range s.sliderReads.of(siteName, id) {
+		if _, named := others[e]; named {
+			continue
+		}
+		if st, ok := s.src.State(e); ok {
+			if others == nil {
+				others = map[string]slider.State{}
+			}
+			others[e] = slider.State{State: st.State, Attributes: st.Attributes}
+		}
+	}
 	return own, others
 }
 
-// sliderPrint is a digest of the states a slider is drawn with
+// sliderPrint is a digest of the states a site's slider is drawn with
 // (sliderStates): a change that leaves it as it was doesn't change the
 // drawing.
-func (s *Server) sliderPrint(sl *site.Slider) [32]byte {
-	own, others := s.sliderStates(sl)
+func (s *Server) sliderPrint(siteName, id string, sl *site.Slider) [32]byte {
+	own, others := s.sliderStates(siteName, id, sl)
 	b, _ := json.Marshal([]any{own, others})
 	return sha256.Sum256(b)
 }
 
 // serveSlider answers a slider's request with its drawing and control, or a
 // note when it can't be drawn.
-func (s *Server) serveSlider(w http.ResponseWriter, r *http.Request, id string, sl *site.Slider) {
-	res, err := s.keptSliderDraw(r.Context(), id, s.sliderRequest(r, id, sl))
+func (s *Server) serveSlider(w http.ResponseWriter, r *http.Request, siteName, id string, sl *site.Slider) {
+	res, err := s.keptSliderDraw(r.Context(), siteName, id, sl, s.sliderRequest(r, siteName, id, sl))
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err != nil {
 		fmt.Fprint(w, `<span class="chart-empty">NO DATA</span>`)
@@ -120,12 +135,34 @@ func (s *Server) serveSlider(w http.ResponseWriter, r *http.Request, id string, 
 	}
 }
 
-// drawSlider draws a slider, logging what LCARdS finds in its config.
-func (s *Server) drawSlider(ctx context.Context, id string, req slider.Request) (*slider.Result, error) {
+// drawSlider draws a site's slider, logging what LCARdS finds in its
+// config. When the drawing asked for entities it wasn't given and hadn't
+// asked for before (a template that builds an id), the slider reads them
+// from then on (sliderReads), and is drawn again with those Home Assistant
+// has.
+func (s *Server) drawSlider(ctx context.Context, siteName, id string, sl *site.Slider, req slider.Request) (*slider.Result, error) {
 	res, err := s.sliders.Draw(ctx, req)
 	if err != nil {
 		s.log.Error("draw slider", "slider", id, "err", err)
 		return nil, err
+	}
+	if fresh := s.learnSliderReads(siteName, id, sl, res.Missing); len(fresh) > 0 {
+		states := maps.Clone(req.States)
+		for _, e := range fresh {
+			if st, ok := s.src.State(e); ok {
+				if states == nil {
+					states = map[string]slider.State{}
+				}
+				states[e] = slider.State{State: st.State, Attributes: st.Attributes}
+			}
+		}
+		if len(states) > len(req.States) {
+			req.States = states
+			if res, err = s.sliders.Draw(ctx, req); err != nil {
+				s.log.Error("draw slider", "slider", id, "err", err)
+				return nil, err
+			}
+		}
 	}
 	for _, e := range res.Errors {
 		s.log.Warn("slider config", "slider", id, "lcards", e)
@@ -142,7 +179,7 @@ func (s *Server) handleSlider(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
-	_, ix, ok := s.requestSite(w, r)
+	siteName, ix, ok := s.requestSite(w, r)
 	if !ok {
 		return
 	}
@@ -152,7 +189,7 @@ func (s *Server) handleSlider(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	req := s.sliderRequest(r, id, sl)
+	req := s.sliderRequest(r, siteName, id, sl)
 	req.Send = true
 	num := func(k string) (float64, bool) {
 		f, err := strconv.ParseFloat(r.FormValue(k), 64)
@@ -170,7 +207,7 @@ func (s *Server) handleSlider(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no value", http.StatusBadRequest)
 		return
 	}
-	res, err := s.drawSlider(context.Background(), id, req) // a change the user made: drawn and set even if the browser goes
+	res, err := s.drawSlider(context.Background(), siteName, id, sl, req) // a change the user made: drawn and set even if the browser goes
 	if err != nil {
 		http.Error(w, "slider error", http.StatusInternalServerError)
 		return
@@ -203,4 +240,30 @@ func (s *Server) handleSlider(w http.ResponseWriter, r *http.Request) {
 	if err := s.render.Fragment(w, "slider-draw", part); err != nil {
 		s.log.Error("render slider", "err", err)
 	}
+}
+
+// learnSliderReads adds the entities a site's slider's drawing asked for
+// (slider.Result's Missing) to what it reads, less those its settings name
+// (asked for while Home Assistant doesn't have them), and returns those it
+// didn't read before. In mock mode they take the slider's range, as the
+// entities its settings name do.
+func (s *Server) learnSliderReads(siteName, id string, sl *site.Slider, missing []string) []string {
+	var ids []string
+	for _, e := range missing {
+		if e != sl.Entity && !slices.Contains(sl.States, e) {
+			ids = append(ids, e)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	fresh := s.sliderReads.learn(siteName, id, ids)
+	if h, ok := s.src.(ha.RangeHinter); ok {
+		if lo, hi, ok := sliderRange(sl); ok {
+			for _, e := range fresh {
+				h.HintRange(e, lo, hi)
+			}
+		}
+	}
+	return fresh
 }

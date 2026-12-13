@@ -2,6 +2,7 @@ package slider
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -215,5 +216,31 @@ func TestOtherEntityMarker(t *testing.T) {
 		if len(r.Errors) > 0 {
 			t.Errorf("%v", r.Errors)
 		}
+	}
+}
+
+// A drawing names the entities the card asked for that it wasn't given,
+// such as one a template builds the id of, but not a part of an id (LCARdS
+// scans states['input_number.' + room …] for 'input_number.'); given it, the
+// marker is drawn and nothing is missing.
+func TestMissing(t *testing.T) {
+	e := New(1)
+	defer e.Close()
+	req := request("gauge-left-border", 400, 90)
+	req.Config["style"] = map[string]any{"ranges": []any{map[string]any{
+		"value": "[[[ const room = 'bridge'; return states['input_number.' + room + '_target'].state ]]]", "color": "#00ff00"}}}
+	r, err := e.Draw(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(r.Missing, []string{"input_number.bridge_target"}) || strings.Contains(r.HTML, "#00ff00") {
+		t.Errorf("not given it: missing %v, marker drawn %v", r.Missing, strings.Contains(r.HTML, "#00ff00"))
+	}
+	req.States = map[string]State{"input_number.bridge_target": {State: "60", Attributes: map[string]any{}}}
+	if r, err = e.Draw(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Missing) != 0 || !strings.Contains(r.HTML, "#00ff00") {
+		t.Errorf("given it: missing %v, marker drawn %v", r.Missing, strings.Contains(r.HTML, "#00ff00"))
 	}
 }

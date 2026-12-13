@@ -133,11 +133,16 @@ changes: a token's state or attribute, or for a template the whole entity:
         label: { text: "AVG {states.sensor.demo_temperature_24h_mean.state}" }
 ```
 
-A template's entity is found by its id written out in full: a template that
-builds the id (`states['sensor.' + room]`) gets no state. A marker whose
-entity Home Assistant doesn't have, or whose state isn't a number, isn't
-drawn; `dlcars check` names an entity Home Assistant doesn't
-have. In mock mode, each entity a slider names gets a value between its
+A template can also build the id in code (`states['sensor.' + room]`): the
+first time the slider is drawn, it notes the entities it asked for and
+wasn't given, and is drawn again with them. From then on it is drawn with
+the whole of each and redrawn when one changes, until the site file
+reloads. A slider follows at most 32 entities this way.
+
+A marker whose entity Home Assistant doesn't have, or whose state isn't a
+number, isn't drawn. `dlcars check` names an entity Home Assistant doesn't
+have when its id is written out; it can't see an id a template builds. In
+mock mode, each entity a slider names or asks for gets a value between its
 `control` `min` and `max`.
 
 ## How sliders compare with LCARdS
