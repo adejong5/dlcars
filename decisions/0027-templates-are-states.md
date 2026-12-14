@@ -77,11 +77,18 @@ read, to fail, and to reach the pages.
 - **A state's change and the results it makes are sent together**: a
   stream holds back a slot while one of its templates has a run coming
   for a change (`Resolver.Pending`, even before the resolver's loop has
-  seen the change) and draws it once they have run (`Resolver.Settled`),
-  or at most after 2 seconds. A result the stream has drawn a slot with
-  already doesn't send it again. Jinja2 templates aren't held: Home
-  Assistant sends a result only when it changes, so there is no run to
-  wait for.
+  seen the change; what a template read of each state is worked out once
+  for a version of the states, however many streams ask), and draws it
+  once its own templates have run (asking again at each `Resolver.Ran`),
+  or at most after 2 seconds. The templates streams wait for run first.
+  A slot is sent at most once a pass, and a result the stream has drawn
+  a slot with already doesn't send it again (`streamSlots`). Jinja2
+  templates aren't held: Home Assistant sends a result only when it
+  changes, so there is no run to wait for.
+- **A template's color is a color and nothing else**: it comes from
+  Home Assistant's states, which others than the site's author may set,
+  and reaches a page's styles, so `rgb()` and its kin take only 3 or 4
+  numbers, and a `var()`'s fallback is a color the same way.
 
 ## Consequences
 

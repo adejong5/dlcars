@@ -258,3 +258,25 @@ func TestCheck(t *testing.T) {
 		}
 	}
 }
+
+// A color result carries nothing past its color into a page's styles.
+func TestColorCarriesNoCSS(t *testing.T) {
+	for _, c := range []string{
+		"rgb(1,1,1);background-image:url(https://example.com/b);position:fixed",
+		"rgb(1,1,1) ; z-index: 99; color: rgb(1,1,1)",
+		"rgba(1, 2, 3, 0.5) url(x)",
+		"var(--x, rgb(1,1,1);top:0)",
+		"var(--x, red);top:0;color:var(--y)",
+		"hsl(1, 2%, 3%, 4, 5)",
+		"red; top: 0",
+	} {
+		if Check(KindColor, c) == nil {
+			t.Errorf("%q passes as a color", c)
+		}
+	}
+	for _, c := range []string{"rgb(255, 153, 0)", "rgba(255,153,0,.5)", "hsl(30deg, 100%, 50%)", "hsla(30, 100%, 50%, 0.5)", "var(--lcars-ui-primary, rgb(1, 2, 3))", "#f90", "gold", "Red"} {
+		if err := Check(KindColor, c); err != nil {
+			t.Errorf("%q: %v", c, err)
+		}
+	}
+}

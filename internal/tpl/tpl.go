@@ -104,10 +104,15 @@ type Resolver struct {
 	Rest, Every, FirstWait time.Duration
 	made                   atomic.Int64 // runs made (the tests count them)
 
-	// running is the template running now; waiters wait for templates to
-	// settle (Settled). Held with mu.
+	// running is the template running now; ran is closed after each run
+	// (Ran); wanted are the templates a stream waits for (Pending), which
+	// run first; parts are what has been read of states for Pending, at
+	// partsAt, the source's version. Held with mu.
 	running string
-	waiters []waiter
+	ran     chan struct{}
+	wanted  map[string]bool
+	parts   map[partKey]string
+	partsAt uint64
 
 	// OnError, if set before the first SetSite, hears of each template
 	// whose error comes, changes or goes, by its ID, on a goroutine of its
@@ -116,10 +121,10 @@ type Resolver struct {
 }
 
 // run is a template and what its last run read.
-// waiter is a Settled call's: ch is closed once none of ids is pending.
-type waiter struct {
-	ids []string
-	ch  chan struct{}
+// partKey is a read of a state, for Resolver.parts.
+type partKey struct {
+	entity string
+	read   string
 }
 
 type run struct {
@@ -144,6 +149,11 @@ type read struct {
 	State      bool     `json:"state"`
 	Attributes []string `json:"attributes"`
 	All        bool     `json:"all"`
+}
+
+// key is the read as a map key.
+func (rd read) key() string {
+	return fmt.Sprintf("%t|%t|%s", rd.State, rd.All, strings.Join(rd.Attributes, "\x00"))
 }
 
 // New returns a resolver of templates on src's states.
@@ -187,11 +197,12 @@ func (r *Resolver) SetSite(siteName string, ts []site.Template) {
 			}
 			delete(r.runs, id)
 			delete(r.due, id)
+			delete(r.wanted, id)
 			r.store.Delete(id)
 		}
 	}
 	r.refollow()
-	r.settle() // dropped templates are pending no more
+	r.ranOne() // dropped templates are pending no more
 	if len(r.due) > 0 && !r.started {
 		r.started = true
 		r.changes, _ = r.src.Subscribe(func(id string) bool {
@@ -401,7 +412,7 @@ func (r *Resolver) runDue() time.Time {
 		// A template due now, those that read no variables' templates
 		// first: a template's variables have their results before it runs.
 		var id string
-		rank := 2
+		rank := 4
 		next := now.Add(time.Hour)
 		for k, t := range r.due {
 			if t.After(now) {
@@ -412,7 +423,10 @@ func (r *Resolver) runDue() time.Time {
 			}
 			rk := 0
 			if rn := r.runs[k]; rn != nil && readsVarTemplates(rn.t) {
-				rk = 1
+				rk = 2
+			}
+			if !r.wanted[k] {
+				rk++ // a stream waits for the others
 			}
 			if rk < rank {
 				id, rank = k, rk
@@ -423,6 +437,7 @@ func (r *Resolver) runDue() time.Time {
 			return next
 		}
 		delete(r.due, id)
+		delete(r.wanted, id)
 		rn := r.runs[id]
 		if rn != nil {
 			r.running = id
@@ -434,7 +449,7 @@ func (r *Resolver) runDue() time.Time {
 		r.runOne(id, rn)
 		r.mu.Lock()
 		r.running = ""
-		r.settle()
+		r.ranOne()
 		r.mu.Unlock()
 	}
 }
@@ -442,8 +457,9 @@ func (r *Resolver) runDue() time.Time {
 // Pending reports whether any of the templates ids will run for a change
 // it hasn't run for yet: a change of a state it read, which the loop may
 // not have seen yet, or one that made it due now, or it is running. A
-// stream holds back what is drawn with it until it settles, so that a
-// state's change and the result it makes are sent together.
+// stream holds back what is drawn with it until it is pending no more
+// (Ran), so that a state's change and the result it makes are sent
+// together; the templates it waits for run before the others.
 //
 // A Jinja2 template is never pending: Home Assistant sends a result only
 // when it changes. Nor is one that lists every state, which runs at most
@@ -454,55 +470,60 @@ func (r *Resolver) Pending(ids []string) bool {
 	return r.anyPending(ids, time.Now())
 }
 
-// Settled is closed once none of the templates ids is Pending.
-func (r *Resolver) Settled(ids []string) <-chan struct{} {
-	ch := make(chan struct{})
+// Ran is closed after the next template runs, or is dropped: a stream
+// asks Pending again then. Ask for it before Pending, so as not to miss
+// the run that ends it.
+func (r *Resolver) Ran() <-chan struct{} {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if !r.anyPending(ids, time.Now()) {
-		close(ch)
-		return ch
+	if r.ran == nil {
+		r.ran = make(chan struct{})
 	}
-	r.waiters = append(r.waiters, waiter{ids: ids, ch: ch})
-	return ch
+	return r.ran
 }
 
-// settle closes the waiters whose templates are pending no more. Held
-// with mu.
-func (r *Resolver) settle() {
-	if len(r.waiters) == 0 {
-		return
+// ranOne closes Ran's channel. Held with mu.
+func (r *Resolver) ranOne() {
+	if r.ran != nil {
+		close(r.ran)
+		r.ran = nil
 	}
-	now := time.Now()
-	keep := r.waiters[:0]
-	for _, w := range r.waiters {
-		if r.anyPending(w.ids, now) {
-			keep = append(keep, w)
-		} else {
-			close(w.ch)
-		}
-	}
-	clear(r.waiters[len(keep):])
-	r.waiters = keep
 }
 
-// anyPending is Pending, with mu held.
+// anyPending is Pending, with mu held. What it read of a state is worked
+// out once for a version of the states, however many streams ask.
 func (r *Resolver) anyPending(ids []string, now time.Time) bool {
+	if v := r.Source().Version(); v != r.partsAt || r.parts == nil {
+		r.parts, r.partsAt = map[partKey]string{}, v
+	}
 	for _, id := range ids {
 		rn := r.runs[id]
 		if rn == nil || rn.t.Syntax == site.SyntaxJinja || rn.every || now.Before(rn.resting) {
 			continue
 		}
-		if r.running == id {
-			return true
-		}
+		pending := r.running == id
 		if t, ok := r.due[id]; ok && !t.After(now) {
-			return true
+			pending = true
 		}
 		for e, p := range rn.parts {
-			if p != r.part(e, rn.reads[e]) {
-				return true
+			if pending {
+				break
 			}
+			rd := rn.reads[e]
+			k := partKey{e, rd.key()}
+			cur, ok := r.parts[k]
+			if !ok {
+				cur = r.part(e, rd)
+				r.parts[k] = cur
+			}
+			pending = p != cur
+		}
+		if pending {
+			if r.wanted == nil {
+				r.wanted = map[string]bool{}
+			}
+			r.wanted[id] = true
+			return true
 		}
 	}
 	return false

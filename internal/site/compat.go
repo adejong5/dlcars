@@ -436,8 +436,15 @@ var cssColorNames = toSet(strings.Fields(`aliceblue antiquewhite aqua aquamarine
 	sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen
 	steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen transparent`))
 
+// cssNum is a number in a color function: a percentage, or an angle.
+const cssNum = `[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:%|deg|rad|grad|turn)?`
+
 var (
 	colorFuncRe = regexp.MustCompile(`^(rgb|rgba|hsl|hsla)\((.*)\)$`)
+	// colorArgsRe are a color function's arguments: 3 or 4 numbers, with
+	// commas. Nothing else may be in them: a color reaches a page's styles,
+	// and a template's comes from Home Assistant's states.
+	colorArgsRe = regexp.MustCompile(`^\s*` + cssNum + `(?:\s*,\s*` + cssNum + `){2,3}\s*$`)
 	varRe       = regexp.MustCompile(`^var\(\s*--([a-zA-Z0-9-]+)\s*(?:,\s*(.+?))?\s*\)$`)
 	lcardsFuncs = []string{"alpha", "darken", "lighten", "saturate", "desaturate", "mix", "base"}
 )
@@ -458,6 +465,9 @@ func resolveColor(c string) (string, error) {
 	if m := colorFuncRe.FindStringSubmatch(lc); m != nil {
 		if !strings.Contains(m[2], ",") {
 			return "", fmt.Errorf("color %q: write it with commas, %s(255, 153, 0), which old browsers read", c, m[1])
+		}
+		if !colorArgsRe.MatchString(m[2]) {
+			return "", fmt.Errorf("color %q: %s() takes 3 or 4 numbers, like %s(255, 153, 0)", c, m[1], m[1])
 		}
 		return c, nil
 	}

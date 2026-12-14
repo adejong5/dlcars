@@ -91,55 +91,39 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, frag)
 		return rc.Flush() == nil
 	}
-	// held are the slots drawn with templates that the stream holds back
-	// while one of those runs for a change (tpl.Resolver.Pending), so a
-	// state's change and the results it makes go together; settled is
-	// ready once none is pending, and holdTimer at holdLimit regardless.
-	held := map[string]heldSlot{}
-	var settled <-chan struct{}
+	// slots are the stream's slots drawn with templates (streamSlots);
+	// ran is ready after a template runs, when the held ones are asked
+	// again, and holdTimer at holdLimit, when all are drawn regardless.
+	slots := newStreamSlots(s.tpl.Pending, s.results)
+	var ran <-chan struct{}
 	holdTimer := time.NewTimer(time.Hour)
 	holdTimer.Stop()
 	defer holdTimer.Stop()
-	// drawnWith are the results each slot was last sent with: a result
-	// the stream has drawn already (a template that ran before the
-	// stream saw its state's change) doesn't send it again.
-	drawnWith := map[string][]string{}
 	// send draws a slot (slotKey) with draw, or holds it back; byResult:
 	// for a change of one of its results.
 	send := func(ix *index, key string, draw func(version uint64) bool, version uint64, byResult bool) bool {
-		tids := ix.slotTpls[key]
-		if len(tids) > 0 {
-			if s.tpl.Pending(tids) {
-				if len(held) == 0 {
-					holdTimer.Reset(holdLimit)
-				}
-				held[key] = heldSlot{tids: tids, results: s.results(tids), draw: draw}
-				return true
-			}
-			now := s.results(tids)
-			if byResult && slices.Equal(drawnWith[key], now) {
-				delete(held, key)
-				return true
-			}
-			drawnWith[key] = now
+		before := len(slots.held)
+		ok := slots.send(ix.slotTpls[key], key, draw, version, byResult)
+		if before == 0 && len(slots.held) > 0 {
+			holdTimer.Reset(holdLimit)
 		}
-		delete(held, key)
-		return draw(version)
+		return ok
 	}
-	// release draws the slots held, and forgets them: those whose results
-	// changed while they were held are drawn by that change, unless
-	// always. False when the stream ended.
-	release := func(always bool) bool {
-		version := s.src.Version()
-		for key, h := range held {
-			delete(held, key)
-			now := s.results(h.tids)
-			if always || slices.Equal(h.results, now) {
-				drawnWith[key] = now
-				if !h.draw(version) {
-					return false
-				}
-			}
+	// awaitRan draws the held slots that may be, and waits for the next
+	// run for the rest. Ran comes first, so the run that ends one isn't
+	// missed.
+	awaitRan := func() bool {
+		ran = nil
+		if len(slots.held) == 0 {
+			return true
+		}
+		ran = s.tpl.Ran()
+		if !slots.release(false, s.src.Version()) {
+			return false
+		}
+		if len(slots.held) == 0 {
+			ran = nil
+			holdTimer.Stop()
 		}
 		return true
 	}
@@ -218,6 +202,7 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 		case <-changed:
 			// Each entity changed since the last pass, once, at its latest state.
 			ids := changes.Take()
+			slots.pass()
 			version := s.src.Version()
 			// Sliders and pies, donuts and gauges redraw once a pass, however
 			// many of their entities changed, after the rest.
@@ -347,38 +332,24 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 			}
-			if len(held) > 0 {
-				var tids []string
-				for _, h := range held {
-					tids = append(tids, h.tids...)
-				}
-				settled = s.tpl.Settled(tids)
-			}
-		case <-settled:
-			if !release(false) {
+			if !awaitRan() {
 				return
 			}
-			settled = nil
-			holdTimer.Stop()
+		case <-ran:
+			if !awaitRan() {
+				return
+			}
 		case <-holdTimer.C:
-			if !release(true) {
+			if !slots.release(true, s.src.Version()) {
 				return
 			}
-			settled = nil
+			ran = nil
 		}
 	}
 }
 
 // holdLimit is the longest a stream holds a slot back for its templates.
 const holdLimit = 2 * time.Second
-
-// heldSlot is a slot a stream holds back: the results it is drawn with,
-// as they were when it was held, and how to draw it.
-type heldSlot struct {
-	tids    []string
-	results []string
-	draw    func(version uint64) bool
-}
 
 // results are the results tids, as heldSlot keeps them.
 func (s *Server) results(tids []string) []string {

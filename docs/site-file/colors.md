@@ -13,8 +13,8 @@ a meter's or readout's `segments`), write one of:
 - **A theme variable:** `var(--level-high)`, `var(--active-color)`, …
 - **A CSS color:** a name (`darkorange`, `transparent`; where it is also
   a palette name, such as `gold`, the palette's), `#ff9966`, or
-  `rgb()`, `rgba()`, `hsl()` or `hsla()` with commas (`rgba(255, 153, 0,
-  0.5)`), which old browsers read.
+  `rgb()`, `rgba()`, `hsl()` or `hsla()` with 3 or 4 numbers and commas
+  (`rgba(255, 153, 0, 0.5)`), which old browsers read.
 
 A `var()` may have a fallback, as LCARdS suggests:
 `var(--lcars-ui-tertiary, var(--lcards-orange))`. LCARdS's color functions

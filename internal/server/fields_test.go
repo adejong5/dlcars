@@ -176,37 +176,43 @@ pages:
     title: A
     columns: [[{ type: cells, items: [
       { entity: input_text.label, name: "[[[ return entity.state + ' W' ]]]" },
-      { entity: input_text.level, name: "[[[ return Number(entity.state) > 100 ? 'High' : 'Low' ]]]" } ] }]]
+      { entity: input_text.level, name: "[[[ return Number(entity.state) > 100 ? 'High' : 'Low' ]]]" },
+      { entity: zone.deck, name: "[[[ return entity.state + ' aboard' ]]]" } ] }]]
 `)
 	setText(srv, "input_text.label", "5")
 	setText(srv, "input_text.level", "5")
+	setText(srv, "zone.deck", "5")
 	srv.tpl.Settle()
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(ts.Close)
 	events := themeStream(t, ts, "a", srv.pageTheme(context.Background(), "t", "a"), 10*time.Second)
 	time.Sleep(50 * time.Millisecond) // the stream subscribes
-	for i := range 5 {
+	// zone.deck sorts after the results' tpl.…: a pass with its change
+	// and its result's draws it once.
+	for i := range 10 {
 		v := fmt.Sprint(10 + i)
 		srv.src.CallService("input_text", "set_value", map[string]any{"value": v}, map[string]any{"entity_id": "input_text.label"})
-		n := 0
+		srv.src.CallService("input_text", "set_value", map[string]any{"value": v}, map[string]any{"entity_id": "zone.deck"})
+		n := map[string]int{}
 		quiet := time.After(300 * time.Millisecond)
 	count:
 		for {
 			select {
 			case ev := <-events:
-				if ev == "a-0" {
-					n++
-				}
+				n[ev]++
 			case <-quiet:
 				break count
 			}
 		}
-		if n != 1 {
-			t.Fatalf("change %d: the item was sent %d times, want once", i, n)
+		if n["a-0"] != 1 || n["a-2"] != 1 {
+			t.Fatalf("change %d: the items were sent %v, want a-0 and a-2 once", i, n)
 		}
 		ix, _ := srv.siteIndex("t")
 		if got := srv.renderElem(ix.elemByID["a-0"]).Tile.Label; got != v+" W" {
 			t.Errorf("change %d: label %q", i, got)
+		}
+		if i < 5 { // and as the resolver runs it first
+			srv.tpl.Settle()
 		}
 	}
 	// A change that leaves the result as it was: the item is sent, once

@@ -480,9 +480,9 @@ func TestChangeWhileRunning(t *testing.T) {
 }
 
 // A template is pending from a change of what it read until it has run
-// for it, even before the loop has seen the change; a Jinja2 template
-// never is.
-func TestPendingSettled(t *testing.T) {
+// for it, even before the loop has seen the change, and Ran says when it
+// has; a Jinja2 template never is.
+func TestPendingRan(t *testing.T) {
 	src := &renderer{states: newStates("sensor.power", "5")}
 	r := newResolver(t, src)
 	tp := js("return states['sensor.power'].state + ' W'")
@@ -493,32 +493,28 @@ func TestPendingSettled(t *testing.T) {
 	if r.Pending(ids) {
 		t.Fatal("pending once settled")
 	}
-	select {
-	case <-r.Settled(ids):
-	default:
-		t.Fatal("Settled not ready once settled")
-	}
 
 	r.runMu.Lock() // the loop can't run it yet
 	src.Set(ha.State{EntityID: "sensor.power", State: "7"})
+	ran := r.Ran()
 	if !r.Pending(ids) {
 		t.Error("not pending after a change of what it read")
 	}
 	if r.Pending([]string{ID(jinja)}) {
 		t.Error("a Jinja2 template is pending")
 	}
-	settled := r.Settled(ids)
 	select {
-	case <-settled:
-		t.Error("settled before it ran")
+	case <-ran:
+		t.Error("Ran before it ran")
 	default:
 	}
 	r.runMu.Unlock()
 	select {
-	case <-settled:
+	case <-ran:
 	case <-time.After(5 * time.Second):
-		t.Fatal("never settled")
+		t.Fatal("never ran")
 	}
+	r.Settle()
 	if got := get(t, r, tp).State; got != "7 W" {
 		t.Errorf("settled with %q, want the new result", got)
 	}
