@@ -14,6 +14,7 @@ file, checks it, and renders it.
 - [Pictures](pictures.md): an image file, bare or in a frame
 - [Controls](controls.md): buttons bound to entities
 - [Presets](presets.md): named bundles of item settings
+- [Templates](templates.md): settings whose values come from JavaScript, LCARdS's tokens or Jinja2
 - [Colors](colors.md): palette names, HA-LCARS and LCARdS colors, CSS colors
 - [Alerts](alerts.md): following LCARdS's red, yellow, blue, gray and black alerts
 - [Converting a dashboard](converting.md): from Home Assistant, HA-LCARS and LCARdS

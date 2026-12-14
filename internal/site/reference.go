@@ -46,13 +46,18 @@ var (
 			"properties": map[string]any{"entity": map[string]any{"type": "string", "pattern": entityRe.String(),
 				"description": "An entity whose state is a theme's name, such as an input_select of theme names."}}},
 	}}
+	// tTemplate is a setting written as a template ([Templates](templates.md)):
+	// [[[ … ]]], Jinja2, or text with a token.
+	tTemplate = map[string]any{"type": "string", "pattern": `^\s*\[\[\[[\s\S]*\]\]\]\s*$|\{\{[\s\S]*\}\}|\{%[\s\S]*%\}|\{#[\s\S]*#\}|(^|[^{])\{(states|entity|variables)\.[^{}]+\}`}
+	// tColorT is a color, or a template that gives one.
+	tColorT = orTemplate(tColor)
 	// tCtlPlace is a control in a place: its id, or its id with how it
 	// looks there.
 	tCtlPlace = map[string]any{"oneOf": []any{tCtlRef, map[string]any{"$ref": "#/definitions/control_place"}}}
 	// tVariables are variables: names and their values or templates.
 	tVariables = map[string]any{"type": "object", "propertyNames": map[string]any{"pattern": varName.String()}}
-	tCtlColor  = map[string]any{"oneOf": []any{tColor, map[string]any{"type": "object", "additionalProperties": false, "minProperties": 1,
-		"properties": map[string]any{"active": tColor, "inactive": tColor, "unavailable": tColor}}}}
+	tCtlColor  = map[string]any{"anyOf": []any{tColorT, map[string]any{"type": "object", "additionalProperties": false, "minProperties": 1,
+		"properties": map[string]any{"active": tColorT, "inactive": tColorT, "unavailable": tColorT}}}}
 	tBool = map[string]any{"type": "boolean"}
 	tDur  = map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?\s*[a-zA-Z]+$`}
 	// tLength is a box's height or width: pixels, or a CSS length.
@@ -117,6 +122,11 @@ var pageSettings = []setting{
 					"oneOf": []any{map[string]any{"type": "number", "exclusiveMinimum": 0}, map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?(px|rem|em|vh)$`}}},
 				"sections": map[string]any{"description": "Its sections, top to bottom.", "type": "array", "minItems": 1, "items": map[string]any{"$ref": "#/definitions/section"}}}},
 		}}}},
+}
+
+// orTemplate is t, or a template that gives one.
+func orTemplate(t map[string]any) map[string]any {
+	return map[string]any{"anyOf": []any{t, tTemplate}}
 }
 
 // buttonSettings are a sidebar's buttons' settings, a panel's or the
@@ -290,15 +300,15 @@ var itemSettings = []setting{
 	{"name", false, "The caption, as in Home Assistant and LCARdS.", tStr},
 	{"unit", false, "Appended to the value; write `\" ms\"` for a space.", tStr},
 	{"float_precision", false, "Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state.",
-		map[string]any{"type": "integer", "minimum": 0, "maximum": 6}},
-	{"min", false, "The bottom of the scale; default 0.", tNumber},
-	{"max", false, "The top of the scale. Required (directly or from a preset) on bars and meters; on a readout, it colors a number ([Readouts of any state](#readouts-of-any-state)).", tNumber},
+		orTemplate(map[string]any{"type": "integer", "minimum": 0, "maximum": 6})},
+	{"min", false, "The bottom of the scale; default 0.", orTemplate(tNumber)},
+	{"max", false, "The top of the scale. Required (directly or from a preset) on bars and meters; on a readout, it colors a number ([Readouts of any state](#readouts-of-any-state)).", orTemplate(tNumber)},
 	{"segment_count", false, "Meter segments, 2–64; default 16.",
-		map[string]any{"type": "integer", "minimum": 2, "maximum": 64}},
+		orTemplate(map[string]any{"type": "integer", "minimum": 2, "maximum": 64})},
 	{"segments", false, "Colors by value, as Home Assistant's gauge card takes them: a list of `{ from, color }`, each [color](colors.md) from its value up to the next one's; default the theme's level colors, spread from `min` to `max`.",
 		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"type": "object", "required": []string{"from", "color"}, "additionalProperties": false,
-			"properties": map[string]any{"from": tNumber, "color": tColor}}}},
-	{"color", false, "The bar's [color](colors.md).", tColor},
+			"properties": map[string]any{"from": orTemplate(tNumber), "color": tColorT}}}},
+	{"color", false, "The bar's [color](colors.md).", tColorT},
 	{"states", false, "Display words for states: `{ on: OPEN, off: CLOSED }`.",
 		map[string]any{"type": "object", "additionalProperties": tStr}},
 	{"animations", false, "LCARdS's [animations](items.md#animations), each played while its condition holds: `[{ trigger: on_entity_change, preset: blink, while: { state: \"on\" } }]`. They move the value; its colors stay.",
@@ -313,8 +323,8 @@ var animationSettings = []setting{
 		tEnum(AnimationPresets)},
 	{"trigger", false, "When it plays: `on_load` (the default) always; `on_entity_change` while `while` holds.",
 		tEnum([]string{"on_load", "on_entity_change"})},
-	{"while", false, "With `on_entity_change`: the condition on the item's entity it plays while ([Animations](items.md#animations)).",
-		map[string]any{"$ref": "#/definitions/animation_while"}},
+	{"while", false, "With `on_entity_change`: the condition on the item's entity it plays while ([Animations](items.md#animations)), or a [template](templates.md) that gives true or false.",
+		orTemplate(map[string]any{"$ref": "#/definitions/animation_while"})},
 	{"duration", false, "Milliseconds each way; default the preset's.", map[string]any{"type": "number", "exclusiveMinimum": 0}},
 	{"loop", false, "`true`, LCARdS's default: it loops while it plays.", map[string]any{"enum": []any{true}}},
 	{"essential_motion", false, "`true` plays it even on a device set to reduce motion, which otherwise stills it, as in LCARdS. Only for motion that carries meaning.", tBool},
@@ -377,9 +387,9 @@ var controlSettings = []setting{
 	{"entity", true, "The entity whose state lights it, and that a toggle acts on.", map[string]any{"type": "string", "pattern": entityRe.String()}},
 	{"tap_action", false, "What a press does, as Home Assistant's and LCARdS's `tap_action`: `toggle` (the default), `perform-action` or `none` ([Pressing](#pressing)).",
 		map[string]any{"$ref": "#/definitions/tap_action"}},
-	{"state_classification", false, "When it is lit, as LCARdS's: `{ active, inactive, else }` ([Lit or not](#lit-or-not)).",
+	{"state_classification", false, "When it is lit, as LCARdS's: `{ active, inactive, else }` ([Lit or not](#lit-or-not)); or `{ active: … }`, a [template](templates.md) that gives true or false.",
 		map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{
-			"active": tStrList, "inactive": tStrList, "else": tEnum([]string{"active", "inactive"})}}},
+			"active": map[string]any{"anyOf": []any{tStrList, tTemplate}}, "inactive": tStrList, "else": tEnum([]string{"active", "inactive"})}}},
 	{"show_name", false, "`false` hides the name, as Home Assistant's button card; default `true` ([What a button shows](#what-a-button-shows)).", tBool},
 	{"show_state", false, "`true` shows the state after the name, as Home Assistant's button card; default `false`, or `true` with `state_content`.", tBool},
 	{"state_content", false, "What the state shows, as Home Assistant's tile card: `state` (ON or OFF) or an attribute's name, such as `brightness`, or a list of them; default `state`.", tStateContent},

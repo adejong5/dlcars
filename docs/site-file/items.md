@@ -31,6 +31,9 @@ doesn't use is an error. A chart has `sources` instead, in LCARdS's words
 | `rounded` | ✓ | | | | | Which ends of its pill are rounded: `both`, `none`, `left` or `right`. Default: an end beside another pill in its row is square, the others are rounded or square at random, and a pill alone is rounded at both ([Pill corners](sections.md#pill-corners)). |
 <!-- end generated -->
 
+Most of an item's settings may be [templates](templates.md), whose
+results show in their place: `max: "{states.climate.bridge.attributes.temperature}"`.
+
 ## How values show
 
 - **Words for states.** `states` maps raw states to display text. With
@@ -90,7 +93,7 @@ items:
 |---|---|---|
 | `preset` | yes | What it does, as LCARdS's preset of the name: `blink` (fades to 30% and back, 1.2 s each way), `strobe` (to nothing and back, 0.1 s each way) or `pulse` (grows a little and brightens, 1.2 s each way). |
 | `trigger` |  | When it plays: `on_load` (the default) always; `on_entity_change` while `while` holds. |
-| `while` |  | With `on_entity_change`: the condition on the item's entity it plays while ([Animations](items.md#animations)). |
+| `while` |  | With `on_entity_change`: the condition on the item's entity it plays while ([Animations](items.md#animations)), or a [template](templates.md) that gives true or false. |
 | `duration` |  | Milliseconds each way; default the preset's. |
 | `loop` |  | `true`, LCARdS's default: it loops while it plays. |
 | `essential_motion` |  | `true` plays it even on a device set to reduce motion, which otherwise stills it, as in LCARdS. Only for motion that carries meaning. |

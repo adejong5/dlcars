@@ -99,22 +99,9 @@ A theme is one of three things:
   theme: "{{ 'nemesis-blue' if is_state('sun.sun', 'below_horizon') else 'classic' }}"
   ```
 
-  A JavaScript template may build an id in code
-  (`states['input_select.' + states['input_select.shift'].state + '_theme']`):
-  it follows the entity it names each time it runs. It runs again when
-  what it read changes (a state, or an attribute it named), when an entity
-  it asked for that Home Assistant didn't have comes, each minute when it
-  reads the clock (`new Date()`, `Date.now()`), and at most once a minute
-  when it lists every state (`Object.keys(states)`), as Home Assistant does
-  with its own templates. A token gives the raw state or attribute.
-
-  Home Assistant renders a Jinja2 template again whenever what it reads
-  changes, as it does for its own template entities. It is sent the
-  variables it names, as LCARdS sends them: `variables`, and `entity` and
-  `config` where a setting has them. Without Home Assistant (in mock mode)
-  only `{{ states('…') }}` is rendered; another counts as an error. A
-  template whose first result takes longer than 5 seconds counts as an
-  error until it comes.
+  [Templates](templates.md) says what each kind reads, and when it runs
+  again. A Jinja2 template's first result may take up to 5 seconds,
+  LCARdS's wait; after that it counts as an error until it comes.
 
 The state or the result is a theme's name in any case. When it names no
 theme (`unavailable` while Home Assistant restarts, a typo, a template's
@@ -129,7 +116,9 @@ theme, at most once every 30 seconds: a page whose theme changed again
 within them loads in the theme it has when they end. `classic` and a
 default of `classic` are the same theme, and don't reload a page. A
 template gets 1 second to run; one that takes longer counts as an error,
-and isn't run again for a minute, whatever its states do. `dlcars check` warns about an
+and isn't run again for a minute, whatever its states do. Without Home
+Assistant (in mock mode), only `{{ states('…') }}` is rendered.
+`dlcars check` warns about an
 `input_select` with options that aren't themes' names.
 
 ## Variables

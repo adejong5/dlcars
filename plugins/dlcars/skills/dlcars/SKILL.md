@@ -173,6 +173,13 @@ everything needed; then use sensible defaults and say what you chose.
   meters, `segments` (colors) on meters and readouts, `color` on bar items,
   `states` only on cells, cascades and readouts, `animations` only on cells
   and cascades. A setting on the wrong type is an error.
+- **Templates** (`references/site-file/templates.md`): an item's `name`,
+  `unit`, numbers, colors, states' words and animations' `while`, a
+  control's `name`, colors and `state_classification: { active }`, and an
+  entity button's `name`, words and colors may be `[[[ … ]]]` JavaScript,
+  `{states.….state}` tokens or Jinja2, which Home Assistant renders. Use
+  one only when the value must follow something (a `max` at a
+  thermostat's setpoint); titles, banners, headings and charts take none.
 - **Use presets** for repeated settings: the built-ins (`room_temp_f`,
   `room_temp_c`, `percent`, `battery`, `opened`, `motion`, `update`,
   `blink_on`), or the site's own under `presets:`.

@@ -304,12 +304,16 @@ func (s *Server) place(hash, siteName, page string) error {
 }
 
 // templateFailed shows, for each site that has it, that a template's
-// error came, changed or went (the resolver's OnError).
+// error came, changed or went (the resolver's OnError), or that its result
+// can't be used where it is written (fieldBad).
 func (s *Server) templateFailed(id string) {
 	var names []string
 	s.mu.Lock()
 	for name, sl := range s.sites {
-		if sl.ix != nil && sl.ix.hasOverlayText(id) {
+		if sl.ix == nil {
+			continue
+		}
+		if _, ok := sl.ix.fieldTpls[id]; ok {
 			names = append(names, name)
 		}
 	}
@@ -327,9 +331,13 @@ func (s *Server) showTemplateProblems(name string) {
 		return
 	}
 	var ps []site.Problem
-	for id, t := range ix.overlayTexts {
-		if st, _ := s.src.State(id); tpl.Error(st) != "" {
+	for id, t := range ix.fieldTpls {
+		st, _ := s.src.State(id)
+		switch {
+		case tpl.Error(st) != "":
 			ps = append(ps, site.Problem{Line: t.Line, Msg: fmt.Sprintf("the template failed (%s): it shows its last value, or its default until it has one", tpl.Error(st))})
+		case s.fieldWhy(id) != "":
+			ps = append(ps, site.Problem{Line: t.Line, Msg: s.fieldWhy(id) + ": it shows its last good value, or its default until it has one"})
 		}
 	}
 	sort.Slice(ps, func(i, j int) bool { return ps[i].Line < ps[j].Line })

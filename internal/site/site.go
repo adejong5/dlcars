@@ -85,6 +85,9 @@ type Button struct {
 	Entity  string
 	States  map[string]string
 	StateID string
+	// Fields are an entity button's settings written as templates: name
+	// and its states' words (states.on).
+	Fields Fields
 }
 
 // Buttons is every sidebar's buttons: each sidebar panel's (every page has
@@ -255,6 +258,12 @@ type Elem struct {
 	Readout view.ReadoutSpec
 	Series  chart.Series
 	keys    map[string]int // the item's own settings, by line
+	// Fields are its settings written as templates; merged its settings
+	// with its presets', and section its section's type, to build it
+	// again with their results (Resolve).
+	Fields  Fields
+	merged  itemYAML
+	section string
 }
 
 // Control is a stateful button bound to an entity: lit while its entity is
@@ -273,6 +282,9 @@ type Control struct {
 	ActiveWhen func(state string) bool
 	// Look is how its buttons show it, unless a place sets its own.
 	Look ButtonLook
+	// Fields are its settings written as templates: name, and active
+	// (state_classification's), which gives true or false.
+	Fields Fields
 }
 
 // ButtonLook is what a control button shows, as Home Assistant's button card:
@@ -285,6 +297,9 @@ type ButtonLook struct {
 	// Color and Text are its background and text colors in each state;
 	// "" is the theme's (--active-color, --active-text and so on).
 	Color, Text StateColors
+	// Fields are its colors written as templates: color.active,
+	// text_color.unavailable and so on.
+	Fields Fields
 }
 
 // StateColors are a button's colors lit, not lit, and while its entity is

@@ -46,10 +46,11 @@ each a set of columns of [sections](sections.md), and
 - **Layout:** `grid_options`, `layout_options`, `view_layout`,
   `visibility`, `uix` and `card_mod` place a card in its dashboard; a
   section's place is its column. `check` warns that it ignores them.
-- **What runs in the browser:** templates (`[[[ … ]]]` outside a slider, or
-  Jinja), LCARdS's rules, animations, sounds and data sources, and actions
-  that open Home Assistant's dialogs (`more-info`, `assist`). A console
-  gets server-drawn HTML, so these are errors with the reason.
+- **What runs in the browser:** LCARdS's rules, animations, sounds and
+  data sources, templates in settings that take none
+  ([Templates](templates.md) lists those that do), and actions that open
+  Home Assistant's dialogs (`more-info`, `assist`). A console gets
+  server-drawn HTML, so these are errors with the reason.
 - **Card types with no section:** a camera, a map, a media player's
   controls, a picture of an entity (`image_entity`, the picture entity and
   picture glance cards). Show the entity's state in `cells`, or leave it on Home

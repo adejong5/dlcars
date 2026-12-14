@@ -62,8 +62,18 @@ read, to fail, and to reach the pages.
   first result takes more than 5 seconds, LCARdS's wait, has an error
   until it comes. Without Home Assistant, the mock renders
   `{{ states('…') }}` alone.
+- **Settings take templates where they draw a live element**: an item's,
+  a control's and an entity button's (`site.Fields`, by the setting's
+  key). Each result is a state the index maps to the elements that show
+  it, as an entity's, and the element is built again with the results in
+  place of the settings (`Elem.Resolve`), through the loader's own checks.
+  A result is checked as its setting's value first (`site.Check`): a
+  color that isn't one never reaches a page's styles, and a result that
+  can't be used keeps the last good one and shows in the Core. Text
+  settings that take none yet (titles, banners, headings) refuse one at
+  load, rather than showing it as written.
 - **Runs are the resolver's, in the background**: a request waits only for
-  a template's first result.
+  a template's first result, a page up to a second for all of them.
 
 ## Consequences
 

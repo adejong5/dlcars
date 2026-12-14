@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"html/template"
+	"maps"
 	"math"
 	"math/rand/v2"
 	"net/http"
@@ -158,6 +159,11 @@ type index struct {
 	// overlayTexts are the alert overlay's texts' templates, by their
 	// results' ids: a change sends the overlay again.
 	overlayTexts map[string]site.Template
+	// fieldTpls are the templates of the site's settings but its themes',
+	// by their results' ids, whose problems the Core shows; fieldIDs are
+	// all of its templates' results, themes' included (fields.go).
+	fieldTpls map[string]site.Template
+	fieldIDs  []string
 }
 
 // stateButton is an entity button with its color while not lit: the
@@ -301,6 +307,7 @@ func newIndex(st *site.Site) *index {
 		ix.controlsByEnt[c.Entity] = append(ix.controlsByEnt[c.Entity], c)
 		ix.controlByID[c.ID] = c
 	}
+	ix.indexFields(st)
 	return ix
 }
 
@@ -317,7 +324,7 @@ func (ix *index) shows(id string) bool {
 // their colors.
 func sameLook(a, b site.ButtonLook) bool {
 	return a.ShowName == b.ShowName && a.ShowState == b.ShowState && slices.Equal(a.StateContent, b.StateContent) &&
-		a.Color == b.Color && a.Text == b.Text
+		a.Color == b.Color && a.Text == b.Text && maps.EqualFunc(a.Fields, b.Fields, func(x, y site.Template) bool { return x.Key() == y.Key() })
 }
 
 // look is the number of a control's look among its looks (ix.looks); 0
@@ -373,6 +380,7 @@ type elemView struct {
 }
 
 func (s *Server) renderElem(le liveElem) elemView {
+	le.Elem = s.resolveElem(le.Elem)
 	st, ok := s.src.State(le.Elem.Entity)
 	ev := elemView{ID: le.ID, Kind: le.Elem.Kind}
 	switch le.Elem.Kind {
@@ -410,8 +418,9 @@ func (s *Server) renderCascade(elems []site.Elem) [][]cascadeCell {
 	for i := 0; i < len(elems); i += cascadeRows {
 		var col []cascadeCell
 		for j := i; j < i+cascadeRows && j < len(elems); j++ {
-			st, ok := s.src.State(elems[j].Entity)
-			t := view.RenderTile(elems[j].Tile, st.State, ok)
+			e := s.resolveElem(elems[j])
+			st, ok := s.src.State(e.Entity)
+			t := view.RenderTile(e.Tile, st.State, ok)
 			col = append(col, cascadeCell{Row: (i/cascadeRows+j-i)%7 + 1, Text: t.Value, Anim: t.Anim, AnimStyle: t.AnimStyle, Delay: phase})
 		}
 		cols = append(cols, col)
@@ -528,6 +537,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 			s.log.Error("place console", "name", d.Name, "err", err)
 		}
 	}
+	s.awaitTemplates(r.Context(), ix)
 	data := dashData{frameData: frameData{
 		Title: p.Title, Banner: p.Banner, Site: ix.site.Label, Theme: s.pageTheme(r.Context(), name, p.Slug), Base: BasePath(r) + "/" + name, Live: true, Page: p.Slug,
 		Home: true, HomeHref: homeHref(r, "../"), Blocks: ix.sidebarBlocks(p.Slug), Controls: s.pageControls(ix, p),
@@ -738,6 +748,7 @@ func (t serverToggle) Lit() string {
 }
 
 func (s *Server) toggleView(c site.Control, l site.ButtonLook, n int) serverToggle {
+	c, l = c.Resolve(s.fieldValue), l.Resolve(s.fieldValue)
 	st, ok := s.src.State(c.Entity)
 	if !ok {
 		st.State = "unavailable"
@@ -763,6 +774,8 @@ func newToggle(c site.Control, l site.ButtonLook, n int, st ha.State, on bool) s
 // word, or as the state with spaces for its underscores. ID is its live
 // slot.
 func (s *Server) stateView(b stateButton) serverToggle {
+	b.Button = b.Button.Resolve(s.fieldValue)
+	b.Look = b.Look.Resolve(s.fieldValue)
 	st, ok := s.src.State(b.Entity)
 	if !ok {
 		st.State = "unavailable"
@@ -886,6 +899,7 @@ func (s *Server) handleAction(w http.ResponseWriter, r *http.Request) {
 	if v, err := strconv.Atoi(r.URL.Query().Get("look")); err == nil && v >= 0 && v < len(ix.looks[c.ID]) {
 		look, n = ix.looks[c.ID][v], v
 	}
+	c, look = c.Resolve(s.fieldValue), look.Resolve(s.fieldValue)
 	st, _ := s.src.State(c.Entity)
 	call, ok := c.Pressed(st.State)
 	if ok {

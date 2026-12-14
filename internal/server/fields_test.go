@@ -1,0 +1,165 @@
+package server
+
+import (
+	"context"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/adejong5/dlcars/internal/tpl"
+)
+
+// setText sets a helper's state, and runs the templates it changes.
+func setText(srv *Server, id, v string) {
+	srv.src.CallService("input_text", "set_value", map[string]any{"value": v}, map[string]any{"entity_id": id})
+	srv.tpl.Settle()
+}
+
+// warningsOf are site t's warnings in the Core.
+func warningsOf(srv *Server) []string {
+	for _, st := range srv.siteList() {
+		if st.Name == "t" {
+			return st.Warnings
+		}
+	}
+	return nil
+}
+
+// An item's templated settings show their results: on the page when it
+// loads, and on its stream when they change. A result that isn't what
+// the setting takes keeps the last good one and shows in the Core.
+func TestItemTemplateResults(t *testing.T) {
+	srv := themeServer(t, "", `
+pages:
+  - slug: a
+    title: A
+    columns: [[
+      { type: cells, items: [{ entity: sensor.x, name: "[[[ return states['input_text.label'].state ]]]" }] },
+      { type: bars, items: [{ entity: input_text.level, max: "{states.input_text.top.state}", color: "{states.input_text.hue.state}" }] } ]]
+`)
+	srv.src.CallService("input_text", "set_value", map[string]any{"value": "Warp core"}, map[string]any{"entity_id": "input_text.label"})
+	setText(srv, "input_text.top", "200")
+	setText(srv, "input_text.level", "100")
+	setText(srv, "input_text.hue", "red")
+
+	body := serve(t, srv, httptest.NewRequest("GET", "/t/a", nil)).Body.String()
+	mustContain(t, body, "Warp core")
+	ix, _ := srv.siteIndex("t")
+	bar := srv.renderElem(ix.elemByID["a-1"]).Bar
+	if bar.Frac != 0.5 || bar.Color != "var(--red)" {
+		t.Errorf("bar %+v, want half full and red", bar)
+	}
+
+	// A new result redraws the element: its result's state maps to it.
+	cell := ix.elemByID["a-0"]
+	id := tpl.ID(cell.Elem.Fields["name"])
+	if got := ix.elemsByEntity[id]; len(got) != 1 || got[0].ID != "a-0" {
+		t.Fatalf("the name's result maps to %v", got)
+	}
+	setText(srv, "input_text.label", "Impulse")
+	if got := srv.renderElem(cell).Tile.Label; got != "Impulse" {
+		t.Errorf("label %q after the change", got)
+	}
+
+	// A color that isn't one: the last good one, and a warning.
+	setText(srv, "input_text.hue", "red; background: url(x)")
+	if got := srv.renderElem(ix.elemByID["a-1"]).Bar.Color; got != "var(--red)" {
+		t.Errorf("color %q after a bad result, want the last good", got)
+	}
+	waitWarning(t, srv, `color: the template gave "red; background: url(x)" is not a color`)
+	setText(srv, "input_text.hue", "blue")
+	srv.renderElem(ix.elemByID["a-1"])
+	waitWarning(t, srv, "")
+}
+
+// waitWarning waits for the site's one warning to contain want, or for
+// none when want is "".
+func waitWarning(t *testing.T, srv *Server, want string) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		w := warningsOf(srv)
+		if want == "" && len(w) == 0 || want != "" && len(w) == 1 && strings.Contains(w[0], want) {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("warnings %v, want %q", w, want)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// A control's templated name, lit state and color show on its buttons,
+// and a press is decided by the lit state the template gives.
+func TestControlTemplateResults(t *testing.T) {
+	srv := themeServer(t, "", `
+controls:
+  lamp:
+    name: "{states.input_text.lamp_name.state}"
+    entity: light.lamp
+    state_classification: { active: "[[[ return states['input_text.lit'].state === 'yes' ]]]" }
+    color: "{states.input_text.lamp_color.state}"
+pages:
+  - slug: a
+    title: A
+    controls: [lamp]
+    columns: [[{ type: cells, items: [{ entity: sensor.x }] }]]
+`)
+	setText(srv, "input_text.lamp_name", "Reading")
+	setText(srv, "input_text.lit", "yes")
+	setText(srv, "input_text.lamp_color", "orange")
+	ix, _ := srv.siteIndex("t")
+	c := ix.controlByID["lamp"]
+	tv := srv.toggleView(c, c.Look, 0)
+	if tv.Label != "Reading" || !tv.On || !strings.Contains(tv.Colors, "var(--orange)") {
+		t.Errorf("toggle %+v", tv)
+	}
+	setText(srv, "input_text.lit", "no")
+	if srv.toggleView(c, c.Look, 0).On {
+		t.Error("lit after the template gave false")
+	}
+	for _, f := range c.Fields {
+		if got := ix.controlsByEnt[tpl.ID(f)]; len(got) != 1 {
+			t.Errorf("%s's result maps to %d controls", f.Source, len(got))
+		}
+	}
+}
+
+// A Jinja2 template Home Assistant can't render shows its text in a
+// setting of text, and its failure in the Core.
+func TestJinjaTextWithout(t *testing.T) {
+	srv := themeServer(t, "", `
+pages:
+  - slug: a
+    title: A
+    columns: [[{ type: cells, items: [{ entity: sensor.x, name: "{{ now() }}" }] }]]
+`)
+	srv.tpl.Settle()
+	body := serve(t, srv, httptest.NewRequest("GET", "/t/a", nil)).Body.String()
+	mustContain(t, body, "{{ now() }}")
+	waitWarning(t, srv, "Jinja2 templates need Home Assistant")
+}
+
+// A template's new result reaches an open page on its stream, as the
+// element it is written in.
+func TestTemplateResultStreamed(t *testing.T) {
+	srv := themeServer(t, "", `
+pages:
+  - slug: a
+    title: A
+    columns: [[{ type: cells, items: [{ entity: sensor.x, name: "{states.input_text.label.state}" }] }]]
+`)
+	setText(srv, "input_text.label", "Warp core")
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close) // after the stream's, which ends it
+	events := themeStream(t, ts, "a", srv.pageTheme(context.Background(), "t", "a"), 10*time.Second)
+	time.Sleep(50 * time.Millisecond) // the stream subscribes
+	srv.src.CallService("input_text", "set_value", map[string]any{"value": "Impulse"}, map[string]any{"entity_id": "input_text.label"})
+	for ev := range events {
+		if ev == "a-0" {
+			return
+		}
+	}
+	t.Fatal("the stream sent no new name")
+}

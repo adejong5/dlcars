@@ -135,6 +135,7 @@ export default defineConfig({
           { text: 'Pictures', link: '/site-file/pictures' },
           { text: 'Controls', link: '/site-file/controls' },
           { text: 'Presets', link: '/site-file/presets' },
+          { text: 'Templates', link: '/site-file/templates' },
           { text: 'Colors', link: '/site-file/colors' },
           { text: 'Alerts', link: '/site-file/alerts' },
           { text: 'Converting a dashboard', link: '/site-file/converting' },
