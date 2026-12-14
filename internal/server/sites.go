@@ -63,6 +63,7 @@ func (s *Server) SetSite(name, path string, st *site.Site) {
 	sl.themeWarnings = nil // their lines may have moved: the pages find them again
 	sl.joinWarnings()
 	s.signalSite(name)
+	s.fields.forget(ix.fieldIDs) // their owners may have moved: the pages find them again
 	go s.showTemplateProblems(name)
 	if len(ix.locals) > 0 {
 		s.wantLocal()

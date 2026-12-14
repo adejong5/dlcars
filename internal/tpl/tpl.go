@@ -104,6 +104,11 @@ type Resolver struct {
 	Rest, Every, FirstWait time.Duration
 	made                   atomic.Int64 // runs made (the tests count them)
 
+	// running is the template running now; waiters wait for templates to
+	// settle (Settled). Held with mu.
+	running string
+	waiters []waiter
+
 	// OnError, if set before the first SetSite, hears of each template
 	// whose error comes, changes or goes, by its ID, on a goroutine of its
 	// own.
@@ -111,6 +116,12 @@ type Resolver struct {
 }
 
 // run is a template and what its last run read.
+// waiter is a Settled call's: ch is closed once none of ids is pending.
+type waiter struct {
+	ids []string
+	ch  chan struct{}
+}
+
 type run struct {
 	t       site.Template
 	first   chan struct{} // closed after its first run
@@ -180,6 +191,7 @@ func (r *Resolver) SetSite(siteName string, ts []site.Template) {
 		}
 	}
 	r.refollow()
+	r.settle() // dropped templates are pending no more
 	if len(r.due) > 0 && !r.started {
 		r.started = true
 		r.changes, _ = r.src.Subscribe(func(id string) bool {
@@ -412,12 +424,88 @@ func (r *Resolver) runDue() time.Time {
 		}
 		delete(r.due, id)
 		rn := r.runs[id]
+		if rn != nil {
+			r.running = id
+		}
 		r.mu.Unlock()
 		if rn == nil {
 			continue
 		}
 		r.runOne(id, rn)
+		r.mu.Lock()
+		r.running = ""
+		r.settle()
+		r.mu.Unlock()
 	}
+}
+
+// Pending reports whether any of the templates ids will run for a change
+// it hasn't run for yet: a change of a state it read, which the loop may
+// not have seen yet, or one that made it due now, or it is running. A
+// stream holds back what is drawn with it until it settles, so that a
+// state's change and the result it makes are sent together.
+//
+// A Jinja2 template is never pending: Home Assistant sends a result only
+// when it changes. Nor is one that lists every state, which runs at most
+// once a minute, or one resting after it ran past its time limit.
+func (r *Resolver) Pending(ids []string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.anyPending(ids, time.Now())
+}
+
+// Settled is closed once none of the templates ids is Pending.
+func (r *Resolver) Settled(ids []string) <-chan struct{} {
+	ch := make(chan struct{})
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.anyPending(ids, time.Now()) {
+		close(ch)
+		return ch
+	}
+	r.waiters = append(r.waiters, waiter{ids: ids, ch: ch})
+	return ch
+}
+
+// settle closes the waiters whose templates are pending no more. Held
+// with mu.
+func (r *Resolver) settle() {
+	if len(r.waiters) == 0 {
+		return
+	}
+	now := time.Now()
+	keep := r.waiters[:0]
+	for _, w := range r.waiters {
+		if r.anyPending(w.ids, now) {
+			keep = append(keep, w)
+		} else {
+			close(w.ch)
+		}
+	}
+	clear(r.waiters[len(keep):])
+	r.waiters = keep
+}
+
+// anyPending is Pending, with mu held.
+func (r *Resolver) anyPending(ids []string, now time.Time) bool {
+	for _, id := range ids {
+		rn := r.runs[id]
+		if rn == nil || rn.t.Syntax == site.SyntaxJinja || rn.every || now.Before(rn.resting) {
+			continue
+		}
+		if r.running == id {
+			return true
+		}
+		if t, ok := r.due[id]; ok && !t.After(now) {
+			return true
+		}
+		for e, p := range rn.parts {
+			if p != r.part(e, rn.reads[e]) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // result is a run's outcome: the script's, or a token template's.

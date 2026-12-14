@@ -78,7 +78,8 @@ Results that together make a setting the file couldn't load, such as a
 
 ## Until there is a result, and when one fails
 
-A page waits up to a second for its templates' first results. A template
+A page waits up to a second for its templates' first results (its own
+items', every control's and entity button's, and the alert overlay's). A template
 that has none yet shows the site file's value for its setting, or the
 setting's default: an animation doesn't play, a control is lit as
 LCARdS's active states say, a `max` with no value is one above `min`.
@@ -105,4 +106,9 @@ show it, and again only when it may change:
 - when a variable it reads changes ([Variables](pages.md#variables)).
 
 A new result redraws the elements that show it, and only when it differs
-from the last.
+from the last. When a state changes, an element whose JavaScript or token
+template reads it is sent once its template has run again, with the new
+state and the new result together (within 2 seconds, however long the
+template takes). A Jinja2 template's new result comes from Home
+Assistant on its own, a moment after the state, and is sent when it
+comes.

@@ -2,7 +2,9 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -162,4 +164,124 @@ pages:
 		}
 	}
 	t.Fatal("the stream sent no new name")
+}
+
+// An item whose template reads its own entity is sent once for a change,
+// with the change and the template's new result together, not first
+// with the template's old result.
+func TestTemplateChangeSentOnce(t *testing.T) {
+	srv := themeServer(t, "", `
+pages:
+  - slug: a
+    title: A
+    columns: [[{ type: cells, items: [
+      { entity: input_text.label, name: "[[[ return entity.state + ' W' ]]]" },
+      { entity: input_text.level, name: "[[[ return Number(entity.state) > 100 ? 'High' : 'Low' ]]]" } ] }]]
+`)
+	setText(srv, "input_text.label", "5")
+	setText(srv, "input_text.level", "5")
+	srv.tpl.Settle()
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	events := themeStream(t, ts, "a", srv.pageTheme(context.Background(), "t", "a"), 10*time.Second)
+	time.Sleep(50 * time.Millisecond) // the stream subscribes
+	for i := range 5 {
+		v := fmt.Sprint(10 + i)
+		srv.src.CallService("input_text", "set_value", map[string]any{"value": v}, map[string]any{"entity_id": "input_text.label"})
+		n := 0
+		quiet := time.After(300 * time.Millisecond)
+	count:
+		for {
+			select {
+			case ev := <-events:
+				if ev == "a-0" {
+					n++
+				}
+			case <-quiet:
+				break count
+			}
+		}
+		if n != 1 {
+			t.Fatalf("change %d: the item was sent %d times, want once", i, n)
+		}
+		ix, _ := srv.siteIndex("t")
+		if got := srv.renderElem(ix.elemByID["a-0"]).Tile.Label; got != v+" W" {
+			t.Errorf("change %d: label %q", i, got)
+		}
+	}
+	// A change that leaves the result as it was: the item is sent, once
+	// its template has run, for its new state.
+	setText(srv, "input_text.level", "6")
+	select {
+	case ev := <-events:
+		if ev != "a-1" {
+			t.Errorf("sent %q, want a-1", ev)
+		}
+	case <-time.After(time.Second):
+		t.Error("an item whose result stayed as it was wasn't sent")
+	}
+}
+
+// A page waits for its own items' templates, every control's and the
+// overlay's texts, not another page's.
+func TestPageTemplates(t *testing.T) {
+	srv := themeServer(t, "", `
+alert_overlay:
+  alert_button: { text: { sub_text: { content: "{states.input_text.sub.state}" } } }
+controls:
+  lamp: { name: "{states.input_text.lamp.state}", entity: light.bridge }
+pages:
+  - slug: a
+    title: A
+    columns: [[{ type: cells, items: [{ entity: sensor.x, name: "{states.input_text.a.state}" }] }]]
+  - slug: b
+    title: B
+    columns: [[{ type: cascade, items: [{ entity: sensor.x, name: "{states.input_text.b.state}" }] }]]
+`)
+	ix, _ := srv.siteIndex("t")
+	id := func(src string) string {
+		for k, tp := range ix.fieldTpls {
+			if tp.Source == src {
+				return k
+			}
+		}
+		for k, tp := range ix.overlayTexts {
+			if tp.Source == src {
+				return k
+			}
+		}
+		t.Fatalf("no template %q", src)
+		return ""
+	}
+	a, b := id("{states.input_text.a.state}"), id("{states.input_text.b.state}")
+	lamp, sub := id("{states.input_text.lamp.state}"), id("{states.input_text.sub.state}")
+	for page, want := range map[string][]string{"a": {a, lamp, sub}, "b": {b, lamp, sub}} {
+		slices.Sort(want)
+		if got := ix.pageTpls[page]; !slices.Equal(got, want) {
+			t.Errorf("page %s waits for %v, want %v", page, got, want)
+		}
+	}
+}
+
+// One template, two items: one can use its result and one can't. The
+// Core shows the one that can't however they are drawn, in turn.
+func TestSharedTemplateProblem(t *testing.T) {
+	srv := themeServer(t, "", `
+presets:
+  top: { max: "{states.input_text.top.state}" }
+pages:
+  - slug: a
+    title: A
+    columns: [[{ type: meters, items: [{ entity: sensor.x, preset: top }, { entity: sensor.x, preset: top, min: 500 }] }]]
+`)
+	setText(srv, "input_text.top", "200")
+	ix, _ := srv.siteIndex("t")
+	id := tpl.ID(ix.elemByID["a-0"].Elem.Fields["max"])
+	for _, el := range []string{"a-1", "a-0", "a-1", "a-0"} {
+		srv.renderElem(ix.elemByID[el])
+		if srv.fieldWhy(id) == "" {
+			t.Fatalf("after drawing %s, no problem", el)
+		}
+	}
+	waitWarning(t, srv, "don't make an item")
 }

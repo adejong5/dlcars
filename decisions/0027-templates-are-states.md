@@ -73,7 +73,15 @@ read, to fail, and to reach the pages.
   settings that take none yet (titles, banners, headings) refuse one at
   load, rather than showing it as written.
 - **Runs are the resolver's, in the background**: a request waits only for
-  a template's first result, a page up to a second for all of them.
+  a template's first result, a page up to a second for those it shows.
+- **A state's change and the results it makes are sent together**: a
+  stream holds back a slot while one of its templates has a run coming
+  for a change (`Resolver.Pending`, even before the resolver's loop has
+  seen the change) and draws it once they have run (`Resolver.Settled`),
+  or at most after 2 seconds. A result the stream has drawn a slot with
+  already doesn't send it again. Jinja2 templates aren't held: Home
+  Assistant sends a result only when it changes, so there is no run to
+  wait for.
 
 ## Consequences
 

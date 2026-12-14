@@ -164,7 +164,19 @@ type index struct {
 	// all of its templates' results, themes' included (fields.go).
 	fieldTpls map[string]site.Template
 	fieldIDs  []string
+	// pageTpls are the results each page waits for as it loads: its
+	// items' and cascades', and every control's and entity button's,
+	// which may be in its sidebar or frame, and the alert overlay's texts.
+	// Its theme waits for its own (pageTheme). slotTpls are the results each
+	// live slot is drawn with, by slotKey.
+	pageTpls map[string][]string
+	slotTpls map[string][]string
 }
+
+// slotKey is a live slot's key in index.slotTpls and a stream's held
+// slots: kind is "e" (an item), "c" (a cascade), "k" (a control, all of
+// its looks) or "s" (an entity button).
+func slotKey(kind, id string) string { return kind + ":" + id }
 
 // stateButton is an entity button with its color while not lit: the
 // sidebar blocks' colors in turn.
@@ -380,7 +392,7 @@ type elemView struct {
 }
 
 func (s *Server) renderElem(le liveElem) elemView {
-	le.Elem = s.resolveElem(le.Elem)
+	le.Elem = s.resolveElem(le.ID, le.Elem)
 	st, ok := s.src.State(le.Elem.Entity)
 	ev := elemView{ID: le.ID, Kind: le.Elem.Kind}
 	switch le.Elem.Kind {
@@ -412,13 +424,13 @@ func (ev elemView) fragData() any {
 
 // renderCascade formats a cascade section's entities into data-cascade columns
 // (cascadeRows cells per column, color row classes cycled diagonally).
-func (s *Server) renderCascade(elems []site.Elem) [][]cascadeCell {
+func (s *Server) renderCascade(id string, elems []site.Elem) [][]cascadeCell {
 	phase := cascadePhase(time.Now())
 	var cols [][]cascadeCell
 	for i := 0; i < len(elems); i += cascadeRows {
 		var col []cascadeCell
 		for j := i; j < i+cascadeRows && j < len(elems); j++ {
-			e := s.resolveElem(elems[j])
+			e := s.resolveElem(fmt.Sprintf("%s.%d", id, j), elems[j])
 			st, ok := s.src.State(e.Entity)
 			t := view.RenderTile(e.Tile, st.State, ok)
 			col = append(col, cascadeCell{Row: (i/cascadeRows+j-i)%7 + 1, Text: t.Value, Anim: t.Anim, AnimStyle: t.AnimStyle, Delay: phase})
@@ -537,7 +549,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 			s.log.Error("place console", "name", d.Name, "err", err)
 		}
 	}
-	s.awaitTemplates(r.Context(), ix)
+	s.awaitTemplates(r.Context(), ix.pageTpls[p.Slug])
 	data := dashData{frameData: frameData{
 		Title: p.Title, Banner: p.Banner, Site: ix.site.Label, Theme: s.pageTheme(r.Context(), name, p.Slug), Base: BasePath(r) + "/" + name, Live: true, Page: p.Slug,
 		Home: true, HomeHref: homeHref(r, "../"), Blocks: ix.sidebarBlocks(p.Slug), Controls: s.pageControls(ix, p),
@@ -605,7 +617,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 			} else if sec.Kind == site.KindCascade {
 				sv.ID = fmt.Sprintf("%s-casc%d", p.Slug, nc)
 				nc++
-				sv.Cascade = s.renderCascade(ix.cascadeByID[sv.ID])
+				sv.Cascade = s.renderCascade(sv.ID, ix.cascadeByID[sv.ID])
 			} else {
 				widest := 0.0
 				for i, e := range sec.Elems {
@@ -701,7 +713,7 @@ func (s *Server) handleCell(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if elems, ok := ix.cascadeByID[id]; ok {
-		if err := s.render.Fragment(w, "cascade-cols", s.renderCascade(elems)); err != nil {
+		if err := s.render.Fragment(w, "cascade-cols", s.renderCascade(id, elems)); err != nil {
 			s.log.Error("render cascade", "err", err)
 			http.Error(w, "render error", http.StatusInternalServerError)
 		}
@@ -748,7 +760,7 @@ func (t serverToggle) Lit() string {
 }
 
 func (s *Server) toggleView(c site.Control, l site.ButtonLook, n int) serverToggle {
-	c, l = c.Resolve(s.fieldValue), l.Resolve(s.fieldValue)
+	c, l = s.resolveControl(c, l, n)
 	st, ok := s.src.State(c.Entity)
 	if !ok {
 		st.State = "unavailable"
@@ -774,8 +786,7 @@ func newToggle(c site.Control, l site.ButtonLook, n int, st ha.State, on bool) s
 // word, or as the state with spaces for its underscores. ID is its live
 // slot.
 func (s *Server) stateView(b stateButton) serverToggle {
-	b.Button = b.Button.Resolve(s.fieldValue)
-	b.Look = b.Look.Resolve(s.fieldValue)
+	b = s.resolveButton(b)
 	st, ok := s.src.State(b.Entity)
 	if !ok {
 		st.State = "unavailable"
@@ -899,7 +910,7 @@ func (s *Server) handleAction(w http.ResponseWriter, r *http.Request) {
 	if v, err := strconv.Atoi(r.URL.Query().Get("look")); err == nil && v >= 0 && v < len(ix.looks[c.ID]) {
 		look, n = ix.looks[c.ID][v], v
 	}
-	c, look = c.Resolve(s.fieldValue), look.Resolve(s.fieldValue)
+	c, look = s.resolveControl(c, look, n)
 	st, _ := s.src.State(c.Entity)
 	call, ok := c.Pressed(st.State)
 	if ok {
