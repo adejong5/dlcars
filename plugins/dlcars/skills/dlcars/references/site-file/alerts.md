@@ -108,7 +108,7 @@ alert_overlay:
 | `auto_dismiss_seconds` |  | Seconds before an auto mode dismisses the alert, at least 1. Without it, an auto mode waits for a tap. |
 | `display` |  | `overlay` (the default): the symbol over the page, dimmed, which a tap anywhere outside the symbol dismisses. `band`: a band of dashes across the page with the symbol in the middle, which leaves the page usable; a tap on the symbol dismisses it. |
 | `band` |  | The band's `position`, `height` and `emblem` ([The band](alerts.md#the-band)). |
-| `alert_button` |  | The symbol's text: `text: { alert_text: { content: … }, sub_text: { content: … } }`. Their defaults are `ALERT` and `CONDITION: RED` (and so on); `sub_text` may be `{{ states('input_text.lcards_alert_message') }}`, LCARdS's alert message helper. |
+| `alert_button` |  | The symbol's text: `text: { alert_text: { content: … }, sub_text: { content: … } }`. Their defaults are `ALERT` and `CONDITION: RED` (and so on); either may be a template, such as `{{ states('input_text.lcards_alert_message') }}`, LCARdS's alert message helper. |
 | `conditions` |  | A condition's own settings, by its mode (`red_alert`, `yellow_alert`, `blue_alert`, `gray_alert`, `black_alert`): any of the settings above but `conditions`, over the overlay's. |
 <!-- end generated -->
 
@@ -120,7 +120,11 @@ alert_overlay:
   `input_text.lcards_alert_message` helper, so an automation can set the
   words when it raises the alert; while the helper is empty, the symbol
   shows the condition (`CONDITION: BLUE`). It updates when the helper
-  changes. Other templates need a browser running LCARdS.
+  changes. Either text may be any template, as a [theme](pages.md#themes)
+  may: Jinja2, `[[[ … ]]]` or tokens, reading the site's
+  [variables](pages.md#variables). While its result is empty, `unknown` or
+  `unavailable`, or before it has one, the symbol shows its default text; a
+  template that fails keeps its last result, and the Core shows why.
 - **A reset** (`reset`, `auto-reset`) sets `input_select.lcards_alert_mode`
   back to `green_alert`, so every console and dashboard clears.
 - **Not on the consoles:** LCARdS's screen effects (`layers`), a card of

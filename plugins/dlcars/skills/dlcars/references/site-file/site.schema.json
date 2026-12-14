@@ -28,7 +28,7 @@
       "properties": {
         "alert_button": {
           "additionalProperties": false,
-          "description": "The symbol's text: text: { alert_text: { content: … }, sub_text: { content: … } }. Their defaults are ALERT and CONDITION: RED (and so on); sub_text may be {{ states('input_text.lcards_alert_message') }}, LCARdS's alert message helper.",
+          "description": "The symbol's text: text: { alert_text: { content: … }, sub_text: { content: … } }. Their defaults are ALERT and CONDITION: RED (and so on); either may be a template, such as {{ states('input_text.lcards_alert_message') }}, LCARdS's alert message helper.",
           "properties": {
             "text": {
               "additionalProperties": false,
@@ -90,7 +90,7 @@
       "properties": {
         "alert_button": {
           "additionalProperties": false,
-          "description": "The symbol's text: text: { alert_text: { content: … }, sub_text: { content: … } }. Their defaults are ALERT and CONDITION: RED (and so on); sub_text may be {{ states('input_text.lcards_alert_message') }}, LCARdS's alert message helper.",
+          "description": "The symbol's text: text: { alert_text: { content: … }, sub_text: { content: … } }. Their defaults are ALERT and CONDITION: RED (and so on); either may be a template, such as {{ states('input_text.lcards_alert_message') }}, LCARdS's alert message helper.",
           "properties": {
             "text": {
               "additionalProperties": false,
@@ -215,8 +215,16 @@
           ]
         },
         "while": {
-          "$ref": "#/definitions/animation_while",
-          "description": "With on_entity_change: the condition on the item's entity it plays while (Animations)."
+          "anyOf": [
+            {
+              "$ref": "#/definitions/animation_while"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "With on_entity_change: the condition on the item's entity it plays while (Animations), or a template that gives true or false."
         }
       },
       "required": [
@@ -258,28 +266,60 @@
       "additionalProperties": false,
       "properties": {
         "color": {
-          "description": "A page link or label's color; default the sidebar blocks' colors in turn. A control button: its colors here, as the control's color; default the control's. An entity button: its colors, as a control's color; off, default the sidebar blocks' colors in turn.",
-          "oneOf": [
+          "anyOf": [
             {
-              "$ref": "#/definitions/color"
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/color"
+                },
+                {
+                  "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                  "type": "string"
+                }
+              ]
             },
             {
               "additionalProperties": false,
               "minProperties": 1,
               "properties": {
                 "active": {
-                  "$ref": "#/definitions/color"
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/color"
+                    },
+                    {
+                      "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                      "type": "string"
+                    }
+                  ]
                 },
                 "inactive": {
-                  "$ref": "#/definitions/color"
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/color"
+                    },
+                    {
+                      "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                      "type": "string"
+                    }
+                  ]
                 },
                 "unavailable": {
-                  "$ref": "#/definitions/color"
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/color"
+                    },
+                    {
+                      "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                      "type": "string"
+                    }
+                  ]
                 }
               },
               "type": "object"
             }
-          ]
+          ],
+          "description": "A page link or label's color; default the sidebar blocks' colors in turn. A control button: its colors here, as the control's color; default the control's. An entity button: its colors, as a control's color; off, default the sidebar blocks' colors in turn."
         },
         "control": {
           "description": "A control id: the button presses it and shows its name, and its state if the control says so.",
@@ -348,28 +388,60 @@
           "type": "object"
         },
         "text_color": {
-          "description": "A page link or label's text color; default the theme's. A control or entity button: its text colors, as a control's text_color; default the control's.",
-          "oneOf": [
+          "anyOf": [
             {
-              "$ref": "#/definitions/color"
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/color"
+                },
+                {
+                  "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                  "type": "string"
+                }
+              ]
             },
             {
               "additionalProperties": false,
               "minProperties": 1,
               "properties": {
                 "active": {
-                  "$ref": "#/definitions/color"
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/color"
+                    },
+                    {
+                      "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                      "type": "string"
+                    }
+                  ]
                 },
                 "inactive": {
-                  "$ref": "#/definitions/color"
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/color"
+                    },
+                    {
+                      "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                      "type": "string"
+                    }
+                  ]
                 },
                 "unavailable": {
-                  "$ref": "#/definitions/color"
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/color"
+                    },
+                    {
+                      "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                      "type": "string"
+                    }
+                  ]
                 }
               },
               "type": "object"
             }
-          ]
+          ],
+          "description": "A page link or label's text color; default the theme's. A control or entity button: its text colors, as a control's text_color; default the control's."
         }
       },
       "type": "object"
@@ -511,28 +583,60 @@
       "additionalProperties": false,
       "properties": {
         "color": {
-          "description": "Its color when lit, as Home Assistant's tile card's color; or its colors in each state, as LCARdS's state map: { active: red, inactive: gray, unavailable: black }. Default the theme's (Colors).",
-          "oneOf": [
+          "anyOf": [
             {
-              "$ref": "#/definitions/color"
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/color"
+                },
+                {
+                  "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                  "type": "string"
+                }
+              ]
             },
             {
               "additionalProperties": false,
               "minProperties": 1,
               "properties": {
                 "active": {
-                  "$ref": "#/definitions/color"
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/color"
+                    },
+                    {
+                      "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                      "type": "string"
+                    }
+                  ]
                 },
                 "inactive": {
-                  "$ref": "#/definitions/color"
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/color"
+                    },
+                    {
+                      "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                      "type": "string"
+                    }
+                  ]
                 },
                 "unavailable": {
-                  "$ref": "#/definitions/color"
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/color"
+                    },
+                    {
+                      "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                      "type": "string"
+                    }
+                  ]
                 }
               },
               "type": "object"
             }
-          ]
+          ],
+          "description": "Its color when lit, as Home Assistant's tile card's color; or its colors in each state, as LCARdS's state map: { active: red, inactive: gray, unavailable: black }. Default the theme's (Colors)."
         },
         "entity": {
           "description": "The entity whose state lights it, and that a toggle acts on.",
@@ -553,13 +657,21 @@
         },
         "state_classification": {
           "additionalProperties": false,
-          "description": "When it is lit, as LCARdS's: { active, inactive, else } (Lit or not).",
+          "description": "When it is lit, as LCARdS's: { active, inactive, else } (Lit or not); or { active: … }, a template that gives true or false.",
           "properties": {
             "active": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                  "type": "string"
+                }
+              ]
             },
             "else": {
               "enum": [
@@ -598,28 +710,60 @@
           "description": "What a press does, as Home Assistant's and LCARdS's tap_action: toggle (the default), perform-action or none (Pressing)."
         },
         "text_color": {
-          "description": "Its text color: one color for every state, or { active, inactive, unavailable }, as LCARdS's. Default the theme's.",
-          "oneOf": [
+          "anyOf": [
             {
-              "$ref": "#/definitions/color"
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/color"
+                },
+                {
+                  "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                  "type": "string"
+                }
+              ]
             },
             {
               "additionalProperties": false,
               "minProperties": 1,
               "properties": {
                 "active": {
-                  "$ref": "#/definitions/color"
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/color"
+                    },
+                    {
+                      "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                      "type": "string"
+                    }
+                  ]
                 },
                 "inactive": {
-                  "$ref": "#/definitions/color"
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/color"
+                    },
+                    {
+                      "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                      "type": "string"
+                    }
+                  ]
                 },
                 "unavailable": {
-                  "$ref": "#/definitions/color"
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/color"
+                    },
+                    {
+                      "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                      "type": "string"
+                    }
+                  ]
                 }
               },
               "type": "object"
             }
-          ]
+          ],
+          "description": "Its text color: one color for every state, or { active, inactive, unavailable }, as LCARdS's. Default the theme's."
         }
       },
       "required": [
@@ -632,28 +776,60 @@
       "additionalProperties": false,
       "properties": {
         "color": {
-          "description": "Its colors here, as the control's color; default the control's.",
-          "oneOf": [
+          "anyOf": [
             {
-              "$ref": "#/definitions/color"
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/color"
+                },
+                {
+                  "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                  "type": "string"
+                }
+              ]
             },
             {
               "additionalProperties": false,
               "minProperties": 1,
               "properties": {
                 "active": {
-                  "$ref": "#/definitions/color"
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/color"
+                    },
+                    {
+                      "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                      "type": "string"
+                    }
+                  ]
                 },
                 "inactive": {
-                  "$ref": "#/definitions/color"
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/color"
+                    },
+                    {
+                      "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                      "type": "string"
+                    }
+                  ]
                 },
                 "unavailable": {
-                  "$ref": "#/definitions/color"
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/color"
+                    },
+                    {
+                      "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                      "type": "string"
+                    }
+                  ]
                 }
               },
               "type": "object"
             }
-          ]
+          ],
+          "description": "Its colors here, as the control's color; default the control's."
         },
         "control": {
           "description": "The control id.",
@@ -695,28 +871,60 @@
           ]
         },
         "text_color": {
-          "description": "Its text colors here, as the control's text_color; default the control's.",
-          "oneOf": [
+          "anyOf": [
             {
-              "$ref": "#/definitions/color"
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/color"
+                },
+                {
+                  "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                  "type": "string"
+                }
+              ]
             },
             {
               "additionalProperties": false,
               "minProperties": 1,
               "properties": {
                 "active": {
-                  "$ref": "#/definitions/color"
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/color"
+                    },
+                    {
+                      "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                      "type": "string"
+                    }
+                  ]
                 },
                 "inactive": {
-                  "$ref": "#/definitions/color"
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/color"
+                    },
+                    {
+                      "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                      "type": "string"
+                    }
+                  ]
                 },
                 "unavailable": {
-                  "$ref": "#/definitions/color"
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/color"
+                    },
+                    {
+                      "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                      "type": "string"
+                    }
+                  ]
                 }
               },
               "type": "object"
             }
-          ]
+          ],
+          "description": "Its text colors here, as the control's text_color; default the control's."
         }
       },
       "required": [
@@ -728,7 +936,15 @@
       "additionalProperties": false,
       "properties": {
         "color": {
-          "$ref": "#/definitions/color",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/color"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
           "description": "The bar's color."
         },
         "entity": {
@@ -737,14 +953,30 @@
           "type": "string"
         },
         "float_precision": {
-          "description": "Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state.",
-          "maximum": 6,
-          "minimum": 0,
-          "type": "integer"
+          "anyOf": [
+            {
+              "maximum": 6,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state."
         },
         "max": {
-          "description": "The top of the scale. Required (directly or from a preset) on bars and meters; on a readout, it colors a number (Readouts of any state).",
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The top of the scale. Required (directly or from a preset) on bars and meters; on a readout, it colors a number (Readouts of any state)."
         },
         "name": {
           "description": "The caption, as in Home Assistant and LCARdS.",
@@ -790,10 +1022,18 @@
           "type": "string"
         },
         "float_precision": {
-          "description": "Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state.",
-          "maximum": 6,
-          "minimum": 0,
-          "type": "integer"
+          "anyOf": [
+            {
+              "maximum": 6,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state."
         },
         "preset": {
           "description": "One preset name, or a list applied in order.",
@@ -842,10 +1082,18 @@
           "type": "string"
         },
         "float_precision": {
-          "description": "Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state.",
-          "maximum": 6,
-          "minimum": 0,
-          "type": "integer"
+          "anyOf": [
+            {
+              "maximum": 6,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state."
         },
         "name": {
           "description": "The caption, as in Home Assistant and LCARdS.",
@@ -900,18 +1148,42 @@
           "type": "string"
         },
         "float_precision": {
-          "description": "Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state.",
-          "maximum": 6,
-          "minimum": 0,
-          "type": "integer"
+          "anyOf": [
+            {
+              "maximum": 6,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state."
         },
         "max": {
-          "description": "The top of the scale. Required (directly or from a preset) on bars and meters; on a readout, it colors a number (Readouts of any state).",
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The top of the scale. Required (directly or from a preset) on bars and meters; on a readout, it colors a number (Readouts of any state)."
         },
         "min": {
-          "description": "The bottom of the scale; default 0.",
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The bottom of the scale; default 0."
         },
         "name": {
           "description": "The caption, as in Home Assistant and LCARdS.",
@@ -932,10 +1204,18 @@
           ]
         },
         "segment_count": {
-          "description": "Meter segments, 2–64; default 16.",
-          "maximum": 64,
-          "minimum": 2,
-          "type": "integer"
+          "anyOf": [
+            {
+              "maximum": 64,
+              "minimum": 2,
+              "type": "integer"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "Meter segments, 2–64; default 16."
         },
         "segments": {
           "description": "Colors by value, as Home Assistant's gauge card takes them: a list of { from, color }, each color from its value up to the next one's; default the theme's level colors, spread from min to max.",
@@ -943,10 +1223,26 @@
             "additionalProperties": false,
             "properties": {
               "color": {
-                "$ref": "#/definitions/color"
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/color"
+                  },
+                  {
+                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                    "type": "string"
+                  }
+                ]
               },
               "from": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                    "type": "string"
+                  }
+                ]
               }
             },
             "required": [
@@ -977,18 +1273,42 @@
           "type": "string"
         },
         "float_precision": {
-          "description": "Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state.",
-          "maximum": 6,
-          "minimum": 0,
-          "type": "integer"
+          "anyOf": [
+            {
+              "maximum": 6,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state."
         },
         "max": {
-          "description": "The top of the scale. Required (directly or from a preset) on bars and meters; on a readout, it colors a number (Readouts of any state).",
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The top of the scale. Required (directly or from a preset) on bars and meters; on a readout, it colors a number (Readouts of any state)."
         },
         "min": {
-          "description": "The bottom of the scale; default 0.",
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The bottom of the scale; default 0."
         },
         "name": {
           "description": "The caption, as in Home Assistant and LCARdS.",
@@ -1014,10 +1334,26 @@
             "additionalProperties": false,
             "properties": {
               "color": {
-                "$ref": "#/definitions/color"
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/color"
+                  },
+                  {
+                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                    "type": "string"
+                  }
+                ]
               },
               "from": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                    "type": "string"
+                  }
+                ]
               }
             },
             "required": [
@@ -1130,8 +1466,7 @@
           "type": "string"
         },
         "theme": {
-          "description": "The page's theme, in place of the site's: a theme's name, { entity } or a [[ … ]]]` template ([Themes).",
-          "oneOf": [
+          "anyOf": [
             {
               "enum": [
                 "classic",
@@ -1167,6 +1502,14 @@
               "type": "string"
             },
             {
+              "pattern": "\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}",
+              "type": "string"
+            },
+            {
+              "pattern": "(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            },
+            {
               "additionalProperties": false,
               "properties": {
                 "entity": {
@@ -1180,11 +1523,19 @@
               ],
               "type": "object"
             }
-          ]
+          ],
+          "description": "The page's theme, in place of the site's: a theme's name, { entity } or a template (Themes)."
         },
         "title": {
           "description": "Shown on the page's sidebar block and in its banner.",
           "type": "string"
+        },
+        "variables": {
+          "description": "The page's own variables, over its site's of the same names.",
+          "propertyNames": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "type": "object"
         }
       },
       "required": [
@@ -1235,22 +1586,54 @@
           "type": "array"
         },
         "color": {
-          "$ref": "#/definitions/color",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/color"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
           "description": "The bar's color."
         },
         "float_precision": {
-          "description": "Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state.",
-          "maximum": 6,
-          "minimum": 0,
-          "type": "integer"
+          "anyOf": [
+            {
+              "maximum": 6,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state."
         },
         "max": {
-          "description": "The top of the scale. Required (directly or from a preset) on bars and meters; on a readout, it colors a number (Readouts of any state).",
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The top of the scale. Required (directly or from a preset) on bars and meters; on a readout, it colors a number (Readouts of any state)."
         },
         "min": {
-          "description": "The bottom of the scale; default 0.",
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The bottom of the scale; default 0."
         },
         "name": {
           "description": "The caption, as in Home Assistant and LCARdS.",
@@ -1266,10 +1649,18 @@
           ]
         },
         "segment_count": {
-          "description": "Meter segments, 2–64; default 16.",
-          "maximum": 64,
-          "minimum": 2,
-          "type": "integer"
+          "anyOf": [
+            {
+              "maximum": 64,
+              "minimum": 2,
+              "type": "integer"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "Meter segments, 2–64; default 16."
         },
         "segments": {
           "description": "Colors by value, as Home Assistant's gauge card takes them: a list of { from, color }, each color from its value up to the next one's; default the theme's level colors, spread from min to max.",
@@ -1277,10 +1668,26 @@
             "additionalProperties": false,
             "properties": {
               "color": {
-                "$ref": "#/definitions/color"
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/color"
+                  },
+                  {
+                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                    "type": "string"
+                  }
+                ]
               },
               "from": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                    "type": "string"
+                  }
+                ]
               }
             },
             "required": [
@@ -2317,8 +2724,7 @@
       "type": "string"
     },
     "theme": {
-      "description": "The pages' theme (Themes): a theme's name, { entity } for an entity whose state is one, or a [[[ … ]]] template that returns one. Default: the server's default theme (THEME, the app's **Default theme**).",
-      "oneOf": [
+      "anyOf": [
         {
           "enum": [
             "classic",
@@ -2354,6 +2760,14 @@
           "type": "string"
         },
         {
+          "pattern": "\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}",
+          "type": "string"
+        },
+        {
+          "pattern": "(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+          "type": "string"
+        },
+        {
           "additionalProperties": false,
           "properties": {
             "entity": {
@@ -2367,7 +2781,15 @@
           ],
           "type": "object"
         }
-      ]
+      ],
+      "description": "The pages' theme (Themes): a theme's name, { entity } for an entity whose state is one, or a template that returns one: [[[ … ]]], Jinja2 ({{ … }}), or text with tokens such as {states.input_select.lcars_theme.state}. Default: the server's default theme (THEME, the app's **Default theme**)."
+    },
+    "variables": {
+      "description": "Values the templates read as variables.name ({variables.name} in a token): any value, or a template whose result is the value (Variables).",
+      "propertyNames": {
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+      },
+      "type": "object"
     }
   },
   "title": "Duotronic LCARS site file",

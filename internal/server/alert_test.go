@@ -61,13 +61,13 @@ func TestAlertFollow(t *testing.T) {
 	if m := taken(rr); m != alertGreen {
 		t.Errorf("took %q", m)
 	}
-	if ev := srv.alertEvent("ex", alertEntity); ev != evAlert {
+	if ev := srv.alertEvent(httptest.NewRequest("GET", "/", nil), "ex", alertEntity); ev != evAlert {
 		t.Errorf("the mode's change: %q", ev)
 	}
-	if ev := srv.alertEvent("ex", "input_number.lcards_alert_lab_red_hue"); ev != evAlertLab {
+	if ev := srv.alertEvent(httptest.NewRequest("GET", "/", nil), "ex", "input_number.lcards_alert_lab_red_hue"); ev != evAlertLab {
 		t.Errorf("a Lab helper's change: %q", ev)
 	}
-	if ev := srv.alertEvent("ex", "sensor.demo_temperature"); ev != "" {
+	if ev := srv.alertEvent(httptest.NewRequest("GET", "/", nil), "ex", "sensor.demo_temperature"); ev != "" {
 		t.Errorf("another entity's change: %q", ev)
 	}
 
@@ -143,7 +143,7 @@ func TestAlertIgnore(t *testing.T) {
 	if m := taken(rr); m != "" {
 		t.Errorf("took %q", m)
 	}
-	if ev := srv.alertEvent("quiet", alertEntity); ev != "" {
+	if ev := srv.alertEvent(httptest.NewRequest("GET", "/", nil), "quiet", alertEntity); ev != "" {
 		t.Errorf("event %q", ev)
 	}
 	if v := srv.alertVarsFor("", srv.shownAlert(httptest.NewRequest("GET", "/quiet/_/cells/x", nil), "quiet"))["--orange"]; v != render.ThemeVars("")["--orange"] {

@@ -88,7 +88,7 @@ func (s *Server) stored(l ha.LCARdS, key string, v any) bool {
 // another, as a URL it fetches, and its volume, 0 to 1; "" for none.
 func (s *Server) alertSound(r *http.Request, from, to string) (string, float64) {
 	event := soundEvents[to]
-	l, ok := s.src.(ha.LCARdS)
+	l, ok := s.ha.(ha.LCARdS)
 	if from == to || event == "" || !ok {
 		return "", 0
 	}
@@ -189,7 +189,7 @@ func (s *Server) handleSound(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := "/" + r.PathValue("path")
-	l, ok := s.src.(ha.LCARdS)
+	l, ok := s.ha.(ha.LCARdS)
 	if !ok || !ha.SoundPath(path) {
 		http.NotFound(w, r)
 		return

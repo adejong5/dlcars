@@ -9,6 +9,7 @@ import (
 
 	"github.com/adejong5/dlcars/internal/ha"
 	"github.com/adejong5/dlcars/internal/render"
+	"github.com/adejong5/dlcars/internal/tpl"
 )
 
 // handleSSE streams per-element fragment updates to the browser over Server-
@@ -90,6 +91,42 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, frag)
 		return rc.Flush() == nil
 	}
+	// slots are the stream's slots drawn with templates (streamSlots);
+	// ran is ready after a template runs, when the held ones are asked
+	// again, and holdTimer at holdLimit, when all are drawn regardless.
+	slots := newStreamSlots(s.tpl.Pending, s.results)
+	var ran <-chan struct{}
+	holdTimer := time.NewTimer(time.Hour)
+	holdTimer.Stop()
+	defer holdTimer.Stop()
+	// send draws a slot (slotKey) with draw, or holds it back; byResult:
+	// for a change of one of its results.
+	send := func(ix *index, key string, draw func(version uint64) bool, version uint64, byResult bool) bool {
+		before := len(slots.held)
+		ok := slots.send(ix.slotTpls[key], key, draw, version, byResult)
+		if before == 0 && len(slots.held) > 0 {
+			holdTimer.Reset(holdLimit)
+		}
+		return ok
+	}
+	// awaitRan draws the held slots that may be, and waits for the next
+	// run for the rest. Ran comes first, so the run that ends one isn't
+	// missed.
+	awaitRan := func() bool {
+		ran = nil
+		if len(slots.held) == 0 {
+			return true
+		}
+		ran = s.tpl.Ran()
+		if !slots.release(false, s.src.Version()) {
+			return false
+		}
+		if len(slots.held) == 0 {
+			ran = nil
+			holdTimer.Stop()
+		}
+		return true
+	}
 	// followTheme reloads the page when its theme has come to be another,
 	// or, when the page reloaded into another theme too lately
 	// (nextTheme), looks again once it may; false when the stream ended.
@@ -165,6 +202,7 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 		case <-changed:
 			// Each entity changed since the last pass, once, at its latest state.
 			ids := changes.Take()
+			slots.pass()
 			version := s.src.Version()
 			// Sliders and pies, donuts and gauges redraw once a pass, however
 			// many of their entities changed, after the rest.
@@ -177,7 +215,7 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			for _, id := range ids {
-				if ev := s.alertEvent(siteName, id); ev != "" && !emit(ev, ev) {
+				if ev := s.alertEvent(r, siteName, id); ev != "" && !emit(ev, ev) {
 					return
 				}
 				ix, ok := s.siteIndex(siteName)
@@ -200,14 +238,13 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 					if !mine(le.ID) {
 						continue
 					}
-					frag, err := s.frags.get(ix, le.ID, version, func() (string, error) {
-						ev := s.renderElem(le)
-						return s.render.FragmentHTML(string(ev.Kind), ev.fragData())
-					})
-					if err != nil {
-						continue
-					}
-					if !emit(le.ID, frag) {
+					if !send(ix, slotKey("e", le.ID), func(version uint64) bool {
+						frag, err := s.frags.get(ix, le.ID, version, func() (string, error) {
+							ev := s.renderElem(le)
+							return s.render.FragmentHTML(string(ev.Kind), ev.fragData())
+						})
+						return err != nil || emit(le.ID, frag)
+					}, version, tpl.IsID(id)) {
 						return
 					}
 				}
@@ -216,13 +253,12 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 					if !mine(cid) {
 						continue
 					}
-					frag, err := s.frags.get(ix, cid, version, func() (string, error) {
-						return s.render.FragmentHTML("cascade-cols", s.renderCascade(ix.cascadeByID[cid]))
-					})
-					if err != nil {
-						continue
-					}
-					if !emit(cid, frag) {
+					if !send(ix, slotKey("c", cid), func(version uint64) bool {
+						frag, err := s.frags.get(ix, cid, version, func() (string, error) {
+							return s.render.FragmentHTML("cascade-cols", s.renderCascade(cid, ix.cascadeByID[cid]))
+						})
+						return err != nil || emit(cid, frag)
+					}, version, tpl.IsID(id)) {
 						return
 					}
 				}
@@ -249,13 +285,13 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 				}
 				// Entity buttons show the state.
 				for _, sid := range ix.stateSlots[id] {
-					frag, err := s.frags.get(ix, sid, version, func() (string, error) {
-						return s.render.FragmentHTML("side-state", s.stateView(ix.stateButtons[sid]))
-					})
-					if err == nil {
-						if !emit(sid, frag) {
-							return
-						}
+					if !send(ix, slotKey("s", sid), func(version uint64) bool {
+						frag, err := s.frags.get(ix, sid, version, func() (string, error) {
+							return s.render.FragmentHTML("side-state", s.stateView(ix.stateButtons[sid]))
+						})
+						return err != nil || emit(sid, frag)
+					}, version, tpl.IsID(id)) {
+						return
 					}
 				}
 				// Controls can change from outside (wall switch, HA app): refresh
@@ -264,18 +300,21 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 				// absent one matches nothing).
 				// Each of its looks has slots of its own (ix.looks).
 				for _, c := range ix.controlsByEnt[id] {
-					for n, l := range ix.looks[c.ID] {
-						suffix := fmt.Sprintf("%s-%d", c.ID, n)
-						for _, v := range [][2]string{{"toggle", "ctl-"}, {"pill-toggle", "pill-"}, {"side-toggle", "side-"}} {
-							frag, err := s.frags.get(ix, v[1]+suffix, version, func() (string, error) {
-								return s.render.FragmentHTML(v[0], s.toggleView(c, l, n))
-							})
-							if err == nil {
-								if !emit(v[1]+suffix, frag) {
-									return
+					if !send(ix, slotKey("k", c.ID), func(version uint64) bool {
+						for n, l := range ix.looks[c.ID] {
+							suffix := fmt.Sprintf("%s-%d", c.ID, n)
+							for _, v := range [][2]string{{"toggle", "ctl-"}, {"pill-toggle", "pill-"}, {"side-toggle", "side-"}} {
+								frag, err := s.frags.get(ix, v[1]+suffix, version, func() (string, error) {
+									return s.render.FragmentHTML(v[0], s.toggleView(c, l, n))
+								})
+								if err == nil && !emit(v[1]+suffix, frag) {
+									return false
 								}
 							}
 						}
+						return true
+					}, version, tpl.IsID(id)) {
+						return
 					}
 				}
 			}
@@ -293,8 +332,33 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 			}
+			if !awaitRan() {
+				return
+			}
+		case <-ran:
+			if !awaitRan() {
+				return
+			}
+		case <-holdTimer.C:
+			if !slots.release(true, s.src.Version()) {
+				return
+			}
+			ran = nil
 		}
 	}
+}
+
+// holdLimit is the longest a stream holds a slot back for its templates.
+const holdLimit = 2 * time.Second
+
+// results are the results tids, as heldSlot keeps them.
+func (s *Server) results(tids []string) []string {
+	out := make([]string, len(tids))
+	for i, id := range tids {
+		st, _ := s.src.State(id)
+		out[i] = st.State + "\x00" + tpl.Error(st)
+	}
+	return out
 }
 
 // sharedFrags keeps the fragments the streams send for a change, so that

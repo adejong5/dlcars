@@ -39,7 +39,7 @@ func soundOf(t *testing.T, rr interface{ Header() http.Header }) (string, float6
 // unless an override (global, the user's, the console's) names another.
 func TestAlertSound(t *testing.T) {
 	srv := exampleServer(t)
-	mock := srv.src.(*ha.MockSource)
+	mock := srv.ha.(*ha.MockSource)
 	store, _ := devices.Open(t.TempDir() + "/devices.json")
 	srv.SetDevices(store)
 	admin := &exchange{t: t, h: srv.Handler(), cookies: map[string]string{}}
@@ -104,7 +104,7 @@ func TestAlertSound(t *testing.T) {
 // console that can't play one shows on the Consoles tab.
 func TestSoundFiles(t *testing.T) {
 	srv := exampleServer(t)
-	mock := srv.src.(*ha.MockSource)
+	mock := srv.ha.(*ha.MockSource)
 	mock.SoundDir = t.TempDir()
 	os.MkdirAll(filepath.Join(mock.SoundDir, "lcards_default"), 0o755)
 	os.WriteFile(filepath.Join(mock.SoundDir, "lcards_default", "alert_red.mp3"), []byte("ID3 red"), 0o644)

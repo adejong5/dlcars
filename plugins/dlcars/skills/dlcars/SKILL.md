@@ -173,6 +173,13 @@ everything needed; then use sensible defaults and say what you chose.
   meters, `segments` (colors) on meters and readouts, `color` on bar items,
   `states` only on cells, cascades and readouts, `animations` only on cells
   and cascades. A setting on the wrong type is an error.
+- **Templates** (`references/site-file/templates.md`): an item's `name`,
+  `unit`, numbers, colors, states' words and animations' `while`, a
+  control's `name`, colors and `state_classification: { active }`, and an
+  entity button's `name`, words and colors may be `[[[ … ]]]` JavaScript,
+  `{states.….state}` tokens or Jinja2, which Home Assistant renders. Use
+  one only when the value must follow something (a `max` at a
+  thermostat's setpoint); titles, banners, headings and charts take none.
 - **Use presets** for repeated settings: the built-ins (`room_temp_f`,
   `room_temp_c`, `percent`, `battery`, `opened`, `motion`, `update`,
   `blink_on`), or the site's own under `presets:`.
@@ -187,8 +194,9 @@ everything needed; then use sensible defaults and say what you chose.
 - **Themes.** `theme` at the top of the file, or on a page, chooses the
   colors: a theme's name (`nemesis-blue`, `ha-lcars-modern`; the list is in
   the schema), `{ entity: input_select.… }` whose state is one, or a
-  `[[[ … ]]]` JavaScript template that returns one, reading `states['…']`;
-  no Jinja2. Leave it out to take the server's default theme. Ask which
+  template that returns one: `[[[ … ]]]` JavaScript reading `states['…']`,
+  a `{states.….state}` token, or Jinja2 (`{{ … }}`, which Home Assistant
+  renders). Leave it out to take the server's default theme. Ask which
   theme the user wants before choosing one; an HA-LCARS user usually wants
   the `ha-lcars-*` theme they use in Home Assistant
   (`references/site-file/pages.md#themes`).

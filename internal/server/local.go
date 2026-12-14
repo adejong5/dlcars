@@ -74,7 +74,7 @@ func (s *Server) fetchLocals() {
 // refreshLocals fetches every /local/ image a site names, and reloads the
 // pages of the sites whose images changed and updates their warnings.
 func (s *Server) refreshLocals() {
-	files, ok := s.src.(ha.Files)
+	files, ok := s.ha.(ha.Files)
 	sites := s.sitePages()
 	want := map[string]bool{}
 	for _, si := range sites {

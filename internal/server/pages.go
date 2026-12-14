@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"html/template"
+	"maps"
 	"math"
 	"math/rand/v2"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"github.com/adejong5/dlcars/internal/chart"
 	"github.com/adejong5/dlcars/internal/ha"
 	"github.com/adejong5/dlcars/internal/site"
+	"github.com/adejong5/dlcars/internal/tpl"
 	"github.com/adejong5/dlcars/internal/view"
 )
 
@@ -150,10 +152,31 @@ type index struct {
 	picByID   map[string]*site.Picture
 	picsByEnt map[string][]string
 	cameras   []string
-	// themeReads are the entities the pages' themes follow, with the pages
-	// whose theme follows each (site.Theme's Reads).
+	// themeReads are the states the pages' themes follow, with the pages
+	// whose theme follows each: an entity, or a template's result
+	// (themeFollows).
 	themeReads map[string][]string
+	// overlayTexts are the alert overlay's texts' templates, by their
+	// results' ids: a change sends the overlay again.
+	overlayTexts map[string]site.Template
+	// fieldTpls are the templates of the site's settings but its themes',
+	// by their results' ids, whose problems the Core shows; fieldIDs are
+	// all of its templates' results, themes' included (fields.go).
+	fieldTpls map[string]site.Template
+	fieldIDs  []string
+	// pageTpls are the results each page waits for as it loads: its
+	// items' and cascades', and every control's and entity button's,
+	// which may be in its sidebar or frame, and the alert overlay's texts.
+	// Its theme waits for its own (pageTheme). slotTpls are the results each
+	// live slot is drawn with, by slotKey.
+	pageTpls map[string][]string
+	slotTpls map[string][]string
 }
+
+// slotKey is a live slot's key in index.slotTpls and a stream's held
+// slots: kind is "e" (an item), "c" (a cascade), "k" (a control, all of
+// its looks) or "s" (an entity button).
+func slotKey(kind, id string) string { return kind + ":" + id }
 
 // stateButton is an entity button with its color while not lit: the
 // sidebar blocks' colors in turn.
@@ -189,6 +212,7 @@ func newIndex(st *site.Site) *index {
 		picByID:       map[string]*site.Picture{},
 		picsByEnt:     map[string][]string{},
 		themeReads:    map[string][]string{},
+		overlayTexts:  map[string]site.Template{},
 		images:        st.Images,
 		locals:        st.LocalImages(),
 	}
@@ -197,9 +221,12 @@ func newIndex(st *site.Site) *index {
 			ix.looks[id] = append(ix.looks[id], l)
 		}
 	}
+	for _, t := range overlayTemplates(st) {
+		ix.overlayTexts[tpl.ID(t)] = t
+	}
 	for _, p := range st.Pages {
 		ix.pageBySlug[p.Slug] = p
-		for _, id := range p.Theme.Reads {
+		for _, id := range themeFollows(p.Theme) {
 			ix.themeReads[id] = append(ix.themeReads[id], p.Slug)
 		}
 		for _, pl := range p.Controls {
@@ -292,6 +319,7 @@ func newIndex(st *site.Site) *index {
 		ix.controlsByEnt[c.Entity] = append(ix.controlsByEnt[c.Entity], c)
 		ix.controlByID[c.ID] = c
 	}
+	ix.indexFields(st)
 	return ix
 }
 
@@ -301,14 +329,14 @@ func newIndex(st *site.Site) *index {
 func (ix *index) shows(id string) bool {
 	return len(ix.elemsByEntity[id]) > 0 || len(ix.cascadesByEnt[id]) > 0 || len(ix.chartsByEnt[id]) > 0 ||
 		len(ix.slidersByEnt[id]) > 0 || len(ix.stateSlots[id]) > 0 || len(ix.controlsByEnt[id]) > 0 ||
-		len(ix.picsByEnt[id]) > 0 || len(ix.themeReads[id]) > 0
+		len(ix.picsByEnt[id]) > 0 || len(ix.themeReads[id]) > 0 || ix.hasOverlayText(id)
 }
 
 // sameLook reports whether two buttons look the same: what they show and
 // their colors.
 func sameLook(a, b site.ButtonLook) bool {
 	return a.ShowName == b.ShowName && a.ShowState == b.ShowState && slices.Equal(a.StateContent, b.StateContent) &&
-		a.Color == b.Color && a.Text == b.Text
+		a.Color == b.Color && a.Text == b.Text && maps.EqualFunc(a.Fields, b.Fields, func(x, y site.Template) bool { return x.Key() == y.Key() })
 }
 
 // look is the number of a control's look among its looks (ix.looks); 0
@@ -364,6 +392,7 @@ type elemView struct {
 }
 
 func (s *Server) renderElem(le liveElem) elemView {
+	le.Elem = s.resolveElem(le.ID, le.Elem)
 	st, ok := s.src.State(le.Elem.Entity)
 	ev := elemView{ID: le.ID, Kind: le.Elem.Kind}
 	switch le.Elem.Kind {
@@ -395,14 +424,15 @@ func (ev elemView) fragData() any {
 
 // renderCascade formats a cascade section's entities into data-cascade columns
 // (cascadeRows cells per column, color row classes cycled diagonally).
-func (s *Server) renderCascade(elems []site.Elem) [][]cascadeCell {
+func (s *Server) renderCascade(id string, elems []site.Elem) [][]cascadeCell {
 	phase := cascadePhase(time.Now())
 	var cols [][]cascadeCell
 	for i := 0; i < len(elems); i += cascadeRows {
 		var col []cascadeCell
 		for j := i; j < i+cascadeRows && j < len(elems); j++ {
-			st, ok := s.src.State(elems[j].Entity)
-			t := view.RenderTile(elems[j].Tile, st.State, ok)
+			e := s.resolveElem(fmt.Sprintf("%s.%d", id, j), elems[j])
+			st, ok := s.src.State(e.Entity)
+			t := view.RenderTile(e.Tile, st.State, ok)
 			col = append(col, cascadeCell{Row: (i/cascadeRows+j-i)%7 + 1, Text: t.Value, Anim: t.Anim, AnimStyle: t.AnimStyle, Delay: phase})
 		}
 		cols = append(cols, col)
@@ -519,6 +549,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 			s.log.Error("place console", "name", d.Name, "err", err)
 		}
 	}
+	s.awaitTemplates(r.Context(), ix.pageTpls[p.Slug])
 	data := dashData{frameData: frameData{
 		Title: p.Title, Banner: p.Banner, Site: ix.site.Label, Theme: s.pageTheme(r.Context(), name, p.Slug), Base: BasePath(r) + "/" + name, Live: true, Page: p.Slug,
 		Home: true, HomeHref: homeHref(r, "../"), Blocks: ix.sidebarBlocks(p.Slug), Controls: s.pageControls(ix, p),
@@ -586,7 +617,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 			} else if sec.Kind == site.KindCascade {
 				sv.ID = fmt.Sprintf("%s-casc%d", p.Slug, nc)
 				nc++
-				sv.Cascade = s.renderCascade(ix.cascadeByID[sv.ID])
+				sv.Cascade = s.renderCascade(sv.ID, ix.cascadeByID[sv.ID])
 			} else {
 				widest := 0.0
 				for i, e := range sec.Elems {
@@ -682,7 +713,7 @@ func (s *Server) handleCell(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if elems, ok := ix.cascadeByID[id]; ok {
-		if err := s.render.Fragment(w, "cascade-cols", s.renderCascade(elems)); err != nil {
+		if err := s.render.Fragment(w, "cascade-cols", s.renderCascade(id, elems)); err != nil {
 			s.log.Error("render cascade", "err", err)
 			http.Error(w, "render error", http.StatusInternalServerError)
 		}
@@ -729,6 +760,7 @@ func (t serverToggle) Lit() string {
 }
 
 func (s *Server) toggleView(c site.Control, l site.ButtonLook, n int) serverToggle {
+	c, l = s.resolveControl(c, l, n)
 	st, ok := s.src.State(c.Entity)
 	if !ok {
 		st.State = "unavailable"
@@ -754,6 +786,7 @@ func newToggle(c site.Control, l site.ButtonLook, n int, st ha.State, on bool) s
 // word, or as the state with spaces for its underscores. ID is its live
 // slot.
 func (s *Server) stateView(b stateButton) serverToggle {
+	b = s.resolveButton(b)
 	st, ok := s.src.State(b.Entity)
 	if !ok {
 		st.State = "unavailable"
@@ -877,6 +910,7 @@ func (s *Server) handleAction(w http.ResponseWriter, r *http.Request) {
 	if v, err := strconv.Atoi(r.URL.Query().Get("look")); err == nil && v >= 0 && v < len(ix.looks[c.ID]) {
 		look, n = ix.looks[c.ID][v], v
 	}
+	c, look = s.resolveControl(c, look, n)
 	st, _ := s.src.State(c.Entity)
 	call, ok := c.Pressed(st.State)
 	if ok {
@@ -1101,4 +1135,11 @@ func digits(rnd *rand.Rand, n int) string {
 // its padding.
 func readoutValueW(n float64) string {
 	return fmt.Sprintf("calc(%.2fch + 0.7rem)", n)
+}
+
+// hasOverlayText reports whether id is the result of a template of the
+// alert overlay's texts.
+func (ix *index) hasOverlayText(id string) bool {
+	_, ok := ix.overlayTexts[id]
+	return ok
 }

@@ -29,7 +29,7 @@ The settings are Home Assistant's and LCARdS's: a button card's `name`,
 | `name` | yes | The button text, as in Home Assistant and LCARdS. |
 | `entity` | yes | The entity whose state lights it, and that a toggle acts on. |
 | `tap_action` |  | What a press does, as Home Assistant's and LCARdS's `tap_action`: `toggle` (the default), `perform-action` or `none` ([Pressing](#pressing)). |
-| `state_classification` |  | When it is lit, as LCARdS's: `{ active, inactive, else }` ([Lit or not](#lit-or-not)). |
+| `state_classification` |  | When it is lit, as LCARdS's: `{ active, inactive, else }` ([Lit or not](#lit-or-not)); or `{ active: … }`, a [template](templates.md) that gives true or false. |
 | `show_name` |  | `false` hides the name, as Home Assistant's button card; default `true` ([What a button shows](#what-a-button-shows)). |
 | `show_state` |  | `true` shows the state after the name, as Home Assistant's button card; default `false`, or `true` with `state_content`. |
 | `state_content` |  | What the state shows, as Home Assistant's tile card: `state` (ON or OFF) or an attribute's name, such as `brightness`, or a list of them; default `state`. |
@@ -126,6 +126,17 @@ controls:
 
 A climate entity in `heat_cool` is not active by LCARdS's list:
 `state_classification: { active: [heat_cool] }` lights it.
+
+`active` may instead be a [template](templates.md) that gives true or
+false, and decides alone: a lamp lit while it is bright,
+
+```yaml
+    state_classification: { active: "[[[ return (entity.attributes.brightness || 0) > 128 ]]]" }
+```
+
+While the template has no result, LCARdS's active states decide.
+
+A control's `name`, `color` and `text_color` may be templates too.
 
 ## Colors
 

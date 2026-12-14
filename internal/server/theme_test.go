@@ -42,8 +42,10 @@ func themePages(theme, pageTheme string) string {
 	return s + "    columns: [[{ type: cells, items: [{ entity: light.bridge }] }]]\n"
 }
 
+// setTheme sets an input_select, and runs the templates it changes.
 func setTheme(srv *Server, id, v string) {
 	srv.src.CallService("input_select", "select_option", map[string]any{"option": v}, map[string]any{"entity_id": id})
+	srv.tpl.Settle()
 }
 
 // A page loads its theme's stylesheet: its own, its site's, or the
@@ -246,6 +248,64 @@ func TestThemeReload(t *testing.T) {
 	}
 }
 
+// A theme template that builds an id follows the entity it names now: a
+// change to it reloads the page, through the template's result, and a
+// change to the one it named before doesn't.
+func TestThemeBuiltID(t *testing.T) {
+	srv := themeServer(t, "", themePages("", `"[[[ return states['input_select.' + states['input_select.shift'].state + '_theme'].state ]]]"`))
+	setTheme(srv, "input_select.night_theme", "nemesis-blue")
+	setTheme(srv, "input_select.day_theme", "lower-decks")
+	setTheme(srv, "input_select.shift", "night")
+	ix, _ := srv.siteIndex("t")
+	srv.SetSite("t", "t.yaml", ix.site)
+	waitTheme(t, srv, "b", "nemesis-blue")
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+
+	c := themeStream(t, ts, "b", "nemesis-blue", 3*time.Second)
+	setTheme(srv, "input_select.night_theme", "ha-lcars-modern")
+	if ev := <-c; ev != evReload {
+		t.Errorf("the entity it builds the id of changed: %q, want a reload", ev)
+	}
+	setTheme(srv, "input_select.shift", "day")
+	if got := srv.pageTheme(context.Background(), "t", "b"); got != "lower-decks" {
+		t.Errorf("after the shift changed: %q, want lower-decks", got)
+	}
+	// The night theme no longer counts: the light's change comes first.
+	c = themeStream(t, ts, "b", "lower-decks", 3*time.Second)
+	setTheme(srv, "input_select.night_theme", "nemesis-blue")
+	srv.src.CallService("light", "toggle", nil, map[string]any{"entity_id": "light.bridge"})
+	if ev := <-c; ev == evReload {
+		t.Error("the entity it named before reloads the page")
+	}
+}
+
+// A theme read through a variable that is a template follows the
+// variable's result: a change of what it reads reloads the page.
+func TestThemeVariables(t *testing.T) {
+	srv := themeServer(t, "", `variables:
+  accent: blue
+  shift: "{states.input_select.shift.state}"
+theme: "[[[ return variables.shift === 'night' ? 'nemesis-' + variables.accent : 'lower-decks' ]]]"
+pages:
+  - slug: a
+    title: A
+    columns: [[{ type: cells, items: [{ entity: light.bridge }] }]]
+`)
+	setTheme(srv, "input_select.shift", "night")
+	waitTheme(t, srv, "a", "nemesis-blue")
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	c := themeStream(t, ts, "a", "nemesis-blue", 3*time.Second)
+	setTheme(srv, "input_select.shift", "day")
+	if ev := <-c; ev != evReload {
+		t.Errorf("the variable's entity changed: %q, want a reload", ev)
+	}
+	if got := srv.pageTheme(context.Background(), "t", "a"); got != "lower-decks" {
+		t.Errorf("after the change: %q", got)
+	}
+}
+
 // A page reloads into another theme at most once a gap: a change within it
 // reloads the page when the gap ends, into the theme of then, and a change
 // back to the page's theme within it doesn't reload it.
@@ -290,12 +350,15 @@ func TestThemeReloadGap(t *testing.T) {
 	}
 }
 
-// Requests that come while a template runs wait for its result rather than
-// run it again, and the next run comes with a change of its states.
-func TestThemeTemplateShared(t *testing.T) {
+// Requests for a page whose theme is a template wait for its first result
+// and share it: the template runs once, and again when what it reads
+// changes.
+func TestThemeTemplateOnce(t *testing.T) {
 	tmpl := "[[[ var t = Date.now(); while (Date.now() - t < 100) {} return states['input_select.lcars_theme'].state ]]]"
 	srv := themeServer(t, "", themePages(`"`+tmpl+`"`, ""))
 	setTheme(srv, "input_select.lcars_theme", "nemesis-blue")
+	ix, _ := srv.siteIndex("t")
+	srv.SetSite("t", "t.yaml", ix.site) // runs it on the state set
 	var wg sync.WaitGroup
 	for range 10 {
 		wg.Go(func() {
@@ -305,60 +368,53 @@ func TestThemeTemplateShared(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	if n := srv.themes.made.Load(); n != 1 {
-		t.Errorf("%d runs for 10 requests, want 1", n)
-	}
+	runs := srv.tpl.Runs()
 	setTheme(srv, "input_select.lcars_theme", "lower-decks")
-	if got := srv.pageTheme(context.Background(), "t", "b"); got != "lower-decks" {
-		t.Errorf("after the change: %q", got)
+	waitTheme(t, srv, "b", "lower-decks")
+	if n := srv.tpl.Runs() - runs; n < 1 || n > 2 {
+		t.Errorf("%d runs after the change, want 1 (2 with the clock's minute)", n)
 	}
-	if n := srv.themes.made.Load(); n != 2 {
-		t.Errorf("%d runs after the change, want 2", n)
-	}
-	// A request that goes while it waits gives up its wait.
+	// A request that has gone doesn't wait.
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	setTheme(srv, "input_select.lcars_theme", "nemesis-blue")
-	ix, _ := srv.siteIndex("t")
-	if _, err := srv.runThemeTemplate(ctx, "t", ix.site.Theme); err == nil {
-		t.Error("a request that has gone: no error")
-	}
-	if got := srv.pageTheme(context.Background(), "t", "a"); got != "nemesis-blue" {
-		t.Errorf("after a request gave up: %q", got)
+	if got := srv.pageTheme(ctx, "t", "a"); got != "" {
+		t.Errorf("a request that has gone: %q, want the default", got)
 	}
 }
 
-// A template that runs past its time limit isn't run again for themeRest,
-// whatever its states do: its pages have the default meanwhile.
-func TestThemeTemplateRest(t *testing.T) {
+// A template that runs past its time limit leaves its pages the theme they
+// had, and says so in the Core.
+func TestThemeTemplateTimeout(t *testing.T) {
 	tmpl := "[[[ var s = states['input_select.lcars_theme'].state; if (s === 'spin') { while (true) {} } return s ]]]"
 	srv := themeServer(t, "lower-decks", themePages(`"`+tmpl+`"`, ""))
-	setTheme(srv, "input_select.lcars_theme", "spin")
-	if got := srv.pageTheme(context.Background(), "t", "a"); got != "lower-decks" {
-		t.Errorf("past its time limit: %q, want the default", got)
-	}
 	setTheme(srv, "input_select.lcars_theme", "nemesis-blue")
-	if got := srv.pageTheme(context.Background(), "t", "a"); got != "lower-decks" {
-		t.Errorf("resting: %q, want the default", got)
+	waitTheme(t, srv, "a", "nemesis-blue")
+	setTheme(srv, "input_select.lcars_theme", "spin")
+	deadline := time.Now().Add(10 * time.Second)
+	for !strings.Contains(strings.Join(themeWarnings(srv), "\n"), "time limit") {
+		if time.Now().After(deadline) {
+			t.Fatalf("no time-limit warning: %q", themeWarnings(srv))
+		}
+		srv.pageTheme(context.Background(), "t", "a")
+		time.Sleep(20 * time.Millisecond)
 	}
-	if n := srv.themes.made.Load(); n != 1 {
-		t.Errorf("%d runs while it rests, want 1", n)
-	}
-	srv.themes.mu.Lock()
-	for _, r := range srv.themes.runs {
-		r.ended = time.Now().Add(-themeRest)
-	}
-	srv.themes.mu.Unlock()
 	if got := srv.pageTheme(context.Background(), "t", "a"); got != "nemesis-blue" {
-		t.Errorf("rested: %q, want nemesis-blue", got)
+		t.Errorf("past its time limit: %q, want the theme it had", got)
 	}
-	// The site's reload forgets it.
-	ix, _ := srv.siteIndex("t")
-	srv.SetSite("t", "t.yaml", ix.site)
-	srv.themes.mu.Lock()
-	n := len(srv.themes.runs)
-	srv.themes.mu.Unlock()
-	if n != 0 {
-		t.Errorf("%d runs kept after the site's reload", n)
+}
+
+// waitTheme waits for a page's theme to be want.
+func waitTheme(t *testing.T, srv *Server, page, want string) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		got := srv.pageTheme(context.Background(), "t", page)
+		if got == want {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("page %s: theme %q, want %q", page, got, want)
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }

@@ -136,7 +136,7 @@ func (s *Server) entityPicture(ctx context.Context, entity string, width int) (*
 	if ref == "" {
 		return nil, errors.New("its picture isn't on Home Assistant")
 	}
-	files, ok := s.src.(ha.Files)
+	files, ok := s.ha.(ha.Files)
 	if !ok {
 		return nil, errors.New("the data source fetches no files")
 	}

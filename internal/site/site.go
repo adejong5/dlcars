@@ -13,12 +13,14 @@ import (
 
 // Site is one installation's dashboards.
 type Site struct {
-	Label    string        // installation name in the frame's 01 panel
-	Alert    Alert         // whether its pages follow LCARdS's alert mode
-	Overlay  *AlertOverlay // how they show an alert; nil: LCARdS's defaults
-	Theme    Theme         // its pages' theme; zero: the server's default
-	Pages    []Page
-	Controls []Control // in file order
+	Label   string        // installation name in the frame's 01 panel
+	Alert   Alert         // whether its pages follow LCARdS's alert mode
+	Overlay *AlertOverlay // how they show an alert; nil: LCARdS's defaults
+	Theme   Theme         // its pages' theme; zero: the server's default
+	// Variables are what its templates read as variables.name.
+	Variables Variables
+	Pages     []Page
+	Controls  []Control // in file order
 	// Sidebar is the frame's sidebar as the site file writes it, top to
 	// bottom; nil: a block for each page.
 	Sidebar []Button
@@ -37,10 +39,13 @@ type Page struct {
 	Screen              Screen
 	// Theme is the page's theme: its own, else its site's; zero: the
 	// server's default.
-	Theme    Theme
-	Controls []Placed
-	Panels   []Panel
-	Cols     [][]Section
+	Theme Theme
+	// Variables are what its templates read as variables.name: its
+	// site's, with its own over them.
+	Variables Variables
+	Controls  []Placed
+	Panels    []Panel
+	Cols      [][]Section
 	// ColWidths are the columns' widths, CSS lengths, one per column: the
 	// least a column takes on its row before it wraps below; "" is the
 	// stylesheet's, DefaultColumnWidth.
@@ -80,6 +85,9 @@ type Button struct {
 	Entity  string
 	States  map[string]string
 	StateID string
+	// Fields are an entity button's settings written as templates: name
+	// and its states' words (states.on).
+	Fields Fields
 }
 
 // Buttons is every sidebar's buttons: each sidebar panel's (every page has
@@ -250,6 +258,12 @@ type Elem struct {
 	Readout view.ReadoutSpec
 	Series  chart.Series
 	keys    map[string]int // the item's own settings, by line
+	// Fields are its settings written as templates; merged its settings
+	// with its presets', and section its section's type, to build it
+	// again with their results (Resolve).
+	Fields  Fields
+	merged  itemYAML
+	section string
 }
 
 // Control is a stateful button bound to an entity: lit while its entity is
@@ -268,6 +282,9 @@ type Control struct {
 	ActiveWhen func(state string) bool
 	// Look is how its buttons show it, unless a place sets its own.
 	Look ButtonLook
+	// Fields are its settings written as templates: name, and active
+	// (state_classification's), which gives true or false.
+	Fields Fields
 }
 
 // ButtonLook is what a control button shows, as Home Assistant's button card:
@@ -280,6 +297,9 @@ type ButtonLook struct {
 	// Color and Text are its background and text colors in each state;
 	// "" is the theme's (--active-color, --active-text and so on).
 	Color, Text StateColors
+	// Fields are its colors written as templates: color.active,
+	// text_color.unavailable and so on.
+	Fields Fields
 }
 
 // StateColors are a button's colors lit, not lit, and while its entity is
@@ -387,6 +407,10 @@ type OverlayLook struct {
 	NoEmblem     bool   // band.emblem: false
 	AlertText    string // alert_button.text.alert_text.content
 	SubText      string // alert_button.text.sub_text.content
+	// AlertTextTpl and SubTextTpl are the texts when they are templates,
+	// such as LCARdS's alert message helper's,
+	// {{ states('input_text.lcards_alert_message') }}.
+	AlertTextTpl, SubTextTpl Template
 }
 
 // For is the overlay's settings for mode: its condition's over its own,
@@ -413,11 +437,11 @@ func (o *AlertOverlay) For(mode string) OverlayLook {
 			l.BandHeight = x.BandHeight
 		}
 		l.NoEmblem = l.NoEmblem || x.NoEmblem
-		if x.AlertText != "" {
-			l.AlertText = x.AlertText
+		if x.AlertText != "" || !x.AlertTextTpl.IsZero() {
+			l.AlertText, l.AlertTextTpl = x.AlertText, x.AlertTextTpl
 		}
-		if x.SubText != "" {
-			l.SubText = x.SubText
+		if x.SubText != "" || !x.SubTextTpl.IsZero() {
+			l.SubText, l.SubTextTpl = x.SubText, x.SubTextTpl
 		}
 	}
 	return l

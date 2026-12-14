@@ -6,8 +6,10 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/adejong5/dlcars/internal/site"
+	"github.com/adejong5/dlcars/internal/tpl"
 )
 
 // overlaySite serves site t with alert_overlay set to overlay ("": not
@@ -155,9 +157,28 @@ func TestAlertOverlaySettings(t *testing.T) {
 	setAlertMode(t, srv, "blue_alert")
 	body = serve(t, srv, cookieReq("GET", "/t/a", nil, alertCookie, "blue_alert")).Body.String()
 	mustContain(t, body, `class="alert-backdrop"`, ">CONDITION: BLUE</text>") // the helper empty
-	srv.src.CallService("input_text", "set_value", map[string]any{"value": "SECURITY LOCKDOWN"}, map[string]any{"entity_id": alertMessage})
-	if ev := srv.alertEvent("t", alertMessage); ev != evAlertMessage {
+	srv.src.CallService("input_text", "set_value", map[string]any{"value": "SECURITY LOCKDOWN"}, map[string]any{"entity_id": "input_text.lcards_alert_message"})
+	srv.tpl.Settle()
+	ix, _ := srv.siteIndex("t")
+	msg := tpl.ID(ix.site.Overlay.Conditions["blue_alert"].SubTextTpl)
+	if ev := srv.alertEvent(httptest.NewRequest("GET", "/", nil), "t", msg); ev != evAlertMessage {
 		t.Errorf("message event %q", ev)
+	}
+	// Only a console that shows the text is sent it.
+	if ev := srv.alertEvent(cookieReq("GET", "/t/a", nil, alertDismissed, "blue_alert"), "t", msg); ev != "" {
+		t.Errorf("dismissed: message event %q", ev)
+	}
+	setAlertMode(t, srv, "red_alert")
+	if ev := srv.alertEvent(httptest.NewRequest("GET", "/", nil), "t", msg); ev != "" {
+		t.Errorf("another condition's text: message event %q", ev)
+	}
+	setAlertMode(t, srv, alertGreen)
+	if ev := srv.alertEvent(httptest.NewRequest("GET", "/", nil), "t", msg); ev != "" {
+		t.Errorf("no alert: message event %q", ev)
+	}
+	setAlertMode(t, srv, "blue_alert")
+	if !ix.shows(msg) {
+		t.Error("the stream doesn't follow the message's template")
 	}
 	rr := serve(t, srv, cookieReq("GET", "/t/_/alert?msg=1", nil, alertCookie, "blue_alert"))
 	mustContain(t, rr.Body.String(), `<div id="alert-overlay">`, ">SECURITY LOCKDOWN</text>")
@@ -169,4 +190,30 @@ func TestAlertOverlaySettings(t *testing.T) {
 	setAlertMode(t, off, "red_alert")
 	body = serve(t, off, cookieReq("GET", "/t/a", nil, alertCookie, "red_alert")).Body.String()
 	mustContain(t, body, "--orange: #e61800;", `<div id="alert-overlay"></div>`)
+}
+
+// A text's template that fails shows in the Core, until it renders.
+func TestAlertOverlayTemplateProblem(t *testing.T) {
+	srv := overlaySite(t, `  alert_button: { text: { sub_text: { content: "{{ states('sensor.a') | float * 2 }}" } } }`)
+	srv.tpl.Settle()
+	want := "the template failed (Jinja2 templates need Home Assistant"
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		var w []string
+		for _, st := range srv.siteList() {
+			if st.Name == "t" {
+				w = st.Warnings
+			}
+		}
+		if len(w) == 1 && strings.Contains(w[0], want) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("warnings %v, want one with %q", w, want)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	setAlertMode(t, srv, "red_alert")
+	body := serve(t, srv, cookieReq("GET", "/t/a", nil, alertCookie, "red_alert")).Body.String()
+	mustContain(t, body, ">CONDITION: RED</text>") // its default
 }

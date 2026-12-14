@@ -9,6 +9,8 @@ import (
 	"sync"
 
 	"github.com/adejong5/dlcars/internal/render"
+	"github.com/adejong5/dlcars/internal/site"
+	"github.com/adejong5/dlcars/internal/tpl"
 )
 
 // LCARdS's alert mode (ADR 0021): Home Assistant's
@@ -240,27 +242,55 @@ func (s *Server) handleAlert(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// isAlertEntity reports whether id is one of the helpers LCARdS's alert
-// mode follows: the mode, its message, or an Alert Mode Lab setting.
-func isAlertEntity(id string) bool {
-	return id == alertEntity || id == alertMessage || strings.HasPrefix(id, alertLabPrefix)
+// showsOverlayText reports whether r's console shows the overlay text
+// whose template's result is id: its mode is a condition the overlay
+// shows, not dismissed there, and the text is its condition's. A text the
+// console doesn't show comes with the overlay when its mode changes.
+func (s *Server) showsOverlayText(r *http.Request, ix *index, id string) bool {
+	mode := s.currentAlert(r)
+	ov := ix.site.Overlay
+	if _, ok := conditionText[mode]; !ok || (ov != nil && ov.Off) {
+		return false
+	}
+	if c, err := r.Cookie(alertDismissed); err == nil && c.Value == mode {
+		return false
+	}
+	l := ov.For(mode)
+	for _, t := range []site.Template{l.AlertTextTpl, l.SubTextTpl} {
+		if !t.IsZero() && tpl.ID(t) == id {
+			return true
+		}
+	}
+	return false
 }
 
-// alertEvent is the event a site's stream sends for a changed entity: one
-// of the alert's, for a site that follows it; "" otherwise.
-func (s *Server) alertEvent(siteName, id string) string {
-	if !isAlertEntity(id) {
+// isAlertEntity reports whether id is one of the helpers LCARdS's alert
+// mode follows: the mode or an Alert Mode Lab setting. The alert message
+// helper is shown by a template (overlayTemplates).
+func isAlertEntity(id string) bool {
+	return id == alertEntity || strings.HasPrefix(id, alertLabPrefix)
+}
+
+// alertEvent is the event a site's stream, for r's console, sends for a
+// changed entity: one of the alert's, or the result of a template of the
+// overlay's texts it shows, for a site that follows it; "" otherwise.
+func (s *Server) alertEvent(r *http.Request, siteName, id string) string {
+	if !isAlertEntity(id) && !tpl.IsID(id) {
 		return ""
 	}
 	ix, ok := s.siteIndex(siteName)
 	if !ok || !ix.site.Follows() {
 		return ""
 	}
+	if tpl.IsID(id) {
+		if ix.hasOverlayText(id) && s.showsOverlayText(r, ix, id) {
+			return evAlertMessage // a text's template's result
+		}
+		return ""
+	}
 	switch id {
 	case alertEntity:
 		return evAlert
-	case alertMessage:
-		return evAlertMessage
 	}
 	return evAlertLab
 }

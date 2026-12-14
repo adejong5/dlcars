@@ -284,7 +284,7 @@ func TestProblems(t *testing.T) {
 		{"overlay condition", "alert_overlay:\n  conditions:\n    green_alert: { display: band }\n", `condition "green_alert"`, 3},
 		{"overlay band", "alert_overlay:\n  band: { position: middle }\n", `band position "middle"`, 2},
 		{"overlay band dashes", "alert_overlay:\n  band: { dash_width: 4 }\n", "they take position, height and emblem", 2},
-		{"overlay template", "alert_overlay:\n  alert_button: { text: { sub_text: { content: \"{{ states('sensor.x') }}\" } } }\n", "a template needs a browser running LCARdS", 2},
+		{"overlay template", "alert_overlay:\n  alert_button: { text: { sub_text: { content: \"{variables.deck}\" } } }\n", "sub_text: {variables.deck}: there are no variables here", 2},
 		{"overlay seconds", "alert_overlay:\n  auto_dismiss_seconds: 0.5\n", "a whole number of seconds", 2},
 		{"overlay true", "alert_overlay: true\n", "alert_overlay: false turns the overlay off", 1},
 		{"too many pages", "pages:\n" + strings.Repeat("  - { slug: p, title: P, screen: 800x480, columns: [[{ type: cells, items: [{ entity: sensor.x }] }]] }\n", 7), `too many pages: the sidebar has a block for each, and page "p"'s 800x480 screen holds 6`, 8},

@@ -59,7 +59,7 @@ func lcardsRecord(t *testing.T, mock *ha.MockSource, id string, want bool) map[s
 // stands for, alert it alone, until the helper next changes.
 func TestAlertAimedAtConsole(t *testing.T) {
 	srv := exampleServer(t)
-	mock := srv.src.(*ha.MockSource)
+	mock := srv.ha.(*ha.MockSource)
 	store, _ := devices.Open(t.TempDir() + "/devices.json")
 	srv.SetDevices(store)
 	admin := &exchange{t: t, h: srv.Handler(), cookies: map[string]string{}}

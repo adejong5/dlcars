@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"reflect"
 	"regexp"
@@ -129,29 +130,31 @@ const defaultLabel = "LCARS"
 // ── file schema ─────────────────────────────────────────────
 
 type fileYAML struct {
-	Site     string               `yaml:"site"`
-	Alert    string               `yaml:"alert"`
-	Overlay  *overlayYAML         `yaml:"alert_overlay"`
-	Theme    themeYAML            `yaml:"theme"`
-	Presets  orderedMap[itemYAML] `yaml:"presets"`
-	Controls orderedMap[ctlYAML]  `yaml:"controls"`
-	Panels   []panelYAML          `yaml:"panels"`
-	Sidebar  []buttonYAML         `yaml:"sidebar"`
-	Pages    []pageYAML           `yaml:"pages"`
-	line     int
-	keys     map[string]int // setting → its line
+	Site      string               `yaml:"site"`
+	Alert     string               `yaml:"alert"`
+	Overlay   *overlayYAML         `yaml:"alert_overlay"`
+	Theme     themeYAML            `yaml:"theme"`
+	Variables variablesYAML        `yaml:"variables"`
+	Presets   orderedMap[itemYAML] `yaml:"presets"`
+	Controls  orderedMap[ctlYAML]  `yaml:"controls"`
+	Panels    []panelYAML          `yaml:"panels"`
+	Sidebar   []buttonYAML         `yaml:"sidebar"`
+	Pages     []pageYAML           `yaml:"pages"`
+	line      int
+	keys      map[string]int // setting → its line
 }
 
 type pageYAML struct {
-	Slug     string       `yaml:"slug"`
-	Title    string       `yaml:"title"`
-	Banner   string       `yaml:"banner"`
-	Screen   string       `yaml:"screen"`
-	Theme    themeYAML    `yaml:"theme"`
-	Controls []placeYAML  `yaml:"controls"`
-	Columns  []columnYAML `yaml:"columns"`
-	line     int
-	keys     map[string]int // setting → its line
+	Slug      string        `yaml:"slug"`
+	Title     string        `yaml:"title"`
+	Banner    string        `yaml:"banner"`
+	Screen    string        `yaml:"screen"`
+	Theme     themeYAML     `yaml:"theme"`
+	Variables variablesYAML `yaml:"variables"`
+	Controls  []placeYAML   `yaml:"controls"`
+	Columns   []columnYAML  `yaml:"columns"`
+	line      int
+	keys      map[string]int // setting → its line
 }
 
 type sectionYAML struct {
@@ -481,7 +484,13 @@ type itemYAML struct {
 	PartOf         *string           `yaml:"-"`
 	line           int
 	keys           map[string]int // settings written in this mapping → line
+	// tpls are its settings written as templates (fields.go), by key.
+	tpls map[string]rawTemplate
 }
+
+// itemTemplates are the item settings that may be templates; states'
+// words, segments' from and color, and animations' while may be too.
+var itemTemplates = []string{"name", "unit", "float_precision", "min", "max", "segment_count", "color"}
 
 type ctlYAML struct {
 	Name                string          `yaml:"name"`
@@ -495,6 +504,7 @@ type ctlYAML struct {
 	TextColor           *stateColorYAML `yaml:"text_color"`
 	line                int
 	keys                map[string]int
+	tpls                map[string]rawTemplate // its name's template
 }
 
 // stateColorYAML is a control's color or text color: one color, or
@@ -506,15 +516,23 @@ type stateColorYAML struct {
 	one                           *string // written as one color
 	line                          int
 	keys                          map[string]int
+	// tpls are its colors written as templates: active, inactive,
+	// unavailable, or one.
+	tpls map[string]rawTemplate
 }
 
 func (c *stateColorYAML) UnmarshalYAML(n *yaml.Node) error {
 	c.line = n.Line
 	if n.Kind == yaml.ScalarNode {
+		if looksTemplate(n) {
+			c.tpls = map[string]rawTemplate{"one": {n.Value, n.Line}}
+			return nil
+		}
 		v := n.Value
 		c.one = &v
 		return nil
 	}
+	c.tpls = takeTemplates(n, "", "active", "inactive", "unavailable")
 	type plain struct {
 		Active      *string `yaml:"active"`
 		Inactive    *string `yaml:"inactive"`
@@ -530,18 +548,44 @@ func (c *stateColorYAML) UnmarshalYAML(n *yaml.Node) error {
 }
 
 // stateColors sets what c says on base: one color is the color lit, or
-// with all every state's.
-func (b *builder) stateColors(base StateColors, c *stateColorYAML, key string, all bool) StateColors {
+// with all every state's. A color c writes, as a color or a template,
+// replaces fs's template for it (key.active and so on); its templates
+// are parsed with entity's.
+func (b *builder) stateColors(base StateColors, fs Fields, c *stateColorYAML, key string, all bool, entity string) (StateColors, Fields) {
 	if c == nil {
-		return base
+		return base, fs
 	}
-	if c.one != nil {
-		v := b.color(c.line, *c.one)
+	fs = maps.Clone(fs)
+	states := []string{"active"}
+	if all {
+		states = []string{"active", "inactive", "unavailable"}
+	}
+	if _, one := c.tpls["one"]; c.one != nil || one {
+		v := ""
+		if c.one != nil {
+			v = b.color(c.line, *c.one)
+		}
+		var ft Fields
+		if r, ok := c.tpls["one"]; ok {
+			ft = b.fields(map[string]rawTemplate{"one": r}, entity, key+": ")
+		}
+		for _, s := range states {
+			delete(fs, key+"."+s)
+			if t, ok := ft["one"]; ok {
+				if fs == nil {
+					fs = Fields{}
+				}
+				fs[key+"."+s] = t
+			}
+		}
+		if c.one == nil {
+			return base, fs
+		}
 		if all {
-			return StateColors{v, v, v}
+			return StateColors{v, v, v}, fs
 		}
 		base.Active = v
-		return base
+		return base, fs
 	}
 	for _, s := range []struct {
 		v   *string
@@ -550,12 +594,19 @@ func (b *builder) stateColors(base StateColors, c *stateColorYAML, key string, a
 	}{{c.Active, &base.Active, "active"}, {c.Inactive, &base.Inactive, "inactive"}, {c.Unavailable, &base.Unavailable, "unavailable"}} {
 		if s.v != nil {
 			*s.dst = b.color(at(c.keys, s.key, c.line), *s.v)
+			delete(fs, key+"."+s.key)
 		}
 	}
-	if c.Active == nil && c.Inactive == nil && c.Unavailable == nil {
+	for k, t := range b.fields(c.tpls, entity, key+".") {
+		if fs == nil {
+			fs = Fields{}
+		}
+		fs[key+"."+k] = t
+	}
+	if c.Active == nil && c.Inactive == nil && c.Unavailable == nil && len(c.tpls) == 0 {
 		b.add(c.line, "%s: one color, or active, inactive and unavailable", key)
 	}
-	return base
+	return base, fs
 }
 
 // placeYAML is a control in a place, a page's controls or a controls
@@ -646,6 +697,7 @@ type classYAML struct {
 	Else     string   `yaml:"else"`
 	line     int
 	keys     map[string]int
+	tpls     map[string]rawTemplate // active, written as a template that gives true or false
 }
 
 func (c *classYAML) UnmarshalYAML(n *yaml.Node) error {
@@ -657,11 +709,15 @@ func (c *classYAML) UnmarshalYAML(n *yaml.Node) error {
 			}
 		}
 	}
+	tpls := takeTemplates(n, "", "active")
 	keys, err := strictDecode(n, (*plain)(c), "state_classification")
 	if err != nil {
 		return err
 	}
-	c.line, c.keys = n.Line, keys
+	c.line, c.keys, c.tpls = n.Line, keys, tpls
+	if len(tpls) > 0 && (c.Inactive != nil || c.Else != "") {
+		return lineErr{n.Line, "state_classification: a template for active decides alone; leave out inactive and else"}
+	}
 	return nil
 }
 
@@ -774,12 +830,41 @@ func (it *itemYAML) UnmarshalYAML(n *yaml.Node) error {
 	if err := hint(n, sourceOnly); err != nil {
 		return err
 	}
+	tpls := takeItemTemplates(n)
 	keys, err := strictDecode(n, (*plain)(it), "an item")
 	if err != nil {
 		return err
 	}
-	it.line, it.keys = n.Line, keys
+	it.line, it.keys, it.tpls = n.Line, keys, tpls
 	return nil
+}
+
+// takeItemTemplates takes an item's templates out of its mapping
+// (takeTemplates): its own settings', its states' words', its segments'
+// and its animations' while.
+func takeItemTemplates(n *yaml.Node) map[string]rawTemplate {
+	if n.Kind != yaml.MappingNode {
+		return nil
+	}
+	tpls := takeTemplates(n, "", itemTemplates...)
+	if st := valueAt(n, "states"); st != nil && st.Kind == yaml.MappingNode {
+		var words []string
+		for i := 0; i+1 < len(st.Content); i += 2 {
+			words = append(words, st.Content[i].Value)
+		}
+		tpls = joinRaw(tpls, takeTemplates(st, "states.", words...))
+	}
+	if sg := valueAt(n, "segments"); sg != nil && sg.Kind == yaml.SequenceNode {
+		for i, x := range sg.Content {
+			tpls = joinRaw(tpls, takeTemplates(x, fmt.Sprintf("segments.%d.", i), "from", "color"))
+		}
+	}
+	if an := valueAt(n, "animations"); an != nil && an.Kind == yaml.SequenceNode {
+		for i, x := range an.Content {
+			tpls = joinRaw(tpls, takeTemplates(x, fmt.Sprintf("animations.%d.", i), "while"))
+		}
+	}
+	return tpls
 }
 
 // animationYAML is one of an item's animations, in LCARdS's words: a
@@ -795,6 +880,8 @@ type animationYAML struct {
 	Enabled         *bool      `yaml:"enabled"`
 	ID              string     `yaml:"id"`
 	line            int
+	// whileIs is its while template's result (Elem.Resolve).
+	whileIs *bool
 }
 
 // whileYAML is LCARdS's while: state and not_state compare the text and
@@ -957,11 +1044,12 @@ func (c *ctlYAML) UnmarshalYAML(n *yaml.Node) error {
 	if err := hint(n, controlKeys); err != nil {
 		return err
 	}
+	tpls := takeTemplates(n, "", "name")
 	keys, err := strictDecode(n, (*plain)(c), "a control")
 	if err != nil {
 		return err
 	}
-	c.line, c.keys = n.Line, keys
+	c.line, c.keys, c.tpls = n.Line, keys, tpls
 	return nil
 }
 
@@ -1152,13 +1240,16 @@ func friendlyType(s string) string {
 var builtinPresetsYAML []byte
 
 // builtinPresets are decoded once; a bad built-in is a programming error.
-var builtinPresets = func() orderedMap[itemYAML] {
-	var m orderedMap[itemYAML]
-	if err := yaml.Unmarshal(builtinPresetsYAML, &m); err != nil {
+// They are decoded in init, after the package's variables are set: their
+// decoding reads some (jsTemplate), which Go's ordering of the variables
+// can't see through UnmarshalYAML.
+var builtinPresets orderedMap[itemYAML]
+
+func init() {
+	if err := yaml.Unmarshal(builtinPresetsYAML, &builtinPresets); err != nil {
 		panic("site: built-in presets: " + err.Error())
 	}
-	return m
-}()
+}
 
 func isBuiltin(name string) bool { _, ok := builtinPresets.Vals[name]; return ok }
 
@@ -1242,15 +1333,27 @@ type buttonYAML struct {
 	States       map[string]string `yaml:"states"`
 	line         int
 	keys         map[string]int
+	tpls         map[string]rawTemplate // its name's and its states' words' templates
 }
 
 func (bt *buttonYAML) UnmarshalYAML(n *yaml.Node) error {
 	type plain buttonYAML
+	var tpls map[string]rawTemplate
+	if n.Kind == yaml.MappingNode {
+		tpls = takeTemplates(n, "", "name")
+		if st := valueAt(n, "states"); st != nil && st.Kind == yaml.MappingNode {
+			var words []string
+			for i := 0; i+1 < len(st.Content); i += 2 {
+				words = append(words, st.Content[i].Value)
+			}
+			tpls = joinRaw(tpls, takeTemplates(st, "states.", words...))
+		}
+	}
 	keys, err := strictDecode(n, (*plain)(bt), "a button")
 	if err != nil {
 		return err
 	}
-	bt.line, bt.keys = n.Line, keys
+	bt.line, bt.keys, bt.tpls = n.Line, keys, tpls
 	return nil
 }
 
@@ -1260,6 +1363,19 @@ type builder struct {
 	warns   []Problem
 	presets map[string]itemYAML
 	img     *imageFiles // pictures' image files
+	vars    Variables   // the variables in scope, for its settings' templates
+	// resolving: the builder rebuilds an element from its templates'
+	// results (Elem.Resolve), and parses no templates.
+	resolving bool
+	ctlEntity map[string]string // each control's entity, by id
+}
+
+// noTemplate refuses a template in a setting that takes none, which
+// would otherwise show as written.
+func (b *builder) noTemplate(line int, what, v string) {
+	if _, ok, _ := ParseTemplate(v, "sensor.x", 0); ok {
+		b.add(line, "%s takes no template yet; write its text (an item's, a control's and an entity button's settings take them)", what)
+	}
 }
 
 func (b *builder) add(line int, format string, a ...any) {
@@ -1290,6 +1406,7 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 	}
 
 	s := &Site{Label: f.Site, Alert: AlertFollow}
+	b.noTemplate(at(f.keys, "site", f.line), "the site's name", f.Site)
 	if s.Label == "" {
 		s.Label = defaultLabel
 	}
@@ -1300,16 +1417,19 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 	default:
 		b.add(f.keys["alert"], "alert %q: use follow or ignore", f.Alert)
 	}
+	s.Variables = b.variables(f.Variables, nil, "")
+	b.vars = s.Variables
 	s.Overlay = b.overlay(f.Overlay)
-	s.Theme = b.theme(f.Theme, "")
+	s.Theme = b.theme(f.Theme, s.Variables, "")
 
 	ctlIDs := map[string]bool{}
-	b.looks = map[string]ButtonLook{}
+	b.looks, b.ctlEntity = map[string]ButtonLook{}, map[string]string{}
 	for _, id := range f.Controls.Keys {
 		c := f.Controls.Vals[id]
 		ctl := b.control(id, f.Controls.Lines[id], c)
 		ctlIDs[id] = true
 		b.looks[id] = ctl.Look
+		b.ctlEntity[id] = ctl.Entity
 		s.Controls = append(s.Controls, ctl)
 	}
 
@@ -1334,8 +1454,10 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 	slugs := map[string]int{}
 	for _, py := range f.Pages {
 		p := Page{Slug: py.Slug, Title: py.Title, Banner: py.Banner, Screen: DefaultScreen, Panels: panels, Theme: s.Theme}
+		p.Variables = b.variables(py.Variables, s.Variables, fmt.Sprintf("page %q", py.Slug))
+		b.vars = p.Variables // the page's templates read its variables
 		if py.Theme.set {
-			p.Theme = b.theme(py.Theme, fmt.Sprintf("page %q", py.Slug))
+			p.Theme = b.theme(py.Theme, p.Variables, fmt.Sprintf("page %q", py.Slug))
 		}
 		if py.Screen != "" {
 			if sc, ok := parseScreen(py.Screen); ok {
@@ -1356,6 +1478,8 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 			b.add(py.line, "page slug %q is used twice (first at line %d)", py.Slug, slugs[py.Slug])
 		}
 		slugs[py.Slug] = py.line
+		b.noTemplate(at(py.keys, "title", py.line), "a page's title", py.Title)
+		b.noTemplate(at(py.keys, "banner", py.line), "a page's banner", py.Banner)
 		if py.Title == "" {
 			b.add(py.line, "page %q needs a title", py.Slug)
 		}
@@ -1401,6 +1525,7 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 		}
 		s.Pages = append(s.Pages, p)
 	}
+	b.vars = s.Variables
 	pageSlugs := map[string]bool{}
 	for slug := range slugs {
 		pageSlugs[slug] = true
@@ -1513,6 +1638,9 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 	bt := Button{Line: by.line, Control: by.Control, Entity: by.Entity, States: by.States}
 	if by.Name != nil {
 		bt.Label = *by.Name
+		if by.Entity == "" {
+			b.noTemplate(at(by.keys, "name", by.line), "a page link's or a label's name", *by.Name)
+		}
 	}
 	if a := by.TapAction; a != nil {
 		switch {
@@ -1552,9 +1680,10 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 	}
 	switch {
 	case by.Control != "":
-		bt.Look = b.buttonLook(b.looks[by.Control], by.ShowName, by.ShowState, by.StateContent, by.Color, by.TextColor, by.keys)
+		bt.Look = b.buttonLook(b.looks[by.Control], b.ctlEntity[by.Control], by.ShowName, by.ShowState, by.StateContent, by.Color, by.TextColor, by.keys)
 	case by.Entity != "":
-		bt.Look = b.buttonLook(entityLook, by.ShowName, by.ShowState, by.StateContent, by.Color, by.TextColor, by.keys)
+		bt.Look = b.buttonLook(entityLook, by.Entity, by.ShowName, by.ShowState, by.StateContent, by.Color, by.TextColor, by.keys)
+		bt.Fields = b.fields(by.tpls, by.Entity, "")
 	default:
 		for _, k := range []string{"show_name", "show_state", "state_content"} {
 			if line, ok := by.keys[k]; ok {
@@ -1572,6 +1701,10 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 		if c.v == nil || by.Control != "" || by.Entity != "" {
 			continue
 		}
+		if len(c.v.tpls) > 0 {
+			b.add(c.v.line, "a page link's or a label's colors take no templates; a control's or an entity button's do")
+			continue
+		}
 		if c.v.one != nil {
 			*c.dst = b.color(c.v.line, *c.v.one)
 		} else {
@@ -1583,7 +1716,7 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 
 // placed is a control in a place: its own look, with what the place sets.
 func (b *builder) placed(pl placeYAML) Placed {
-	p := Placed{ID: pl.Control, Look: b.buttonLook(b.looks[pl.Control], pl.ShowName, pl.ShowState, pl.StateContent, pl.Color, pl.TextColor, pl.keys)}
+	p := Placed{ID: pl.Control, Look: b.buttonLook(b.looks[pl.Control], b.ctlEntity[pl.Control], pl.ShowName, pl.ShowState, pl.StateContent, pl.Color, pl.TextColor, pl.keys)}
 	if pl.Rounded != nil {
 		p.Rounded = b.rounded(*pl.Rounded, at(pl.keys, "rounded", pl.line))
 	}
@@ -1604,7 +1737,7 @@ var timeContent = map[string]bool{"last_changed": true, "last-changed": true, "l
 
 // buttonLook is base with the show_name, show_state and state_content written
 // (keys): state_content shows the state unless show_state says not.
-func (b *builder) buttonLook(base ButtonLook, name, state *bool, content stringList, color, text *stateColorYAML, keys map[string]int) ButtonLook {
+func (b *builder) buttonLook(base ButtonLook, entity string, name, state *bool, content stringList, color, text *stateColorYAML, keys map[string]int) ButtonLook {
 	l := base
 	if name != nil {
 		l.ShowName = *name
@@ -1612,8 +1745,8 @@ func (b *builder) buttonLook(base ButtonLook, name, state *bool, content stringL
 	if state != nil {
 		l.ShowState = *state
 	}
-	l.Color = b.stateColors(l.Color, color, "color", false)
-	l.Text = b.stateColors(l.Text, text, "text_color", true)
+	l.Color, l.Fields = b.stateColors(l.Color, l.Fields, color, "color", false, entity)
+	l.Text, l.Fields = b.stateColors(l.Text, l.Fields, text, "text_color", true, entity)
 	line, ok := keys["state_content"]
 	if !ok {
 		return l
@@ -1657,7 +1790,16 @@ func (b *builder) control(id string, line int, c ctlYAML) Control {
 	if !idRe.MatchString(id) {
 		b.add(line, "control id %q: use lower-case letters, digits and _", id)
 	}
-	if c.Name == "" {
+	ctl.Fields = b.fields(c.tpls, c.Entity, "")
+	if sc := c.StateClassification; sc != nil {
+		for k, t := range b.fields(sc.tpls, c.Entity, "state_classification.") {
+			if ctl.Fields == nil {
+				ctl.Fields = Fields{}
+			}
+			ctl.Fields[k] = t
+		}
+	}
+	if _, ok := ctl.Fields["name"]; c.Name == "" && !ok {
 		b.add(c.line, "control %q needs a name", id)
 	}
 	domain := ""
@@ -1678,7 +1820,7 @@ func (b *builder) control(id string, line int, c ctlYAML) Control {
 		}
 	}
 	ctl.ActiveWhen = class.IsActive
-	ctl.Look = b.buttonLook(DefaultButtonLook, c.ShowName, c.ShowState, c.StateContent, c.Color, c.TextColor, c.keys)
+	ctl.Look = b.buttonLook(DefaultButtonLook, c.Entity, c.ShowName, c.ShowState, c.StateContent, c.Color, c.TextColor, c.keys)
 
 	a := c.TapAction
 	if a == nil {
@@ -1774,6 +1916,7 @@ var itemFields = map[string][]string{
 
 func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 	sec := Section{Heading: sy.Heading, Kind: sy.Type, PillCols: sy.PillCols}
+	b.noTemplate(at(sy.keys, "heading", sy.line), "a section's heading", sy.Heading)
 	allowed, ok := sectionFields[sy.Type]
 	switch {
 	case ok:
@@ -2344,6 +2487,9 @@ func (b *builder) elem(kind string, it itemYAML) Elem {
 		m = overlay(m, p)
 	}
 	m = overlay(m, it)
+	// A templated setting counts as written; until its template has a
+	// result, the settings' defaults stand in for it.
+	has := func(k string) bool { _, ok := m.tpls[k]; return ok }
 
 	str := func(p *string) string {
 		if p == nil {
@@ -2365,9 +2511,13 @@ func (b *builder) elem(kind string, it itemYAML) Elem {
 		}
 	}
 	needRange := func() {
-		if m.Max == nil {
+		switch {
+		case m.Max == nil && has("max"):
+			mx := num(m.Min) + 1
+			m.Max = &mx
+		case m.Max == nil:
 			b.add(it.line, "a %s item needs max (directly or from a preset)", kind)
-		} else if num(m.Max) <= num(m.Min) {
+		case num(m.Max) <= num(m.Min):
 			b.add(it.line, "max must be greater than min")
 		}
 	}
@@ -2401,17 +2551,24 @@ func (b *builder) elem(kind string, it itemYAML) Elem {
 		e.Kind = ElemReadout
 		e.Readout = view.ReadoutSpec{Label: str(m.Name), Min: num(m.Min), Max: num(m.Max), Unit: str(m.Unit), Decimals: dec, States: m.States}
 		switch {
-		case m.Max != nil:
+		case m.Max != nil || has("max"):
 			needRange()
+			e.Readout.Min, e.Readout.Max = num(m.Min), num(m.Max)
 			e.Readout.Colors = b.levels(it.line, m, num(m.Min), num(m.Max))
 		case len(m.Segments) > 0:
 			e.Readout.Colors = b.levels(it.line, m, 0, 0)
-		case m.Min != nil:
+		case m.Min != nil || has("min"):
 			b.add(it.line, "min is the bottom of a number's colors: give max too")
 		}
 	case KindChart:
 		e.Kind = ElemSeries
 		e.Series = b.series(it.Entity, it.line, m)
+		for _, k := range sortedKeys(m.tpls) {
+			b.add(m.tpls[k].line, "%s: a chart's sources take no templates; write the value", k)
+		}
+		m.tpls = nil
+		b.noTemplate(at(it.keys, "name", it.line), "a chart source's name", str(m.Name))
+		b.noTemplate(at(it.keys, "unit", it.line), "a chart source's unit", str(m.Unit))
 	default: // cells, cascade
 		e.Kind = ElemTile
 		e.Tile = view.TileSpec{Label: str(m.Name), Unit: str(m.Unit), Format: formatter(m), Animations: b.animations(it.Entity, m)}
@@ -2419,7 +2576,118 @@ func (b *builder) elem(kind string, it itemYAML) Elem {
 			e.Tile.Label = ""
 		}
 	}
+	if !b.resolving {
+		e.Fields = b.fields(m.tpls, it.Entity, "")
+		e.merged, e.section = m, kind
+	}
 	return e
+}
+
+// Resolve is the item with its templates' results (val) in place of the
+// settings they are written for. A result val has no value for keeps the
+// setting as the site file gives it; results that make the item one the
+// site file couldn't load (max not above min) leave the item as it is,
+// and say why.
+func (e Elem) Resolve(val Value) (Elem, []string) {
+	if len(e.Fields) == 0 {
+		return e, nil
+	}
+	m := e.merged
+	m.Entity, m.line, m.keys, m.Preset = e.Entity, e.Line, nil, nil
+	m.tpls = map[string]rawTemplate{}
+	for k, v := range e.merged.tpls {
+		m.tpls[k] = v
+	}
+	m.States = maps.Clone(m.States)
+	m.Segments = slices.Clone(m.Segments)
+	m.Animations = slices.Clone(m.Animations)
+	for _, k := range sortedKeys(e.Fields) {
+		v, ok := val(k, e.Fields[k], itemKind(k))
+		if !ok {
+			continue
+		}
+		setItem(&m, k, v)
+		delete(m.tpls, k)
+	}
+	b := &builder{errs: &Errors{}, resolving: true}
+	out := b.elem(e.section, m)
+	if len(b.errs.Problems) > 0 {
+		msgs := make([]string, len(b.errs.Problems))
+		for i, p := range b.errs.Problems {
+			msgs[i] = p.Msg
+		}
+		return e, msgs
+	}
+	out.Fields, out.merged, out.section, out.keys = e.Fields, e.merged, e.section, e.keys
+	return out, nil
+}
+
+// itemKind is what an item setting's template must give.
+func itemKind(key string) Kind {
+	switch last := key[strings.LastIndex(key, ".")+1:]; {
+	case key == "float_precision", key == "segment_count":
+		return KindInt
+	case key == "min", key == "max", strings.HasPrefix(key, "segments.") && last == "from":
+		return KindNumber
+	case key == "color", strings.HasPrefix(key, "segments.") && last == "color":
+		return KindColor
+	case strings.HasPrefix(key, "animations."):
+		return KindBool
+	}
+	return KindText
+}
+
+// setItem sets an item's setting key to a template's result v, checked
+// as itemKind's.
+func setItem(m *itemYAML, key string, v string) {
+	v = strings.TrimSpace(v)
+	f, _ := strconv.ParseFloat(v, 64)
+	n := int(f)
+	parts := strings.Split(key, ".")
+	switch parts[0] {
+	case "name":
+		m.Name = &v
+	case "unit":
+		m.Unit = &v
+	case "float_precision":
+		m.FloatPrecision = &n
+	case "segment_count":
+		m.SegmentCount = &n
+	case "min":
+		m.Min = &f
+	case "max":
+		m.Max = &f
+	case "color":
+		m.Color = &v
+	case "states":
+		if m.States == nil {
+			m.States = map[string]string{}
+		}
+		m.States[strings.TrimPrefix(key, "states.")] = v
+	case "segments":
+		if i, err := strconv.Atoi(parts[1]); err == nil && i < len(m.Segments) {
+			if parts[2] == "from" {
+				m.Segments[i].From = &f
+			} else {
+				m.Segments[i].Color = v
+			}
+		}
+	case "animations":
+		if i, err := strconv.Atoi(parts[1]); err == nil && i < len(m.Animations) {
+			on, _ := Truthy(v)
+			m.Animations[i].whileIs = &on
+		}
+	}
+}
+
+// sortedKeys are a map's keys, in order.
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 // series builds a chart series from an item's merged settings, with LCARdS's
@@ -2551,7 +2819,8 @@ func formatter(m itemYAML) view.Formatter {
 // stylesheet can draw, on the item's own entity.
 func (b *builder) animations(entity string, m itemYAML) []view.Animation {
 	var out []view.Animation
-	for _, a := range m.Animations {
+	for i, a := range m.Animations {
+		_, whileTpl := m.tpls[fmt.Sprintf("animations.%d.while", i)]
 		if a.Enabled != nil && !*a.Enabled {
 			continue
 		}
@@ -2562,13 +2831,14 @@ func (b *builder) animations(entity string, m itemYAML) []view.Animation {
 		case !slices.Contains(AnimationPresets, a.Preset):
 			b.add(a.line, "animation preset %q: Duotronic LCARS draws %s; LCARdS's others play in the browser%s", a.Preset, strings.Join(AnimationPresets, ", "), suggest(a.Preset, toSet(AnimationPresets)))
 		}
+		hasWhile := a.While != nil || whileTpl || a.whileIs != nil
 		switch a.Trigger {
 		case "", "on_load":
-			if a.While != nil {
-				b.add(a.While.line, "while needs trigger: on_entity_change, as in LCARdS")
+			if hasWhile {
+				b.add(a.line, "while needs trigger: on_entity_change, as in LCARdS")
 			}
 		case "on_entity_change":
-			if a.While == nil {
+			if !hasWhile {
 				b.add(a.line, "an item's on_entity_change animation plays while a condition holds: add while (a page redraws a value whenever it changes, so a play on one change can't be told from a redraw)")
 			}
 		default:
@@ -2595,7 +2865,13 @@ func (b *builder) animations(entity string, m itemYAML) []view.Animation {
 		default:
 			b.add(a.line, "duration: a number of milliseconds each way (LCARdS's map_range isn't drawn)")
 		}
-		if a.While != nil {
+		switch {
+		case a.whileIs != nil:
+			on := *a.whileIs
+			an.While = func(string) bool { return on }
+		case whileTpl:
+			an.While = func(string) bool { return false } // until its template gives true
+		case a.While != nil:
 			an.While = b.while(a.While)
 		}
 		out = append(out, an)
@@ -2630,15 +2906,25 @@ func (b *builder) while(w *whileYAML) func(string) bool {
 func (b *builder) levels(line int, m itemYAML, min, max float64) []view.ColorStep {
 	if len(m.Segments) > 0 {
 		steps := make([]view.ColorStep, 0, len(m.Segments))
-		for _, sg := range m.Segments {
-			st := view.ColorStep{Color: b.color(sg.line, sg.Color)}
-			if sg.From == nil {
-				b.add(sg.line, "a segment needs from: the value its color starts at")
-			} else {
-				st.From = *sg.From
-			}
-			if sg.Color == "" {
+		for i, sg := range m.Segments {
+			_, fromTpl := m.tpls[fmt.Sprintf("segments.%d.from", i)]
+			_, colorTpl := m.tpls[fmt.Sprintf("segments.%d.color", i)]
+			var st view.ColorStep
+			switch {
+			case sg.Color != "":
+				st.Color = b.color(sg.line, sg.Color)
+			case colorTpl:
+				st.Color = LevelStops[0] // until its template gives one
+			default:
 				b.add(sg.line, "a segment needs a color")
+			}
+			switch {
+			case sg.From != nil:
+				st.From = *sg.From
+			case fromTpl:
+				st.From = min // until its template gives one
+			default:
+				b.add(sg.line, "a segment needs from: the value its color starts at")
 			}
 			steps = append(steps, st)
 		}
@@ -2650,6 +2936,21 @@ func (b *builder) levels(line int, m itemYAML, min, max float64) []view.ColorSte
 
 // overlay returns base with every setting top sets replacing it.
 func overlay(base, top itemYAML) itemYAML {
+	// A setting top writes, as a value or a template, replaces base's
+	// template for it, and all of its templates inside it (states.on).
+	if len(base.tpls) > 0 || len(top.tpls) > 0 {
+		tpls := map[string]rawTemplate{}
+		for k, v := range base.tpls {
+			field, _, _ := strings.Cut(k, ".")
+			if _, set := top.keys[field]; !set {
+				tpls[k] = v
+			}
+		}
+		for k, v := range top.tpls {
+			tpls[k] = v
+		}
+		base.tpls = tpls
+	}
 	if top.Name != nil {
 		base.Name = top.Name
 	}

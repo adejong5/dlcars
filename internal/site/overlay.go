@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
-	"strings"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -50,6 +49,7 @@ type alertButtonYAML struct {
 
 type textYAML struct {
 	Content string `yaml:"content"`
+	line    int
 }
 
 // overlayHints answer LCARdS's settings the consoles don't draw.
@@ -157,11 +157,7 @@ func (a *alertButtonYAML) UnmarshalYAML(n *yaml.Node) error {
 			if _, err := strictDecode(fv, &t, "alert_button text "+f.Value); err != nil {
 				return err
 			}
-			if messageTemplate.MatchString(t.Content) {
-				t.Content = MessageHelper
-			} else if strings.Contains(t.Content, "{{") || strings.Contains(t.Content, "[[[") || strings.Contains(t.Content, "{entity") {
-				return lineErr{fv.Line, "a template needs a browser running LCARdS; write the text, or show the alert message helper with {{ states('input_text.lcards_alert_message') }}"}
-			}
+			t.line = fv.Line
 			switch f.Value {
 			case "alert_text":
 				a.Text.AlertText = &t
@@ -174,14 +170,6 @@ func (a *alertButtonYAML) UnmarshalYAML(n *yaml.Node) error {
 	}
 	return nil
 }
-
-// MessageHelper is the text of the alert symbol that shows the alert
-// message helper, input_text.lcards_alert_message, or the condition's own
-// text while it is empty.
-const MessageHelper = "\x00message"
-
-// messageTemplate is LCARdS's template for the alert message helper.
-var messageTemplate = regexp.MustCompile(`^\{\{-?\s*states\(\s*['"]input_text\.lcards_alert_message['"]\s*\)\s*-?\}\}$`)
 
 var (
 	bandPctRe = regexp.MustCompile(`^(100|[1-9]?[0-9])%$`)
@@ -252,11 +240,29 @@ func (b *builder) look(l lookYAML, where string) OverlayLook {
 	}
 	if a := l.AlertButton; a != nil {
 		if t := a.Text.AlertText; t != nil {
-			out.AlertText = t.Content
+			out.AlertText, out.AlertTextTpl = b.overlayText(t, where+": alert_text")
 		}
 		if t := a.Text.SubText; t != nil {
-			out.SubText = t.Content
+			out.SubText, out.SubTextTpl = b.overlayText(t, where+": sub_text")
 		}
 	}
 	return out
+}
+
+// overlayText is a text of the alert symbol: its words, or a template
+// that reads the site's variables, like LCARdS's alert message helper,
+// {{ states('input_text.lcards_alert_message') }}.
+func (b *builder) overlayText(t *textYAML, where string) (string, Template) {
+	tp, ok, err := ParseTemplate(t.Content, "", t.line)
+	if err == nil && ok {
+		err = tp.bind(b.vars)
+	}
+	if err != nil {
+		b.add(t.line, "%s: %s", where, err)
+		return "", Template{}
+	}
+	if ok {
+		return "", tp
+	}
+	return t.Content, Template{}
 }
