@@ -90,6 +90,12 @@ type Resolver struct {
 	wake    chan struct{}
 	started bool
 	changes *ha.Changes // the loop's subscription, once started
+	// done is closed by Close, which ends the loop; ended is closed when
+	// it has; unfollow ends the loop's subscription.
+	done     chan struct{}
+	ended    chan struct{}
+	closed   bool
+	unfollow []func()
 	// runMu is held while changes are taken and templates run: by the
 	// loop, and by Settle.
 	runMu sync.Mutex
@@ -159,7 +165,7 @@ func (rd read) key() string {
 // New returns a resolver of templates on src's states.
 func New(src ha.Source, log *slog.Logger) *Resolver {
 	r := &Resolver{src: src, store: ha.NewStore(), log: log, runs: map[string]*run{}, sites: map[string][]string{},
-		due: map[string]time.Time{}, wake: make(chan struct{}, 1), Rest: restFor, Every: everyGap, FirstWait: firstWait}
+		due: map[string]time.Time{}, wake: make(chan struct{}, 1), done: make(chan struct{}), ended: make(chan struct{}), Rest: restFor, Every: everyGap, FirstWait: firstWait}
 	r.follow.Store(&map[string][]string{})
 	return r
 }
@@ -203,13 +209,15 @@ func (r *Resolver) SetSite(siteName string, ts []site.Template) {
 	}
 	r.refollow()
 	r.ranOne() // dropped templates are pending no more
-	if len(r.due) > 0 && !r.started {
+	if len(r.due) > 0 && !r.started && !r.closed {
 		r.started = true
-		r.changes, _ = r.src.Subscribe(func(id string) bool {
+		var cancel func()
+		r.changes, cancel = r.src.Subscribe(func(id string) bool {
 			f := *r.follow.Load()
 			return len(f[id]) > 0 || len(f[""]) > 0
 		})
-		r.store.Join(r.changes) // variables' results, which templates read
+		// variables' results, which templates read
+		r.unfollow = []func(){cancel, r.store.Join(r.changes)}
 		go r.loop()
 	}
 	r.poke()
@@ -269,6 +277,47 @@ func (r *Resolver) Get(ctx context.Context, id string) (ha.State, bool) {
 	return r.store.Get(id)
 }
 
+// Close stops the resolver, and returns when it has: its loop ends once
+// the template running has run, its subscriptions end (Home Assistant's
+// for Jinja2 templates too), and its engine closes. The results stay as
+// they are; SetSite and Settle afterwards run nothing.
+func (r *Resolver) Close() {
+	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		return
+	}
+	r.closed = true
+	started := r.started
+	close(r.done)
+	for _, cancel := range r.unfollow {
+		cancel()
+	}
+	r.mu.Unlock()
+	// With runMu, no template is running, and the loop runs no other.
+	r.runMu.Lock()
+	var cancels []func()
+	r.mu.Lock()
+	for _, rn := range r.runs {
+		if rn.cancel != nil {
+			cancels = append(cancels, rn.cancel)
+			rn.cancel = nil
+		}
+	}
+	r.mu.Unlock()
+	for _, cancel := range cancels {
+		cancel()
+	}
+	r.poolOnce.Do(func() {}) // none is made after this
+	if r.pool != nil {
+		r.pool.Close()
+	}
+	r.runMu.Unlock()
+	if started {
+		<-r.ended
+	}
+}
+
 func (r *Resolver) poke() {
 	select {
 	case r.wake <- struct{}{}:
@@ -294,14 +343,25 @@ func (r *Resolver) refollow() {
 // loop runs the templates that are due, and marks those a change concerns
 // due.
 func (r *Resolver) loop() {
+	defer close(r.ended)
 	timer := time.NewTimer(time.Hour)
 	for {
 		select {
+		case <-r.done:
+			timer.Stop()
+			return
 		case <-r.changes.C:
 		case <-r.wake:
 		case <-timer.C:
 		}
 		r.runMu.Lock()
+		select {
+		case <-r.done: // closed while it waited
+			r.runMu.Unlock()
+			timer.Stop()
+			return
+		default:
+		}
 		r.changed(r.changes.Take())
 		next := r.runDue()
 		r.runMu.Unlock()
@@ -320,7 +380,7 @@ func (r *Resolver) loop() {
 // resting or waiting for their minute. For the tests.
 func (r *Resolver) Settle() {
 	r.mu.Lock()
-	started := r.started
+	started := r.started && !r.closed
 	r.mu.Unlock()
 	if !started {
 		return
@@ -846,7 +906,7 @@ func (r *Resolver) runTokens(t site.Template) result {
 		case "attributes":
 			rd.Attributes = append(rd.Attributes, attr)
 			if v, ok := st.Attributes[attr]; ok && v != nil {
-				b.WriteString(fmt.Sprint(v))
+				fmt.Fprint(&b, v)
 			}
 		}
 		slices.Sort(rd.Attributes)

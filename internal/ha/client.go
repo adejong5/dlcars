@@ -52,7 +52,21 @@ type LiveClient struct {
 	tmplByID map[int]*templateSub
 
 	admin atomic.Int32 // the token's user: 0 not known yet, 1 a user, 2 an administrator
+
+	// startMu guards running, missing and connCtx: whether Home Assistant
+	// has finished starting, as get_config last said on this connection,
+	// and the entities the last get_states left out that have not come
+	// back since. Those are removed once it has: until then an integration
+	// still loading has left them out.
+	startMu sync.Mutex
+	running bool
+	missing map[string]bool
+	connCtx context.Context // canceled when the connection drops
 }
+
+// startupPoll is how often a client asks Home Assistant, while it starts,
+// whether it has finished.
+const startupPoll = 5 * time.Second
 
 // Admin reports whether the token is a Home Assistant administrator's, once
 // known (after the first connect).
@@ -210,6 +224,12 @@ func (c *LiveClient) connectOnce(ctx context.Context) error {
 		return err
 	}
 
+	cctx, ccancel := context.WithCancel(ctx)
+	defer ccancel()
+	c.startMu.Lock()
+	c.running, c.missing, c.connCtx = false, nil, cctx
+	c.startMu.Unlock()
+
 	c.connected.Store(true)
 	defer c.connected.Store(false)
 	c.log.Info("connected to HA", "url", c.url)
@@ -288,6 +308,7 @@ func (c *LiveClient) handle(m wsMsg) {
 	case "result":
 		if m.ID == idGetConfig && m.Success != nil && *m.Success {
 			c.setTimeZone(m.Result)
+			c.coreState(m.Result)
 			return
 		}
 		if m.ID == idUser && m.Success != nil && *m.Success {
@@ -310,8 +331,27 @@ func (c *LiveClient) handle(m wsMsg) {
 				c.log.Warn("get_states decode failed", "err", err)
 				return
 			}
+			// An entity removed while the connection was down goes too,
+			// once Home Assistant has finished starting (removeMissing).
+			has := make(map[string]bool, len(states))
+			for _, st := range states {
+				has[st.EntityID] = true
+			}
+			missing := map[string]bool{}
+			for _, st := range c.store.All() {
+				if !has[st.EntityID] {
+					missing[st.EntityID] = true
+				}
+			}
+			c.startMu.Lock()
+			c.missing = missing
+			running := c.running
+			c.startMu.Unlock()
 			for _, st := range states {
 				c.store.Set(st)
+			}
+			if running {
+				c.removeMissing()
 			}
 			c.log.Info("seeded states from HA", "count", len(states))
 			c.seeded.Store(true)
@@ -341,11 +381,22 @@ func (c *LiveClient) handle(m wsMsg) {
 		}
 		switch m.Event.EventType {
 		case "state_changed":
+			// No new state: Home Assistant has removed the entity (deleted,
+			// disabled, renamed, or its integration unloaded).
 			var d struct {
+				EntityID string `json:"entity_id"`
 				NewState *State `json:"new_state"`
 			}
-			if json.Unmarshal(m.Event.Data, &d) == nil && d.NewState != nil {
+			if json.Unmarshal(m.Event.Data, &d) != nil {
+				return
+			}
+			c.startMu.Lock()
+			delete(c.missing, d.EntityID) // back, or removed here
+			c.startMu.Unlock()
+			if d.NewState != nil {
 				c.store.Set(*d.NewState)
+			} else if d.EntityID != "" {
+				c.store.Remove(d.EntityID)
 			}
 		case "lcards_event":
 			var e LCARdSEvent
@@ -357,6 +408,70 @@ func (c *LiveClient) handle(m wsMsg) {
 				c.onLCARdS(e)
 			}
 		}
+	}
+}
+
+// coreState reads Home Assistant's state from a get_config result: once
+// it is RUNNING, the entities missing from get_states are removed; until
+// then waitRunning asks again.
+func (c *LiveClient) coreState(result json.RawMessage) {
+	var cfg struct {
+		State string `json:"state"`
+	}
+	if json.Unmarshal(result, &cfg) != nil {
+		return
+	}
+	if cfg.State == "" || cfg.State == "RUNNING" { // "": too old to say
+		c.startMu.Lock()
+		c.running = true
+		c.startMu.Unlock()
+		c.removeMissing()
+		return
+	}
+	c.log.Info("Home Assistant is starting", "state", cfg.State)
+	c.startMu.Lock()
+	ctx := c.connCtx
+	c.startMu.Unlock()
+	if ctx != nil {
+		go c.waitRunning(ctx)
+	}
+}
+
+// waitRunning asks get_config every startupPoll until Home Assistant has
+// finished starting or the connection drops.
+func (c *LiveClient) waitRunning(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(startupPoll):
+		}
+		rctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		res, err := c.request(rctx, map[string]any{"type": "get_config"})
+		cancel()
+		if errors.Is(err, ErrNotConnected) {
+			return
+		}
+		var cfg struct {
+			State string `json:"state"`
+		}
+		if err == nil && json.Unmarshal(res, &cfg) == nil && (cfg.State == "" || cfg.State == "RUNNING") {
+			c.log.Info("Home Assistant has started")
+			c.coreState(res)
+			return
+		}
+	}
+}
+
+// removeMissing removes the entities the last get_states left out that
+// have not come back since.
+func (c *LiveClient) removeMissing() {
+	c.startMu.Lock()
+	missing := c.missing
+	c.missing = nil
+	c.startMu.Unlock()
+	for id := range missing {
+		c.store.Remove(id)
 	}
 }
 

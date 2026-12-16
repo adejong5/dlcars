@@ -211,6 +211,7 @@ func demoControlServer(t *testing.T) http.Handler {
 		t.Fatal(err)
 	}
 	srv := New(config.Config{Mock: true}, log, ha.NewMock(), rnd)
+	t.Cleanup(srv.Close)
 	srv.SetSite("ex", "site.yaml", &site.Site{Label: "TEST", Controls: []site.Control{{ID: "demo", Label: "Demo", Domain: "switch", Entity: "switch.demo", Look: site.DefaultButtonLook}}})
 	return srv.Handler()
 }
@@ -291,6 +292,7 @@ func exampleServerWith(t *testing.T, cfg config.Config) *Server {
 	}
 	cfg.Mock, cfg.SitePath = true, "examples/site.yaml"
 	srv := New(cfg, log, ha.NewMock(), rnd)
+	t.Cleanup(srv.Close)
 	srv.SetSite("ex", "site.yaml", st)
 	return srv
 }

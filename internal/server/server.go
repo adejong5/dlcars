@@ -98,6 +98,15 @@ func New(cfg config.Config, log *slog.Logger, src ha.Source, rnd *render.Rendere
 	return s
 }
 
+// Close stops what the server runs besides its handlers: the templates'
+// resolver, and the engines charts and sliders are drawn in that are idle.
+// Call it once the handlers have stopped.
+func (s *Server) Close() {
+	s.tpl.Close()
+	s.charts.Close()
+	s.sliders.Close()
+}
+
 // stream is what an open SSE stream is told of: its site's reloads (a page
 // of the site), or every site's and their problems (the Core and a
 // console's status), and its console's moves.
@@ -398,6 +407,9 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 			level = slog.LevelWarn
 		case routine(r, rec.status):
 			level = slog.LevelDebug
+		}
+		if !s.log.Enabled(r.Context(), level) {
+			return // most requests are routine, and their line is dropped
 		}
 		s.log.Log(r.Context(), level, "request",
 			"method", r.Method,

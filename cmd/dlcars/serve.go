@@ -299,6 +299,7 @@ func serve(cfg config.Config) {
 			failed = true
 		}
 	}
+	srv.Close()
 	if failed {
 		os.Exit(1)
 	}

@@ -303,7 +303,7 @@ func Contrast(a, b string) float64 {
 
 func luminance(c string) float64 {
 	var r, g, b int
-	fmt.Sscanf(c, "#%02x%02x%02x", &r, &g, &b)
+	_, _ = fmt.Sscanf(c, "#%02x%02x%02x", &r, &g, &b)
 	lin := func(v int) float64 {
 		s := float64(v) / 255
 		if s <= 0.03928 {

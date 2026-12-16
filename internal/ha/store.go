@@ -5,7 +5,14 @@ import (
 	"sort"
 	"sync"
 	"sync/atomic"
+	"time"
 )
+
+// RemoveGrace is how long Remove waits before it drops an entity. Home
+// Assistant removes and adds back every entity of an integration it
+// reloads: an entity back within the grace keeps its place, and if its
+// state is the same, nothing is drawn again.
+const RemoveGrace = 30 * time.Second
 
 // Store is a concurrent-safe in-memory cache of entity states, keyed by
 // entity_id. It is the shared sink that the mock provider and the live HA
@@ -17,11 +24,14 @@ type Store struct {
 	subs    map[int]*Changes // subscriber id → its changes
 	nextSub int
 	version atomic.Uint64 // the changes so far
+
+	grace time.Duration          // RemoveGrace; 0 drops at once
+	gone  map[string]*time.Timer // entities Remove drops when their timer fires
 }
 
 // NewStore returns an empty store.
 func NewStore() *Store {
-	return &Store{m: make(map[string]State)}
+	return &Store{m: make(map[string]State), grace: RemoveGrace}
 }
 
 // Get returns the state for an entity and whether it is present.
@@ -45,6 +55,7 @@ func (s *Store) Has(id string) bool {
 // shows an attribute, a light's brightness say.
 func (s *Store) Set(st State) {
 	s.mu.Lock()
+	s.keep(st.EntityID)
 	old, existed := s.m[st.EntityID]
 	s.m[st.EntityID] = st
 	changed := !existed || old.State != st.State || !reflect.DeepEqual(old.Attributes, st.Attributes)
@@ -70,12 +81,79 @@ func (s *Store) Set(st State) {
 // one shows any more.
 func (s *Store) Delete(id string) {
 	s.mu.Lock()
+	s.keep(id)
 	delete(s.m, id)
 	s.mu.Unlock()
 }
 
-// Version counts the changes Set has made: it moves whenever a state's
-// value or attributes change (a new entity included), and only then.
+// keep cancels a Remove still waiting for id. s.mu is held.
+func (s *Store) keep(id string) {
+	if t, ok := s.gone[id]; ok {
+		t.Stop()
+		delete(s.gone, id)
+	}
+}
+
+// Remove drops an entity Home Assistant no longer has, after RemoveGrace,
+// and then notifies subscribers with its entity_id, as a change does: what
+// shows it is drawn again without it. Until then the entity keeps its last
+// state, and a Set or Delete cancels the removal. An entity that isn't
+// there, or is already being removed, is left as it is.
+func (s *Store) Remove(id string) {
+	s.mu.Lock()
+	_, ok := s.m[id]
+	_, waiting := s.gone[id]
+	if !ok || waiting {
+		s.mu.Unlock()
+		return
+	}
+	if s.grace <= 0 {
+		targets := s.drop(id)
+		s.mu.Unlock()
+		notify(targets, id)
+		return
+	}
+	if s.gone == nil {
+		s.gone = make(map[string]*time.Timer)
+	}
+	var t *time.Timer
+	t = time.AfterFunc(s.grace, func() {
+		s.mu.Lock()
+		if s.gone[id] != t { // kept since
+			s.mu.Unlock()
+			return
+		}
+		delete(s.gone, id)
+		targets := s.drop(id)
+		s.mu.Unlock()
+		notify(targets, id)
+	})
+	s.gone[id] = t
+	s.mu.Unlock()
+}
+
+// drop deletes id, moves the version and returns the subscribers to
+// notify. s.mu is held; notify runs after it is released, since want may
+// read states.
+func (s *Store) drop(id string) []*Changes {
+	delete(s.m, id)
+	s.version.Add(1)
+	targets := make([]*Changes, 0, len(s.subs))
+	for _, c := range s.subs {
+		targets = append(targets, c)
+	}
+	return targets
+}
+
+func notify(targets []*Changes, id string) {
+	for _, c := range targets {
+		c.add(id)
+	}
+}
+
+// Version counts the changes Set and Remove have made: it moves whenever a
+// state's value or attributes change (a new entity or a removed one
+// included, once its grace is over), and only then.
 func (s *Store) Version() uint64 { return s.version.Load() }
 
 // All returns every state as a snapshot, sorted by entity_id for stable output.

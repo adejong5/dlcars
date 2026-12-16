@@ -29,7 +29,9 @@ func newStates(kv ...string) states {
 
 func newResolver(t *testing.T, src ha.Source) *Resolver {
 	t.Helper()
-	return New(src, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	r := New(src, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	t.Cleanup(r.Close)
+	return r
 }
 
 // js is a JavaScript template.
@@ -521,4 +523,46 @@ func TestPendingRan(t *testing.T) {
 	if r.Pending(ids) {
 		t.Error("pending after it ran")
 	}
+}
+
+// Close ends the loop, the subscriptions and the engine: a later change
+// runs nothing, and neither do Settle and SetSite.
+func TestClose(t *testing.T) {
+	src := &renderer{states: newStates("sensor.power", "5")}
+	r := newResolver(t, src)
+	tp := js("return states['sensor.power'].state + ' W'")
+	jinja := site.Template{Syntax: site.SyntaxJinja, Source: "{{ states('sensor.power') }}"}
+	r.SetSite("a", []site.Template{tp, jinja})
+	r.Settle()
+	if n := len(src.live()); n != 1 {
+		t.Fatalf("%d Jinja2 subscriptions, want 1", n)
+	}
+
+	r.Close()
+	select {
+	case <-r.ended:
+	default:
+		t.Fatal("the loop runs on after Close")
+	}
+	if n := len(src.live()); n != 0 {
+		t.Errorf("%d Jinja2 subscriptions after Close, want none", n)
+	}
+	runs := r.Runs()
+	src.Set(ha.State{EntityID: "sensor.power", State: "7"})
+	r.Settle()
+	r.SetSite("b", []site.Template{js("return 1")})
+	r.Settle()
+	if got := r.Runs(); got != runs {
+		t.Errorf("%d runs after Close, want none", got-runs)
+	}
+	if st, _ := r.Source().State(ID(tp)); st.State != "5 W" {
+		t.Errorf("the result after Close is %q, want it kept", st.State)
+	}
+	r.Close() // again: nothing to do
+}
+
+// A resolver that never started closes too.
+func TestCloseUnstarted(t *testing.T) {
+	r := newResolver(t, newStates())
+	r.Close()
 }

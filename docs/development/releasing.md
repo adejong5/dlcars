@@ -54,10 +54,16 @@ request:
 
 - **go:** `gofmt`, `go mod tidy -diff`, `go vet`, `go test -race` (which
   includes the staleness tests for generated files) and `tools/cssgen`.
+- **lint:** `golangci-lint` with the settings in `.golangci.yml`; with it
+  installed, `golangci-lint run ./...` runs the same checks.
 - **image:** builds the standalone image for every release platform, without
   pushing.
 - **docs:** builds the documentation website, which fails on a link to a page
   that doesn't exist.
+
+`.github/workflows/vuln.yml` runs `govulncheck` on the same events and
+every week: it fails on a known vulnerability, in the Go standard library
+or a module, in code the server can reach.
 
 The layout check in `tools/oldcheck` needs browsers; run it by hand when
 changing the stylesheets or the page markup.
