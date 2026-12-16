@@ -2,7 +2,7 @@
 
 Star Trek LCARS dashboards for Home Assistant, served as plain HTML that old
 wall tablets, smart displays and Raspberry Pis can show. The full guide is
-at <https://adejong5.github.io/dlcars/getting-started/app>.
+at <https://lcars.duotronic.dev/getting-started/app>.
 
 ## Getting started
 
@@ -26,10 +26,10 @@ Server** app (which completes and checks settings as you type), the
 
 A change with a mistake doesn't load: the Core lists each problem with its
 line, and the consoles keep the last version that loaded. The format is in
-the [site file reference](https://adejong5.github.io/dlcars/site-file/);
-[Your first site](https://adejong5.github.io/dlcars/getting-started/first-site)
+the [site file reference](https://lcars.duotronic.dev/site-file/);
+[Your first site](https://lcars.duotronic.dev/getting-started/first-site)
 walks through one, and an AI agent can
-[build one with you](https://adejong5.github.io/dlcars/getting-started/with-an-agent#with-the-app).
+[build one with you](https://lcars.duotronic.dev/getting-started/with-an-agent#with-the-app).
 
 If the app's folder has a `site.yaml` and `sites/` has no site files, the
 app moves it to `sites/home.yaml`.
@@ -52,7 +52,7 @@ opens its page, and comes back to it on the port's `/`.
 Turn on **HTTPS** too, with a certificate in `/ssl` (from the **Let's
 Encrypt** app, say): without it, anyone on your network can read a
 console's cookie and use it.
-[Connecting consoles](https://adejong5.github.io/dlcars/getting-started/consoles)
+[Connecting consoles](https://lcars.duotronic.dev/getting-started/consoles)
 has the steps, setting up browsers and Kiosk Satellite, and what to do when
 a console doesn't connect.
 
@@ -62,7 +62,7 @@ a console doesn't connect.
   none (a site file's `theme`), and for the Core: `classic` (the default),
   `lower-decks`, `lower-decks-padd` or `nemesis-blue`, an `ha-lcars-*`
   theme matching the HA-LCARS theme of that name, or an `lcards-*` accent
-  theme. See <https://adejong5.github.io/dlcars/design/themes>.
+  theme. See <https://lcars.duotronic.dev/design/themes>.
 - **Pair consoles:** on by default. Off, anyone who reaches the console
   port sees the pages and presses their buttons.
 - **HTTPS**, **Certificate file**, **Key file:** serve the console port

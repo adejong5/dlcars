@@ -77,9 +77,9 @@ function githubLinks(md: any) {
 export default defineConfig({
   title: 'Duotronic LCARS',
   description: 'Star Trek LCARS dashboards for Home Assistant, built for old wall consoles',
-  // A project site on GitHub Pages lives under /dlcars/; DOCS_BASE=/ for a
-  // custom domain.
-  base: process.env.DOCS_BASE ?? '/dlcars/',
+  // The site is at its domain's root; DOCS_BASE=/dlcars/ builds it for a
+  // project site on GitHub Pages without a custom domain.
+  base: process.env.DOCS_BASE ?? '/',
   rewrites: toIndex,
   srcExclude: ['**/node_modules/**'],
   cleanUrls: true,

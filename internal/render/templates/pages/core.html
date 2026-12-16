@@ -7,7 +7,7 @@
        and <span class="core-code">TLS_KEY</span>{{end}}){{if .Proxied}}; consoles that come through the
        reverse proxy in {{if .Addon}}<b>Trusted proxies</b>{{else}}<span class="core-code">TRUSTED_PROXIES</span>{{end}}
        have its HTTPS, if it serves it{{end}}: see
-       <a href="https://adejong5.github.io/dlcars/getting-started/consoles#http-or-https">HTTP or HTTPS</a>.</p>
+       <a href="https://lcars.duotronic.dev/getting-started/consoles#http-or-https">HTTP or HTTPS</a>.</p>
   {{end}}
   {{template "lcars-bar" "Sites"}}
   {{if not .Sites}}
@@ -51,7 +51,7 @@
       It lets LCARdS aim alerts at single consoles, and it lets anything that takes over this server change
       Home Assistant's settings: a user's token is safer if you don't aim alerts
       ({{if .Addon}}the app's <b>Home Assistant token</b> option{{else}}<span class="core-code">HA_TOKEN</span>{{end}};
-      <a href="https://adejong5.github.io/dlcars/site-file/alerts#alerts-aimed-at-consoles">Alerts aimed at consoles</a>){{else if eq .HAUser "user"}}
+      <a href="https://lcars.duotronic.dev/site-file/alerts#alerts-aimed-at-consoles">Alerts aimed at consoles</a>){{else if eq .HAUser "user"}}
       with a user's token: LCARdS's alerts aimed at single consoles need an administrator's{{end}}{{else}}<span class="font-red">not connected</span>{{end}}</td></tr>
     <tr><td><a href="_/consoles">Consoles</a></td><td>{{if .ConsoleBase}}<span class="core-code">{{.ConsoleBase}}</span>{{else}}<span class="font-gold">no console port yet</span>{{end}}
       · {{if .Pairing}}{{.Paired}} paired{{if .Waiting}}, <span class="font-gold">{{.Waiting}} waiting</span>{{end}}{{else}}<span class="font-gold">pairing off: anyone who reaches the port presses the buttons</span>{{end}}</td></tr>
@@ -68,5 +68,5 @@
     <p>Edit {{if .Folder}}the site files in {{end}}<span class="core-code">{{.EditPath}}</span>. Check
        {{if .Folder}}them{{else}}it{{end}} with <span class="core-code">dlcars check</span>.</p>
   {{end}}
-  <p><a href="https://adejong5.github.io/dlcars/">Documentation</a></p>
+  <p><a href="https://lcars.duotronic.dev/">Documentation</a></p>
 {{end}}

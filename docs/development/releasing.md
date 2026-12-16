@@ -66,7 +66,8 @@ changing the stylesheets or the page markup.
 
 `docs/` is also a [VitePress](https://vitepress.dev) site, published to
 GitHub Pages by `.github/workflows/docs.yml` on each push to `main` that
-changes it. The pages stay plain Markdown that reads the same on GitHub: the
+changes it, at <https://lcars.duotronic.dev/> (the custom domain is set in
+the repository's Pages settings). The pages stay plain Markdown that reads the same on GitHub: the
 config (`docs/.vitepress/config.mts`) serves each `README.md` as its folder's
 index, gives headings GitHub's anchors, and sends links to files outside
 `docs/` to the file on GitHub. New pages need an entry in its sidebar.
