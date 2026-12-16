@@ -52,7 +52,7 @@ func TestWeatherPage(t *testing.T) {
 	srv := weatherServer(t)
 	srv.src.CallService("input_boolean", "turn_on", nil, map[string]any{"entity_id": "input_boolean.demo_alert"})
 	page := get(t, srv.Handler(), "/t/w", nil)
-	mustContain(t, page, `id="w-wx0" sse-swap="w-wx0"`, `id="w-wx1"`, `class="wx-globe" src="_/globe/w-wx0.jpg?v=`,
+	mustContain(t, page, `id="w-wx0" sse-swap="w-wx0"`, `id="w-wx1"`, `class="wx-globe" id="w-wx0-g`, `hx-preserve src="_/globe/w-wx0.jpg?v=`,
 		`<span class="ro-label">Temp</span>`, `<span class="ro-unit">°F</span>`, `class="wx-range"`, `wx-alert wx-lv2`, `moderate`)
 	if strings.Contains(page, "wx-lo\">----") {
 		t.Error("no low: the forecast isn't followed")
@@ -74,6 +74,16 @@ func TestWeatherPage(t *testing.T) {
 	img, err := jpeg.Decode(bytes.NewReader(rr.Body.Bytes()))
 	if err != nil || img.Bounds().Dx() != globeSize {
 		t.Fatalf("planet: %v %v", err, img)
+	}
+	// a swap keeps the picture's element while the picture is the same
+	mustContain(t, page, `id="w-wx0-g`+src[strings.LastIndex(src, "=")+1:]+`" hx-preserve`)
+	// asked again by a browser that has it
+	req := httptest.NewRequest(http.MethodGet, "/t/"+src, nil)
+	req.Header.Set("If-None-Match", rr.Header().Get("ETag"))
+	rr2 := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rr2, req)
+	if rr2.Code != http.StatusNotModified || rr2.Body.Len() != 0 {
+		t.Errorf("planet again: %d, %d bytes", rr2.Code, rr2.Body.Len())
 	}
 	// another place, another picture
 	if other := regexp.MustCompile(`_/globe/w-wx1\.jpg\?v=([a-f0-9]+)`).FindStringSubmatch(page); other == nil || strings.HasSuffix(src, other[1]) {

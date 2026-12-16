@@ -51,6 +51,7 @@ type weatherView struct {
 	ValueW                                                           string // the readouts' value slot (readoutValueW)
 	MarkPct                                                          string // where the temperature is between the low and high, as a CSS left
 	Globe                                                            string // the planet's picture's address
+	GlobeID                                                          string // its element's: a swap keeps the element, not drawing it again, while the picture is the same
 }
 
 // weatherReads are the states a weather section shows: its entity's, its
@@ -111,7 +112,9 @@ func (s *Server) renderWeather(id string, w *site.Weather) weatherView {
 	v.ValueW = readoutValueW(widest)
 	v.MarkPct = strconv.FormatFloat(v.Mark*100, 'f', 1, 64) + "%"
 	p := s.globeParams(w, v.Weather, time.Now())
-	v.Globe = "_/globe/" + id + ".jpg?v=" + globeKey(p)
+	key := globeKey(p)
+	v.Globe = "_/globe/" + id + ".jpg?v=" + key
+	v.GlobeID = id + "-g" + key
 	return v
 }
 
@@ -245,6 +248,10 @@ func (s *Server) handleGlobe(w http.ResponseWriter, r *http.Request) {
 	}
 	p := s.globeParams(wx, view.RenderWeather(s.weatherIn(wx)), time.Now())
 	key := globeKey(p)
+	if r.Header.Get("If-None-Match") == `"`+key+`"` { // the picture it has
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
 	b, err := s.globes.get(key, p.Time, func() ([]byte, error) { return globeJPEG(p) })
 	if err != nil {
 		s.log.Error("draw planet", "err", err)

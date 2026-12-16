@@ -383,7 +383,7 @@
      and the alert. Data: weatherView. */}}
 {{define "weather-body"}}<div class="wx-scan">
   <div class="wx-planet">
-    <img class="wx-globe" src="{{.Globe}}" alt="">
+    <img class="wx-globe" id="{{.GlobeID}}" hx-preserve src="{{.Globe}}" alt="">
     <svg class="wx-hud" viewBox="0 0 200 200" aria-hidden="true">
       <circle class="wx-ticks" cx="100" cy="100" r="97"/>
       <path class="wx-orbit" d="M3 131 A100 24 -16 0 0 197 69"/>
