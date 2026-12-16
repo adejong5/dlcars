@@ -693,3 +693,27 @@ func TestJinjaMirror(t *testing.T) {
 	}
 	mirrorIs(t, r, jm, "light.galley", "off")
 }
+
+// A change of a mirror's entity is copied into it at once, with no run of
+// its template or of itself; a template that reads the mirror runs again.
+func TestMirrorRefresh(t *testing.T) {
+	src := newStates("input_select.room", "bridge", "light.bridge", "off")
+	r := newResolver(t, src)
+	m := mirror(js("return 'light.' + states['input_select.room'].state"))
+	tok := site.Template{Syntax: site.SyntaxToken, Source: "is {entity.state}", Entity: ID(m), Line: 3}
+	r.SetSite("a", []site.Template{m, tok})
+	until(t, r, tok, "is off")
+	settle(r)
+	n := r.made.Load()
+	src.Set(ha.State{EntityID: "light.bridge", State: "on", Attributes: map[string]any{"brightness": 10}})
+	r.Settle()
+	st, _ := r.Source().State(ID(m))
+	if st.State != "on" || st.Attributes["brightness"] != 10 {
+		t.Fatalf("mirror %+v after its entity changed", st)
+	}
+	until(t, r, tok, "is on")
+	settle(r)
+	if got := r.made.Load() - n; got != 1 {
+		t.Errorf("%d runs after the entity changed, want 1 (the token template's)", got)
+	}
+}

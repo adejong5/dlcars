@@ -936,7 +936,9 @@ func (s *Server) handleAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if len(c.Call) > 0 || c.EntityTpl != nil {
-			s.log.Info("control pressed", "control", c.ID, "action", call.Domain+"."+call.Service, "data", call.Data, "target", call.Target)
+			// data's values only at debug: a lock's code, a message's text
+			s.log.Info("control pressed", "control", c.ID, "action", call.Domain+"."+call.Service, "target", call.Target, "data", slices.Sorted(maps.Keys(call.Data)))
+			s.log.Debug("control pressed: data", "control", c.ID, "data", call.Data)
 		}
 	} else {
 		call.On = c.Active(st.State)

@@ -130,9 +130,12 @@ LCARdS's active states say, a `max` with no value is one above `min`.
 A template that fails (an error, a result its setting can't take) keeps
 the last good value, and the Core shows why, with its line, until it
 gives a good one. An action's templates are worked out when the control
-is pressed, from their current results (a press waits up to a second for
-a first one): a result an action can't take, or none, makes the press do
-nothing, with a warning in the server's log. A Jinja2 template Home Assistant can't render, such as
+is pressed, from their current results: a press waits up to a second for
+a first one, and up to 2 seconds for a JavaScript or token template to
+run again for a change it hasn't run for yet (a Jinja2 template's new
+result comes from Home Assistant a moment after the change). A result an
+action can't take, or none, makes the press do nothing, with a warning in
+the server's log. A Jinja2 template Home Assistant can't render, such as
 any but `{{ states('…') }}` in mock mode, shows its text in a setting of
 text. A JavaScript template gets 1 second; one that takes longer counts
 as an error and isn't run again for a minute.

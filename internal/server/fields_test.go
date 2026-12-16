@@ -386,10 +386,19 @@ pages:
 		t.Errorf("note %q, want again!", got)
 	}
 
+	// A press right after a change waits for the run it makes.
+	for _, v := range []string{"one", "two", "three"} {
+		srv.src.CallService("input_text", "set_value", map[string]any{"value": v}, map[string]any{"entity_id": "input_text.src"})
+		serve(t, srv, htmxPost("/t/_/action/note?look=0"))
+		if got := stateOf(srv, "input_text.note"); got != v+"!" {
+			t.Errorf("a press right after the change: note %q, want %s!", got, v)
+		}
+	}
+
 	setText(srv, "input_text.act", "nothing")
 	rr := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(rr, htmxPost("/t/_/action/note?look=0"))
-	if rr.Code != 409 || stateOf(srv, "input_text.note") != "again!" {
+	if rr.Code != 409 || stateOf(srv, "input_text.note") != "three!" {
 		t.Errorf("a bad perform_action: %d, note %q", rr.Code, stateOf(srv, "input_text.note"))
 	}
 }

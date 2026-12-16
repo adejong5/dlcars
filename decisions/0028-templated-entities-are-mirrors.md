@@ -22,8 +22,10 @@ to follow a key that changes.
   attributes and last update), with the entity's id in the `dlcars_entity`
   attribute (not `entity_id`, which a group's attributes have). The
   resolver runs it as a template of its own (`site.SyntaxEntity`), after
-  the template it mirrors, and again when that template's result changes
-  or the entity does. The element's entity is the mirror, so the index,
+  the template it mirrors, and again when that template's result changes.
+  A change of the entity is copied into it at once, as the resolver sees
+  the change, without a run: a templated readout keeps up with its entity
+  as a plain one does, behind no other template. The element's entity is the mirror, so the index,
   the streams' filter, the shared fragments and the page's wait for first
   results need nothing new. A template whose entity is a mirror runs after
   it, and reads, as `entity`, the entity it names (a Jinja2 template is
@@ -40,11 +42,16 @@ to follow a key that changes.
   domain; a slider is drawn with, and sets, the entity itself, since
   LCARdS's slider looks by its domain.
 - **An action's templates run with the control's**, so each always has a
-  current result, which a press reads (waiting up to a second for a first
-  one); their changes draw nothing. A `data` result that reads as JSON is
+  current result, which a press reads: it waits up to a second for a
+  first one, and up to 2 seconds while one has a run coming for a change
+  (`Resolver.Pending`, which runs them first). A Jinja2 template's new
+  result comes from Home Assistant a moment after the change; rendering
+  each at the press would cost every press a round trip. Their changes
+  draw nothing. A `data` result that reads as JSON is
   that value, any other is text, as Home Assistant's scripts take a
   template's result. A result an action can't take presses nothing and is
-  logged.
+  logged. A press logs its action, its target and its data's keys; the
+  values only at the debug level, since they may hold a lock's code.
 
 ## Consequences
 

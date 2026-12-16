@@ -350,6 +350,26 @@ func (s *Server) wasDrawn(id, entity string) bool {
 	return ok && time.Since(t) <= drawnFor
 }
 
+// awaitPending waits, up to holdLimit, while any of the templates ids
+// will run for a change they haven't run for (Resolver.Pending, which
+// runs them first): a press acts with the states as they are. A Jinja2
+// template's new result comes from Home Assistant when it comes.
+func (s *Server) awaitPending(ctx context.Context, ids []string) {
+	ctx, cancel := context.WithTimeout(ctx, holdLimit)
+	defer cancel()
+	for {
+		ran := s.tpl.Ran() // before Pending, so as not to miss the run
+		if !s.tpl.Pending(ids) {
+			return
+		}
+		select {
+		case <-ran:
+		case <-ctx.Done():
+			return
+		}
+	}
+}
+
 // pressed is the control a press acts with: a templated entity's the
 // entity its button was drawn with (drawn, if its template named it
 // lately) or else the one it names now, and its perform-action's
@@ -376,6 +396,7 @@ func (s *Server) pressed(ctx context.Context, c site.Control, st ha.State, drawn
 		ids = append(ids, tpl.ID(t))
 	}
 	s.awaitTemplates(ctx, ids)
+	s.awaitPending(ctx, ids)
 	return c.Resolved(func(key string, t site.Template) (string, bool) {
 		st, ok := s.src.State(tpl.ID(t))
 		if !ok || st.State == "" && tpl.Error(st) != "" {

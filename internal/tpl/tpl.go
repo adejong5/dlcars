@@ -142,6 +142,9 @@ type run struct {
 	// the variables it was sent with.
 	cancel func()
 	sent   string
+	// target is the entity a mirror (SyntaxEntity) copies: followed, but
+	// not among parts, since its change is copied at once (refresh).
+	target string
 }
 
 // read is what a run read of a state: its state, attributes by name, or
@@ -332,6 +335,9 @@ func (r *Resolver) refollow() {
 		for e := range rn.parts {
 			f[e] = append(f[e], id)
 		}
+		if rn.target != "" {
+			f[rn.target] = append(f[rn.target], id)
+		}
 		if rn.every {
 			f[""] = append(f[""], id)
 		}
@@ -398,7 +404,9 @@ func (r *Resolver) Settle() {
 	}
 }
 
-// changed marks the templates that read what changed of ids due.
+// changed marks the templates that read what changed of ids due, and
+// copies a changed entity into the mirrors of it at once: a mirror needn't
+// wait for a run.
 func (r *Resolver) changed(ids []string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -408,6 +416,10 @@ func (r *Resolver) changed(ids []string) {
 		for _, id := range f[e] {
 			rn := r.runs[id]
 			if rn == nil || rn.every {
+				continue
+			}
+			if rn.target == e {
+				r.refresh(id, rn)
 				continue
 			}
 			if rn.parts[e] != r.part(e, rn.reads[e]) {
@@ -718,14 +730,38 @@ func (r *Resolver) runMirror(id string, rn *run) {
 		target = Mirrored(old)
 	case !site.IsEntityID(target):
 		why = fmt.Sprintf("its template gave %q, which isn't an entity id like light.bridge", res.State)
-	}
-	if why != "" {
 		target = Mirrored(old)
 	}
+	if why != "" && Error(old) != why {
+		r.log.Warn("templated entity: it stays the entity it was", "line", rn.t.Line, "error", why)
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.runs[id] != rn {
+		return
+	}
+	rn.target = target
+	r.setResult(r.mirrorState(id, target, why), old)
+	rn.lastRun = time.Now()
+	r.keepReads(id, rn, reads)
+	if !rn.ran && has {
+		rn.ran = true
+		close(rn.first)
+	}
+}
+
+// refresh copies a mirror's entity into it again, after a change of the
+// entity: the mirror keeps its error, if any. r.mu is held.
+func (r *Resolver) refresh(id string, rn *run) {
+	old, _ := r.store.Get(id)
+	r.setResult(r.mirrorState(id, rn.target, Error(old)), old)
+}
+
+// mirrorState is a mirror of target, with why as its error ("" none).
+func (r *Resolver) mirrorState(id, target, why string) ha.State {
 	st := ha.State{EntityID: id, State: "unavailable", Attributes: map[string]any{}}
 	if target != "" {
-		reads[target] = read{All: true}
-		if ts, ok := r.look(target); ok {
+		if ts, ok := r.Source().State(target); ok {
 			st.State, st.LastUpdated = ts.State, ts.LastUpdated
 			for k, v := range ts.Attributes {
 				st.Attributes[k] = v
@@ -735,22 +771,8 @@ func (r *Resolver) runMirror(id string, rn *run) {
 	st.Attributes[MirrorAttr] = target
 	if why != "" {
 		st.Attributes["error"] = why
-		if Error(old) != why {
-			r.log.Warn("templated entity: it stays the entity it was", "line", rn.t.Line, "error", why)
-		}
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.runs[id] != rn {
-		return
-	}
-	r.setResult(st, old)
-	rn.lastRun = time.Now()
-	r.keepReads(id, rn, reads)
-	if !rn.ran && has {
-		rn.ran = true
-		close(rn.first)
-	}
+	return st
 }
 
 // MirrorAttr is the attribute of a templated entity's mirror that is the

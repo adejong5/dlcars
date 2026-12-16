@@ -128,7 +128,8 @@ a `target` result may be several ids, separated by commas or as a JSON
 list. A result the action can't take (an action that isn't
 `domain.action`, an id that isn't one) makes the press do nothing, and
 the server's log says why. The server logs each call a templated action
-makes.
+makes: its action, its target and the names of its data's settings (their
+values only at the debug level, since they may hold a code).
 
 ## Lit or not
 
