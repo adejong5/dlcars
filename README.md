@@ -44,7 +44,7 @@ Duotronic LCARS draws everything on a small Go server (self-hosted or using the 
    [connecting consoles](docs/getting-started/consoles.md).
 
 ## Documentation
-All the documentation is at <https://adejong5.github.io/dlcars/>.
+All the documentation is at <https://lcars.duotronic.dev/>.
 
 ## Contributing
 To report a bug, suggest a feature or send a change, see
