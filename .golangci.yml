@@ -1,0 +1,50 @@
+# golangci-lint's settings (CI runs it; locally: golangci-lint run ./...).
+# The linters are its defaults: errcheck, govet, ineffassign, staticcheck
+# and unused.
+version: "2"
+
+linters:
+  settings:
+    errcheck:
+      # Errors with nothing to do about them: closing what was only read or
+      # is being given up on, and writing to a response, the terminal or a
+      # buffer in memory.
+      exclude-functions:
+        - (io.Closer).Close
+        - (*os.File).Close
+        - (*os.Root).Close
+        - (*modernc.org/quickjs.VM).Close
+        - (*compress/gzip.Writer).Write
+        - (*compress/gzip.Writer).Close
+        - (*text/tabwriter.Writer).Flush
+        - (*encoding/json.Encoder).Encode
+        - (*os.File).Write
+        - io.WriteString
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+        - os.Remove
+        - (*github.com/coder/websocket.Conn).Close
+        # Into a buffer in memory.
+        - image/png.Encode
+        - image/gif.Encode
+        - image/jpeg.Encode
+    staticcheck:
+      checks:
+        - all
+        # Messages the Core shows as written begin with "Home Assistant".
+        - -ST1005
+        # b.Button.Resolve names which embedded Resolve is meant.
+        - -QF1008
+        # Naming and doc-comment style, which this code doesn't follow.
+        - -ST1000
+        - -ST1003
+        - -ST1016
+        - -ST1020
+        - -ST1021
+        - -ST1022
+  exclusions:
+    rules:
+      # Tests fail on what they check; their setup's errors show there.
+      - path: _test\.go
+        linters: [errcheck]

@@ -54,6 +54,63 @@ func TestHandleStateChangedEvent(t *testing.T) {
 	}
 }
 
+// A state_changed without a new state is Home Assistant removing the
+// entity: it goes from the store, and its subscribers hear.
+func TestHandleEntityRemoved(t *testing.T) {
+	c := testClient()
+	c.store.Set(State{EntityID: "switch.demo_outlet", State: "off"})
+	c.store.Set(State{EntityID: "light.bridge", State: "on"})
+	changes, cancel := c.store.Subscribe(nil)
+	defer cancel()
+
+	raw := `{"id":2,"type":"event","event":{"event_type":"state_changed","data":{
+	  "entity_id":"switch.demo_outlet",
+	  "new_state":null,
+	  "old_state":{"entity_id":"switch.demo_outlet","state":"off","attributes":{}}
+	}}}`
+	var m wsMsg
+	if err := json.Unmarshal([]byte(raw), &m); err != nil {
+		t.Fatal(err)
+	}
+	c.handle(m)
+
+	if c.store.Has("switch.demo_outlet") {
+		t.Error("the removed entity is still in the store")
+	}
+	if !c.store.Has("light.bridge") {
+		t.Error("another entity went with it")
+	}
+	if got := changes.Take(); len(got) != 1 || got[0] != "switch.demo_outlet" {
+		t.Errorf("subscribers heard %v, want the removed entity", got)
+	}
+}
+
+// The states Home Assistant gives after a reconnect are all it has: an
+// entity removed while the connection was down goes.
+func TestHandleReseedRemoves(t *testing.T) {
+	c := testClient()
+	c.store.Set(State{EntityID: "switch.demo_outlet", State: "off"})
+	c.store.Set(State{EntityID: "light.bridge", State: "on", Attributes: map[string]any{}})
+	changes, cancel := c.store.Subscribe(nil)
+	defer cancel()
+
+	raw := `{"id":1,"type":"result","success":true,"result":[
+	  {"entity_id":"light.bridge","state":"on","attributes":{}}
+	]}`
+	var m wsMsg
+	if err := json.Unmarshal([]byte(raw), &m); err != nil {
+		t.Fatal(err)
+	}
+	c.handle(m)
+
+	if c.store.Has("switch.demo_outlet") {
+		t.Error("an entity Home Assistant no longer has is still in the store")
+	}
+	if got := changes.Take(); len(got) != 1 || got[0] != "switch.demo_outlet" {
+		t.Errorf("subscribers heard %v, want only the removed entity", got)
+	}
+}
+
 func TestHandleIgnoresOtherResults(t *testing.T) {
 	c := testClient()
 	// the subscribe_events ack (id 2) must not be treated as states

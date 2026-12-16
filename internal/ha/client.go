@@ -310,6 +310,16 @@ func (c *LiveClient) handle(m wsMsg) {
 				c.log.Warn("get_states decode failed", "err", err)
 				return
 			}
+			// An entity removed while the connection was down: gone here too.
+			has := make(map[string]bool, len(states))
+			for _, st := range states {
+				has[st.EntityID] = true
+			}
+			for _, st := range c.store.All() {
+				if !has[st.EntityID] {
+					c.store.Remove(st.EntityID)
+				}
+			}
 			for _, st := range states {
 				c.store.Set(st)
 			}
@@ -341,11 +351,19 @@ func (c *LiveClient) handle(m wsMsg) {
 		}
 		switch m.Event.EventType {
 		case "state_changed":
+			// No new state: Home Assistant has removed the entity (deleted,
+			// disabled, renamed, or its integration unloaded).
 			var d struct {
+				EntityID string `json:"entity_id"`
 				NewState *State `json:"new_state"`
 			}
-			if json.Unmarshal(m.Event.Data, &d) == nil && d.NewState != nil {
+			if json.Unmarshal(m.Event.Data, &d) != nil {
+				return
+			}
+			if d.NewState != nil {
 				c.store.Set(*d.NewState)
+			} else if d.EntityID != "" {
+				c.store.Remove(d.EntityID)
 			}
 		case "lcards_event":
 			var e LCARdSEvent

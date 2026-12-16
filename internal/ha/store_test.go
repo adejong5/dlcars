@@ -153,3 +153,30 @@ func TestStoreVersion(t *testing.T) {
 		t.Errorf("an attribute, then the state: version %d, want %d", s.Version(), v+3)
 	}
 }
+
+// Remove drops an entity and tells its subscribers, once; one that isn't
+// there tells no one.
+func TestStoreRemove(t *testing.T) {
+	s := NewStore()
+	s.Set(State{EntityID: "sensor.demo_temperature", State: "20"})
+	changes, cancel := s.Subscribe(nil)
+	defer cancel()
+	v := s.Version()
+
+	s.Remove("sensor.demo_temperature")
+	if s.Has("sensor.demo_temperature") {
+		t.Error("still there after Remove")
+	}
+	if got := changes.Take(); len(got) != 1 || got[0] != "sensor.demo_temperature" {
+		t.Errorf("subscribers heard %v, want the removed entity", got)
+	}
+	if s.Version() == v {
+		t.Error("the version didn't move")
+	}
+
+	v = s.Version()
+	s.Remove("sensor.demo_temperature")
+	if got := changes.Take(); len(got) != 0 || s.Version() != v {
+		t.Errorf("removing what isn't there: heard %v, version moved %v", got, s.Version() != v)
+	}
+}

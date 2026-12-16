@@ -257,12 +257,3 @@ func themeFollows(t site.Theme) []string {
 
 // siteTemplates are a site's templates, for the resolver.
 func siteTemplates(st *site.Site) []site.Template { return st.Templates() }
-
-// pageThemes are a site's pages' themes.
-func pageThemes(st *site.Site) []site.Theme {
-	ts := make([]site.Theme, len(st.Pages))
-	for i, p := range st.Pages {
-		ts[i] = p.Theme
-	}
-	return ts
-}

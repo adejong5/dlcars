@@ -1069,12 +1069,13 @@ func (s *Server) handleComponents(w http.ResponseWriter, r *http.Request) {
 // demoNav links the demo's nav-button row to the pages of the first site
 // the request may open (empty when it has none).
 func (s *Server) demoNav(r *http.Request) []navItem {
+	sites := s.visibleSites(r)
+	if len(sites) == 0 {
+		return nil
+	}
 	var items []navItem
-	for _, si := range s.visibleSites(r) {
-		for _, p := range si.ix.site.Pages {
-			items = append(items, navItem{Label: p.Title, Href: si.name + "/" + p.Slug})
-		}
-		break
+	for _, p := range sites[0].ix.site.Pages {
+		items = append(items, navItem{Label: p.Title, Href: sites[0].name + "/" + p.Slug})
 	}
 	return items
 }

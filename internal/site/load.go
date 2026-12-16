@@ -1206,8 +1206,7 @@ func yamlProblems(err error) []Problem {
 	var ps []Problem
 	for _, l := range lines {
 		if m := yamlLineRe.FindStringSubmatch(l); m != nil {
-			var n int
-			fmt.Sscan(m[1], &n)
+			n, _ := strconv.Atoi(m[1]) // digits, by yamlLineRe
 			ps = append(ps, Problem{n, friendlyType(m[2])})
 		} else {
 			ps = append(ps, Problem{0, strings.TrimPrefix(l, "yaml: ")})
@@ -1643,15 +1642,15 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 		}
 	}
 	if a := by.TapAction; a != nil {
-		switch {
-		case a.Action == "navigate":
+		switch a.Action {
+		case "navigate":
 			path, ok := strings.CutPrefix(a.NavigationPath, "/")
 			if !ok || !slugRe.MatchString(path) {
 				b.add(at(a.keys, "navigation_path", a.line), "navigation_path %q: a page's slug after a /, like /climate", a.NavigationPath)
 			}
 			bt.Page = path
-		case a.Action == "none":
-		case a.Action == "":
+		case "none":
+		case "":
 			b.add(a.line, "tap_action needs an action: navigate, with navigation_path, for a page link")
 		default:
 			b.add(at(a.keys, "action", a.line), "a panel button's tap_action is navigate, to a page (or none); for anything else, define a control and name it with control")

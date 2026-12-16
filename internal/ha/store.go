@@ -74,8 +74,30 @@ func (s *Store) Delete(id string) {
 	s.mu.Unlock()
 }
 
-// Version counts the changes Set has made: it moves whenever a state's
-// value or attributes change (a new entity included), and only then.
+// Remove drops an entity Home Assistant no longer has, and notifies
+// subscribers with its entity_id, as a change does: what shows it is drawn
+// again without it. An entity that wasn't there notifies no one.
+func (s *Store) Remove(id string) {
+	s.mu.Lock()
+	_, existed := s.m[id]
+	delete(s.m, id)
+	var targets []*Changes
+	if existed {
+		s.version.Add(1)
+		targets = make([]*Changes, 0, len(s.subs))
+		for _, c := range s.subs {
+			targets = append(targets, c)
+		}
+	}
+	s.mu.Unlock()
+	for _, c := range targets {
+		c.add(id)
+	}
+}
+
+// Version counts the changes Set and Remove have made: it moves whenever a
+// state's value or attributes change (a new entity or a removed one
+// included), and only then.
 func (s *Store) Version() uint64 { return s.version.Load() }
 
 // All returns every state as a snapshot, sorted by entity_id for stable output.

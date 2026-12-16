@@ -60,7 +60,7 @@ func (c *LiveClient) RenderTemplate(template string, variables map[string]any, r
 		}
 		c.tmplMu.Unlock()
 		if id != 0 {
-			go c.write(map[string]any{"type": "unsubscribe_events", "subscription": id})
+			go func() { _ = c.write(map[string]any{"type": "unsubscribe_events", "subscription": id}) }()
 		}
 	}
 }

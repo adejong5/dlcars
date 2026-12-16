@@ -197,7 +197,7 @@ func (p *Pool) acquire(ctx context.Context) (*engine, error) {
 
 func (p *Pool) discard(e *engine) {
 	func() {
-		defer func() { recover() }() // a broken engine may panic as it closes
+		defer func() { _ = recover() }() // a broken engine may panic as it closes
 		e.vm.Close()
 	}()
 	p.slots <- struct{}{}

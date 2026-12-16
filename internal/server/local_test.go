@@ -62,6 +62,7 @@ func TestLocalPicture(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv := New(config.Config{Mock: true}, slog.New(slog.NewTextHandler(io.Discard, nil)), src, rnd)
+	t.Cleanup(srv.Close)
 	srv.local.started = true // the test refreshes, not the fetcher
 	dir := t.TempDir()
 	path := filepath.Join(dir, "pics.yaml")
