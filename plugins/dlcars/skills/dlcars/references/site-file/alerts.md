@@ -171,7 +171,7 @@ data:
   it, as a kiosk named with `?lcards_device=` does.
 - **A console can stand for a Home Assistant user,** chosen when it is
   approved or later under **User** on the Consoles tab
-  ([Connecting consoles](https://github.com/adejong5/dlcars/blob/main/docs/getting-started/consoles.md#pairing)). Actions
+  ([Connecting consoles](https://lcars.duotronic.dev/getting-started/consoles#pairing)). Actions
   aimed at the user (`target_user_ids`, `target_user_names`) reach it. It
   is only a label: the console doesn't sign in as the user.
 - **The alert holds on that console until the helper next changes,** as it

@@ -169,7 +169,7 @@ the LCARdS slider card that suits a wall console:
   It has 10 seconds and 64 MB: a template that runs away shows nothing, and
   doesn't slow the server.
 - **Colors are the theme's.** The color names LCARdS reads are the theme's
-  ([Themes](https://github.com/adejong5/dlcars/blob/main/docs/design/themes.md#writing-a-theme)).
+  ([Themes](https://lcars.duotronic.dev/design/themes#writing-a-theme)).
 - **No actions, rules or data sources**: `tap_action`, `hold_action`,
   `rules`, `data_sources`, `animations` and `sounds` need LCARdS running in
   the browser. Give the page a [control](controls.md) for an action.

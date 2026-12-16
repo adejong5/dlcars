@@ -81,7 +81,7 @@ pages:
 
 A theme is one of three things:
 
-- **A theme's name**, from [Themes](https://github.com/adejong5/dlcars/blob/main/docs/design/themes.md): `classic`,
+- **A theme's name**, from [Themes](https://lcars.duotronic.dev/design/themes): `classic`,
   `lower-decks`, `nemesis-blue`, `ha-lcars-modern` …
 - **An entity whose state is a theme's name:**
   `theme: { entity: input_select.lcars_theme }`. An `input_select` of

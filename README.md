@@ -25,23 +25,23 @@ Duotronic LCARS draws everything on a small Go server (self-hosted or using the 
   device: force page loads, trigger or clear alerts, revoke access, and more.
 - **AI help if you want it**: an optional agent skill can draft pages from
   your entities, using Home Assistant's MCP server if you have it set up
-  ([with an agent](docs/getting-started/with-an-agent.md)).
+  ([with an agent](https://lcars.duotronic.dev/getting-started/with-an-agent)).
 
 ## Get started
 
 1. **Run the server**, in whichever of these ways suits you
-   ([which?](docs/getting-started/README.md)):
+   ([which?](https://lcars.duotronic.dev/getting-started/)):
    - as a **Home Assistant app**: add `https://github.com/adejong5/dlcars`
      as an app repository and install Duotronic Core
-     ([how](docs/getting-started/app.md));
+     ([how](https://lcars.duotronic.dev/getting-started/app));
    - in a **container**, with [`compose.yaml`](compose.yaml)
-     ([how](docs/getting-started/running.md));
+     ([how](https://lcars.duotronic.dev/getting-started/running));
    - or **from source**, to try it with mock data:
-     `SITE=examples/site.yaml go run ./cmd/dlcars` ([how](docs/getting-started/source.md)).
+     `SITE=examples/site.yaml go run ./cmd/dlcars` ([how](https://lcars.duotronic.dev/getting-started/source)).
 2. **Describe your pages** in the site file:
-   [your first site](docs/getting-started/first-site.md).
+   [your first site](https://lcars.duotronic.dev/getting-started/first-site).
 3. **Open a page on each console**:
-   [connecting consoles](docs/getting-started/consoles.md).
+   [connecting consoles](https://lcars.duotronic.dev/getting-started/consoles).
 
 ## Documentation
 All the documentation is at <https://lcars.duotronic.dev/>.

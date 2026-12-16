@@ -15,8 +15,12 @@ import (
 // only its own folder, so the skill carries the docs it needs.
 const skillRefs = "plugins/dlcars/skills/dlcars/references"
 
-// repoURL is where links to files outside the copy point.
-const repoURL = "https://github.com/adejong5/dlcars/blob/main/"
+// repoURL is where links to files outside the copy point, and siteURL
+// where links to pages of docs/ outside it do: the documentation website.
+const (
+	repoURL = "https://github.com/adejong5/dlcars/blob/main/"
+	siteURL = "https://lcars.duotronic.dev/"
+)
 
 // skillFiles maps each copied repository file to its path under skillRefs.
 var skillFiles = map[string]string{
@@ -74,8 +78,9 @@ func syncSkill(repo string, write func(string, []byte) error) ([]string, error) 
 }
 
 // copyFor adapts a file for its place in the skill: Markdown links to other
-// copied files are re-rooted, links to anything else point at GitHub, and a
-// note says where the source is.
+// copied files are re-rooted, links to other pages of docs/ point at the
+// website, links to anything else at GitHub, and a note says where the
+// source is.
 func copyFor(src string, data []byte) []byte {
 	dst := skillFiles[src]
 	switch {
@@ -94,6 +99,9 @@ func copyFor(src string, data []byte) []byte {
 				rel := relPath(path.Dir(dst), copied)
 				return "](" + rel + frag + ")"
 			}
+			if page, ok := sitePage(repoPath); ok {
+				return "](" + siteURL + page + frag + ")"
+			}
 			return "](" + repoURL + repoPath + frag + ")"
 		})
 		return []byte(fmt.Sprintf("<!-- Copied from %s by tools/sitedocs; edit that file, not this one. -->\n\n%s", src, text))
@@ -101,6 +109,20 @@ func copyFor(src string, data []byte) []byte {
 		return bytes.Replace(data, []byte("$schema=../docs/site-file/site.schema.json"), []byte("$schema=../site-file/site.schema.json"), 1)
 	}
 	return data
+}
+
+// sitePage is a page of docs/'s address on the website, as VitePress
+// serves it (docs/.vitepress/config.mts: a README.md is its folder's index,
+// and addresses have no .md); false for a file that isn't a page.
+func sitePage(repoPath string) (string, bool) {
+	page, ok := strings.CutPrefix(repoPath, "docs/")
+	if !ok || !strings.HasSuffix(page, ".md") || strings.Contains(page, "node_modules/") {
+		return "", false
+	}
+	if page == "README.md" || strings.HasSuffix(page, "/README.md") {
+		return strings.TrimSuffix(page, "README.md"), true
+	}
+	return strings.TrimSuffix(page, ".md"), true
 }
 
 // relPath is the relative path from directory from to file to (both slash
