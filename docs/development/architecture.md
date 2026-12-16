@@ -105,8 +105,11 @@ its site shows and the alert helpers. Two implementations:
   events. An entity Home Assistant removes (an event with no new state, or
   one missing from the states after a reconnect) goes from the store after
   30 seconds (`ha.RemoveGrace`), and what shows it is drawn again without
-  it. Until then it keeps its last state, so an integration reloading, or
-  starting after the reconnect, redraws nothing. It reconnects with backoff.
+  it. Until then it keeps its last state, so an integration reloading
+  redraws nothing. After a reconnect, the missing entities wait until
+  `get_config` says Home Assistant is `RUNNING` (asked every 5 seconds while
+  it starts): one whose integration loads late comes back instead. It
+  reconnects with backoff.
 - **Mock** (`MOCK=true`, the default outside the app): fabricates any
   entity a page reads, with plausible states per domain, and drifts values.
   Told the range a bar or meter shows (`ha.RangeHinter`), it keeps values in

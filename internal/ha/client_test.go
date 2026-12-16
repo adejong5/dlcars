@@ -86,30 +86,88 @@ func TestHandleEntityRemoved(t *testing.T) {
 	}
 }
 
-// The states Home Assistant gives after a reconnect are all it has: an
-// entity removed while the connection was down goes.
-func TestHandleReseedRemoves(t *testing.T) {
-	c := testClient()
-	c.store.grace = 0
-	c.store.Set(State{EntityID: "switch.demo_outlet", State: "off"})
-	c.store.Set(State{EntityID: "light.bridge", State: "on", Attributes: map[string]any{}})
-	changes, cancel := c.store.Subscribe(nil)
-	defer cancel()
-
-	raw := `{"id":1,"type":"result","success":true,"result":[
-	  {"entity_id":"light.bridge","state":"on","attributes":{}}
-	]}`
+// handleJSON decodes raw as a message and handles it.
+func handleJSON(t *testing.T, c *LiveClient, raw string) {
+	t.Helper()
 	var m wsMsg
 	if err := json.Unmarshal([]byte(raw), &m); err != nil {
 		t.Fatal(err)
 	}
 	c.handle(m)
+}
 
+const configRunning = `{"id":3,"type":"result","success":true,"result":{"time_zone":"UTC","state":"RUNNING"}}`
+
+// The states Home Assistant gives after a reconnect are all it has, once
+// it has finished starting: an entity removed while the connection was
+// down goes.
+func TestHandleReseedRemoves(t *testing.T) {
+	for _, configFirst := range []bool{false, true} {
+		c := testClient()
+		c.store.grace = 0
+		c.store.Set(State{EntityID: "switch.demo_outlet", State: "off"})
+		c.store.Set(State{EntityID: "light.bridge", State: "on", Attributes: map[string]any{}})
+		changes, cancel := c.store.Subscribe(nil)
+
+		if configFirst {
+			handleJSON(t, c, configRunning)
+		}
+		handleJSON(t, c, `{"id":1,"type":"result","success":true,"result":[
+		  {"entity_id":"light.bridge","state":"on","attributes":{}}
+		]}`)
+		if !configFirst {
+			handleJSON(t, c, configRunning)
+		}
+
+		if c.store.Has("switch.demo_outlet") {
+			t.Errorf("config first %v: an entity Home Assistant no longer has is still in the store", configFirst)
+		}
+		if got := changes.Take(); len(got) != 1 || got[0] != "switch.demo_outlet" {
+			t.Errorf("config first %v: subscribers heard %v, want only the removed entity", configFirst, got)
+		}
+		cancel()
+	}
+}
+
+// While Home Assistant starts, an entity get_states leaves out may belong
+// to an integration still loading: it stays until Home Assistant has
+// started, and goes then only if it hasn't come back.
+func TestHandleReseedWaitsForStart(t *testing.T) {
+	c := testClient()
+	c.store.grace = 0
+	c.store.Set(State{EntityID: "switch.demo_outlet", State: "off"})
+	c.store.Set(State{EntityID: "sensor.demo_temperature", State: "20"})
+	c.store.Set(State{EntityID: "light.bridge", State: "on", Attributes: map[string]any{}})
+	changes, cancel := c.store.Subscribe(nil)
+	defer cancel()
+
+	handleJSON(t, c, `{"id":1,"type":"result","success":true,"result":[
+	  {"entity_id":"light.bridge","state":"on","attributes":{}}
+	]}`)
+	handleJSON(t, c, `{"id":3,"type":"result","success":true,"result":{"time_zone":"UTC","state":"STARTING"}}`)
+	if !c.store.Has("switch.demo_outlet") || !c.store.Has("sensor.demo_temperature") {
+		t.Fatal("an entity went while Home Assistant was starting")
+	}
+	if got := changes.Take(); len(got) != 0 {
+		t.Errorf("while starting: heard %v", got)
+	}
+
+	// The sensor's integration loads, with the same state.
+	handleJSON(t, c, `{"id":2,"type":"event","event":{"event_type":"state_changed","data":{
+	  "entity_id":"sensor.demo_temperature",
+	  "new_state":{"entity_id":"sensor.demo_temperature","state":"20"},
+	  "old_state":null
+	}}}`)
+	c.coreState(json.RawMessage(`{"state":"RUNNING"}`))
+
+	if !c.store.Has("sensor.demo_temperature") {
+		t.Error("an entity that came back while starting was removed")
+	}
 	if c.store.Has("switch.demo_outlet") {
-		t.Error("an entity Home Assistant no longer has is still in the store")
+		t.Error("an entity that never came back is still there")
 	}
 	if got := changes.Take(); len(got) != 1 || got[0] != "switch.demo_outlet" {
-		t.Errorf("subscribers heard %v, want only the removed entity", got)
+		t.Errorf("heard %v, want only the removed entity", got)
 	}
 }
 

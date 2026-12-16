@@ -10,9 +10,8 @@ import (
 
 // RemoveGrace is how long Remove waits before it drops an entity. Home
 // Assistant removes and adds back every entity of an integration it
-// reloads, and a reconnect during its start can miss entities whose
-// integrations haven't loaded yet: an entity back within the grace keeps
-// its place, and if its state is the same, nothing is drawn again.
+// reloads: an entity back within the grace keeps its place, and if its
+// state is the same, nothing is drawn again.
 const RemoveGrace = 30 * time.Second
 
 // Store is a concurrent-safe in-memory cache of entity states, keyed by
