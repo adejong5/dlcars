@@ -23,9 +23,10 @@ to follow a key that changes.
   attribute (not `entity_id`, which a group's attributes have). The
   resolver runs it as a template of its own (`site.SyntaxEntity`), after
   the template it mirrors, and again when that template's result changes.
-  A change of the entity is copied into it at once, as the resolver sees
-  the change, without a run: a templated readout keeps up with its entity
-  as a plain one does, behind no other template. The element's entity is the mirror, so the index,
+  A change of the entity is copied into it without a run, as soon as the
+  resolver takes the change: it takes changes before each template it
+  runs, so the copy waits at most for the template running, not for every
+  template due. The element's entity is the mirror, so the index,
   the streams' filter, the shared fragments and the page's wait for first
   results need nothing new. A template whose entity is a mirror runs after
   it, and reads, as `entity`, the entity it names (a Jinja2 template is

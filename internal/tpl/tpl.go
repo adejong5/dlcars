@@ -408,6 +408,9 @@ func (r *Resolver) Settle() {
 // copies a changed entity into the mirrors of it at once: a mirror needn't
 // wait for a run.
 func (r *Resolver) changed(ids []string) {
+	if len(ids) == 0 {
+		return
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	f := *r.follow.Load()
@@ -475,9 +478,12 @@ func partOf(st ha.State, ok bool, rd read) string {
 }
 
 // runDue runs the templates due now, and returns when the next one is
-// due.
+// due. Before each it takes the changes that came while the last ran: a
+// mirror copies its entity's then, and the templates they concern are due
+// in this pass, not the next.
 func (r *Resolver) runDue() time.Time {
 	for {
+		r.changed(r.changes.Take())
 		now := time.Now()
 		r.mu.Lock()
 		// A template due now: those that read no variables' templates

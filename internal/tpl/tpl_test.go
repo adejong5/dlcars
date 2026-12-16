@@ -2,6 +2,7 @@ package tpl
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"strings"
@@ -716,4 +717,33 @@ func TestMirrorRefresh(t *testing.T) {
 	if got := r.made.Load() - n; got != 1 {
 		t.Errorf("%d runs after the entity changed, want 1 (the token template's)", got)
 	}
+}
+
+// A change that comes while a pass runs is taken before the pass's next
+// template: a mirror copies its entity's change once the template running
+// has run, not after every template due.
+func TestMirrorMidPass(t *testing.T) {
+	src := newStates("input_text.go", "a", "input_select.room", "bridge", "light.bridge", "off")
+	r := newResolver(t, src)
+	slow := func(n int) site.Template {
+		return js(fmt.Sprintf("var t = Date.now(); while (Date.now() - t < 300) {} return states['input_text.go'].state + %d", n))
+	}
+	s1, s2 := slow(1), slow(2)
+	m := mirror(js("return 'light.' + states['input_select.room'].state"))
+	r.SetSite("a", []site.Template{s1, s2, m})
+	until(t, r, s1, "a1")
+	until(t, r, s2, "a2")
+	mirrorIs(t, r, m, "light.bridge", "off")
+
+	src.Set(ha.State{EntityID: "input_text.go", State: "b"}) // a pass of both, 600 ms
+	time.Sleep(100 * time.Millisecond)
+	src.Set(ha.State{EntityID: "light.bridge", State: "on"})
+	mirrorIs(t, r, m, "light.bridge", "on")
+	st1, _ := r.Source().State(ID(s1))
+	st2, _ := r.Source().State(ID(s2))
+	if st1.State == "b1" && st2.State == "b2" {
+		t.Error("the mirror copied its entity's change only after the whole pass")
+	}
+	until(t, r, s1, "b1")
+	until(t, r, s2, "b2")
 }
