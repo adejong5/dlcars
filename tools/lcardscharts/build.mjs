@@ -14,9 +14,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const LCARDS_REPO = 'https://github.com/snootched/LCARdS';
-const LCARDS_TAG = '2026.12.1';
+const LCARDS_TAG = '2026.12.2';
 // The tag's commit: a tag can be moved, so the clone must match this.
-const LCARDS_COMMIT = '17b356489e7045e67d2be886a0e3a9269505eead';
+const LCARDS_COMMIT = '7c84d8a34b1cb72dfd68852aaba1ca75ef4461c5';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, '..', '..', 'internal', 'echarts');
