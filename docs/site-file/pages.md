@@ -216,7 +216,7 @@ pages:
 |---|---|---|
 | `control` |  | A [control](controls.md) id: the button presses it and shows its name, and its state if the control says so. |
 | `tap_action` |  | A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page. |
-| `entity` |  | An entity whose state the button shows, as a control button shows its own; pressing it does nothing ([Entity buttons](pages.md#entity-buttons)). |
+| `entity` |  | An entity whose state the button shows, as a control button shows its own; pressing it does nothing ([Entity buttons](pages.md#entity-buttons)). Or a [template](templates.md#an-entity-written-as-a-template) that names one. |
 | `states` |  | An entity button: words for its states, as an item's: `{ on: MOTION, off: CLEAR }`; default the state, its `_` as spaces. |
 | `name` |  | The button's text; for a page link, default the page's title, and for an entity button the entity's friendly name. A button with no control, page link or entity shows only its name. |
 | `color` |  | A page link or label's [color](colors.md); default the sidebar blocks' colors in turn. A control button: its colors here, as the control's `color`; default the control's. An entity button: its colors, as a control's `color`; off, default the sidebar blocks' colors in turn. |

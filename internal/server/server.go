@@ -52,6 +52,7 @@ type Server struct {
 
 	themes themeEngine // pages' themes from entities and templates (theme.go)
 	fields fieldState  // templated settings' results (fields.go)
+	drawn  drawnState  // templated entities drawn on buttons (fields.go)
 	// sliderReads are the entities sliders' drawings asked for that their
 	// settings don't name (sliderreads.go).
 	sliderReads sliderReads

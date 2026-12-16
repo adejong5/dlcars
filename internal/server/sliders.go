@@ -15,6 +15,7 @@ import (
 	"github.com/adejong5/dlcars/internal/ha"
 	"github.com/adejong5/dlcars/internal/site"
 	"github.com/adejong5/dlcars/internal/slider"
+	"github.com/adejong5/dlcars/internal/tpl"
 )
 
 // sliderEngines is how many sliders are drawn at once, each on its own
@@ -40,6 +41,9 @@ type sliderPart struct {
 	Value    float64
 	Fraction *float64
 	Control  *slider.Control // nil: the drawing alone, or a locked slider
+	// Entity is a templated entity's: the one it was drawn with, which a
+	// move sets; "" for a slider whose entity is written.
+	Entity string
 }
 
 // sliderPage is the page a slider is on, relative to the document's base:
@@ -58,8 +62,27 @@ func (s *Server) sliderRequest(r *http.Request, siteName, id string, sl *site.Sl
 	height, _ := strconv.Atoi(r.FormValue("h"))
 	req := slider.Request{Config: sl.Config, Width: fitSize(width, sliderWidth), Height: fitSize(height, sliderHeight),
 		Vars: s.alertVarsFor(s.pageTheme(r.Context(), siteName, sliderPage(id)), s.shownAlert(r, siteName)), ID: id, Page: sliderPage(id)}
-	req.State, req.States = s.sliderStates(siteName, id, sl)
+	if e := s.sliderEntity(sl, r.FormValue("e")); e != sl.Entity {
+		req.Config = maps.Clone(sl.Config)
+		req.Config["entity"] = e
+	}
+	req.State, req.States = s.sliderStates(siteName, id, sl, r.FormValue("e"))
 	return req
+}
+
+// sliderEntity is the entity a slider is drawn with and sets: its own, or
+// for a templated entity, the one drawn (if its template named it lately)
+// or else the one it names now.
+func (s *Server) sliderEntity(sl *site.Slider, drawn string) string {
+	if sl.EntityTpl == nil {
+		return sl.Entity
+	}
+	st, _ := s.src.State(sl.Entity)
+	e := tpl.Mirrored(st)
+	if drawn != "" && drawn != e && s.wasDrawn(sl.Entity, drawn) {
+		e = drawn
+	}
+	return e
 }
 
 // sliderStates are the states a site's slider is drawn with: its entity's
@@ -68,9 +91,9 @@ func (s *Server) sliderRequest(r *http.Request, siteName, id string, sl *site.Sl
 // (site.Slider's Reads); of those its drawings asked for, what they read
 // (sliderReads), all of it until a drawing was given it. A change to
 // anything else of theirs leaves the drawing as it is.
-func (s *Server) sliderStates(siteName, id string, sl *site.Slider) (*slider.State, map[string]slider.State) {
+func (s *Server) sliderStates(siteName, id string, sl *site.Slider, drawn string) (*slider.State, map[string]slider.State) {
 	var own *slider.State
-	if st, ok := s.src.State(sl.Entity); ok {
+	if st, ok := s.src.State(s.sliderEntity(sl, drawn)); ok {
 		own = &slider.State{State: st.State, Attributes: st.Attributes}
 	}
 	var others map[string]slider.State
@@ -98,6 +121,14 @@ func (s *Server) sliderStates(siteName, id string, sl *site.Slider) (*slider.Sta
 		add(e, rd)
 	}
 	return own, others
+}
+
+// entityOf is the entity req draws: its config's.
+func entityOf(req slider.Request, sl *site.Slider) string {
+	if e, ok := req.Config["entity"].(string); ok {
+		return e
+	}
+	return sl.Entity
 }
 
 // readOf is the part of an entity's state rd reads.
@@ -147,7 +178,7 @@ func (s *Server) learnedPart(siteName, id string, states map[string]slider.State
 // (sliderStates): a change that leaves it as it was doesn't change the
 // drawing.
 func (s *Server) sliderPrint(siteName, id string, sl *site.Slider) [32]byte {
-	own, others := s.sliderStates(siteName, id, sl)
+	own, others := s.sliderStates(siteName, id, sl, "")
 	b, _ := json.Marshal([]any{own, others})
 	return sha256.Sum256(b)
 }
@@ -155,13 +186,22 @@ func (s *Server) sliderPrint(siteName, id string, sl *site.Slider) [32]byte {
 // serveSlider answers a slider's request with its drawing and control, or a
 // note when it can't be drawn.
 func (s *Server) serveSlider(w http.ResponseWriter, r *http.Request, siteName, id string, sl *site.Slider) {
-	res, err := s.keptSliderDraw(r.Context(), siteName, id, sl, s.sliderRequest(r, siteName, id, sl))
+	req := s.sliderRequest(r, siteName, id, sl)
+	res, err := s.keptSliderDraw(r.Context(), siteName, id, sl, req)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err != nil {
 		fmt.Fprint(w, `<span class="chart-empty">NO DATA</span>`)
 		return
 	}
 	part := sliderPart{ID: id, HTML: template.HTML(res.HTML), Value: res.Value, Fraction: res.Fraction, Control: res.Control}
+	if sl.EntityTpl != nil {
+		e := entityOf(req, sl)
+		part.Entity = e
+		st, _ := s.src.State(sl.Entity)
+		if e == tpl.Mirrored(st) {
+			s.drew(sl.Entity, st)
+		}
+	}
 	if err := s.render.Fragment(w, "slider-drawn", part); err != nil {
 		s.log.Error("render slider", "err", err)
 	}
@@ -181,7 +221,7 @@ func (s *Server) drawSlider(ctx context.Context, siteName, id string, sl *site.S
 	}
 	if s.learnSliderReads(siteName, id, sl, res) {
 		next := req
-		_, next.States = s.sliderStates(siteName, id, sl)
+		_, next.States = s.sliderStates(siteName, id, sl, entityOf(req, sl))
 		a, _ := json.Marshal(req.States)
 		b, _ := json.Marshal(next.States)
 		if string(a) != string(b) {
@@ -248,7 +288,7 @@ func (s *Server) handleSlider(w http.ResponseWriter, r *http.Request) {
 	}
 	// LCARdS's call, for the slider's own entity only
 	entity, _ := c.Data["entity_id"].(string)
-	if entity != sl.Entity || c.Domain != strings.SplitN(sl.Entity, ".", 2)[0] {
+	if own := entityOf(req, sl); entity != own || c.Domain != strings.SplitN(own, ".", 2)[0] {
 		s.log.Error("slider call", "slider", id, "domain", c.Domain, "entity", entity)
 		http.Error(w, "slider error", http.StatusInternalServerError)
 		return

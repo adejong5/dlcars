@@ -19,7 +19,12 @@ func CheckEntities(s *Site, states map[string]string) []Problem {
 		d := domain(id)
 		byDomain[d] = append(byDomain[d], id)
 	}
+	// A templated entity (its mirror) is checked as its template's
+	// reads are: by whoever reads its result, in Home Assistant.
 	missing := func(line int, what, id string) {
+		if IsMirror(id) {
+			return
+		}
 		msg := fmt.Sprintf("%s %s is not in Home Assistant", what, id)
 		if near := nearest(id, byDomain[domain(id)]); len(near) > 0 {
 			msg += fmt.Sprintf(" (did you mean %s?)", strings.Join(near, " or "))
@@ -63,6 +68,9 @@ func CheckEntities(s *Site, states map[string]string) []Problem {
 					}
 					seen[key] = true
 					st, ok := states[e.Entity]
+					if IsMirror(e.Entity) {
+						continue
+					}
 					if !ok {
 						missing(e.Line, "entity", e.Entity)
 						continue
@@ -92,7 +100,7 @@ func CheckEntities(s *Site, states map[string]string) []Problem {
 			missing(c.Line, "control "+c.ID+": entity", c.Entity)
 			continue
 		}
-		if readOnly[domain(c.Entity)] {
+		if readOnly[domain(c.Entity)] && !IsMirror(c.Entity) {
 			ps = append(ps, Problem{c.Line, fmt.Sprintf("control %s: %s can't be switched; show it as an item instead", c.ID, c.Entity)})
 		}
 	}

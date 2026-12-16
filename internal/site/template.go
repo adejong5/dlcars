@@ -1,6 +1,8 @@
 package site
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"regexp"
 	"slices"
@@ -21,7 +23,26 @@ const (
 	// SyntaxJinja is Home Assistant's Jinja2, {{ … }}, which Home
 	// Assistant renders.
 	SyntaxJinja Syntax = "jinja"
+	// SyntaxEntity is an entity: written as a template (Of), whose result
+	// names the entity. Its result is a copy of that entity's state, with
+	// its id as an attribute (a mirror), so what shows it follows it as it
+	// follows any entity.
+	SyntaxEntity Syntax = "entity"
 )
+
+// TemplateDomain is the domain of templates' results: a template's result
+// is the state tpl.<hash> (Template.ID), and an entity's mirror is
+// tpl.entity_<hash>.
+const (
+	TemplateDomain = "tpl"
+	mirrorPrefix   = TemplateDomain + ".entity_"
+)
+
+// IsMirror reports whether id is a templated entity's mirror.
+func IsMirror(id string) bool { return strings.HasPrefix(id, mirrorPrefix) }
+
+// IsEntityID reports whether s is written as an entity id: domain.object_id.
+func IsEntityID(s string) bool { return entityRe.MatchString(s) }
 
 // Template is a value worked out from Home Assistant's states, again
 // whenever what it reads of them changes.
@@ -37,6 +58,9 @@ type Template struct {
 	// its page's or its site's.
 	Vars Variables
 	Line int // its line in the site file
+	// Of is an entity's template (SyntaxEntity): the template whose result
+	// names the entity.
+	Of *Template
 }
 
 // IsZero reports whether t is no template.
@@ -45,7 +69,21 @@ func (t Template) IsZero() bool { return t.Syntax == "" }
 // Key is what makes two templates the same: the same key, the same result,
 // wherever they are written.
 func (t Template) Key() string {
+	if t.Of != nil {
+		return string(t.Syntax) + "\x00" + t.Of.Key()
+	}
 	return string(t.Syntax) + "\x00" + t.Entity + "\x00" + t.Source + t.Vars.key()
+}
+
+// ID is the entity id of a template's result: tpl.<hash> of its key, or
+// for an entity's template, its mirror, tpl.entity_<hash>.
+func (t Template) ID() string {
+	h := sha256.Sum256([]byte(t.Key()))
+	prefix := TemplateDomain + "."
+	if t.Syntax == SyntaxEntity {
+		prefix = mirrorPrefix
+	}
+	return prefix + hex.EncodeToString(h[:8])
 }
 
 // Reads are the entities a template names in its text: its tokens', and a
@@ -55,6 +93,8 @@ func (t Template) Key() string {
 func (t Template) Reads() []string {
 	var ids []string
 	switch t.Syntax {
+	case SyntaxEntity:
+		return t.Of.Reads()
 	case SyntaxJS:
 		for _, m := range statesIndex.FindAllStringSubmatch(t.Source, -1) {
 			ids = append(ids, m[1])

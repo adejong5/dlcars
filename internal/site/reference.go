@@ -140,8 +140,8 @@ var tNavigate = map[string]any{"type": "object", "additionalProperties": false, 
 var buttonSettings = []setting{
 	{"control", false, "A [control](controls.md) id: the button presses it and shows its name, and its state if the control says so.", tCtlRef},
 	{"tap_action", false, "A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page.", tNavigate},
-	{"entity", false, "An entity whose state the button shows, as a control button shows its own; pressing it does nothing ([Entity buttons](pages.md#entity-buttons)).",
-		map[string]any{"type": "string", "pattern": entityRe.String()}},
+	{"entity", false, "An entity whose state the button shows, as a control button shows its own; pressing it does nothing ([Entity buttons](pages.md#entity-buttons)). Or a [template](templates.md#an-entity-written-as-a-template) that names one.",
+		orTemplate(map[string]any{"type": "string", "pattern": entityRe.String()})},
 	{"states", false, "An entity button: words for its states, as an item's: `{ on: MOTION, off: CLEAR }`; default the state, its `_` as spaces.",
 		map[string]any{"type": "object", "additionalProperties": tStr}},
 	{"name", false, "The button's text; for a page link, default the page's title, and for an entity button the entity's friendly name. A button with no control, page link or entity shows only its name.", tStr},
@@ -203,8 +203,8 @@ var chartSettings = []setting{
 // sliderSettings are a slider section's own settings ([Sliders](sliders.md)),
 // LCARdS's slider card's.
 var sliderSettings = []setting{
-	{"entity", true, "The entity it shows and sets: a light's brightness, a cover's position, a fan's speed, a climate's or water heater's temperature, a media player's volume, a humidifier's humidity, a valve's position, an `input_number` or a `number`. Any other number, a sensor's say, it only shows.",
-		map[string]any{"type": "string", "pattern": entityRe.String()}},
+	{"entity", true, "The entity it shows and sets: a light's brightness, a cover's position, a fan's speed, a climate's or water heater's temperature, a media player's volume, a humidifier's humidity, a valve's position, an `input_number` or a `number`. Any other number, a sensor's say, it only shows. Or a [template](templates.md#an-entity-written-as-a-template) that names one.",
+		orTemplate(map[string]any{"type": "string", "pattern": entityRe.String()})},
 	{"preset", false, "LCARdS's look for it: " + strings.Join(quoteAll(SliderPresets), ", ") + " ([Presets](sliders.md#presets)).", tEnum(SliderPresets)},
 	{"component", false, "The drawing, when no preset sets it: " + strings.Join(quoteAll(SliderComponents), ", ") + "; default `default`.", tEnum(SliderComponents)},
 	{"height", false, "The slider's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `5rem`, `3rem` for a row of pills, `14rem` for a ring and `18rem` for an upright slider.", tLength},
@@ -293,8 +293,8 @@ var sourceSettings = []setting{
 }
 
 var itemSettings = []setting{
-	{"entity", true, "The Home Assistant entity id, like `sensor.outside_temp`.",
-		map[string]any{"type": "string", "pattern": entityRe.String()}},
+	{"entity", true, "The Home Assistant entity id, like `sensor.outside_temp`, or a [template](templates.md#an-entity-written-as-a-template) that names one.",
+		orTemplate(map[string]any{"type": "string", "pattern": entityRe.String()})},
 	{"preset", false, "One [preset](presets.md) name, or a list applied in order.",
 		map[string]any{"oneOf": []any{tStr, tStrList}}},
 	{"name", false, "The caption, as in Home Assistant and LCARdS.", tStr},
@@ -384,8 +384,8 @@ var alertBandSettings = []setting{
 
 var controlSettings = []setting{
 	{"name", true, "The button text, as in Home Assistant and LCARdS.", tStr},
-	{"entity", true, "The entity whose state lights it, and that a toggle acts on.", map[string]any{"type": "string", "pattern": entityRe.String()}},
-	{"tap_action", false, "What a press does, as Home Assistant's and LCARdS's `tap_action`: `toggle` (the default), `perform-action` or `none` ([Pressing](#pressing)).",
+	{"entity", true, "The entity whose state lights it, and that a toggle acts on; or a [template](templates.md#an-entity-written-as-a-template) that names one.", orTemplate(map[string]any{"type": "string", "pattern": entityRe.String()})},
+	{"tap_action", false, "What a press does, as Home Assistant's and LCARdS's `tap_action`: `toggle` (the default), `perform-action` or `none` ([Pressing](#pressing)). A `perform-action`'s settings may be [templates](#templates-in-an-action).",
 		map[string]any{"$ref": "#/definitions/tap_action"}},
 	{"state_classification", false, "When it is lit, as LCARdS's: `{ active, inactive, else }` ([Lit or not](#lit-or-not)); or `{ active: … }`, a [template](templates.md) that gives true or false.",
 		map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{
@@ -436,11 +436,11 @@ func SchemaJSON() []byte {
 			"type":        "object", "additionalProperties": false, "required": []string{"action"},
 			"properties": map[string]any{
 				"action":         tEnum([]string{"toggle", "perform-action", "call-service", "none"}),
-				"perform_action": map[string]any{"type": "string", "pattern": `^[a-z0-9_]+\.[a-z0-9_]+$`, "description": "perform-action: the action, domain.action"},
+				"perform_action": orTemplate(map[string]any{"type": "string", "pattern": `^[a-z0-9_]+\.[a-z0-9_]+$`, "description": "perform-action: the action, domain.action"}),
 				"service":        map[string]any{"type": "string", "description": "Home Assistant's older name for perform_action"},
-				"data":           map[string]any{"type": "object", "description": "perform-action: the action's data"},
+				"data":           map[string]any{"type": "object", "description": "perform-action: the action's data; any value may be a template, worked out at the press"},
 				"service_data":   map[string]any{"type": "object", "description": "Home Assistant's older name for data"},
-				"target": map[string]any{"type": "object", "additionalProperties": false, "description": "perform-action: what it acts on",
+				"target": map[string]any{"type": "object", "additionalProperties": false, "description": "perform-action: what it acts on; any id may be a template, worked out at the press",
 					"properties": map[string]any{"entity_id": map[string]any{"oneOf": []any{tStr, tStrList}}, "device_id": map[string]any{"oneOf": []any{tStr, tStrList}},
 						"area_id": map[string]any{"oneOf": []any{tStr, tStrList}}, "floor_id": map[string]any{"oneOf": []any{tStr, tStrList}}, "label_id": map[string]any{"oneOf": []any{tStr, tStrList}}}},
 			}},

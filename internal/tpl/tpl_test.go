@@ -2,6 +2,7 @@ package tpl
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"strings"
@@ -565,4 +566,184 @@ func TestClose(t *testing.T) {
 func TestCloseUnstarted(t *testing.T) {
 	r := newResolver(t, newStates())
 	r.Close()
+}
+
+// mirror is an entity written as the template of.
+func mirror(of site.Template) site.Template {
+	return site.Template{Syntax: site.SyntaxEntity, Of: &of, Line: of.Line}
+}
+
+// mirrorIs waits for a mirror to copy entity in state.
+func mirrorIs(t *testing.T, r *Resolver, m site.Template, entity, state string) ha.State {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		st, _ := r.Source().State(ID(m))
+		if Mirrored(st) == entity && st.State == state {
+			return st
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("mirror: %s %q (error %q), want %s %q", Mirrored(st), st.State, Error(st), entity, state)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// A templated entity's mirror copies the entity its template names: its
+// state and attributes, following the entity's changes and the template's
+// new result, and is unavailable while Home Assistant hasn't the entity.
+func TestMirror(t *testing.T) {
+	src := newStates("input_select.room", "bridge", "light.galley", "off")
+	src.Set(ha.State{EntityID: "light.bridge", State: "on", Attributes: map[string]any{"brightness": 200, "friendly_name": "Bridge"}})
+	r := newResolver(t, src)
+	m := mirror(js("return 'light.' + states['input_select.room'].state"))
+	if !site.IsMirror(ID(m)) || ID(m) == ID(*m.Of) {
+		t.Fatalf("mirror id %s", ID(m))
+	}
+	r.SetSite("a", []site.Template{m})
+	st := get(t, r, m)
+	if Mirrored(st) != "light.bridge" || st.State != "on" || st.Attributes["brightness"] != 200 || st.Attributes["friendly_name"] != "Bridge" {
+		t.Fatalf("mirror %+v", st)
+	}
+	src.Set(ha.State{EntityID: "light.bridge", State: "off"})
+	mirrorIs(t, r, m, "light.bridge", "off")
+	src.Set(ha.State{EntityID: "input_select.room", State: "galley"})
+	mirrorIs(t, r, m, "light.galley", "off")
+	src.Set(ha.State{EntityID: "input_select.room", State: "sickbay"})
+	mirrorIs(t, r, m, "light.sickbay", "unavailable")
+	src.Set(ha.State{EntityID: "light.sickbay", State: "on"})
+	mirrorIs(t, r, m, "light.sickbay", "on")
+
+	// A result that isn't an entity id keeps the entity it had.
+	src.Set(ha.State{EntityID: "input_select.room", State: "Main Bridge"})
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		st, _ := r.Source().State(ID(m))
+		if Error(st) != "" {
+			if Mirrored(st) != "light.sickbay" || st.State != "on" {
+				t.Errorf("with a bad result: %+v", st)
+			}
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("a result that isn't an entity id gave no error")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	src.Set(ha.State{EntityID: "light.sickbay", State: "off"})
+	deadline = time.Now().Add(5 * time.Second)
+	for {
+		st, _ := r.Source().State(ID(m))
+		if st.State == "off" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the kept entity isn't followed")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// A template whose entity is a mirror reads the entity it names: its
+// state, and as entity_id, its id.
+func TestMirrorAsEntity(t *testing.T) {
+	src := newStates("input_select.room", "bridge", "light.bridge", "on", "light.galley", "off")
+	r := newResolver(t, src)
+	m := mirror(js("return 'light.' + states['input_select.room'].state"))
+	name := site.Template{Syntax: site.SyntaxJS, Source: "return entity.entity_id + ' ' + entity.state", Entity: ID(m), Line: 2}
+	tok := site.Template{Syntax: site.SyntaxToken, Source: "is {entity.state}", Entity: ID(m), Line: 3}
+	r.SetSite("a", []site.Template{m, name, tok})
+	until(t, r, name, "light.bridge on")
+	until(t, r, tok, "is on")
+	src.Set(ha.State{EntityID: "input_select.room", State: "galley"})
+	until(t, r, name, "light.galley off")
+	until(t, r, tok, "is off")
+}
+
+// A Jinja2 template whose entity is a mirror is sent, as entity, the
+// entity the mirror names, and again when it names another; a mirror of a
+// Jinja2 template follows its result.
+func TestJinjaMirror(t *testing.T) {
+	src := &renderer{states: newStates("input_select.room", "bridge", "light.bridge", "on", "light.galley", "off")}
+	r := newResolver(t, src)
+	m := mirror(js("return 'light.' + states['input_select.room'].state"))
+	tp := site.Template{Syntax: site.SyntaxJinja, Source: "{{ states(entity) }}", Entity: ID(m)}
+	jm := mirror(site.Template{Syntax: site.SyntaxJinja, Source: "{{ 'light.galley' }}"})
+	r.SetSite("a", []site.Template{m, tp, jm})
+	r.Settle()
+	sent := func() any {
+		for _, s := range src.live() {
+			if s.template == tp.Source {
+				return s.variables["entity"]
+			}
+		}
+		return nil
+	}
+	if got := sent(); got != "light.bridge" {
+		t.Errorf("entity sent %v, want light.bridge", got)
+	}
+	src.Set(ha.State{EntityID: "input_select.room", State: "galley"})
+	r.Settle()
+	if got := sent(); got != "light.galley" {
+		t.Errorf("entity sent %v after the mirror changed, want light.galley", got)
+	}
+	for _, s := range src.live() {
+		if s.template == "{{ 'light.galley' }}" {
+			s.report(ha.TemplateResult{Value: "light.galley"})
+		}
+	}
+	mirrorIs(t, r, jm, "light.galley", "off")
+}
+
+// A change of a mirror's entity is copied into it at once, with no run of
+// its template or of itself; a template that reads the mirror runs again.
+func TestMirrorRefresh(t *testing.T) {
+	src := newStates("input_select.room", "bridge", "light.bridge", "off")
+	r := newResolver(t, src)
+	m := mirror(js("return 'light.' + states['input_select.room'].state"))
+	tok := site.Template{Syntax: site.SyntaxToken, Source: "is {entity.state}", Entity: ID(m), Line: 3}
+	r.SetSite("a", []site.Template{m, tok})
+	until(t, r, tok, "is off")
+	settle(r)
+	n := r.made.Load()
+	src.Set(ha.State{EntityID: "light.bridge", State: "on", Attributes: map[string]any{"brightness": 10}})
+	r.Settle()
+	st, _ := r.Source().State(ID(m))
+	if st.State != "on" || st.Attributes["brightness"] != 10 {
+		t.Fatalf("mirror %+v after its entity changed", st)
+	}
+	until(t, r, tok, "is on")
+	settle(r)
+	if got := r.made.Load() - n; got != 1 {
+		t.Errorf("%d runs after the entity changed, want 1 (the token template's)", got)
+	}
+}
+
+// A change that comes while a pass runs is taken before the pass's next
+// template: a mirror copies its entity's change once the template running
+// has run, not after every template due.
+func TestMirrorMidPass(t *testing.T) {
+	src := newStates("input_text.go", "a", "input_select.room", "bridge", "light.bridge", "off")
+	r := newResolver(t, src)
+	slow := func(n int) site.Template {
+		return js(fmt.Sprintf("var t = Date.now(); while (Date.now() - t < 300) {} return states['input_text.go'].state + %d", n))
+	}
+	s1, s2 := slow(1), slow(2)
+	m := mirror(js("return 'light.' + states['input_select.room'].state"))
+	r.SetSite("a", []site.Template{s1, s2, m})
+	until(t, r, s1, "a1")
+	until(t, r, s2, "a2")
+	mirrorIs(t, r, m, "light.bridge", "off")
+
+	src.Set(ha.State{EntityID: "input_text.go", State: "b"}) // a pass of both, 600 ms
+	time.Sleep(100 * time.Millisecond)
+	src.Set(ha.State{EntityID: "light.bridge", State: "on"})
+	mirrorIs(t, r, m, "light.bridge", "on")
+	st1, _ := r.Source().State(ID(s1))
+	st2, _ := r.Source().State(ID(s2))
+	if st1.State == "b1" && st2.State == "b2" {
+		t.Error("the mirror copied its entity's change only after the whole pass")
+	}
+	until(t, r, s1, "b1")
+	until(t, r, s2, "b2")
 }

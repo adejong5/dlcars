@@ -50,7 +50,7 @@
      the control), and the answer replaces the slot's content: the stream
      may have replaced the button while its post was on its way. Data:
      serverToggle {ID, Look, Label, State, ShowName, ShowState, On}. */}}
-{{define "toggle"}}<form hx-post="_/action/{{.ID}}?look={{.Look}}" hx-target="closest [sse-swap]" hx-swap="innerHTML" style="display:inline">
+{{define "toggle"}}<form hx-post="_/action/{{.ID}}?look={{.Look}}{{if .Entity}}&amp;e={{.Entity}}{{end}}" hx-target="closest [sse-swap]" hx-swap="innerHTML" style="display:inline">
   <button type="submit" class="btn toggle-{{.Lit}}"{{template "toggle-aria" .}}>{{template "toggle-text" .}}</button>
 </form>{{end}}
 
@@ -66,13 +66,13 @@
      Posts with ?s=pill so the action handler returns this variant. Data:
      serverToggle. */}}
 {{define "pill-toggle"}}<button type="submit" class="pill pill-toggle pill-{{.Lit}}"{{template "toggle-aria" .}}
-    hx-post="_/action/{{.ID}}?s=pill&amp;look={{.Look}}" hx-target="closest [sse-swap]" hx-swap="innerHTML">{{if .ShowName}}{{.Label}}{{end}}{{if .ShowState}}<span class="val">{{.State}}</span>{{end}}{{if not (or .ShowName .ShowState)}}&nbsp;{{end}}</button>{{end}}
+    hx-post="_/action/{{.ID}}?s=pill&amp;look={{.Look}}{{if .Entity}}&amp;e={{.Entity}}{{end}}" hx-target="closest [sse-swap]" hx-swap="innerHTML">{{if .ShowName}}{{.Label}}{{end}}{{if .ShowState}}<span class="val">{{.State}}</span>{{end}}{{if not (or .ShowName .ShowState)}}&nbsp;{{end}}</button>{{end}}
 
 {{/* side-toggle: the same control as a sidebar block, gold when on,
      dim when off. Posts with ?s=side so the action handler returns this
      variant. Data: serverToggle. */}}
 {{define "side-toggle"}}<button type="submit" class="side-button side-toggle toggle-{{.Lit}}"{{template "toggle-aria" .}}
-    hx-post="_/action/{{.ID}}?s=side&amp;look={{.Look}}" hx-target="closest [sse-swap]" hx-swap="innerHTML">{{template "toggle-text" .}}</button>{{end}}
+    hx-post="_/action/{{.ID}}?s=side&amp;look={{.Look}}{{if .Entity}}&amp;e={{.Entity}}{{end}}" hx-target="closest [sse-swap]" hx-swap="innerHTML">{{template "toggle-text" .}}</button>{{end}}
 
 {{/* side-buttons: a sidebar's buttons, a panel's or the frame's as the
      site file writes it: controls, entities' states, page links (the
@@ -197,9 +197,9 @@
 {{define "slider-drawn"}}{{template "slider-draw" .}}
 {{- with .Control}}{{$box := css (printf "left:%gpx;top:%gpx;width:%gpx;height:%gpx" .Left .Top .Width .Height)}}
 {{- if eq .Kind "range"}}<input type="range" class="slider-range" name="v" min="{{.Min}}" max="{{.Max}}" step="{{.Step}}" value="{{$.Value}}" style="{{$box}}"
-  hx-post="_/slider/{{$.ID}}" hx-trigger="{{if .Live}}slide, {{end}}slideend" hx-target="#{{$.ID}}-draw" hx-swap="outerHTML" hx-sync="this:queue last">
+  hx-post="_/slider/{{$.ID}}{{if $.Entity}}?e={{$.Entity}}{{end}}" hx-trigger="{{if .Live}}slide, {{end}}slideend" hx-target="#{{$.ID}}-draw" hx-swap="outerHTML" hx-sync="this:queue last">
 {{- else}}<div class="slider-touch slider-{{.Kind}}" data-slider="{{$.ID}}" style="{{$box}}"
-  hx-post="_/slider/{{$.ID}}" hx-trigger="{{if .Live}}slide, {{end}}slideend" hx-target="#{{$.ID}}-draw" hx-swap="outerHTML" hx-sync="this:queue last"></div>
+  hx-post="_/slider/{{$.ID}}{{if $.Entity}}?e={{$.Entity}}{{end}}" hx-trigger="{{if .Live}}slide, {{end}}slideend" hx-target="#{{$.ID}}-draw" hx-swap="outerHTML" hx-sync="this:queue last"></div>
 {{- end}}{{end}}{{end}}
 
 {{/* chart: a chart's box. The server draws the chart into it as SVG, with
