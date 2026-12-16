@@ -58,6 +58,7 @@ func TestHandleStateChangedEvent(t *testing.T) {
 // entity: it goes from the store, and its subscribers hear.
 func TestHandleEntityRemoved(t *testing.T) {
 	c := testClient()
+	c.store.grace = 0
 	c.store.Set(State{EntityID: "switch.demo_outlet", State: "off"})
 	c.store.Set(State{EntityID: "light.bridge", State: "on"})
 	changes, cancel := c.store.Subscribe(nil)
@@ -89,6 +90,7 @@ func TestHandleEntityRemoved(t *testing.T) {
 // entity removed while the connection was down goes.
 func TestHandleReseedRemoves(t *testing.T) {
 	c := testClient()
+	c.store.grace = 0
 	c.store.Set(State{EntityID: "switch.demo_outlet", State: "off"})
 	c.store.Set(State{EntityID: "light.bridge", State: "on", Attributes: map[string]any{}})
 	changes, cancel := c.store.Subscribe(nil)

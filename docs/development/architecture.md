@@ -103,8 +103,10 @@ its site shows and the alert helpers. Two implementations:
 - **Live:** one WebSocket connection to Home Assistant (or the Supervisor in
   the app), seeded with `get_states` and kept current by `state_changed`
   events. An entity Home Assistant removes (an event with no new state, or
-  one missing from the states after a reconnect) goes from the store, and
-  what shows it is drawn again without it. It reconnects with backoff.
+  one missing from the states after a reconnect) goes from the store after
+  30 seconds (`ha.RemoveGrace`), and what shows it is drawn again without
+  it. Until then it keeps its last state, so an integration reloading, or
+  starting after the reconnect, redraws nothing. It reconnects with backoff.
 - **Mock** (`MOCK=true`, the default outside the app): fabricates any
   entity a page reads, with plausible states per domain, and drifts values.
   Told the range a bar or meter shows (`ha.RangeHinter`), it keeps values in

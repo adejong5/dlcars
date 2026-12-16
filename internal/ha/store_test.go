@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestStoreSetGetHas(t *testing.T) {
@@ -158,6 +159,7 @@ func TestStoreVersion(t *testing.T) {
 // there tells no one.
 func TestStoreRemove(t *testing.T) {
 	s := NewStore()
+	s.grace = 0
 	s.Set(State{EntityID: "sensor.demo_temperature", State: "20"})
 	changes, cancel := s.Subscribe(nil)
 	defer cancel()
@@ -178,5 +180,74 @@ func TestStoreRemove(t *testing.T) {
 	s.Remove("sensor.demo_temperature")
 	if got := changes.Take(); len(got) != 0 || s.Version() != v {
 		t.Errorf("removing what isn't there: heard %v, version moved %v", got, s.Version() != v)
+	}
+}
+
+// An entity Remove drops keeps its last state, and tells no one, until the
+// grace is over.
+func TestStoreRemoveGrace(t *testing.T) {
+	s := NewStore()
+	s.grace = 20 * time.Millisecond
+	s.Set(State{EntityID: "sensor.demo_temperature", State: "20"})
+	changes, cancel := s.Subscribe(nil)
+	defer cancel()
+	v := s.Version()
+
+	s.Remove("sensor.demo_temperature")
+	s.Remove("sensor.demo_temperature") // again while waiting: one removal
+	if st, ok := s.Get("sensor.demo_temperature"); !ok || st.State != "20" {
+		t.Errorf("during the grace: %+v, %v; want the last state", st, ok)
+	}
+	if got := changes.Take(); len(got) != 0 || s.Version() != v {
+		t.Errorf("during the grace: heard %v, version moved %v", got, s.Version() != v)
+	}
+
+	select {
+	case <-changes.C:
+	case <-time.After(2 * time.Second):
+		t.Fatal("no change after the grace")
+	}
+	if s.Has("sensor.demo_temperature") {
+		t.Error("still there after the grace")
+	}
+	if got := changes.Take(); len(got) != 1 || got[0] != "sensor.demo_temperature" {
+		t.Errorf("subscribers heard %v, want the removed entity", got)
+	}
+	if s.Version() == v {
+		t.Error("the version didn't move")
+	}
+}
+
+// An entity back within the grace (an integration reloaded) keeps its
+// place: with the same state no one hears of it, with another it is a
+// change.
+func TestStoreRemoveKept(t *testing.T) {
+	s := NewStore()
+	s.grace = 20 * time.Millisecond
+	s.Set(State{EntityID: "sensor.demo_temperature", State: "20"})
+	s.Set(State{EntityID: "light.bridge", State: "on"})
+	s.Set(State{EntityID: "switch.demo_outlet", State: "off"})
+	changes, cancel := s.Subscribe(nil)
+	defer cancel()
+
+	s.Remove("sensor.demo_temperature")
+	s.Remove("light.bridge")
+	s.Remove("switch.demo_outlet")
+	s.Set(State{EntityID: "sensor.demo_temperature", State: "20"})
+	s.Set(State{EntityID: "light.bridge", State: "off"})
+	s.Delete("switch.demo_outlet")
+	if got := changes.Take(); len(got) != 1 || got[0] != "light.bridge" {
+		t.Errorf("heard %v, want only the light that changed", got)
+	}
+
+	time.Sleep(5 * s.grace)
+	if got := changes.Take(); len(got) != 0 {
+		t.Errorf("after the grace: heard %v, want nothing", got)
+	}
+	if !s.Has("sensor.demo_temperature") || !s.Has("light.bridge") {
+		t.Error("an entity that came back was dropped")
+	}
+	if s.Has("switch.demo_outlet") {
+		t.Error("a deleted entity came back")
 	}
 }
