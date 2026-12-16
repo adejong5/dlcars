@@ -404,7 +404,7 @@ Each source is one series:
 
 Sources take the chart colors in order unless they set `color`: orange,
 blue, yellow, green, light orange and light blue, the colors LCARdS uses. A
-theme may change them ([Themes](https://github.com/adejong5/dlcars/blob/main/docs/design/themes.md#writing-a-theme)).
+theme may change them ([Themes](https://lcars.duotronic.dev/design/themes#writing-a-theme)).
 
 ## How charts compare with LCARdS
 
@@ -419,7 +419,7 @@ LCARdS chart card that suits a wall console:
   current-value chart does redraw with every change.
 - **Colors are the theme's.** The color names LCARdS reads (HA-LCARS's
   `--lcars-*` and Home Assistant's state colors) are the theme's chart
-  colors ([Themes](https://github.com/adejong5/dlcars/blob/main/docs/design/themes.md#writing-a-theme)).
+  colors ([Themes](https://lcars.duotronic.dev/design/themes#writing-a-theme)).
 - **No 3D charts**: they need WebGL.
 - **Home Assistant's floors and areas aren't read**, so a sunburst's rings
   come from `path`, and a sankey's boxes from `part_of` and `feeds`.

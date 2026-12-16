@@ -4,8 +4,8 @@
 
 Run Duotronic LCARS from a clone of the repository to build sites on your
 own computer: with mock data before you connect anything, with an
-[AI agent](https://github.com/adejong5/dlcars/blob/main/docs/getting-started/with-an-agent.md), or to work on Duotronic LCARS itself. To
-serve consoles day to day, the [app](https://github.com/adejong5/dlcars/blob/main/docs/getting-started/app.md) or a [container](https://github.com/adejong5/dlcars/blob/main/docs/getting-started/running.md)
+[AI agent](https://lcars.duotronic.dev/getting-started/with-an-agent), or to work on Duotronic LCARS itself. To
+serve consoles day to day, the [app](https://lcars.duotronic.dev/getting-started/app) or a [container](https://lcars.duotronic.dev/getting-started/running)
 is less to look after.
 
 ## What you need
@@ -32,7 +32,7 @@ SITE=examples/site.yaml go run ./cmd/dlcars
 
 Open the admin port, `https://localhost:8443/`: the server pairs
 consoles, so the Core is there, over HTTPS with a certificate the server
-made, which the browser warns about once ([Signing in](https://github.com/adejong5/dlcars/blob/main/docs/getting-started/core.md#signing-in)).
+made, which the browser warns about once ([Signing in](https://lcars.duotronic.dev/getting-started/core#signing-in)).
 Sign in with the admin key it made on its first start: `cat
 data/admin-key` shows it (the log says where it is, never the key). Signed
 in, open
@@ -54,7 +54,7 @@ site named after its file: `home.yaml` is at
 `https://localhost:8443/home/ops` on the admin port, or
 `http://localhost:8080/home/ops` for a paired console. The Core, at
 `https://localhost:8443/`, shows each site loaded and any problem with its line
-([The Duotronic Core](https://github.com/adejong5/dlcars/blob/main/docs/getting-started/core.md)). Pages reload within a few seconds of each
+([The Duotronic Core](https://lcars.duotronic.dev/getting-started/core)). Pages reload within a few seconds of each
 save.
 
 ## 4. Connect to Home Assistant
@@ -99,7 +99,7 @@ Consoles can open the server's pages on your network,
 `http://<computer>:8080/home/ops`. Each pairs first: it shows a code,
 which you approve on the Core's **Consoles** tab, on the admin port
 (`https://<computer>:8443/`).
-[Connecting consoles](https://github.com/adejong5/dlcars/blob/main/docs/getting-started/consoles.md) has the rest. To choose the admin key
+[Connecting consoles](https://lcars.duotronic.dev/getting-started/consoles) has the rest. To choose the admin key
 yourself, set `ADMIN_KEY` in `.env` (`openssl rand -hex 16` makes one).
 
 `go build -o dlcars ./cmd/dlcars` builds the server as one file, to run as a
@@ -108,5 +108,5 @@ service on another machine; it reads `.env` from the folder it runs in.
 ## Next
 
 - [Your first site](first-site.md): put your entities on a page.
-- [Building a site with an AI agent](https://github.com/adejong5/dlcars/blob/main/docs/getting-started/with-an-agent.md).
+- [Building a site with an AI agent](https://lcars.duotronic.dev/getting-started/with-an-agent).
 - [Settings](settings.md): every setting.

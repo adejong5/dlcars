@@ -6,7 +6,7 @@ name: Duotronic Core
 version: "0.4.0"
 slug: dlcars
 description: Star Trek LCARS dashboards for Home Assistant, built for old wall consoles
-url: https://github.com/adejong5/dlcars
+url: https://lcars.duotronic.dev/getting-started/app
 arch:
   - aarch64
   - amd64

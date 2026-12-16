@@ -5,15 +5,15 @@
 A site is one YAML file: your pages, what each shows, and the buttons on
 them. One server can serve several, each a file of its own. This walks
 through writing one by hand, however you run Duotronic LCARS; an AI agent
-can also [build it with you](https://github.com/adejong5/dlcars/blob/main/docs/getting-started/with-an-agent.md). The full format is in the
+can also [build it with you](https://lcars.duotronic.dev/getting-started/with-an-agent). The full format is in the
 [site file reference](../site-file/README.md).
 
 ## 1. Find your site file
 
 | Running it | Your site file | Its first page |
 |---|---|---|
-| [The app](https://github.com/adejong5/dlcars/blob/main/docs/getting-started/app.md) | `sites/home.yaml` in the app's folder, a starter written on first start. Open it with the Studio Code Server, Samba share or SSH app. | The Core's **Pages** tab lists it |
-| [A container](https://github.com/adejong5/dlcars/blob/main/docs/getting-started/running.md) | `site/home.yaml`, copied from the example as you set it up | `http://<machine>:8080/home/ops` |
+| [The app](https://lcars.duotronic.dev/getting-started/app) | `sites/home.yaml` in the app's folder, a starter written on first start. Open it with the Studio Code Server, Samba share or SSH app. | The Core's **Pages** tab lists it |
+| [A container](https://lcars.duotronic.dev/getting-started/running) | `site/home.yaml`, copied from the example as you set it up | `http://<machine>:8080/home/ops` |
 | [From source](source.md) | `site/home.yaml` in the clone: `cp examples/site.yaml site/home.yaml` | `http://localhost:8080/home/ops` |
 
 The site is named after its file, `home`, and each page after its `slug`,
@@ -90,10 +90,10 @@ address. Each site loads on its own, so a mistake in one leaves the others
 serving, and a new file needs no restart.
 
 With pairing, each console is paired for one site and opens only its pages
-([Which site and page](https://github.com/adejong5/dlcars/blob/main/docs/getting-started/consoles.md#which-site-and-page)). Sites share the
+([Which site and page](https://lcars.duotronic.dev/getting-started/consoles#which-site-and-page)). Sites share the
 server's [settings](settings.md#several-sites-one-server); each can choose
 its own [theme](../site-file/pages.md#themes).
 
 ## Next
 
-[Connecting consoles](https://github.com/adejong5/dlcars/blob/main/docs/getting-started/consoles.md): put the pages on your screens.
+[Connecting consoles](https://lcars.duotronic.dev/getting-started/consoles): put the pages on your screens.

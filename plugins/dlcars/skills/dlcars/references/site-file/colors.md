@@ -36,4 +36,4 @@ Color carries meaning in LCARS: give each category one color (security in
 Palette names look different under each theme (`THEME`), but the names stay
 the same, so a site file works with any theme. The colors a site file sets
 are kept under every theme; leave `color` out to take the theme's colors.
-See [Themes](https://github.com/adejong5/dlcars/blob/main/docs/design/themes.md).
+See [Themes](https://lcars.duotronic.dev/design/themes).

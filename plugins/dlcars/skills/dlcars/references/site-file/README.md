@@ -33,7 +33,7 @@ name is the site's address; its `site:` setting is the name its pages show.
 | Running as | Default |
 |---|---|
 | `go run` or the container | `site/` under the working directory (ignored by git) |
-| Home Assistant app | `/addon_configs/<repository>_dlcars/sites/` on the Home Assistant host: in the app's own folder, not Home Assistant's configuration ([Your sites](https://github.com/adejong5/dlcars/blob/main/docs/getting-started/app.md#3-your-sites)) |
+| Home Assistant app | `/addon_configs/<repository>_dlcars/sites/` on the Home Assistant host: in the app's own folder, not Home Assistant's configuration ([Your sites](https://lcars.duotronic.dev/getting-started/app#3-your-sites)) |
 
 The page at `/`, the Core's **LCARS** tab, shows which files are loaded and
 any problems in them; its **Pages** tab has each page's address for
