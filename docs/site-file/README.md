@@ -10,6 +10,7 @@ file, checks it, and renders it.
 - [Charts](charts.md): LCARdS's chart card: history, timelines, pies, gauges, sankeys and more
 - [Sliders](sliders.md): LCARdS's slider card: set a brightness, a position, a volume
 - [Pictures](pictures.md): an image file, bare or in a frame
+- [Weather](weather.md): a weather entity's conditions over a planet
 - [Controls](controls.md): buttons bound to entities
 - [Presets](presets.md): named bundles of item settings
 - [Templates](templates.md): settings whose values come from JavaScript, LCARdS's tokens or Jinja2

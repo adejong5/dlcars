@@ -180,6 +180,7 @@ type sectionYAML struct {
 	Style      *styleYAML    `yaml:"style"`
 	Sources    []sourceYAML  `yaml:"sources"`
 	Slider     *sliderYAML   `yaml:"-"` // a slider section, decoded on its own
+	Weather    *weatherYAML  `yaml:"-"` // a weather section, decoded on its own
 	line       int
 	keys       map[string]int
 }
@@ -235,6 +236,49 @@ func init() {
 	for _, k := range []string{"tap_action", "hold_action", "double_tap_action"} {
 		sliderKeys[k] = "a slider's actions need LCARdS in the browser; give the page a control instead"
 	}
+}
+
+// weatherYAML is a weather section.
+type weatherYAML struct {
+	Heading   string            `yaml:"heading"`
+	Type      string            `yaml:"type"`
+	Entity    string            `yaml:"entity"`
+	Show      []string          `yaml:"show"`
+	Condition string            `yaml:"condition"`
+	Alert     *weatherAlertYAML `yaml:"alert"`
+	Latitude  *float64          `yaml:"latitude"`
+	Longitude *float64          `yaml:"longitude"`
+	line      int
+	keys      map[string]int
+}
+
+// weatherAlertYAML is a weather section's alert.
+type weatherAlertYAML struct {
+	Entity            string `yaml:"entity"`
+	SeverityAttribute string `yaml:"severity_attribute"`
+	TitleAttribute    string `yaml:"title_attribute"`
+	line              int
+	keys              map[string]int
+}
+
+func (w *weatherYAML) UnmarshalYAML(n *yaml.Node) error {
+	type plain weatherYAML
+	keys, err := strictDecode(n, (*plain)(w), "a weather section")
+	if err != nil {
+		return err
+	}
+	w.line, w.keys = n.Line, keys
+	return nil
+}
+
+func (a *weatherAlertYAML) UnmarshalYAML(n *yaml.Node) error {
+	type plain weatherAlertYAML
+	keys, err := strictDecode(n, (*plain)(a), "a weather section's alert")
+	if err != nil {
+		return err
+	}
+	a.line, a.keys = n.Line, keys
+	return nil
 }
 
 func (sl *sliderYAML) UnmarshalYAML(n *yaml.Node) error {
@@ -804,6 +848,14 @@ func (s *sectionYAML) UnmarshalYAML(n *yaml.Node) error {
 			return err
 		}
 		*s = sectionYAML{Heading: sl.Heading, Type: KindSlider, Slider: sl, line: sl.line, keys: sl.keys}
+		return nil
+	}
+	if scalarAt(n, "type") == KindWeather {
+		w := &weatherYAML{}
+		if err := n.Decode(w); err != nil {
+			return err
+		}
+		*s = sectionYAML{Heading: w.Heading, Type: KindWeather, Weather: w, line: w.line, keys: w.keys}
 		return nil
 	}
 	if err := hint(n, chartKeys); err != nil {
@@ -1911,7 +1963,7 @@ func (b *builder) control(id string, line int, c ctlYAML) Control {
 }
 
 // SectionKinds are the section kinds, in documentation order.
-var SectionKinds = []string{KindCells, KindBars, KindMeters, KindReadouts, KindCascade, KindControls, KindChart, KindSlider, KindPicture}
+var SectionKinds = []string{KindCells, KindBars, KindMeters, KindReadouts, KindCascade, KindControls, KindChart, KindSlider, KindPicture, KindWeather}
 
 // sectionFields are the settings each section kind takes (besides kind).
 var sectionFields = map[string][]string{
@@ -1924,6 +1976,7 @@ var sectionFields = map[string][]string{
 	KindChart:    {"heading", "chart_type", "graph_span", "height", "yaxis", "state_bands", "style", "sources"},
 	KindSlider:   {"heading", "height", "width", "entity", "preset", "component", "control", "style", "text", "ranges_attribute", "state_attribute"},
 	KindPicture:  {"heading", "image", "image_entity", "alt_text", "frame", "height", "width", "fit", "inline", "tap_action"},
+	KindWeather:  {"heading", "entity", "show", "condition", "alert", "latitude", "longitude"},
 }
 
 // itemFields are the item settings each section kind uses: for a chart, its
@@ -1956,6 +2009,10 @@ func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 	}
 	if sy.Slider != nil {
 		sec.Slider = b.slider(sy.Slider)
+		return sec
+	}
+	if sy.Weather != nil {
+		sec.Weather = b.weather(sy.Weather)
 		return sec
 	}
 	for k, line := range sy.keys {
@@ -2051,6 +2108,72 @@ func eachString(v any, f func(string)) {
 
 // slider builds a slider section: LCARdS's card config, checked as far as
 // the site file goes (LCARdS checks the rest as it draws).
+// weather builds a weather section: its entity a weather entity, its
+// parts WeatherParts in their order, all of them by default (the alert
+// when it has one).
+func (b *builder) weather(wy *weatherYAML) *Weather {
+	w := &Weather{Line: wy.line, Entity: wy.Entity, Condition: "both"}
+	b.noTemplate(at(wy.keys, "heading", wy.line), "a section's heading", wy.Heading)
+	if line, ok := wy.keys["entity"]; !ok {
+		b.add(wy.line, "a weather section needs an entity, like weather.home")
+	} else if !entityRe.MatchString(wy.Entity) || domain(wy.Entity) != "weather" {
+		b.add(line, "a weather section's entity is a weather entity, like weather.home (got %q)", wy.Entity)
+	}
+	if line, ok := wy.keys["condition"]; ok {
+		if !contains(WeatherConditions, wy.Condition) {
+			b.add(line, "condition %q: use %s%s", wy.Condition, strings.Join(WeatherConditions, ", "), suggest(wy.Condition, toSet(WeatherConditions)))
+		} else {
+			w.Condition = wy.Condition
+		}
+	}
+	switch {
+	case wy.Latitude != nil && wy.Longitude != nil:
+		w.Lat, w.Lon, w.Where = *wy.Latitude, *wy.Longitude, true
+		if w.Lat < -90 || w.Lat > 90 {
+			b.add(wy.keys["latitude"], "latitude is -90 to 90 degrees, north positive")
+		}
+		if w.Lon < -180 || w.Lon > 180 {
+			b.add(wy.keys["longitude"], "longitude is -180 to 180 degrees, east positive")
+		}
+	case wy.Latitude != nil || wy.Longitude != nil:
+		b.add(wy.line, "give latitude and longitude together, or neither for Home Assistant's home")
+	}
+	if a := wy.Alert; a != nil {
+		if _, ok := a.keys["entity"]; !ok {
+			b.add(a.line, "a weather alert needs an entity: the sensor or binary sensor whose state or severity attribute gives the alert")
+		} else if !entityRe.MatchString(a.Entity) {
+			b.add(a.keys["entity"], "a weather alert's entity is an entity id, like sensor.weather_alerts (got %q)", a.Entity)
+		}
+		w.Alert = &WeatherAlert{Entity: a.Entity, Severity: a.SeverityAttribute, TitleAttr: a.TitleAttribute}
+	}
+	line, set := wy.keys["show"]
+	if !set {
+		for _, p := range WeatherParts {
+			if p != "alert" || w.Alert != nil {
+				w.Show = append(w.Show, p)
+			}
+		}
+		return w
+	}
+	if len(wy.Show) == 0 {
+		b.add(line, "show lists the parts to show: %s", strings.Join(WeatherParts, ", "))
+	}
+	for _, p := range wy.Show {
+		if !contains(WeatherParts, p) {
+			b.add(line, "show %q: use %s%s", p, strings.Join(WeatherParts, ", "), suggest(p, toSet(WeatherParts)))
+		}
+	}
+	for _, p := range WeatherParts { // in their order
+		if contains(wy.Show, p) {
+			w.Show = append(w.Show, p)
+		}
+	}
+	if w.Shows("alert") && w.Alert == nil {
+		b.add(line, "show lists alert: give the section an alert, { entity: sensor.weather_alerts }")
+	}
+	return w
+}
+
 func (b *builder) slider(sy *sliderYAML) *Slider {
 	var etpl *Template
 	if _, ok := sy.keys["entity"]; !ok {

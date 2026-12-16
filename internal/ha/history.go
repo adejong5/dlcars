@@ -197,12 +197,30 @@ func (c *LiveClient) Location() *time.Location {
 	return time.Local
 }
 
-// setTimeZone reads get_config's result.
+// Home is Home Assistant's home location (get_config's latitude and
+// longitude); ok is false until Home Assistant has said.
+func (c *LiveClient) Home() (lat, lon float64, ok bool) {
+	if h := c.home.Load(); h != nil {
+		return h[0], h[1], true
+	}
+	return 0, 0, false
+}
+
+// setTimeZone reads get_config's result: the time zone, and the home
+// location.
 func (c *LiveClient) setTimeZone(raw json.RawMessage) {
 	var cfg struct {
-		TimeZone string `json:"time_zone"`
+		TimeZone  string   `json:"time_zone"`
+		Latitude  *float64 `json:"latitude"`
+		Longitude *float64 `json:"longitude"`
 	}
-	if json.Unmarshal(raw, &cfg) != nil || cfg.TimeZone == "" {
+	if json.Unmarshal(raw, &cfg) != nil {
+		return
+	}
+	if cfg.Latitude != nil && cfg.Longitude != nil {
+		c.home.Store(&[2]float64{*cfg.Latitude, *cfg.Longitude})
+	}
+	if cfg.TimeZone == "" {
 		return
 	}
 	loc, err := time.LoadLocation(cfg.TimeZone)

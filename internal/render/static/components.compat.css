@@ -604,6 +604,166 @@
   padding: 28px 12px;
 }
 
+/* ── Weather ────────────────────────────────────────────── */
+/* A weather section (weather.md): the Earth from orbit over the place, a
+   picture the server draws (internal/globe), with the sensor's marks over
+   it in an SVG of the same box; the readouts beside it, below it in a
+   narrow column. The planet's box is square by its padding. */
+.weather {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  margin-top: var(--gap-wide);
+}
+.wx-scan {
+  flex: 0 0 13rem;
+  width: 13rem;
+  margin-right: var(--gap-wide);
+  text-align: center;
+}
+.wx-planet {
+  position: relative;
+  height: 0;
+  padding-bottom: 100%;
+}
+.wx-globe,
+.wx-hud {
+  position: absolute;
+  left: 0; top: 0;
+  width: 100%;
+  height: 100%;
+}
+.wx-hud { overflow: visible; }
+.wx-hud * { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.wx-ticks { stroke: var(--wx-grid, var(--bluey)); stroke-width: 1.5; stroke-dasharray: 1 5.1; opacity: 0.8; }
+.wx-orbit { stroke: var(--wx-orbit, var(--moonlit-violet)); stroke-width: 2; }
+.wx-hud .wx-craft { fill: var(--sunflower); stroke: none; }
+.wx-reticle { stroke: var(--wx-mark, var(--gold)); stroke-width: 2.5; }
+.wx-callout { stroke: var(--wx-mark, var(--gold)); stroke-width: 1.5; }
+.wx-hud .wx-glyph-box { fill: #000; stroke: var(--wx-mark, var(--gold)); stroke-width: 2; }
+.wx-glyph * { stroke-width: 3; }
+.wx-glyph .g-sun { stroke: var(--sunflower); }
+.wx-glyph .g-moon { stroke: var(--sky); }
+.wx-glyph .g-cloud { stroke: var(--wx-cloud, var(--space-white)); }
+.wx-glyph .g-fill { fill: #000; }
+.wx-glyph .g-rain,
+.wx-glyph .g-hail { stroke: var(--wx-rain, var(--ice)); }
+.wx-glyph .g-hail { stroke-width: 2; }
+.wx-glyph .g-snow { fill: var(--wx-cloud, var(--space-white)); stroke: none; }
+.wx-glyph .g-bolt { stroke: var(--gold); }
+.wx-glyph .g-fog { stroke: var(--gray); }
+.wx-glyph .g-wind { stroke: var(--african-violet); }
+.wx-glyph .g-alert { stroke: var(--wx-extreme, var(--red)); }
+.wx-word {
+  margin-top: var(--gap-narrow);
+  color: var(--wx-rain, var(--ice));
+  font-size: 1.3rem;
+  font-weight: bold;
+  line-height: 1.2;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.wx-data {
+  flex: 1 1 12rem;
+  min-width: 12rem;
+}
+.wx-range { margin-top: var(--gap-wide); }
+.wx-range-labels {
+  display: flex;
+  justify-content: space-between;
+  color: var(--body-ink);
+  font-size: 0.8rem;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+.wx-range-row {
+  display: flex;
+  align-items: center;
+  height: 1.3rem;
+  margin-top: var(--gap-narrow);
+}
+.wx-lo,
+.wx-hi {
+  flex: none;
+  min-width: 2.75rem;
+  height: 100%;
+  padding-left: 0.4rem; padding-right: 0.4rem;
+  color: black;
+  font-weight: bold;
+  line-height: 1.3rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.wx-lo { background: var(--bluey); border-radius: 100vmax 0 0 100vmax; margin-right: var(--gap-narrow); }
+.wx-hi { background: var(--red); border-radius: 0 100vmax 100vmax 0; margin-left: var(--gap-narrow); }
+.wx-track {
+  position: relative;
+  flex: 1 1 auto;
+  height: 0.4rem;
+  background: var(--gray);
+}
+.wx-fill {
+  position: absolute;
+  left: 0; top: 0;
+  height: 100%;
+  background: var(--active-color, var(--gold));
+}
+.wx-mark {
+  position: absolute;
+  top: -0.45rem;
+  width: 0.4rem;
+  height: 1.3rem;
+  margin-left: -0.2rem;
+  background: var(--sunflower);
+}
+.wx-alert {
+  display: flex;
+  align-items: center;
+  height: 1.6rem;
+  margin-top: var(--gap-wide);
+  --wx-level: var(--gray);
+}
+.wx-lv1 { --wx-level: var(--wx-minor, var(--bluey)); }
+.wx-lv2 { --wx-level: var(--wx-moderate, var(--gold)); }
+.wx-lv3 { --wx-level: var(--wx-severe, var(--orange)); }
+.wx-lv4 { --wx-level: var(--wx-extreme, var(--red)); }
+.wx-beacon {
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  margin-right: var(--gap-narrow);
+  fill: var(--wx-level);
+  stroke: var(--wx-level);
+}
+.wx-beacon polygon { fill: none; stroke-width: 4; stroke-linejoin: round; }
+.wx-lv3 .wx-beacon polygon,
+.wx-lv4 .wx-beacon polygon { fill: var(--wx-level); }
+.wx-lv3 .wx-beacon rect, .wx-lv3 .wx-beacon circle,
+.wx-lv4 .wx-beacon rect, .wx-lv4 .wx-beacon circle { fill: #000; stroke: none; }
+.wx-alert-bar {
+  display: flex;
+  justify-content: space-between;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 1.3rem;
+  padding-left: 0.6rem; padding-right: 0.8rem;
+  border-radius: 0 100vmax 100vmax 0;
+  background: var(--wx-level);
+  color: black;
+  font-weight: bold;
+  line-height: 1.3rem;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.wx-alert-title { margin-left: var(--gap-wide); overflow: hidden; text-overflow: ellipsis; }
+.wx-lv4 .wx-beacon { animation: wx-blink 1.2s ease-in-out infinite alternate; }
+@keyframes wx-blink { from { opacity: 1; } to { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) {
+  .wx-lv4 .wx-beacon { animation: none; }
+}
+
 /* ── Kiosk sizing ──────────────────────────────────────────── */
 /* A dashboard fills exactly its page's screen, with no scrolling: it is laid
    out at that size (the frame's sized stylesheets) and scaled to the window.

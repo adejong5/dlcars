@@ -1,0 +1,113 @@
+<!-- Copied from docs/site-file/weather.md by tools/sitedocs; edit that file, not this one. -->
+
+# Weather
+
+A `weather` section shows a Home Assistant weather entity as a ship's
+sensors would: the Earth from orbit, centered on Home Assistant's home,
+with the local conditions in its clouds, and readouts beside it. Star
+Trek's consoles show no weather cards; they show planets from orbit.
+
+```yaml
+- heading: Atmosphere
+  type: weather
+  entity: weather.home
+  alert:
+    entity: binary_sensor.demo_weather_alert
+    severity_attribute: severity
+    title_attribute: event
+```
+
+![A weather section: the Earth from orbit with a reticle on the place and a symbol for wind beside it, WINDY under it, and readouts of the temperature, humidity, today's low and high, and a moderate alert](https://github.com/adejong5/dlcars/blob/main/docs/img/weather.png)
+
+It shows, top to bottom:
+
+- **The planet**: the Earth over the place, with a reticle on it, as the
+  sun lights it now: day, night with its cities' lights, and the line
+  between them. With the condition shown as an `icon`, the clouds round the
+  place are as thick and as dark as the weather there (clear, scattered,
+  overcast, a storm's, a fog's veil), and the condition's symbol is beside
+  the reticle. The server draws the planet, from NASA's Blue Marble, and
+  again every 10 minutes as the sun moves; a console only shows the
+  picture.
+- **The condition** in words under the planet, as Home Assistant's
+  weather card names it: `partlycloudy` is PARTLY CLOUDY, `lightning-rainy`
+  STORMS.
+- **The temperature** and **humidity**, as readouts, the temperature in the
+  entity's unit.
+- **Today's low and high**, from the entity's forecast, with a marker where
+  the temperature is between them.
+- **The alert**: a beacon and a bar in the alert's color, its level and its
+  title; NO ALERTS in gray while there is none.
+
+<!-- generated: weather-section -->
+| Setting | Required | Meaning |
+|---|---|---|
+| `entity` | yes | The `weather` entity whose conditions it shows, like `weather.home`. |
+| `show` |  | The parts it shows, of `temperature`, `humidity`, `high_low`, `condition`, `alert`; default all of them, `alert` when it has one. They show in that order, whatever order they are written in. |
+| `condition` |  | How the condition shows: `icon` draws it on the planet (clouds, rain, snow, lightning …), `word` writes it under the planet, `both` (the default) does both. |
+| `alert` |  | The entity its alert follows, and how to read it: [below](#the-alert). |
+| `latitude` |  | With `longitude`, the place at the planet's middle, in degrees, north positive; default Home Assistant's home. |
+| `longitude` |  | With `latitude`, east positive. |
+<!-- end generated -->
+
+`show` picks the parts, and `condition` how the condition shows:
+
+```yaml
+- type: weather
+  entity: weather.home
+  show: [temperature, condition]
+  condition: icon       # the planet only, no words
+  latitude: 51.48       # centered here, not on Home Assistant's home
+  longitude: 0
+```
+
+A missing or unavailable value shows `----`.
+
+## Today's high and low
+
+Home Assistant keeps a weather entity's forecast out of its attributes,
+so the server follows it as Home Assistant's own weather card does: it asks
+for the daily forecast, or where the entity has none, its twice-daily or
+hourly one, and Home Assistant sends it again whenever it changes. Today's
+low and high are today's entry's, or of an hourly forecast the least and
+most of today's hours, in Home Assistant's time zone. A forecast with
+nothing for today leaves them `----`.
+
+## The alert
+
+Home Assistant has no weather alert entity of its own: each source of
+alerts (the National Weather Service, Meteoalarm, a country's weather
+service) has its own integration. The section's `alert` follows any
+entity that says whether there is one, and reads its severity from its
+state or an attribute.
+
+<!-- generated: weather-alert -->
+| Setting | Required | Meaning |
+|---|---|---|
+| `entity` | yes | A sensor or binary sensor that says whether there is an alert: its state `off`, `none`, `0`, `unknown` or `unavailable` is none, any other an alert. |
+| `severity_attribute` |  | The attribute that gives the alert's severity; default its state. `minor`, `moderate`, `severe` or `extreme`, or Meteoalarm's `green`, `yellow`, `orange` or `red`, anywhere in it set the level; an alert whose severity names none is `moderate`. |
+| `title_attribute` |  | The attribute whose text names the alert, like `Wind Advisory`, shown beside its level; default none. |
+<!-- end generated -->
+
+| Level | Severity | Color |
+|---|---|---|
+| Minor | `minor`, `green` | bluey |
+| Moderate | `moderate`, `yellow`, or none named | gold |
+| Severe | `severe`, `orange` | orange |
+| Extreme | `extreme`, `red` | red, blinking |
+
+A [template](templates.md) helper in Home Assistant can turn any other
+integration's alerts into an entity of this shape.
+
+## Colors
+
+The sensor's marks and the alert levels take the theme's colors, which a
+theme may change:
+
+| Variable | Default | What |
+|---|---|---|
+| `--wx-grid` | bluey | the ring of ticks round the planet |
+| `--wx-orbit` | moonlit violet | the orbit |
+| `--wx-mark` | gold | the reticle and the symbol's frame |
+| `--wx-cloud`, `--wx-rain` | space white, ice | the symbol's clouds and rain; the condition's words are ice |
+| `--wx-minor`, `--wx-moderate`, `--wx-severe`, `--wx-extreme` | bluey, gold, orange, red | the alert levels |

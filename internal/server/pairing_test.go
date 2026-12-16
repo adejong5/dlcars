@@ -149,7 +149,7 @@ func TestPairing(t *testing.T) {
 	if rr := kiosk.do("GET", "/", nil, nil); rr.Code != http.StatusSeeOther || rr.Header().Get("Location") != "/ex/ops" {
 		t.Errorf("a paired console's /: %d %s", rr.Code, rr.Header().Get("Location"))
 	}
-	mustContain(t, kiosk.do("GET", "/_/status", nil, nil).Body.String(), "• STATUS", "Hall, paired", "ex, 4 pages", "HTTPS")
+	mustContain(t, kiosk.do("GET", "/_/status", nil, nil).Body.String(), "• STATUS", "Hall, paired", "ex, 5 pages", "HTTPS")
 	if rr := kiosk.do("GET", "/ex/_/cells/ops-cell0", nil, hx); rr.Code == http.StatusUnauthorized {
 		t.Error("a paired console's poll was refused")
 	}

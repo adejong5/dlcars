@@ -38,7 +38,8 @@ type LiveClient struct {
 	conn   *websocket.Conn // active connection; nil when disconnected
 	nextID atomic.Int64    // command id counter (ids 1–3 reserved for setup)
 
-	loc atomic.Pointer[time.Location] // Home Assistant's time zone, from get_config
+	loc  atomic.Pointer[time.Location] // Home Assistant's time zone, from get_config
+	home atomic.Pointer[[2]float64]    // Home Assistant's home latitude and longitude, from get_config
 
 	pendingMu sync.Mutex              // guards pending
 	pending   map[int]chan callResult // command id → waiter for HA's result
@@ -50,6 +51,12 @@ type LiveClient struct {
 	tmplMu   sync.Mutex
 	tmpls    map[*templateSub]bool
 	tmplByID map[int]*templateSub
+
+	// fcs are the weather forecasts followed (forecast.go), and fcByID
+	// them by their subscription's id on this connection.
+	fcMu   sync.Mutex
+	fcs    map[*forecastSub]bool
+	fcByID map[int]*forecastSub
 
 	admin atomic.Int32 // the token's user: 0 not known yet, 1 a user, 2 an administrator
 
@@ -264,8 +271,10 @@ func (c *LiveClient) connectOnce(ctx context.Context) error {
 		c.mu.Unlock()
 		c.failPending() // unblock any in-flight CallService waiters
 		c.dropTemplateIDs()
+		c.dropForecastIDs()
 	}()
 	c.subscribeTemplates()
+	c.subscribeForecasts()
 
 	for {
 		var msg wsMsg
@@ -301,7 +310,7 @@ func authenticate(ctx context.Context, conn *websocket.Conn, token string) error
 // handle applies one decoded message to the store. It performs no I/O, so it is
 // unit-tested directly with captured fixtures.
 func (c *LiveClient) handle(m wsMsg) {
-	if (m.Type == "result" || m.Type == "event") && c.templateMessage(m) {
+	if (m.Type == "result" || m.Type == "event") && (c.templateMessage(m) || c.forecastMessage(m)) {
 		return
 	}
 	switch m.Type {
@@ -572,4 +581,6 @@ type wsEvent struct {
 	Result        json.RawMessage `json:"result"`
 	TemplateError string          `json:"error"`
 	Level         string          `json:"level"`
+	// A forecast's (weather/subscribe_forecast): its entries.
+	Forecast json.RawMessage `json:"forecast"`
 }

@@ -262,6 +262,19 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 						return
 					}
 				}
+				// A weather section draws again whole with its entity, its
+				// forecast or its alert.
+				for _, wid := range ix.weathersByEnt[id] {
+					if !mine(wid) {
+						continue
+					}
+					frag, err := s.frags.get(ix, wid, version, func() (string, error) {
+						return s.render.FragmentHTML("weather-body", s.renderWeather(wid, ix.weatherByID[wid]))
+					})
+					if err == nil && !emit(wid, frag) {
+						return
+					}
+				}
 				// A pie, donut or gauge redraws with any of its entities: each
 				// console asks for it again at its own size (dash.html).
 				for _, cid := range ix.chartsByEnt[id] {

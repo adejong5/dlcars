@@ -129,6 +129,8 @@ type index struct {
 	chartByID     map[string]*chart.Spec    // chart sections
 	chartsByEnt   map[string][]string       // entity → pie, donut and gauge charts showing its state
 	sliderByID    map[string]*site.Slider   // slider sections
+	weatherByID   map[string]*site.Weather  // weather sections
+	weathersByEnt map[string][]string       // entity → the weather sections showing it, its forecast or its alert
 	slidersByEnt  map[string][]string       // entity → the sliders it is drawn on (its own, or named in their settings)
 	controlsByEnt map[string][]site.Control // external control changes
 	controlByID   map[string]site.Control   // actions
@@ -201,6 +203,8 @@ func newIndex(st *site.Site) *index {
 		chartByID:     map[string]*chart.Spec{},
 		chartsByEnt:   map[string][]string{},
 		sliderByID:    map[string]*site.Slider{},
+		weatherByID:   map[string]*site.Weather{},
+		weathersByEnt: map[string][]string{},
 		slidersByEnt:  map[string][]string{},
 		controlsByEnt: map[string][]site.Control{},
 		controlByID:   map[string]site.Control{},
@@ -239,9 +243,19 @@ func newIndex(st *site.Site) *index {
 				}
 			}
 		}
-		n, nc, nch, ns, npic := 0, 0, 0, 0, 0
+		n, nc, nch, ns, npic, nw := 0, 0, 0, 0, 0, 0
 		for _, col := range p.Sections() {
 			for _, sec := range col {
+				if w := sec.Weather; w != nil {
+					id := fmt.Sprintf("%s-wx%d", p.Slug, nw)
+					nw++
+					ix.weatherByID[id] = w
+					ix.pageOf[id] = p.Slug
+					for _, ent := range weatherReads(w) {
+						ix.weathersByEnt[ent] = append(ix.weathersByEnt[ent], id)
+					}
+					continue
+				}
 				for _, g := range sec.Groups {
 					for _, pl := range g {
 						addLook(pl.ID, pl.Look)
@@ -329,7 +343,7 @@ func newIndex(st *site.Site) *index {
 func (ix *index) shows(id string) bool {
 	return len(ix.elemsByEntity[id]) > 0 || len(ix.cascadesByEnt[id]) > 0 || len(ix.chartsByEnt[id]) > 0 ||
 		len(ix.slidersByEnt[id]) > 0 || len(ix.stateSlots[id]) > 0 || len(ix.controlsByEnt[id]) > 0 ||
-		len(ix.picsByEnt[id]) > 0 || len(ix.themeReads[id]) > 0 || ix.hasOverlayText(id)
+		len(ix.picsByEnt[id]) > 0 || len(ix.weathersByEnt[id]) > 0 || len(ix.themeReads[id]) > 0 || ix.hasOverlayText(id)
 }
 
 // sameLook reports whether two buttons look the same: what they show and
@@ -498,13 +512,14 @@ type sectionView struct {
 	Kind     string
 	PillCols int
 	Color    string
-	ID       string // cascade sections: the swap target id
+	ID       string // cascade and weather sections: the swap target id
 	Elems    []elemView
 	ValueW   string // readouts: the value slot's width, for the widest value (readoutValueW)
 	Chart    chartView
 	Slider   sliderView
 	Picture  pictureView
 	Cascade  [][]cascadeCell
+	Weather  weatherView
 	// Control bezel: each group of toggles renders in one bezel piece. BotGroup
 	// is the last group (bottom/base piece); MidGroups are the earlier ones
 	// (middle pieces). A non-empty BotGroup marks the section as a bezel.
@@ -565,7 +580,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 	}
 	// Element ids number the page's sections in Sections order, as the
 	// index does: the panels', then the columns'.
-	n, nc, nch, ns, npic := 0, 0, 0, 0, 0
+	n, nc, nch, ns, npic, nw := 0, 0, 0, 0, 0, 0
 	for ci, col := range p.Sections() {
 		var cv []sectionView
 		for _, sec := range col {
@@ -588,7 +603,11 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 					sv.MidGroups = append(sv.MidGroups, ts)
 				}
 			}
-			if pc := sec.Picture; pc != nil {
+			if w := sec.Weather; w != nil {
+				sv.ID = fmt.Sprintf("%s-wx%d", p.Slug, nw)
+				nw++
+				sv.Weather = s.renderWeather(sv.ID, w)
+			} else if pc := sec.Picture; pc != nil {
 				img := pc.Image
 				if pc.Local != "" {
 					img = s.localImage(pc.Local)
@@ -710,6 +729,13 @@ func (s *Server) handleCell(w http.ResponseWriter, r *http.Request) {
 	}
 	if sl, ok := ix.sliderByID[id]; ok {
 		s.serveSlider(w, r, name, id, sl)
+		return
+	}
+	if wx, ok := ix.weatherByID[id]; ok {
+		if err := s.render.Fragment(w, "weather-body", s.renderWeather(id, wx)); err != nil {
+			s.log.Error("render weather", "err", err)
+			http.Error(w, "render error", http.StatusInternalServerError)
+		}
 		return
 	}
 	if elems, ok := ix.cascadeByID[id]; ok {

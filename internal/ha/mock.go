@@ -320,6 +320,7 @@ var mockStates = map[string][]string{
 	"humidifier":          {"on", "off"},
 	"camera":              {"idle", "streaming"},
 	"person":              {"home", "not_home"},
+	"weather":             {"sunny", "partlycloudy", "cloudy", "rainy", "snowy", "fog", "windy", "lightning-rainy", "clear-night"},
 }
 
 // mockAttributes are a fresh entity's attributes: those a slider shows, for
@@ -355,6 +356,11 @@ func mockAttributes(rnd *rand.Rand, id, state string) map[string]any {
 		return map[string]any{"entity_picture": "/api/" + domainOf(id) + "_proxy/" + id + "?token=mock"}
 	case "person":
 		return map[string]any{"entity_picture": "/local/" + strings.TrimPrefix(id, "person.") + ".svg"}
+	case "weather":
+		// as Home Assistant's: the forecast isn't an attribute, and
+		// supported_features 1 offers a daily one (SubscribeForecast)
+		return map[string]any{"temperature": float64(40 + rnd.IntN(45)), "humidity": float64(20 + rnd.IntN(76)),
+			"temperature_unit": "°F", "supported_features": 1.0}
 	}
 	return map[string]any{}
 }

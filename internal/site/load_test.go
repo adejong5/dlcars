@@ -29,7 +29,7 @@ func loadExample(t *testing.T) *Site {
 
 func TestExampleSite(t *testing.T) {
 	s := loadExample(t)
-	if s.Label != "EXAMPLE" || len(s.Pages) != 4 {
+	if s.Label != "EXAMPLE" || len(s.Pages) != 5 {
 		t.Fatalf("label %q, %d pages", s.Label, len(s.Pages))
 	}
 	ops := s.Pages[0]
