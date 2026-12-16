@@ -2,12 +2,14 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html/template"
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -16,6 +18,8 @@ import (
 	"github.com/adejong5/dlcars/internal/chart"
 	"github.com/adejong5/dlcars/internal/echarts"
 	"github.com/adejong5/dlcars/internal/ha"
+	"github.com/adejong5/dlcars/internal/site"
+	"github.com/adejong5/dlcars/internal/tpl"
 )
 
 // historyCache keeps what charts have read from Home Assistant's recorder, so
@@ -239,7 +243,7 @@ func (s *Server) drawChart(ctx context.Context, site, id string, sp *chart.Spec,
 	if chart.IsValue(sp.Type) {
 		fresh = valueEvery * time.Second
 	}
-	return s.chartDrawings.get(ctx, key, cs.stamp(sp), func() (template.HTML, time.Duration, error) {
+	return s.chartDrawings.get(ctx, key, cs.stamp(sp)+specPrint(sp), func() (template.HTML, time.Duration, error) {
 		svg, err := s.renderChart(ctx, cs, sp, id, w, h, theme, alert)
 		return svg, fresh, err
 	})
@@ -514,4 +518,61 @@ func zoneName(loc *time.Location) string {
 		}
 	}
 	return "UTC"
+}
+
+// specPrint is a chart's config: a chart drawn with other templates'
+// results is another drawing.
+func specPrint(sp *chart.Spec) string {
+	b, _ := json.Marshal(sp.LCARdS())
+	return string(b)
+}
+
+// chartFields are a chart section's templates: its sources' (with their
+// templated entities) and its own, and their results' ids.
+type chartFields struct {
+	Elems  []site.Elem
+	Fields site.Fields
+	IDs    []string
+}
+
+func newChartFields(sec site.Section) chartFields {
+	cf := chartFields{Elems: sec.Elems, Fields: sec.Fields}
+	add := func(id string) {
+		if !slices.Contains(cf.IDs, id) {
+			cf.IDs = append(cf.IDs, id)
+		}
+	}
+	for _, e := range sec.Elems {
+		if e.EntityTpl != nil {
+			add(e.EntityTpl.ID())
+		}
+		for _, t := range e.Fields.Templates() {
+			add(tpl.ID(t))
+		}
+	}
+	for _, t := range sec.Fields.Templates() {
+		add(tpl.ID(t))
+	}
+	return cf
+}
+
+// resolveChart is a chart with its templates' results, once they have
+// their first (up to firstResults): its sources' entities and settings,
+// and its own. Results its settings can't take show in the Core.
+func (s *Server) resolveChart(ctx context.Context, id string, sp *chart.Spec, cf chartFields) *chart.Spec {
+	s.awaitTemplates(ctx, cf.IDs)
+	d := s.drawing("chart " + id)
+	defer d.done()
+	out, probs := site.ResolveChart(*sp, cf.Elems, cf.Fields, d.value, func(e site.Elem) string {
+		st, _ := s.src.State(e.Entity)
+		return tpl.Mirrored(st)
+	})
+	if len(probs) > 0 {
+		for _, tid := range cf.IDs {
+			if !site.IsMirror(tid) {
+				d.note(tid, "the templates' results don't make a chart: "+probs[0])
+			}
+		}
+	}
+	return &out
 }

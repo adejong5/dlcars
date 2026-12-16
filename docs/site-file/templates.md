@@ -42,23 +42,23 @@ have none.
 | Where | Settings that may be templates |
 |---|---|
 | A page or the site ([Themes](pages.md#themes)) | `theme` |
-| The alert overlay ([Alerts](alerts.md#the-overlay)) | `alert_text` and `sub_text` |
+| The alert overlay, and each of its conditions ([Alerts](alerts.md#the-overlay)) | `alert_text` and `sub_text`; `dismiss_mode`, `auto_dismiss_seconds`, `display`, and the band's `position`, `height` and `emblem` |
 | An item in cells, bars, meters, readouts or a cascade ([Items](items.md)) | `name`, `unit`, `float_precision`, `min`, `max`, `segment_count`, `color`, each of `states`' words, each segment's `from` and `color`, each animation's `while` |
 | A control ([Controls](controls.md)), or a control in a place | `name`; `color` and `text_color`, one color or each of `active`, `inactive` and `unavailable`; `state_classification: { active: … }` |
 | An entity button ([Entity buttons](pages.md#entity-buttons)) | `name`, each of `states`' words, `color` and `text_color` |
 | A control's `perform-action` ([Controls](controls.md#templates-in-an-action)) | `perform_action`, each value in `data` at any depth, each id in `target` |
-| Items, controls, entity buttons and sliders | `entity` ([below](#an-entity-written-as-a-template)) |
+| A chart ([Charts](charts.md)) | each `yaxis`' `min` and `max`; each threshold's `value`, `label` and `color` |
+| A chart's source | `name`, `unit`, `float_precision`, `color` |
+| A slider ([Sliders](sliders.md)) | its `control`'s `min`, `max`, `step` and `locked`; Jinja2 anywhere in its `style` and `text` ([below](#templates-in-drawings)) |
+| Items, chart sources, controls, entity buttons and sliders | `entity` ([below](#an-entity-written-as-a-template)) |
 
 A preset's template is the item's that takes it, unless the item writes
 the setting itself. A place's own colors replace the control's, templates
 included.
 
-Other settings take no templates yet, among them a chart's settings and
-its sources' `entity`, and a slider's settings but its `entity` (a
-slider's `style` and `text` take JavaScript and tokens, which LCARdS's card
-runs: [Sliders](sliders.md)). A template in a setting that takes none,
-such as a page's title or a section's heading, is an error when the file
-loads, with the line.
+Other settings take no templates yet. A template in a setting that takes
+none, such as a page's title or a section's heading, is an error when the
+file loads, with the line.
 
 ## An entity written as a template
 
@@ -94,6 +94,42 @@ The element's other templates read that entity as `entity`.
   `unavailable`, as it does for an entity Home Assistant doesn't have.
 - `dlcars check` doesn't look such an entity up: it is known only when
   the template runs.
+
+## Templates in drawings
+
+Charts and sliders are drawn on the server, and the alert overlay when an
+alert shows it. Each is drawn with its templates' results at the time,
+and drawn again on its stream when a result changes, as when one of its
+entities does:
+
+- **A chart** follows a templated source's entity as a readout does: when
+  the template names another entity, the chart is drawn again with that
+  entity's history. A threshold whose `value` has no result yet isn't
+  drawn.
+- **A slider's** `control` templates may be any of the three kinds. In its
+  `style` and `text`, LCARdS's card runs `[[[ … ]]]` and tokens itself
+  ([Sliders](sliders.md#markers-that-follow-other-entities)); Jinja2 is
+  rendered by Home Assistant, and its result put in the setting's place
+  before the slider is drawn. A setting whose template has no result
+  yet is left out, for LCARdS's default.
+- **The alert overlay's** settings are read when an alert shows it; a
+  condition's setting, written out or a template, replaces the
+  overlay's.
+
+A result in a slider's `style` or `text` is plain text: one written as a
+template (`[[[ … ]]]`, a token or Jinja2) is refused, so that no state's
+text is ever run as code.
+
+```yaml
+- type: slider
+  entity: climate.bridge
+  control:
+    attribute: temperature
+    min: "{{ state_attr('climate.bridge', 'min_temp') }}"
+    max: "{{ state_attr('climate.bridge', 'max_temp') }}"
+  text:
+    name: { content: "{{ area_name('climate.bridge') | upper }}" }
+```
 
 ## What a result must be
 

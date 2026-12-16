@@ -6,6 +6,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/adejong5/dlcars/internal/site"
 	"github.com/adejong5/dlcars/internal/tpl"
@@ -115,6 +116,25 @@ func overlayTemplates(st *site.Site) []site.Template {
 	return ts
 }
 
+// resolveOverlay is the overlay's settings for mode with their templates'
+// results; results its settings can't take show in the Core.
+func (s *Server) resolveOverlay(l site.OverlayLook, mode string) site.OverlayLook {
+	if len(l.Fields) == 0 {
+		return l
+	}
+	d := s.drawing("alert overlay " + mode)
+	defer d.done()
+	out, probs := l.Resolve(d.value)
+	for _, p := range probs {
+		for k, t := range l.Fields {
+			if strings.HasPrefix(p, k+":") {
+				d.note(tpl.ID(t), p)
+			}
+		}
+	}
+	return out
+}
+
 // overlayFor is the overlay a site's page showing mode draws for r.
 func (s *Server) overlayFor(r *http.Request, ix *index, mode string) overlayView {
 	text, ok := conditionText[mode]
@@ -125,7 +145,7 @@ func (s *Server) overlayFor(r *http.Request, ix *index, mode string) overlayView
 	if c, err := r.Cookie(alertDismissed); err == nil && c.Value == mode {
 		return overlayView{}
 	}
-	l := ov.For(mode)
+	l := s.resolveOverlay(ov.For(mode), mode)
 	v := overlayView{Mode: mode, AlertText: "ALERT", SubText: text,
 		Band: l.Display == "band", BandH: 32, Emblem: !l.NoEmblem,
 		Reset: l.DismissMode == "reset" || l.DismissMode == "auto-reset"}

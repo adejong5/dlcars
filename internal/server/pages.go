@@ -127,7 +127,8 @@ type index struct {
 	cascadeByID   map[string][]site.Elem    // cascade sections
 	cascadesByEnt map[string][]string       // entity → cascade ids
 	chartByID     map[string]*chart.Spec    // chart sections
-	chartsByEnt   map[string][]string       // entity → pie, donut and gauge charts showing its state
+	chartsByEnt   map[string][]string       // entity → the charts redrawn when it changes: pies, donuts and gauges showing its state, and charts with templates showing their results
+	chartTpls     map[string]chartFields    // chart sections with templates
 	sliderByID    map[string]*site.Slider   // slider sections
 	slidersByEnt  map[string][]string       // entity → the sliders it is drawn on (its own, or named in their settings)
 	controlsByEnt map[string][]site.Control // external control changes
@@ -199,6 +200,7 @@ func newIndex(st *site.Site) *index {
 		cascadeByID:   map[string][]site.Elem{},
 		cascadesByEnt: map[string][]string{},
 		chartByID:     map[string]*chart.Spec{},
+		chartTpls:     map[string]chartFields{},
 		chartsByEnt:   map[string][]string{},
 		sliderByID:    map[string]*site.Slider{},
 		slidersByEnt:  map[string][]string{},
@@ -263,7 +265,7 @@ func newIndex(st *site.Site) *index {
 					ns++
 					ix.sliderByID[id] = sec.Slider
 					ix.pageOf[id] = p.Slug
-					for _, ent := range append([]string{sec.Slider.Entity}, sec.Slider.States...) {
+					for _, ent := range slices.Concat([]string{sec.Slider.Entity}, sec.Slider.States, sliderTpls(sec.Slider)) {
 						ix.slidersByEnt[ent] = append(ix.slidersByEnt[ent], id)
 					}
 					continue
@@ -277,6 +279,14 @@ func newIndex(st *site.Site) *index {
 						for _, se := range sec.Chart.Series {
 							if se.Stats == nil && se.Group == nil && !slices.Contains(ix.chartsByEnt[se.Entity], id) {
 								ix.chartsByEnt[se.Entity] = append(ix.chartsByEnt[se.Entity], id)
+							}
+						}
+					}
+					if cf := newChartFields(sec); len(cf.IDs) > 0 {
+						ix.chartTpls[id] = cf
+						for _, tid := range cf.IDs {
+							if !slices.Contains(ix.chartsByEnt[tid], id) {
+								ix.chartsByEnt[tid] = append(ix.chartsByEnt[tid], id)
 							}
 						}
 					}
@@ -614,6 +624,9 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 				sv.ID = fmt.Sprintf("%s-chart%d", p.Slug, nch)
 				nch++
 				sv.Chart = s.chartSlot(sv.ID, sec.Chart)
+				if _, ok := ix.chartTpls[sv.ID]; ok {
+					sv.Chart.Live = true // redrawn with its templates' results
+				}
 			} else if sec.Kind == site.KindCascade {
 				sv.ID = fmt.Sprintf("%s-casc%d", p.Slug, nc)
 				nc++
@@ -705,6 +718,9 @@ func (s *Server) handleCell(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if sp, ok := ix.chartByID[id]; ok {
+		if cf, ok := ix.chartTpls[id]; ok {
+			sp = s.resolveChart(r.Context(), id, sp, cf)
+		}
 		s.serveChart(w, r, name, id, sp)
 		return
 	}

@@ -9,6 +9,7 @@ import "fmt"
 import (
 	"github.com/adejong5/dlcars/internal/chart"
 	"github.com/adejong5/dlcars/internal/view"
+	"maps"
 )
 
 // Site is one installation's dashboards.
@@ -153,8 +154,11 @@ type Section struct {
 	Elems    []Elem
 	Groups   [][]Placed
 	Chart    *chart.Spec // chart sections: the chart, its series one per elem
-	Slider   *Slider     // slider sections
-	Picture  *Picture    // picture sections
+	// Fields are a chart's own settings' templates (its sources' are their
+	// elems'): style.thresholds.0.value, yaxis.0.min.
+	Fields  Fields
+	Slider  *Slider  // slider sections
+	Picture *Picture // picture sections
 }
 
 // Picture is a picture section: an image file from the images folder beside
@@ -220,6 +224,11 @@ type Slider struct {
 	// redrawn when that changes.
 	States []string
 	Reads  map[string]SliderRead // by entity, for each of States
+	// Fields are its settings' templates the server runs: its control's
+	// (control.min, control.locked) and the Jinja2 in its style and text
+	// (style.track.color), whose results go in its config for each drawing
+	// (Resolved). LCARdS runs its JavaScript and tokens itself.
+	Fields Fields
 }
 
 // SliderRead is what a slider's settings read of another entity: its
@@ -429,6 +438,10 @@ type OverlayLook struct {
 	// such as LCARdS's alert message helper's,
 	// {{ states('input_text.lcards_alert_message') }}.
 	AlertTextTpl, SubTextTpl Template
+	// Fields are its settings' templates (Resolve): dismiss_mode,
+	// auto_dismiss_seconds, display, band.position, band.height and
+	// band.emblem.
+	Fields Fields
 }
 
 // For is the overlay's settings for mode: its condition's over its own,
@@ -460,6 +473,21 @@ func (o *AlertOverlay) For(mode string) OverlayLook {
 		}
 		if x.SubText != "" || !x.SubTextTpl.IsZero() {
 			l.SubText, l.SubTextTpl = x.SubText, x.SubTextTpl
+		}
+		// A setting the condition writes out replaces the overlay's
+		// template for it, and its template the overlay's setting.
+		for k, set := range map[string]bool{"dismiss_mode": x.DismissMode != "", "auto_dismiss_seconds": x.AutoSeconds != 0,
+			"display": x.Display != "", "band.position": x.BandPosition != "", "band.height": x.BandHeight != 0, "band.emblem": x.NoEmblem} {
+			if set {
+				delete(l.Fields, k)
+			}
+		}
+		if len(x.Fields) > 0 {
+			l.Fields = maps.Clone(l.Fields)
+			if l.Fields == nil {
+				l.Fields = Fields{}
+			}
+			maps.Copy(l.Fields, x.Fields)
 		}
 	}
 	return l
