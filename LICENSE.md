@@ -74,5 +74,5 @@ container images carry as `/licenses/slider-NOTICE.txt`.
 `internal/globe/day.jpg` and `internal/globe/night.jpg`, the textures a
 weather section's planet is drawn from, are NASA Earth Observatory's
 *Blue Marble: Next Generation* and *Earth at Night* (NASA Visible Earth),
-scaled to 2048×1024. NASA's imagery is in the public domain; NASA asks
+scaled to 1024×512. NASA's imagery is in the public domain; NASA asks
 that it be credited: imagery by NASA Earth Observatory.

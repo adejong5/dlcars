@@ -2,10 +2,16 @@ package server
 
 import (
 	"bytes"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
-	"hash/fnv"
-	"image/png"
+	"image"
+	"image/draw"
+	"image/jpeg"
 	"net/http"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -105,7 +111,7 @@ func (s *Server) renderWeather(id string, w *site.Weather) weatherView {
 	v.ValueW = readoutValueW(widest)
 	v.MarkPct = strconv.FormatFloat(v.Mark*100, 'f', 1, 64) + "%"
 	p := s.globeParams(w, v.Weather, time.Now())
-	v.Globe = "_/globe/" + id + ".png?v=" + globeKey(p)
+	v.Globe = "_/globe/" + id + ".jpg?v=" + globeKey(p)
 	return v
 }
 
@@ -128,51 +134,102 @@ func (s *Server) globeParams(w *site.Weather, v view.Weather, now time.Time) glo
 }
 
 // globeKey names a drawing of the planet: the same for the same picture.
+// It's keyed with a secret of the process's, so the address doesn't give
+// away the place, finer than the picture does, to anyone who has it.
 func globeKey(p globe.Params) string {
-	h := fnv.New64a()
+	h := hmac.New(sha256.New, globeSecret[:])
 	fmt.Fprintf(h, "%.3f|%.3f|%d|%d|%.2f|%.2f|%.2f", p.Lat, p.Lon, p.Size, p.Time.Unix(), p.Sky.Cover, p.Sky.Dark, p.Sky.Haze)
-	return strconv.FormatUint(h.Sum64(), 36)
+	return hex.EncodeToString(h.Sum(nil)[:10])
 }
 
-// globeCache keeps the planets drawn last, as PNGs, by globeKey.
+var globeSecret = func() (k [32]byte) {
+	_, _ = rand.Read(k[:]) // never fails (crypto/rand)
+	return k
+}()
+
+// globeCache keeps the planets drawn, as JPEGs, by globeKey: those of this
+// step of the sun and the last, up to globesKept. A planet asked for while
+// it is being drawn is drawn once; no more than globeDraws are drawn at a
+// time.
 type globeCache struct {
 	mu    sync.Mutex
-	pngs  map[string][]byte
-	order []string
+	drawn map[string]*globeDrawing
+	draws chan struct{}
 }
 
-// globesKept is how many drawings of the planet the server keeps: a
-// few places and weathers, across a step of the sun.
-const globesKept = 8
+type globeDrawing struct {
+	at   time.Time // the step of the sun
+	done chan struct{}
+	b    []byte
+	err  error
+}
 
-func (c *globeCache) get(key string, draw func() ([]byte, error)) ([]byte, error) {
+// globesKept bounds the planets kept: many places and weathers.
+const globesKept = 64
+
+// globeDraws is how many planets are drawn at a time: each takes a core.
+var globeDraws = max(1, runtime.NumCPU()/2)
+
+func (c *globeCache) get(key string, at time.Time, draw func() ([]byte, error)) ([]byte, error) {
 	c.mu.Lock()
-	if b, ok := c.pngs[key]; ok {
+	if d, ok := c.drawn[key]; ok {
 		c.mu.Unlock()
-		return b, nil
+		<-d.done
+		return d.b, d.err
 	}
+	if c.drawn == nil {
+		c.drawn = map[string]*globeDrawing{}
+		c.draws = make(chan struct{}, globeDraws)
+	}
+	c.prune(at)
+	d := &globeDrawing{at: at, done: make(chan struct{})}
+	c.drawn[key] = d
 	c.mu.Unlock()
-	b, err := draw()
-	if err != nil {
-		return nil, err
+
+	c.draws <- struct{}{}
+	d.b, d.err = draw()
+	<-c.draws
+	close(d.done)
+	if d.err != nil {
+		c.mu.Lock()
+		delete(c.drawn, key)
+		c.mu.Unlock()
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.pngs == nil {
-		c.pngs = map[string][]byte{}
-	}
-	if _, ok := c.pngs[key]; !ok {
-		c.pngs[key] = b
-		c.order = append(c.order, key)
-		if len(c.order) > globesKept {
-			delete(c.pngs, c.order[0])
-			c.order = c.order[1:]
+	return d.b, d.err
+}
+
+// prune drops the drawings of steps before the last, and the oldest past
+// globesKept, making room for one more. c.mu is held.
+func (c *globeCache) prune(now time.Time) {
+	for k, d := range c.drawn {
+		if d.at.Before(now.Add(-globeStep)) {
+			delete(c.drawn, k)
 		}
 	}
-	return b, nil
+	for len(c.drawn) >= globesKept {
+		oldest := ""
+		for k, d := range c.drawn {
+			if oldest == "" || d.at.Before(c.drawn[oldest].at) {
+				oldest = k
+			}
+		}
+		delete(c.drawn, oldest)
+	}
 }
 
-// handleGlobe serves a weather section's planet, /<site>/_/globe/<id>.png,
+// globeJPEG is the planet over the page's black, as a JPEG: a tenth of a
+// PNG's bytes for the console to fetch and decode.
+func globeJPEG(p globe.Params) ([]byte, error) {
+	img := globe.Render(p)
+	rgb := image.NewRGBA(img.Bounds())
+	draw.Draw(rgb, rgb.Bounds(), image.Black, image.Point{}, draw.Src)
+	draw.Draw(rgb, rgb.Bounds(), img, image.Point{}, draw.Over)
+	var buf bytes.Buffer
+	err := jpeg.Encode(&buf, rgb, &jpeg.Options{Quality: 85})
+	return buf.Bytes(), err
+}
+
+// handleGlobe serves a weather section's planet, /<site>/_/globe/<id>.jpg,
 // as it is now. Its address changes with the picture (renderWeather), so a
 // browser keeps it.
 func (s *Server) handleGlobe(w http.ResponseWriter, r *http.Request) {
@@ -180,27 +237,23 @@ func (s *Server) handleGlobe(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	id, isPNG := strings.CutSuffix(r.PathValue("file"), ".png")
+	id, isJPEG := strings.CutSuffix(r.PathValue("file"), ".jpg")
 	wx, found := ix.weatherByID[id]
-	if !isPNG || !found {
+	if !isJPEG || !found {
 		http.NotFound(w, r)
 		return
 	}
 	p := s.globeParams(wx, view.RenderWeather(s.weatherIn(wx)), time.Now())
 	key := globeKey(p)
-	b, err := s.globes.get(key, func() ([]byte, error) {
-		var buf bytes.Buffer
-		err := (&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(&buf, globe.Render(p))
-		return buf.Bytes(), err
-	})
+	b, err := s.globes.get(key, p.Time, func() ([]byte, error) { return globeJPEG(p) })
 	if err != nil {
 		s.log.Error("draw planet", "err", err)
 		http.Error(w, "draw error", http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Content-Type", "image/jpeg")
 	if r.URL.Query().Get("v") == key {
-		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
 	} else {
 		w.Header().Set("Cache-Control", "no-cache")
 	}

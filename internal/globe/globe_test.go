@@ -36,3 +36,19 @@ func TestSun(t *testing.T) {
 		t.Errorf("June solstice: the sun over %.2f°", lat)
 	}
 }
+
+// A weather section's planet: run on a server like the one it will serve
+// from, to see how long a console waits for a new one.
+func BenchmarkRender(b *testing.B) {
+	load()
+	t := time.Date(2026, 6, 1, 15, 0, 0, 0, time.UTC)
+	for b.Loop() {
+		Render(Params{Lat: 40.7, Lon: -74, Size: 384, Time: t, Sky: Sky{Cover: 0.7, Dark: 0.3}})
+	}
+}
+
+func BenchmarkLoad(b *testing.B) {
+	for b.Loop() {
+		decode(dayJPG)
+	}
+}

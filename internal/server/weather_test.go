@@ -4,11 +4,14 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"image/png"
+	"errors"
+	"image/jpeg"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -49,7 +52,7 @@ func TestWeatherPage(t *testing.T) {
 	srv := weatherServer(t)
 	srv.src.CallService("input_boolean", "turn_on", nil, map[string]any{"entity_id": "input_boolean.demo_alert"})
 	page := get(t, srv.Handler(), "/t/w", nil)
-	mustContain(t, page, `id="w-wx0" sse-swap="w-wx0"`, `id="w-wx1"`, `class="wx-globe" src="_/globe/w-wx0.png?v=`,
+	mustContain(t, page, `id="w-wx0" sse-swap="w-wx0"`, `id="w-wx1"`, `class="wx-globe" src="_/globe/w-wx0.jpg?v=`,
 		`<span class="ro-label">Temp</span>`, `<span class="ro-unit">°F</span>`, `class="wx-range"`, `wx-alert wx-lv2`, `moderate`)
 	if strings.Contains(page, "wx-lo\">----") {
 		t.Error("no low: the forecast isn't followed")
@@ -61,23 +64,23 @@ func TestWeatherPage(t *testing.T) {
 	}
 	mustContain(t, get(t, srv.Handler(), "/t/_/cells/w-wx0", nil), `class="wx-scan"`, `wx-alert wx-lv2`)
 
-	// The planet: a PNG, kept for good at its address.
-	src := regexp.MustCompile(`_/globe/w-wx0\.png\?v=[a-z0-9]+`).FindString(page)
+	// The planet: a JPEG, kept for good at its address.
+	src := regexp.MustCompile(`_/globe/w-wx0\.jpg\?v=[a-f0-9]+`).FindString(page)
 	rr := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/t/"+src, nil))
-	if rr.Code != http.StatusOK || rr.Header().Get("Content-Type") != "image/png" || !strings.Contains(rr.Header().Get("Cache-Control"), "immutable") {
+	if rr.Code != http.StatusOK || rr.Header().Get("Content-Type") != "image/jpeg" || !strings.Contains(rr.Header().Get("Cache-Control"), "immutable") {
 		t.Fatalf("planet: %d %v", rr.Code, rr.Header())
 	}
-	img, err := png.Decode(bytes.NewReader(rr.Body.Bytes()))
+	img, err := jpeg.Decode(bytes.NewReader(rr.Body.Bytes()))
 	if err != nil || img.Bounds().Dx() != globeSize {
 		t.Fatalf("planet: %v %v", err, img)
 	}
 	// another place, another picture
-	if other := regexp.MustCompile(`_/globe/w-wx1\.png\?v=([a-z0-9]+)`).FindStringSubmatch(page); other == nil || strings.HasSuffix(src, other[1]) {
+	if other := regexp.MustCompile(`_/globe/w-wx1\.jpg\?v=([a-f0-9]+)`).FindStringSubmatch(page); other == nil || strings.HasSuffix(src, other[1]) {
 		t.Errorf("the second planet: %v", other)
 	}
 	rr = httptest.NewRecorder()
-	srv.Handler().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/t/_/globe/w-wx9.png", nil))
+	srv.Handler().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/t/_/globe/w-wx9.jpg", nil))
 	if rr.Code != http.StatusNotFound {
 		t.Errorf("no such section: %d", rr.Code)
 	}
@@ -109,5 +112,50 @@ func TestWeatherStream(t *testing.T) {
 			mustContain(t, data, "wx-alert wx-lv2")
 			return
 		}
+	}
+}
+
+// Consoles asking for a planet at once wait for one drawing of it; the
+// drawings of steps of the sun gone by are dropped.
+func TestGlobeCache(t *testing.T) {
+	var c globeCache
+	var draws atomic.Int32
+	release := make(chan struct{})
+	draw := func() ([]byte, error) {
+		draws.Add(1)
+		<-release
+		return []byte("planet"), nil
+	}
+	now := time.Date(2026, 6, 1, 15, 0, 0, 0, time.UTC)
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if b, err := c.get("a", now, draw); err != nil || string(b) != "planet" {
+				t.Errorf("get: %q %v", b, err)
+			}
+		}()
+	}
+	time.Sleep(20 * time.Millisecond)
+	close(release)
+	wg.Wait()
+	if n := draws.Load(); n != 1 {
+		t.Errorf("%d drawings of one planet", n)
+	}
+	// the next step keeps this one; the one after drops it
+	_, _ = c.get("b", now.Add(globeStep), draw)
+	_, _ = c.get("c", now.Add(2*globeStep), draw)
+	if _, ok := c.drawn["a"]; ok {
+		t.Error("an old step's planet is kept")
+	}
+	if _, ok := c.drawn["b"]; !ok {
+		t.Error("the last step's planet is dropped")
+	}
+	if _, err := c.get("x", now, func() ([]byte, error) { return nil, errors.New("no") }); err == nil {
+		t.Error("a failed drawing: no error")
+	}
+	if _, ok := c.drawn["x"]; ok {
+		t.Error("a failed drawing is kept")
 	}
 }

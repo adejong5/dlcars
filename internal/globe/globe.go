@@ -8,15 +8,17 @@ import (
 	"bytes"
 	_ "embed"
 	"image"
+	"image/color"
 	"image/jpeg"
 	"math"
 	"sync"
 	"time"
 )
 
-// The textures, equirectangular, 2048×1024: NASA Visible Earth's Blue
-// Marble (land and sea) and Earth at Night (city lights), both in the
-// public domain.
+// The textures, equirectangular, 1024×512 (a third of a degree a pixel,
+// finer than the planet's drawing shows): NASA Visible Earth's Blue Marble
+// (land and sea) and Earth at Night (city lights), both in the public
+// domain.
 var (
 	//go:embed day.jpg
 	dayJPG []byte
@@ -50,8 +52,14 @@ func decode(b []byte) texture {
 	i := 0
 	for y := r.Min.Y; y < r.Max.Y; y++ {
 		for x := r.Min.X; x < r.Max.X; x++ {
-			cr, cg, cb, _ := img.At(x, y).RGBA()
-			t.rgb[i], t.rgb[i+1], t.rgb[i+2] = uint8(cr>>8), uint8(cg>>8), uint8(cb>>8)
+			switch img := img.(type) {
+			case *image.YCbCr: // the embedded JPEGs: no interface or allocation a pixel
+				yi, ci := img.YOffset(x, y), img.COffset(x, y)
+				t.rgb[i], t.rgb[i+1], t.rgb[i+2] = color.YCbCrToRGB(img.Y[yi], img.Cb[ci], img.Cr[ci])
+			default:
+				cr, cg, cb, _ := img.At(x, y).RGBA()
+				t.rgb[i], t.rgb[i+1], t.rgb[i+2] = uint8(cr>>8), uint8(cg>>8), uint8(cb>>8)
+			}
 			i += 3
 		}
 	}
@@ -108,17 +116,44 @@ func Render(p Params) *image.NRGBA {
 	load()
 	n := p.Size
 	img := image.NewNRGBA(image.Rect(0, 0, n, n))
-	rad := math.Pi / 180
-	phi0, lam0 := p.Lat*rad, p.Lon*rad
-	sinP0, cosP0 := math.Sin(phi0), math.Cos(phi0)
+	pr := newProjection(p.Lat, p.Lon, n)
 	sx, sy, sz := sunVector(p.Time)
-	cx, cy, cz := unit(phi0, lam0) // the place
-	R := Radius * float64(n)
+	cx, cy, cz := unit(pr.phi0, pr.lam0)        // the place
 	seed := float64(p.Time.Unix()/3600) * 0.013 // clouds drift by the hour
+
+	// The clouds are soft, and the costliest part: work them out every
+	// other pixel and interpolate between.
+	gn := n/2 + 2
+	cls, greys := make([]float32, gn*gn), make([]float32, gn*gn)
+	for gy := range gn {
+		for gx := range gn {
+			x, y := pr.xy(2*gx, 2*gy)
+			rho := math.Hypot(x, y)
+			if rho > 1+3/pr.r { // no pixel of the planet's this near
+				continue
+			}
+			if rho > 1 { // past the limb: the limb's
+				x, y = x/rho, y/rho
+			}
+			lat, lon, _ := pr.latLon(x, y)
+			nx, ny, nz := unit(lat, lon)
+			cl, grey := clouds(nx, ny, nz, nx*cx+ny*cy+nz*cz, seed, p.Sky)
+			cls[gy*gn+gx], greys[gy*gn+gx] = float32(cl), float32(grey)
+		}
+	}
+	cloudAt := func(px, py int) (cl, grey float64) {
+		gx, gy := px/2, py/2
+		fx, fy := float32(px%2)/2, float32(py%2)/2
+		at := func(v []float32) float64 {
+			i := gy*gn + gx
+			return float64((v[i]*(1-fx)+v[i+1]*fx)*(1-fy) + (v[i+gn]*(1-fx)+v[i+gn+1]*fx)*fy)
+		}
+		return at(cls), at(greys)
+	}
+
 	for py := range n {
 		for px := range n {
-			x := (float64(px) + 0.5 - float64(n)/2) / R
-			y := (float64(n)/2 - float64(py) - 0.5) / R
+			x, y := pr.xy(px, py)
 			rho := math.Hypot(x, y)
 			o := img.PixOffset(px, py)
 			if rho > 1 {
@@ -130,14 +165,7 @@ func Render(p Params) *image.NRGBA {
 				}
 				continue
 			}
-			c := math.Asin(rho)
-			sinC, cosC := math.Sin(c), math.Cos(c)
-			lat, lon := phi0, lam0
-			if rho > 0 {
-				lat = math.Asin(cosC*sinP0 + y*sinC*cosP0/rho)
-				lon = lam0 + math.Atan2(x*sinC, rho*cosC*cosP0-y*sinC*sinP0)
-			}
-			lon = math.Remainder(lon, 2*math.Pi)
+			lat, lon, cosC := pr.latLon(x, y)
 			nx, ny, nz := unit(lat, lon)
 			sun := nx*sx + ny*sy + nz*sz
 			lit := smooth(-0.12, 0.12, sun)
@@ -151,17 +179,16 @@ func Render(p Params) *image.NRGBA {
 
 			// clouds: scattered everywhere, as thick as the weather says
 			// near the place
-			cl, grey := clouds(nx, ny, nz, nx*cx+ny*cy+nz*cz, seed, p.Sky)
+			cl, grey := cloudAt(px, py)
 			dr, dg, db = mix(dr, grey*shade, cl), mix(dg, grey*shade, cl), mix(db, grey*shade*1.02, cl)
 			nr, ng, nb = mix(nr, 0.2*grey, cl*0.85), mix(ng, 0.22*grey, cl*0.85), mix(nb, 0.28*grey, cl*0.85)
 
 			r, g, b := mix(nr, dr, lit), mix(ng, dg, lit), mix(nb, db, lit)
 			// the atmosphere: bluer and hazier toward the limb, on the lit side
-			z := cosC
-			h := math.Pow(1-z, 2.5) * (0.25 + 0.6*lit)
+			h := math.Pow(1-cosC, 2.5) * (0.25 + 0.6*lit)
 			r, g, b = mix(r, 0.45, h), mix(g, 0.65, h), mix(b, 1.0, h)
 			// an edge a pixel wide, smoothed
-			edge := math.Min(1, (1-rho)*R)
+			edge := math.Min(1, (1-rho)*pr.r)
 			img.Pix[o], img.Pix[o+1], img.Pix[o+2] = to8(r), to8(g), to8(b)
 			img.Pix[o+3] = uint8(255 * edge)
 			if edge < 1 { // over the glow
@@ -172,16 +199,49 @@ func Render(p Params) *image.NRGBA {
 	return img
 }
 
+// projection is the orthographic view of the Earth over a place, in a
+// drawing n pixels square.
+type projection struct {
+	phi0, lam0, sinP0, cosP0 float64
+	n, r                     float64 // the drawing's size and the planet's radius, in pixels
+}
+
+func newProjection(lat, lon float64, n int) projection {
+	rad := math.Pi / 180
+	p := projection{phi0: lat * rad, lam0: lon * rad, n: float64(n), r: Radius * float64(n)}
+	p.sinP0, p.cosP0 = math.Sin(p.phi0), math.Cos(p.phi0)
+	return p
+}
+
+// xy is a pixel's middle, in planet radii from the drawing's middle, y up.
+func (p projection) xy(px, py int) (x, y float64) {
+	return (float64(px) + 0.5 - p.n/2) / p.r, (p.n/2 - float64(py) - 0.5) / p.r
+}
+
+// latLon is the place on the planet (radians) at a point of the disc, and
+// the cosine of its angle from the middle.
+func (p projection) latLon(x, y float64) (lat, lon, cosC float64) {
+	rho := math.Hypot(x, y)
+	c := math.Asin(math.Min(1, rho))
+	sinC, cosC := math.Sin(c), math.Cos(c)
+	lat, lon = p.phi0, p.lam0
+	if rho > 0 {
+		lat = math.Asin(cosC*p.sinP0 + y*sinC*p.cosP0/rho)
+		lon = p.lam0 + math.Atan2(x*sinC, rho*cosC*p.cosP0-y*sinC*p.sinP0)
+	}
+	return lat, math.Remainder(lon, 2*math.Pi), cosC
+}
+
 // clouds are the clouds at a point of the sphere, near the cosine of its
 // angle from the place: how thick (0–1) and how light (1 white).
 func clouds(x, y, z, near, seed float64, sky Sky) (cl, grey float64) {
 	// warped noise, for clouds' swirls and streaks
-	wx := fbm(x*2+seed, y*2+5.2, z*2+1.3)
-	wy := fbm(x*2+8.3, y*2-seed, z*2+2.8)
-	f := fbm(x*4+2.2*wx, y*4+2.2*wy, z*4-seed)
-	detail := fbm(x*14+1.1, y*14-seed, z*14+4.4)
+	wx := fbm(x*2+seed, y*2+5.2, z*2+1.3, 4)
+	wy := fbm(x*2+8.3, y*2-seed, z*2+2.8, 4)
+	f := fbm(x*4+2.2*wx, y*4+2.2*wy, z*4-seed, 5)
+	detail := fbm(x*14+1.1, y*14-seed, z*14+4.4, 3) // finer would be finer than the pixels
 	// the place's weather reaches a ragged ring round it
-	local := smooth(0.80, 0.96, near+0.10*(fbm(x*2.5+3, y*2.5, z*2.5)-0.5))
+	local := smooth(0.80, 0.96, near+0.10*(fbm(x*2.5+3, y*2.5, z*2.5, 3)-0.5))
 	cover := 0.38 + (sky.Cover-0.38)*local
 	cl = smooth(1-cover-0.15, 1-cover+0.2, f+0.25*(detail-0.5))
 	cl *= 0.55 + 0.45*detail
@@ -222,10 +282,11 @@ func mix(a, b, t float64) float64 { return a + (b-a)*t }
 
 func to8(v float64) uint8 { return uint8(math.Max(0, math.Min(255, v*255+0.5))) }
 
-// fbm is fractal value noise at a point, 0–1: clouds' shapes.
-func fbm(x, y, z float64) float64 {
+// fbm is fractal value noise at a point, 0–1, of so many octaves: clouds'
+// shapes.
+func fbm(x, y, z float64, octaves int) float64 {
 	sum, amp, norm := 0.0, 0.5, 0.0
-	for range 5 {
+	for range octaves {
 		sum += amp * vnoise(x, y, z)
 		norm += amp
 		x, y, z = x*2.03+1.7, y*2.03-0.9, z*2.03+3.1
