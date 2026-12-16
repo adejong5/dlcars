@@ -291,3 +291,105 @@ pages:
 	}
 	waitWarning(t, srv, "don't make an item")
 }
+
+// stateOf is an entity's state in the server's source.
+func stateOf(srv *Server, id string) string {
+	st, _ := srv.src.State(id)
+	return st.State
+}
+
+// A control whose entity is a template shows the entity it names, and a
+// press acts on the one its button was drawn with: one its template named
+// lately, not any a request names.
+func TestTemplatedEntityPress(t *testing.T) {
+	srv := themeServer(t, "", `
+controls:
+  lamp: { name: Lamp, entity: "light.{states.input_text.room.state}" }
+pages:
+  - slug: a
+    title: A
+    controls: [lamp]
+    columns: [[{ type: cells, items: [{ entity: "sensor.{states.input_text.room.state}_temp" }] }]]
+`)
+	for _, l := range []string{"light.bridge", "light.galley", "light.sickbay"} {
+		srv.src.CallService("light", "turn_off", nil, map[string]any{"entity_id": l})
+	}
+	setText(srv, "input_text.room", "bridge")
+	ix, _ := srv.siteIndex("t")
+	c := ix.controlByID["lamp"]
+	tv := srv.toggleView(c, c.Look, 0)
+	if tv.Entity != "light.bridge" || tv.On {
+		t.Fatalf("toggle %+v, want light.bridge, off", tv)
+	}
+	body := serve(t, srv, httptest.NewRequest("GET", "/t/a", nil)).Body.String()
+	mustContain(t, body, `hx-post="_/action/lamp?look=0&amp;e=light.bridge"`)
+
+	serve(t, srv, htmxPost("/t/_/action/lamp?look=0&e=light.bridge"))
+	if stateOf(srv, "light.bridge") != "on" {
+		t.Fatal("the press didn't turn on the entity drawn")
+	}
+	srv.tpl.Settle()
+	if !srv.toggleView(c, c.Look, 0).On {
+		t.Error("the button isn't lit with its entity on")
+	}
+
+	// The template names another: a press from a button drawn before acts
+	// on the one drawn; one naming an entity never drawn, on the one now.
+	setText(srv, "input_text.room", "galley")
+	serve(t, srv, htmxPost("/t/_/action/lamp?look=0&e=light.bridge"))
+	if stateOf(srv, "light.bridge") != "off" || stateOf(srv, "light.galley") != "off" {
+		t.Errorf("a press from the button drawn before: bridge %s, galley %s; want the bridge toggled", stateOf(srv, "light.bridge"), stateOf(srv, "light.galley"))
+	}
+	serve(t, srv, htmxPost("/t/_/action/lamp?look=0&e=light.sickbay"))
+	if stateOf(srv, "light.sickbay") != "off" || stateOf(srv, "light.galley") != "on" {
+		t.Errorf("a press naming an entity never drawn: sickbay %s, galley %s; want the galley toggled", stateOf(srv, "light.sickbay"), stateOf(srv, "light.galley"))
+	}
+
+	// The item shows its mirror, which its stream follows as an entity.
+	cell := ix.elemByID["a-0"]
+	if !strings.HasPrefix(cell.Elem.Entity, "tpl.entity_") || len(ix.elemsByEntity[cell.Elem.Entity]) != 1 {
+		t.Errorf("item entity %q maps to %v", cell.Elem.Entity, ix.elemsByEntity[cell.Elem.Entity])
+	}
+	if got := ix.slotTpls[slotKey("e", "a-0")]; !slices.Contains(got, cell.Elem.Entity) {
+		t.Errorf("the item's slot waits for %v, not its mirror", got)
+	}
+}
+
+// A perform-action's templates are worked out at the press, with the
+// states as they are; a result that isn't what it takes presses nothing.
+func TestCallTemplatePress(t *testing.T) {
+	srv := themeServer(t, "", `
+controls:
+  note:
+    name: Note
+    entity: input_text.note
+    tap_action:
+      action: perform-action
+      perform_action: "{states.input_text.act.state}"
+      target: { entity_id: input_text.note }
+      data: { value: "[[[ return states['input_text.src'].state + '!' ]]]" }
+pages:
+  - slug: a
+    title: A
+    controls: [note]
+    columns: [[{ type: cells, items: [{ entity: sensor.x }] }]]
+`)
+	setText(srv, "input_text.act", "input_text.set_value")
+	setText(srv, "input_text.src", "hello")
+	serve(t, srv, htmxPost("/t/_/action/note?look=0"))
+	if got := stateOf(srv, "input_text.note"); got != "hello!" {
+		t.Errorf("note %q, want hello!", got)
+	}
+	setText(srv, "input_text.src", "again")
+	serve(t, srv, htmxPost("/t/_/action/note?look=0"))
+	if got := stateOf(srv, "input_text.note"); got != "again!" {
+		t.Errorf("note %q, want again!", got)
+	}
+
+	setText(srv, "input_text.act", "nothing")
+	rr := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rr, htmxPost("/t/_/action/note?look=0"))
+	if rr.Code != 409 || stateOf(srv, "input_text.note") != "again!" {
+		t.Errorf("a bad perform_action: %d, note %q", rr.Code, stateOf(srv, "input_text.note"))
+	}
+}

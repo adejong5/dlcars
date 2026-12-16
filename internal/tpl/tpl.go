@@ -12,8 +12,6 @@ package tpl
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -32,7 +30,7 @@ import (
 
 // Domain is the results' domain: a template's result is the state
 // tpl.<hash> (ID).
-const Domain = "tpl"
+const Domain = site.TemplateDomain
 
 const (
 	// timeLimit and memory are each JavaScript run's limits.
@@ -54,10 +52,7 @@ const (
 )
 
 // ID is the entity id of a template's result.
-func ID(t site.Template) string {
-	h := sha256.Sum256([]byte(t.Key()))
-	return Domain + "." + hex.EncodeToString(h[:8])
-}
+func ID(t site.Template) string { return t.ID() }
 
 // IsID reports whether id is a template's result.
 func IsID(id string) bool { return strings.HasPrefix(id, Domain+".") }
@@ -223,11 +218,15 @@ func (r *Resolver) SetSite(siteName string, ts []site.Template) {
 	r.poke()
 }
 
-// withVars is ts with the templates of the variables they read, which run
-// as templates of their own.
+// withVars is ts with the templates of the variables they read, and
+// entities' templates, which run as templates of their own.
 func withVars(ts []site.Template) []site.Template {
 	out := slices.Clone(ts)
-	for _, t := range ts {
+	for i := 0; i < len(out); i++ { // out grows as it goes
+		t := out[i]
+		if t.Of != nil {
+			out = append(out, *t.Of)
+		}
 		for _, v := range t.Vars {
 			if v.Template != nil {
 				out = append(out, *v.Template)
@@ -469,10 +468,12 @@ func (r *Resolver) runDue() time.Time {
 	for {
 		now := time.Now()
 		r.mu.Lock()
-		// A template due now, those that read no variables' templates
-		// first: a template's variables have their results before it runs.
+		// A template due now: those that read no variables' templates
+		// first, then those that do, then entities' mirrors, then templates
+		// whose entity is a mirror: what a template reads has its result
+		// before it runs.
 		var id string
-		rank := 4
+		rank := 8
 		next := now.Add(time.Hour)
 		for k, t := range r.due {
 			if t.After(now) {
@@ -482,7 +483,13 @@ func (r *Resolver) runDue() time.Time {
 				continue
 			}
 			rk := 0
-			if rn := r.runs[k]; rn != nil && readsVarTemplates(rn.t) {
+			switch rn := r.runs[k]; {
+			case rn == nil:
+			case site.IsMirror(rn.t.Entity):
+				rk = 6
+			case rn.t.Syntax == site.SyntaxEntity:
+				rk = 4
+			case readsVarTemplates(rn.t):
 				rk = 2
 			}
 			if !r.wanted[k] {
@@ -610,8 +617,12 @@ func (r *Resolver) runOne(id string, rn *run) {
 	}
 	r.made.Add(1)
 	r.seen = map[string]ha.State{}
-	if rn.t.Syntax == site.SyntaxJinja {
+	switch rn.t.Syntax {
+	case site.SyntaxJinja:
 		r.runJinja(id, rn)
+		return
+	case site.SyntaxEntity:
+		r.runMirror(id, rn)
 		return
 	}
 	var res result
@@ -685,6 +696,71 @@ func (r *Resolver) runOne(id string, rn *run) {
 		rn.ran = true
 		close(rn.first)
 	}
+}
+
+// runMirror sets an entity's mirror: a copy of the entity its template's
+// result names, with its id as the MirrorAttr attribute; unavailable when
+// Home Assistant doesn't have it. A result that isn't an entity id keeps
+// the entity the mirror had, and says why in its error attribute. It runs
+// again when the result changes, and when the entity does; its first
+// result waits for its template's.
+func (r *Resolver) runMirror(id string, rn *run) {
+	reads := map[string]read{}
+	of := ID(*rn.t.Of)
+	reads[of] = read{State: true}
+	res, has := r.look(of)
+	old, _ := r.store.Get(id)
+	target, why := strings.TrimSpace(res.State), ""
+	switch {
+	case !has: // no result yet: it runs again with the first
+		target = Mirrored(old)
+	case res.State == "" && Error(res) != "": // its template says why
+		target = Mirrored(old)
+	case !site.IsEntityID(target):
+		why = fmt.Sprintf("its template gave %q, which isn't an entity id like light.bridge", res.State)
+	}
+	if why != "" {
+		target = Mirrored(old)
+	}
+	st := ha.State{EntityID: id, State: "unavailable", Attributes: map[string]any{}}
+	if target != "" {
+		reads[target] = read{All: true}
+		if ts, ok := r.look(target); ok {
+			st.State, st.LastUpdated = ts.State, ts.LastUpdated
+			for k, v := range ts.Attributes {
+				st.Attributes[k] = v
+			}
+		}
+	}
+	st.Attributes[MirrorAttr] = target
+	if why != "" {
+		st.Attributes["error"] = why
+		if Error(old) != why {
+			r.log.Warn("templated entity: it stays the entity it was", "line", rn.t.Line, "error", why)
+		}
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.runs[id] != rn {
+		return
+	}
+	r.setResult(st, old)
+	rn.lastRun = time.Now()
+	r.keepReads(id, rn, reads)
+	if !rn.ran && has {
+		rn.ran = true
+		close(rn.first)
+	}
+}
+
+// MirrorAttr is the attribute of a templated entity's mirror that is the
+// entity it names: not entity_id, which a group's attributes have.
+const MirrorAttr = "dlcars_entity"
+
+// Mirrored is the entity a templated entity's mirror names, or "".
+func Mirrored(st ha.State) string {
+	e, _ := st.Attributes[MirrorAttr].(string)
+	return e
 }
 
 // stale makes a template that ran due again if what it read has changed
@@ -795,6 +871,11 @@ func (r *Resolver) jinjaVars(t site.Template, reads map[string]read) map[string]
 	}
 	if t.Entity != "" && names(t.Source, "entity") {
 		vars["entity"] = t.Entity
+		if site.IsMirror(t.Entity) { // a templated entity: the one it names now
+			reads[t.Entity] = read{Attributes: []string{MirrorAttr}}
+			st, _ := r.look(t.Entity)
+			vars["entity"] = Mirrored(st)
+		}
 	}
 	if names(t.Source, "config") {
 		vars["config"] = map[string]any{}
@@ -970,7 +1051,7 @@ func (r *Resolver) runJS(t site.Template) (result, error) {
 		r.pool.Setup(func(vm *quickjs.VM) error {
 			if err := vm.RegisterHostFunc("dlcarsState", func(args []any) (any, error) {
 				id, _ := args[0].(string)
-				if IsID(id) {
+				if IsID(id) && !site.IsMirror(id) {
 					return "", nil
 				}
 				st, ok := r.look(id)
@@ -978,14 +1059,18 @@ func (r *Resolver) runJS(t site.Template) (result, error) {
 					return "", nil
 				}
 				// its attributes come when read (dlcarsAttrs)
-				b, err := json.Marshal(map[string]any{"entity_id": st.EntityID, "state": st.State, "last_updated": st.LastUpdated})
+				eid := st.EntityID
+				if site.IsMirror(id) { // a templated entity: the entity it names
+					eid = Mirrored(st)
+				}
+				b, err := json.Marshal(map[string]any{"entity_id": eid, "state": st.State, "last_updated": st.LastUpdated})
 				return string(b), err
 			}); err != nil {
 				return err
 			}
 			if err := vm.RegisterHostFunc("dlcarsAttrs", func(args []any) (any, error) {
 				id, _ := args[0].(string)
-				if IsID(id) {
+				if IsID(id) && !site.IsMirror(id) {
 					return "", nil
 				}
 				st, ok := r.look(id)

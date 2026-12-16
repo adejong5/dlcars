@@ -179,7 +179,7 @@ pages:
 	sl := exIndex(srv).sliderByID["bridge-slider0"]
 	srv.src.CallService("climate", "set_temperature", map[string]any{"target_temp_low": 65.0, "temperature": 70.0}, map[string]any{"entity_id": "climate.bridge"})
 	srv.src.CallService("climate", "set_temperature", map[string]any{"temperature": 71.0}, map[string]any{"entity_id": "climate.ready_room"})
-	_, others := srv.sliderStates("ex", "bridge-slider0", sl)
+	_, others := srv.sliderStates("ex", "bridge-slider0", sl, "")
 	if b := others["climate.bridge"]; b.State != "" || len(b.Attributes) != 1 || b.Attributes["target_temp_low"] != 65.0 {
 		t.Errorf("climate.bridge: %+v, want target_temp_low alone", b)
 	}
@@ -193,5 +193,52 @@ pages:
 	srv.src.CallService("climate", "set_temperature", map[string]any{"temperature": 72.0}, map[string]any{"entity_id": "climate.bridge"})
 	if srv.sliderPrint("ex", "bridge-slider0", sl) != before {
 		t.Error("a change to an attribute it doesn't read changes what it is drawn with")
+	}
+}
+
+// A slider whose entity is a template is drawn with the entity it names,
+// follows it as its mirror, and a move sets the entity it was drawn with:
+// one its template named lately, not any a request names.
+func TestSliderTemplatedEntity(t *testing.T) {
+	st, err := site.Parse("site.yaml", []byte(`
+pages:
+  - slug: bridge
+    title: Bridge
+    columns:
+      - - type: slider
+          entity: "light.{states.input_text.room.state}"
+          preset: pills-basic
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := exampleServer(t)
+	srv.SetSite("ex", "site.yaml", st)
+	h := srv.Handler()
+	for _, l := range []string{"light.bridge", "light.galley", "light.sickbay"} {
+		srv.src.CallService("light", "turn_off", nil, map[string]any{"entity_id": l})
+	}
+	setText(srv, "input_text.room", "bridge")
+	sl := exIndex(srv).sliderByID["bridge-slider0"]
+	if ids := exIndex(srv).slidersByEnt[sl.Entity]; len(ids) != 1 {
+		t.Errorf("the mirror's sliders: %v", ids)
+	}
+	mustContain(t, get(t, h, "/ex/_/cells/bridge-slider0?w=400&h=60", nil),
+		`hx-post="_/slider/bridge-slider0?e=light.bridge"`)
+
+	setText(srv, "input_text.room", "galley")
+	brightness := func(id string) any {
+		st, _ := srv.src.State(id)
+		return st.Attributes["brightness"]
+	}
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, sliderPost("bridge-slider0?e=light.bridge", url.Values{"v": {"20"}, "w": {"400"}, "h": {"60"}}))
+	if rr.Code != http.StatusOK || brightness("light.bridge") != 51.0 || brightness("light.galley") != nil {
+		t.Errorf("a move from the slider drawn before: %d, bridge %v, galley %v", rr.Code, brightness("light.bridge"), brightness("light.galley"))
+	}
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, sliderPost("bridge-slider0?e=light.sickbay", url.Values{"v": {"40"}, "w": {"400"}, "h": {"60"}}))
+	if rr.Code != http.StatusOK || brightness("light.galley") != 102.0 || brightness("light.sickbay") != nil {
+		t.Errorf("a move naming an entity never drawn: %d, galley %v, sickbay %v", rr.Code, brightness("light.galley"), brightness("light.sickbay"))
 	}
 }

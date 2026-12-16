@@ -85,6 +85,9 @@ type Button struct {
 	Entity  string
 	States  map[string]string
 	StateID string
+	// EntityTpl is its entity written as a template: Entity is then the
+	// template's mirror (Template.ID), which shows the entity it names.
+	EntityTpl *Template
 	// Fields are an entity button's settings written as templates: name
 	// and its states' words (states.on).
 	Fields Fields
@@ -203,10 +206,14 @@ type Image struct {
 // (internal/slider), with a control the page sends the value from.
 type Slider struct {
 	Entity string
-	Line   int            // where the section is in the site file
-	Height string         // CSS length; "" = the stylesheet's
-	Width  string         // CSS length; "" = the column's
-	Config map[string]any // the lcards-slider card config, less its type
+	// EntityTpl is its entity written as a template: Entity is then the
+	// template's mirror, and the slider is drawn with, and sets, the entity
+	// the mirror names.
+	EntityTpl *Template
+	Line      int            // where the section is in the site file
+	Height    string         // CSS length; "" = the stylesheet's
+	Width     string         // CSS length; "" = the column's
+	Config    map[string]any // the lcards-slider card config, less its type
 	// States are the other entities its text and style name, in
 	// {states.domain.object_id.…} tokens or states['domain.object_id'] in a
 	// template, sorted: it is drawn with what it reads of them (Reads), and
@@ -248,16 +255,19 @@ const (
 // Elem is one live readout: an entity and how to present it. The spec
 // matching Kind is set. (Cascade sections use Tile specs for cell text.)
 type Elem struct {
-	Entity  string
-	Rounded string // cells: which ends are rounded, one of PillRounded; "" leaves it to the layout
-	Line    int    // where the item is in the site file
-	Kind    ElemKind
-	Tile    view.TileSpec
-	Bar     view.BarSpec
-	Meter   view.MeterSpec
-	Readout view.ReadoutSpec
-	Series  chart.Series
-	keys    map[string]int // the item's own settings, by line
+	Entity string
+	// EntityTpl is its entity written as a template: Entity is then the
+	// template's mirror (Template.ID), which shows the entity it names.
+	EntityTpl *Template
+	Rounded   string // cells: which ends are rounded, one of PillRounded; "" leaves it to the layout
+	Line      int    // where the item is in the site file
+	Kind      ElemKind
+	Tile      view.TileSpec
+	Bar       view.BarSpec
+	Meter     view.MeterSpec
+	Readout   view.ReadoutSpec
+	Series    chart.Series
+	keys      map[string]int // the item's own settings, by line
 	// Fields are its settings written as templates; merged its settings
 	// with its presets', and section its section's type, to build it
 	// again with their results (Resolve).
@@ -273,7 +283,11 @@ type Control struct {
 	ID     string // action id (URL) and element identity
 	Label  string
 	Entity string
-	Press  Press
+	// EntityTpl is its entity written as a template: Entity is then the
+	// template's mirror (Template.ID), which shows the entity it names, and
+	// a press acts on the entity its button was drawn with (For).
+	EntityTpl *Template
+	Press     Press
 	// Domain is the service's domain; Service a perform-action's service.
 	Domain, Service string
 	Data, Target    map[string]any // a perform-action's
@@ -285,6 +299,10 @@ type Control struct {
 	// Fields are its settings written as templates: name, and active
 	// (state_classification's), which gives true or false.
 	Fields Fields
+	// Call are its perform-action's settings written as templates, worked
+	// out when it is pressed (Resolved): perform_action, data.<path> and
+	// target.<key>.<n>.
+	Call Fields
 }
 
 // ButtonLook is what a control button shows, as Home Assistant's button card:

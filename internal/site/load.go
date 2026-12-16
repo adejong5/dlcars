@@ -505,6 +505,7 @@ type ctlYAML struct {
 	line                int
 	keys                map[string]int
 	tpls                map[string]rawTemplate // its name's template
+	entityTpl           *Template              // its entity's, read by control
 }
 
 // stateColorYAML is a control's color or text color: one color, or
@@ -1634,7 +1635,15 @@ var entityLook = ButtonLook{ShowName: true, ShowState: true}
 // button builds one sidebar button; page links are checked once the pages
 // are known.
 func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
-	bt := Button{Line: by.line, Control: by.Control, Entity: by.Entity, States: by.States}
+	var etpl *Template
+	if by.Entity != "" {
+		var ok bool
+		by.Entity, etpl, ok = b.entity(by.Entity, at(by.keys, "entity", by.line))
+		if !ok {
+			b.add(at(by.keys, "entity", by.line), "entity %q: a Home Assistant entity id, like binary_sensor.deck_motion", by.Entity)
+		}
+	}
+	bt := Button{Line: by.line, Control: by.Control, Entity: by.Entity, EntityTpl: etpl, States: by.States}
 	if by.Name != nil {
 		bt.Label = *by.Name
 		if by.Entity == "" {
@@ -1668,9 +1677,6 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 		b.add(line, "a control button shows its control's name; set it under controls")
 	}
 	if by.Entity != "" {
-		if !entityRe.MatchString(by.Entity) {
-			b.add(at(by.keys, "entity", by.line), "entity %q: a Home Assistant entity id, like binary_sensor.deck_motion", by.Entity)
-		}
 		if by.Control != "" || by.TapAction != nil {
 			b.add(by.line, "a button shows an entity's state, presses a control or links to a page: one of them")
 		}
@@ -1785,7 +1791,11 @@ func parseScreen(v string) (Screen, bool) {
 }
 
 func (b *builder) control(id string, line int, c ctlYAML) Control {
-	ctl := Control{Line: line, ID: id, Label: c.Name, Entity: c.Entity}
+	entityOK := true
+	if c.Entity != "" {
+		c.Entity, c.entityTpl, entityOK = b.entity(c.Entity, at(c.keys, "entity", c.line))
+	}
+	ctl := Control{Line: line, ID: id, Label: c.Name, Entity: c.Entity, EntityTpl: c.entityTpl}
 	if !idRe.MatchString(id) {
 		b.add(line, "control id %q: use lower-case letters, digits and _", id)
 	}
@@ -1802,9 +1812,11 @@ func (b *builder) control(id string, line int, c ctlYAML) Control {
 		b.add(c.line, "control %q needs a name", id)
 	}
 	domain := ""
-	if !entityRe.MatchString(c.Entity) {
+	switch {
+	case c.entityTpl != nil: // the entity a press acts on: its domain then
+	case c.Entity == "" || !entityOK:
 		b.add(c.line, "control %q needs an entity id like light.porch (got %q)", id, c.Entity)
-	} else {
+	default:
 		domain = c.Entity[:strings.IndexByte(c.Entity, '.')]
 	}
 	class := Classification{}
@@ -1847,11 +1859,16 @@ func (b *builder) control(id string, line int, c ctlYAML) Control {
 		if name == "" {
 			name = svc
 		}
-		d, sv, ok := strings.Cut(name, ".")
-		if !ok || !idRe.MatchString(d) || !idRe.MatchString(sv) {
-			b.add(a.line, "tap_action needs perform_action: the action to run, as domain.action, like light.turn_on")
+		raw := map[string]rawTemplate{}
+		if _, isTpl, _ := ParseTemplate(name, "", 0); isTpl {
+			raw["perform_action"] = rawTemplate{name, at(a.keys, "perform_action", a.line)}
+		} else {
+			d, sv, ok := strings.Cut(name, ".")
+			if !ok || !idRe.MatchString(d) || !idRe.MatchString(sv) {
+				b.add(a.line, "tap_action needs perform_action: the action to run, as domain.action, like light.turn_on")
+			}
+			ctl.Domain, ctl.Service = d, sv
 		}
-		ctl.Domain, ctl.Service = d, sv
 		if a.Data != nil && a.ServiceData != nil {
 			b.add(a.line, "write data only: service_data is its older name")
 		}
@@ -1860,14 +1877,22 @@ func (b *builder) control(id string, line int, c ctlYAML) Control {
 			ctl.Data = a.ServiceData
 		}
 		ctl.Data, _ = jsonable(ctl.Data).(map[string]any)
+		dataLine := at(a.keys, "data", at(a.keys, "service_data", a.line))
+		eachTemplate(ctl.Data, "data", func(path, src string) { raw[path] = rawTemplate{src, dataLine} })
 		if t := a.Target; t != nil {
 			ctl.Target = map[string]any{}
 			for k, v := range map[string]stringList{"entity_id": t.EntityID, "device_id": t.DeviceID, "area_id": t.AreaID, "floor_id": t.FloorID, "label_id": t.LabelID} {
 				if len(v) > 0 {
 					ctl.Target[k] = []string(v)
 				}
+				for i, x := range v {
+					if _, isTpl, _ := ParseTemplate(x, "", 0); isTpl {
+						raw[fmt.Sprintf("target.%s.%d", k, i)] = rawTemplate{x, at(a.keys, "target", a.line)}
+					}
+				}
 			}
 		}
+		ctl.Call = b.fields(raw, c.Entity, "tap_action ")
 	case "none":
 		ctl.Press = PressNone
 	case "navigate":
@@ -2027,12 +2052,17 @@ func eachString(v any, f func(string)) {
 // slider builds a slider section: LCARdS's card config, checked as far as
 // the site file goes (LCARdS checks the rest as it draws).
 func (b *builder) slider(sy *sliderYAML) *Slider {
-	sl := &Slider{Entity: sy.Entity, Line: sy.line, Config: map[string]any{"entity": sy.Entity}}
+	var etpl *Template
 	if _, ok := sy.keys["entity"]; !ok {
 		b.add(sy.line, "a slider section needs an entity, like light.bridge")
-	} else if !entityRe.MatchString(sy.Entity) {
-		b.add(sy.keys["entity"], "a slider needs an entity id like light.bridge (got %q)", sy.Entity)
+	} else {
+		var ok bool
+		sy.Entity, etpl, ok = b.entity(sy.Entity, sy.keys["entity"])
+		if !ok {
+			b.add(sy.keys["entity"], "a slider needs an entity id like light.bridge (got %q)", sy.Entity)
+		}
 	}
+	sl := &Slider{Entity: sy.Entity, EntityTpl: etpl, Line: sy.line, Config: map[string]any{"entity": sy.Entity}}
 	if line, ok := sy.keys["preset"]; ok {
 		if !contains(SliderPresets, sy.Preset) {
 			b.add(line, "slider preset %q: use one of %s%s", sy.Preset, strings.Join(SliderPresets, ", "), suggest(sy.Preset, toSet(SliderPresets)))
@@ -2463,8 +2493,19 @@ func (b *builder) band(y bandYAML) chart.Band {
 // elem merges an item's presets under its own settings and builds the spec
 // for the section kind.
 func (b *builder) elem(kind string, it itemYAML) Elem {
-	if !entityRe.MatchString(it.Entity) {
-		b.add(it.line, "item needs an entity id like sensor.outside_temp (got %q)", it.Entity)
+	var etpl *Template
+	if b.resolving { // its mirror's id, if templated
+		etpl = nil
+	} else {
+		var ok bool
+		it.Entity, etpl, ok = b.entity(it.Entity, it.line)
+		if !ok {
+			b.add(it.line, "item needs an entity id like sensor.outside_temp (got %q)", it.Entity)
+		}
+		if etpl != nil && kind == KindChart {
+			b.add(it.line, "a chart source's entity takes no template yet; write its id")
+			etpl = nil
+		}
 	}
 	allowed := toSet(itemFields[kind])
 	for k, line := range it.keys {
@@ -2521,7 +2562,7 @@ func (b *builder) elem(kind string, it itemYAML) Elem {
 		}
 	}
 
-	e := Elem{Entity: it.Entity, Line: it.line, keys: it.keys}
+	e := Elem{Entity: it.Entity, EntityTpl: etpl, Line: it.line, keys: it.keys}
 	if m.Rounded != nil {
 		e.Rounded = b.rounded(*m.Rounded, at(it.keys, "rounded", it.line))
 	}
@@ -2618,6 +2659,7 @@ func (e Elem) Resolve(val Value) (Elem, []string) {
 		return e, msgs
 	}
 	out.Fields, out.merged, out.section, out.keys = e.Fields, e.merged, e.section, e.keys
+	out.EntityTpl = e.EntityTpl
 	return out, nil
 }
 

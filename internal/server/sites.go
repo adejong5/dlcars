@@ -335,6 +335,8 @@ func (s *Server) showTemplateProblems(name string) {
 	for id, t := range ix.fieldTpls {
 		st, _ := s.src.State(id)
 		switch {
+		case t.Syntax == site.SyntaxEntity && tpl.Error(st) != "":
+			ps = append(ps, site.Problem{Line: t.Line, Msg: fmt.Sprintf("entity: %s: it stays the entity it was, or shows unavailable until it names one", tpl.Error(st))})
 		case tpl.Error(st) != "":
 			ps = append(ps, site.Problem{Line: t.Line, Msg: fmt.Sprintf("the template failed (%s): it shows its last value, or its default until it has one", tpl.Error(st))})
 		case s.fieldWhy(id) != "":

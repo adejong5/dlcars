@@ -36,7 +36,8 @@ items:
   entity's id) and `config` where it names them, as LCARdS sends them.
 
 A setting's **entity** is the item's, the control's, or the entity
-button's; a theme and the alert overlay's texts have none.
+button's; a theme, the alert overlay's texts and an `entity` template
+have none.
 
 ## Where they go
 
@@ -47,17 +48,54 @@ button's; a theme and the alert overlay's texts have none.
 | An item in cells, bars, meters, readouts or a cascade ([Items](items.md)) | `name`, `unit`, `float_precision`, `min`, `max`, `segment_count`, `color`, each of `states`' words, each segment's `from` and `color`, each animation's `while` |
 | A control ([Controls](controls.md)), or a control in a place | `name`; `color` and `text_color`, one color or each of `active`, `inactive` and `unavailable`; `state_classification: { active: … }` |
 | An entity button ([Entity buttons](pages.md#entity-buttons)) | `name`, each of `states`' words, `color` and `text_color` |
+| A control's `perform-action` ([Controls](controls.md#templates-in-an-action)) | `perform_action`, each value in `data` at any depth, each id in `target` |
+| Items, controls, entity buttons and sliders | `entity` ([below](#an-entity-written-as-a-template)) |
 
 A preset's template is the item's that takes it, unless the item writes
 the setting itself. A place's own colors replace the control's, templates
 included.
 
-Other settings take no templates yet, among them an item's `entity`,
-a chart's and a slider's settings (a slider's `style` and `text` take
-JavaScript and tokens, which LCARdS's card runs: [Sliders](sliders.md)),
-and actions. A template in a setting that takes none, such as a page's
-title or a section's heading, is an error when the file loads, with the
-line.
+Other settings take no templates yet, among them a chart's settings and
+its sources' `entity`, and a slider's settings but its `entity` (a
+slider's `style` and `text` take JavaScript and tokens, which LCARdS's card
+runs: [Sliders](sliders.md)). A template in a setting that takes none,
+such as a page's title or a section's heading, is an error when the file
+loads, with the line.
+
+## An entity written as a template
+
+An item's, a control's, an entity button's or a slider's `entity` may be
+a template whose result is an entity id:
+
+```yaml
+variables:
+  room: bridge
+controls:
+  room_light:
+    name: Light
+    entity: "light.{variables.room}"
+pages:
+  - slug: climate
+    title: Climate
+    columns:
+      - - type: readouts
+          items:
+            - entity: "{{ states('input_select.watched_sensor') }}"
+```
+
+It shows the entity the template names now, and follows it: a change of
+the entity, or a new result that names another, redraws what shows it.
+The element's other templates read that entity as `entity`.
+
+- A press of a control, or a move of a slider, acts on the entity its
+  button or slider was drawn with, so a press doesn't land on an entity
+  that came while the console still showed the last. A toggle takes its
+  action from that entity's domain.
+- A result that isn't an entity id keeps the entity it named last, and
+  the Core shows why; before the first good one, the element shows
+  `unavailable`, as it does for an entity Home Assistant doesn't have.
+- `dlcars check` doesn't look such an entity up: it is known only when
+  the template runs.
 
 ## What a result must be
 
@@ -72,6 +110,13 @@ Each setting checks its result as it checks the site file's value:
 - **True or false** (an animation's `while`, a control's `active`): `true`,
   `on`, `yes` or `1`, or `false`, `off`, `no`, `0` or nothing, as
   JavaScript and Jinja2 write them (`True` too).
+- **An entity id** (`entity`, `target`'s `entity_id`): `domain.object_id`.
+  A `target` result may be several ids, separated by commas or as a JSON
+  list (`["light.bridge", "light.galley"]`).
+- **An action** (`perform_action`): `domain.action`, like `light.turn_on`.
+- **A `data` value**: a result that reads as JSON is that value (`21.5`
+  a number, `true`, `[255, 0, 0]` a list), any other is text, as Home
+  Assistant's scripts take a template's result.
 
 Results that together make a setting the file couldn't load, such as a
 `max` not above `min`, leave the item as the file gives it.
@@ -86,7 +131,10 @@ LCARdS's active states say, a `max` with no value is one above `min`.
 
 A template that fails (an error, a result its setting can't take) keeps
 the last good value, and the Core shows why, with its line, until it
-gives a good one. A Jinja2 template Home Assistant can't render, such as
+gives a good one. An action's templates are worked out when the control
+is pressed, from their current results (a press waits up to a second for
+a first one): a result an action can't take, or none, makes the press do
+nothing, with a warning in the server's log. A Jinja2 template Home Assistant can't render, such as
 any but `{{ states('…') }}` in mock mode, shows its text in a setting of
 text. A JavaScript template gets 1 second; one that takes longer counts
 as an error and isn't run again for a minute.

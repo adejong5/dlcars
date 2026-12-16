@@ -1,6 +1,7 @@
 package site
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -278,5 +279,164 @@ func TestColorCarriesNoCSS(t *testing.T) {
 		if err := Check(KindColor, c); err != nil {
 			t.Errorf("%q: %v", c, err)
 		}
+	}
+}
+
+// An entity may be a template: the item, control, entity button or slider
+// shows its mirror (Template.ID), whose template the site runs, and its
+// other templates' entity is the mirror.
+func TestEntityTemplates(t *testing.T) {
+	st := mustParse(t, `
+variables:
+  room: bridge
+controls:
+  lamp: { name: Lamp, entity: "light.{variables.room}" }
+sidebar:
+  - { entity: "{{ 'binary_sensor.' ~ variables.room ~ '_door' }}" }
+pages:
+  - slug: a
+    title: A
+    columns:
+      - - type: cells
+          items:
+            - entity: "[[[ return 'sensor.' + variables.room + '_temp' ]]]"
+              name: "{entity.attributes.friendly_name}"
+        - type: slider
+          entity: "light.{variables.room}"
+`)
+	e := st.Pages[0].Cols[0][0].Elems[0]
+	if e.EntityTpl == nil || !IsMirror(e.Entity) || e.Entity != e.EntityTpl.ID() {
+		t.Fatalf("item: entity %q, template %+v", e.Entity, e.EntityTpl)
+	}
+	if e.EntityTpl.Of.Syntax != SyntaxJS || e.EntityTpl.Of.Vars["room"].Value != "bridge" {
+		t.Errorf("item: the entity's template %+v", e.EntityTpl.Of)
+	}
+	if e.Fields["name"].Entity != e.Entity {
+		t.Errorf("the name's entity is %q, want the mirror %q", e.Fields["name"].Entity, e.Entity)
+	}
+	c := st.Controls[0]
+	if c.EntityTpl == nil || !IsMirror(c.Entity) || c.Domain != "" || c.Press != PressToggle {
+		t.Errorf("control: %+v", c)
+	}
+	sl := st.Pages[0].Cols[0][1].Slider
+	if sl.EntityTpl == nil || sl.Entity != c.Entity {
+		t.Errorf("slider: entity %q, want the control's mirror %q (the same template)", sl.Entity, c.Entity)
+	}
+	bt := st.Sidebar[0]
+	if bt.EntityTpl == nil || bt.EntityTpl.Of.Syntax != SyntaxJinja {
+		t.Errorf("entity button: %+v", bt)
+	}
+	ids := map[string]bool{}
+	for _, tp := range st.Templates() {
+		ids[tp.ID()] = true
+	}
+	for _, id := range []string{e.Entity, c.Entity, bt.Entity} {
+		if !ids[id] {
+			t.Errorf("the site's templates leave out %s", id)
+		}
+	}
+	if ps := CheckEntities(st, map[string]string{}); len(ps) != 0 {
+		t.Errorf("a templated entity is checked as an id: %v", ps)
+	}
+
+	for _, c := range []struct{ name, src, want string }{
+		{"chart source", `
+pages:
+  - slug: a
+    title: A
+    columns: [[{ type: chart, sources: [{ entity: "sensor.{variables.x}" }] }]]
+variables: { x: a }
+`, "a chart source's entity takes no template yet"},
+		{"entity in its own template", `
+controls:
+  c: { name: C, entity: "light.{entity.state}" }
+pages:
+  - slug: a
+    title: A
+    columns: [[{ type: cells, items: [{ entity: sensor.x }] }]]
+`, "there is no entity here"},
+	} {
+		_, err := Parse("t.yaml", []byte(c.src))
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", c.name, err, c.want)
+		}
+	}
+}
+
+// A perform-action's settings may be templates, worked out at the press:
+// perform_action, data at any depth, and target ids.
+func TestCallTemplates(t *testing.T) {
+	st := mustParse(t, `
+controls:
+  warmer:
+    name: Warmer
+    entity: climate.bridge
+    tap_action:
+      action: perform-action
+      perform_action: "{{ 'climate.set_temperature' }}"
+      data:
+        temperature: "[[[ return Number(entity.attributes.temperature) + 1 ]]]"
+        hvac_mode: heat
+        rgb: [255, "{states.input_number.green.state}", 0]
+        note: "{states.input_text.note.state}"
+      target:
+        entity_id: [climate.bridge, "{{ states('input_text.more') }}"]
+pages:
+  - slug: a
+    title: A
+    columns: [[{ type: cells, items: [{ entity: sensor.x }] }]]
+`)
+	c := st.Controls[0]
+	want := []string{"data.note", "data.rgb.1", "data.temperature", "perform_action", "target.entity_id.1"}
+	if got := sortedKeys(c.Call); !slices.Equal(got, want) {
+		t.Fatalf("call templates %v, want %v", got, want)
+	}
+	if c.Call["data.temperature"].Entity != "climate.bridge" {
+		t.Errorf("a call template's entity is %q", c.Call["data.temperature"].Entity)
+	}
+	val := func(vals map[string]string) Result {
+		return func(key string, _ Template) (string, bool) { v, ok := vals[key]; return v, ok }
+	}
+	good := map[string]string{"perform_action": "climate.set_temperature", "data.temperature": "21.5",
+		"data.rgb.1": "128", "data.note": "warm", "target.entity_id.1": "climate.galley, climate.sickbay"}
+	r, err := c.Resolved(val(good))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Domain != "climate" || r.Service != "set_temperature" {
+		t.Errorf("action %s.%s", r.Domain, r.Service)
+	}
+	if r.Data["temperature"] != 21.5 || r.Data["hvac_mode"] != "heat" || r.Data["note"] != "warm" {
+		t.Errorf("data %v", r.Data)
+	}
+	if rgb := r.Data["rgb"].([]any); rgb[1] != 128.0 || rgb[0] != 255 {
+		t.Errorf("rgb %v", rgb)
+	}
+	if ids := r.Target["entity_id"].([]string); !slices.Equal(ids, []string{"climate.bridge", "climate.galley", "climate.sickbay"}) {
+		t.Errorf("target %v", ids)
+	}
+	if c.Data["temperature"] == 21.5 || c.Target["entity_id"].([]string)[1] == "climate.galley" {
+		t.Error("Resolved changed the control's own settings")
+	}
+	json := map[string]string{"perform_action": "climate.set_temperature", "data.temperature": "21", "data.rgb.1": "1",
+		"data.note": "x", "target.entity_id.1": `["climate.galley"]`}
+	if r, err := c.Resolved(val(json)); err != nil || !slices.Equal(r.Target["entity_id"].([]string), []string{"climate.bridge", "climate.galley"}) {
+		t.Errorf("a JSON list: %v, %v", r.Target, err)
+	}
+
+	for _, bad := range []struct{ key, v, want string }{
+		{"perform_action", "warmer", "not an action like light.turn_on"},
+		{"target.entity_id.1", "Galley", "not an id like light.bridge"},
+	} {
+		vals := maps.Clone(good)
+		vals[bad.key] = bad.v
+		if _, err := c.Resolved(val(vals)); err == nil || !strings.Contains(err.Error(), bad.want) {
+			t.Errorf("%s %q: %v, want %q", bad.key, bad.v, err, bad.want)
+		}
+	}
+	vals := maps.Clone(good)
+	delete(vals, "data.note")
+	if _, err := c.Resolved(val(vals)); err == nil || !strings.Contains(err.Error(), "has no result") {
+		t.Errorf("no result: %v", err)
 	}
 }

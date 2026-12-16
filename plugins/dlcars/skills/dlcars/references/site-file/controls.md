@@ -29,8 +29,8 @@ The settings are Home Assistant's and LCARdS's: a button card's `name`,
 |---|---|---|
 | (the id) | yes | Lower-case letters, digits and `_`. |
 | `name` | yes | The button text, as in Home Assistant and LCARdS. |
-| `entity` | yes | The entity whose state lights it, and that a toggle acts on. |
-| `tap_action` |  | What a press does, as Home Assistant's and LCARdS's `tap_action`: `toggle` (the default), `perform-action` or `none` ([Pressing](#pressing)). |
+| `entity` | yes | The entity whose state lights it, and that a toggle acts on; or a [template](templates.md#an-entity-written-as-a-template) that names one. |
+| `tap_action` |  | What a press does, as Home Assistant's and LCARdS's `tap_action`: `toggle` (the default), `perform-action` or `none` ([Pressing](#pressing)). A `perform-action`'s settings may be [templates](#templates-in-an-action). |
 | `state_classification` |  | When it is lit, as LCARdS's: `{ active, inactive, else }` ([Lit or not](#lit-or-not)); or `{ active: … }`, a [template](templates.md) that gives true or false. |
 | `show_name` |  | `false` hides the name, as Home Assistant's button card; default `true` ([What a button shows](#what-a-button-shows)). |
 | `show_state` |  | `true` shows the state after the name, as Home Assistant's button card; default `false`, or `true` with `state_content`. |
@@ -105,6 +105,33 @@ A console can't open Home Assistant's dialogs, so `more-info`, `assist`,
 `url` and `fire-dom-event` are errors, as are `hold_action` and
 `double_tap_action`. A page link is a [panel](pages.md#panels) button.
 
+### Templates in an action
+
+A `perform-action`'s `perform_action`, any value in its `data` and any id
+in its `target` may be a [template](templates.md). They are worked out
+when the button is pressed, with the states as they are then: a
+thermostat a degree warmer than it is set,
+
+```yaml
+controls:
+  warmer:
+    name: Warmer
+    entity: climate.bridge
+    tap_action:
+      action: perform-action
+      perform_action: climate.set_temperature
+      data:
+        temperature: "{{ state_attr('climate.bridge', 'temperature') | float + 1 }}"
+      target: { entity_id: climate.bridge }
+```
+
+A `data` result that reads as JSON is that value (`21.5` is a number);
+a `target` result may be several ids, separated by commas or as a JSON
+list. A result the action can't take (an action that isn't
+`domain.action`, an id that isn't one) makes the press do nothing, and
+the server's log says why. The server logs each call a templated action
+makes.
+
 ## Lit or not
 
 A control is lit (gold) while its entity is active and dim otherwise, and
@@ -138,7 +165,11 @@ false, and decides alone: a lamp lit while it is bright,
 
 While the template has no result, LCARdS's active states decide.
 
-A control's `name`, `color` and `text_color` may be templates too.
+A control's `name`, `color` and `text_color` may be templates too, and
+so may its `entity`: a button for the light of the room an
+`input_select` picks follows the room, and a press acts on the light its
+button shows
+([An entity written as a template](templates.md#an-entity-written-as-a-template)).
 
 ## Colors
 

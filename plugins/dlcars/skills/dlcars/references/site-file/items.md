@@ -18,7 +18,7 @@ doesn't use is an error. A chart has `sources` instead, in LCARdS's words
 <!-- generated: items -->
 | Setting | cells | cascade | bars | meters | readouts | Meaning |
 |---|---|---|---|---|---|---|
-| `entity` | ✓ | ✓ | ✓ | ✓ | ✓ | The Home Assistant entity id, like `sensor.outside_temp`. |
+| `entity` | ✓ | ✓ | ✓ | ✓ | ✓ | The Home Assistant entity id, like `sensor.outside_temp`, or a [template](templates.md#an-entity-written-as-a-template) that names one. |
 | `preset` | ✓ | ✓ | ✓ | ✓ | ✓ | One [preset](presets.md) name, or a list applied in order. |
 | `name` | ✓ | | ✓ | ✓ | ✓ | The caption, as in Home Assistant and LCARdS. |
 | `unit` | ✓ | ✓ | ✓ | ✓ | ✓ | Appended to the value; write `" ms"` for a space. |

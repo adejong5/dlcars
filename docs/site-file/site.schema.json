@@ -327,9 +327,17 @@
           "type": "string"
         },
         "entity": {
-          "description": "An entity whose state the button shows, as a control button shows its own; pressing it does nothing (Entity buttons).",
-          "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
-          "type": "string"
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "An entity whose state the button shows, as a control button shows its own; pressing it does nothing (Entity buttons). Or a template that names one."
         },
         "name": {
           "description": "The button's text; for a page link, default the page's title, and for an entity button the entity's friendly name. A button with no control, page link or entity shows only its name.",
@@ -639,9 +647,17 @@
           "description": "Its color when lit, as Home Assistant's tile card's color; or its colors in each state, as LCARdS's state map: { active: red, inactive: gray, unavailable: black }. Default the theme's (Colors)."
         },
         "entity": {
-          "description": "The entity whose state lights it, and that a toggle acts on.",
-          "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
-          "type": "string"
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The entity whose state lights it, and that a toggle acts on; or a template that names one."
         },
         "name": {
           "description": "The button text, as in Home Assistant and LCARdS.",
@@ -707,7 +723,7 @@
         },
         "tap_action": {
           "$ref": "#/definitions/tap_action",
-          "description": "What a press does, as Home Assistant's and LCARdS's tap_action: toggle (the default), perform-action or none (Pressing)."
+          "description": "What a press does, as Home Assistant's and LCARdS's tap_action: toggle (the default), perform-action or none (Pressing). A perform-action's settings may be templates."
         },
         "text_color": {
           "anyOf": [
@@ -948,9 +964,17 @@
           "description": "The bar's color."
         },
         "entity": {
-          "description": "The Home Assistant entity id, like sensor.outside_temp.",
-          "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
-          "type": "string"
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The Home Assistant entity id, like sensor.outside_temp, or a template that names one."
         },
         "float_precision": {
           "anyOf": [
@@ -1017,9 +1041,17 @@
           "type": "array"
         },
         "entity": {
-          "description": "The Home Assistant entity id, like sensor.outside_temp.",
-          "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
-          "type": "string"
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The Home Assistant entity id, like sensor.outside_temp, or a template that names one."
         },
         "float_precision": {
           "anyOf": [
@@ -1077,9 +1109,17 @@
           "type": "array"
         },
         "entity": {
-          "description": "The Home Assistant entity id, like sensor.outside_temp.",
-          "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
-          "type": "string"
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The Home Assistant entity id, like sensor.outside_temp, or a template that names one."
         },
         "float_precision": {
           "anyOf": [
@@ -1143,9 +1183,17 @@
       "additionalProperties": false,
       "properties": {
         "entity": {
-          "description": "The Home Assistant entity id, like sensor.outside_temp.",
-          "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
-          "type": "string"
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The Home Assistant entity id, like sensor.outside_temp, or a template that names one."
         },
         "float_precision": {
           "anyOf": [
@@ -1268,9 +1316,17 @@
       "additionalProperties": false,
       "properties": {
         "entity": {
-          "description": "The Home Assistant entity id, like sensor.outside_temp.",
-          "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
-          "type": "string"
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The Home Assistant entity id, like sensor.outside_temp, or a template that names one."
         },
         "float_precision": {
           "anyOf": [
@@ -2056,9 +2112,17 @@
           "description": "What it sets and how: below."
         },
         "entity": {
-          "description": "The entity it shows and sets: a light's brightness, a cover's position, a fan's speed, a climate's or water heater's temperature, a media player's volume, a humidifier's humidity, a valve's position, an input_number or a number. Any other number, a sensor's say, it only shows.",
-          "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
-          "type": "string"
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The entity it shows and sets: a light's brightness, a cover's position, a fan's speed, a climate's or water heater's temperature, a media player's volume, a humidifier's humidity, a valve's position, an input_number or a number. Any other number, a sensor's say, it only shows. Or a template that names one."
         },
         "fit": {
           "description": "With a height: contain shows the whole image (the default), cover fills the box and crops the image, fill stretches the image to the box.",
@@ -2560,13 +2624,21 @@
           ]
         },
         "data": {
-          "description": "perform-action: the action's data",
+          "description": "perform-action: the action's data; any value may be a template, worked out at the press",
           "type": "object"
         },
         "perform_action": {
-          "description": "perform-action: the action, domain.action",
-          "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
-          "type": "string"
+          "anyOf": [
+            {
+              "description": "perform-action: the action, domain.action",
+              "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ]
         },
         "service": {
           "description": "Home Assistant's older name for perform_action",
@@ -2578,7 +2650,7 @@
         },
         "target": {
           "additionalProperties": false,
-          "description": "perform-action: what it acts on",
+          "description": "perform-action: what it acts on; any id may be a template, worked out at the press",
           "properties": {
             "area_id": {
               "oneOf": [

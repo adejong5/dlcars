@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/adejong5/dlcars/internal/ha"
 	"github.com/adejong5/dlcars/internal/site"
 	"github.com/adejong5/dlcars/internal/tpl"
 )
@@ -199,9 +201,15 @@ func (s *Server) awaitTemplates(ctx context.Context, ids []string) {
 func (ix *index) indexFields(st *site.Site) {
 	ix.fieldTpls = map[string]site.Template{}
 	for _, t := range st.Templates() {
-		if _, ok := ix.fieldTpls[tpl.ID(t)]; !ok {
-			ix.fieldTpls[tpl.ID(t)] = t
-			ix.fieldIDs = append(ix.fieldIDs, tpl.ID(t))
+		ts := []site.Template{t}
+		if t.Of != nil { // a templated entity's template shows its own problems
+			ts = append(ts, *t.Of)
+		}
+		for _, t := range ts {
+			if _, ok := ix.fieldTpls[tpl.ID(t)]; !ok {
+				ix.fieldTpls[tpl.ID(t)] = t
+				ix.fieldIDs = append(ix.fieldIDs, tpl.ID(t))
+			}
 		}
 	}
 	for _, p := range st.Pages {
@@ -227,7 +235,15 @@ func (ix *index) indexFields(st *site.Site) {
 	}
 	ix.slotTpls = map[string][]string{}
 	page := map[string][]string{} // by page; "" every page
-	slot := func(kind, sid, pg string, tids []string) {
+	// slot notes a slot's templates, mirrors its templated entities (which
+	// it already follows as its entities): a page waits for their first
+	// results, and a stream holds the slot while they are pending.
+	slot := func(kind, sid, pg string, tids []string, mirrors ...*site.Template) {
+		for _, m := range mirrors {
+			if m != nil && !slices.Contains(tids, m.ID()) {
+				tids = append(tids, m.ID())
+			}
+		}
 		if len(tids) > 0 {
 			ix.slotTpls[slotKey(kind, sid)] = tids
 			page[pg] = append(page[pg], tids...)
@@ -238,18 +254,20 @@ func (ix *index) indexFields(st *site.Site) {
 		for _, id := range tids {
 			ix.elemsByEntity[id] = append(ix.elemsByEntity[id], le)
 		}
-		slot("e", le.ID, ix.pageOf[le.ID], tids)
+		slot("e", le.ID, ix.pageOf[le.ID], tids, le.Elem.EntityTpl)
 	}
 	for cid, elems := range ix.cascadeByID {
 		var fss []site.Fields
+		var mirrors []*site.Template
 		for _, e := range elems {
 			fss = append(fss, e.Fields)
+			mirrors = append(mirrors, e.EntityTpl)
 		}
 		tids := ids(fss...)
 		for _, id := range tids {
 			ix.cascadesByEnt[id] = append(ix.cascadesByEnt[id], cid)
 		}
-		slot("c", cid, ix.pageOf[cid], tids)
+		slot("c", cid, ix.pageOf[cid], tids, mirrors...)
 	}
 	for _, c := range st.Controls {
 		fss := []site.Fields{c.Fields}
@@ -260,14 +278,14 @@ func (ix *index) indexFields(st *site.Site) {
 		for _, id := range tids {
 			ix.controlsByEnt[id] = append(ix.controlsByEnt[id], c)
 		}
-		slot("k", c.ID, "", tids)
+		slot("k", c.ID, "", tids, c.EntityTpl)
 	}
 	for sid, b := range ix.stateButtons {
 		tids := ids(b.Fields, b.Look.Fields)
 		for _, id := range tids {
 			ix.stateSlots[id] = append(ix.stateSlots[id], sid)
 		}
-		slot("s", sid, "", tids)
+		slot("s", sid, "", tids, b.EntityTpl)
 	}
 	for id := range ix.overlayTexts { // the alert overlay's, over every page
 		page[""] = append(page[""], id)
@@ -278,4 +296,91 @@ func (ix *index) indexFields(st *site.Site) {
 		slices.Sort(all)
 		ix.pageTpls[p.Slug] = slices.Compact(all)
 	}
+}
+
+// drawnFor is how long a press may act on an entity a templated entity
+// named when its button was drawn, rather than the one it names now.
+const drawnFor = time.Minute
+
+// drawnState is the entities templated entities have named on the
+// consoles' buttons, and when they last did: a press acts on the entity
+// its button was drawn with, but only one its template named.
+type drawnState struct {
+	mu sync.Mutex
+	at map[string]map[string]time.Time // mirror → entity → when last drawn
+}
+
+// drew notes that a button of the mirror id was drawn with st, and
+// returns the entity it names; "" for an entity written as an id.
+func (s *Server) drew(id string, st ha.State) string {
+	if !site.IsMirror(id) {
+		return ""
+	}
+	e := tpl.Mirrored(st)
+	if e == "" {
+		return ""
+	}
+	d := &s.drawn
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.at == nil {
+		d.at = map[string]map[string]time.Time{}
+	}
+	now := time.Now()
+	m := d.at[id]
+	if m == nil {
+		m = map[string]time.Time{}
+		d.at[id] = m
+	}
+	m[e] = now
+	for k, t := range m {
+		if now.Sub(t) > drawnFor {
+			delete(m, k)
+		}
+	}
+	return e
+}
+
+// wasDrawn reports whether the mirror id named entity on a button drawn
+// in the last drawnFor.
+func (s *Server) wasDrawn(id, entity string) bool {
+	s.drawn.mu.Lock()
+	defer s.drawn.mu.Unlock()
+	t, ok := s.drawn.at[id][entity]
+	return ok && time.Since(t) <= drawnFor
+}
+
+// pressed is the control a press acts with: a templated entity's the
+// entity its button was drawn with (drawn, if its template named it
+// lately) or else the one it names now, and its perform-action's
+// templates' results, waiting up to firstResults for the first ones.
+func (s *Server) pressed(ctx context.Context, c site.Control, st ha.State, drawn string) (site.Control, error) {
+	if c.EntityTpl != nil {
+		e := tpl.Mirrored(st)
+		if drawn != "" && drawn != e && s.wasDrawn(c.Entity, drawn) {
+			e = drawn
+		}
+		if e == "" {
+			return c, fmt.Errorf("its entity's template names no entity yet")
+		}
+		c.Entity = e
+		if c.Press == site.PressToggle {
+			c.Domain, _, _ = strings.Cut(e, ".")
+		}
+	}
+	if len(c.Call) == 0 {
+		return c, nil
+	}
+	var ids []string
+	for _, t := range c.Call {
+		ids = append(ids, tpl.ID(t))
+	}
+	s.awaitTemplates(ctx, ids)
+	return c.Resolved(func(key string, t site.Template) (string, bool) {
+		st, ok := s.src.State(tpl.ID(t))
+		if !ok || st.State == "" && tpl.Error(st) != "" {
+			return "", false
+		}
+		return st.State, true
+	})
 }

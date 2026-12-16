@@ -746,6 +746,9 @@ type serverToggle struct {
 	Unavailable         bool   // its entity is unavailable, unknown or missing
 	Colors              string // the look's colors, as the theme's variables: an inline style
 	Corners             string // in a controls section: the class names that round its slot's pill (pillCorners)
+	// Entity is a templated entity's: the one it was drawn with, which a
+	// press acts on; "" for a control whose entity is written.
+	Entity string
 }
 
 // lit is a toggle's state as its class names it: on, off or unavailable.
@@ -765,7 +768,9 @@ func (s *Server) toggleView(c site.Control, l site.ButtonLook, n int) serverTogg
 	if !ok {
 		st.State = "unavailable"
 	}
-	return newToggle(c, l, n, st, c.Active(st.State))
+	t := newToggle(c, l, n, st, c.Active(st.State))
+	t.Entity = s.drew(c.Entity, st)
+	return t
 }
 
 // newToggle is c's button in look l (number n), its entity in st, lit or
@@ -912,12 +917,26 @@ func (s *Server) handleAction(w http.ResponseWriter, r *http.Request) {
 	}
 	c, look = s.resolveControl(c, look, n)
 	st, _ := s.src.State(c.Entity)
-	call, ok := c.Pressed(st.State)
+	mirror := c.Entity
+	pressed, err := s.pressed(r.Context(), c, st, r.URL.Query().Get("e"))
+	if err != nil {
+		s.log.Warn("control not pressed", "control", c.ID, "line", c.Line, "err", err)
+		http.Error(w, "this control can't act now", http.StatusConflict)
+		return
+	}
+	pst := st // the state of the entity it acts on
+	if c.EntityTpl != nil && pressed.Entity != tpl.Mirrored(st) {
+		pst, _ = s.src.State(pressed.Entity)
+	}
+	call, ok := pressed.Pressed(pst.State)
 	if ok {
 		if err := s.src.CallService(call.Domain, call.Service, call.Data, call.Target); err != nil {
-			s.log.Error("call service", "entity", c.Entity, "err", err)
+			s.log.Error("call service", "entity", pressed.Entity, "err", err)
 			http.Error(w, "service call failed", http.StatusBadGateway)
 			return
+		}
+		if len(c.Call) > 0 || c.EntityTpl != nil {
+			s.log.Info("control pressed", "control", c.ID, "action", call.Domain+"."+call.Service, "data", call.Data, "target", call.Target)
 		}
 	} else {
 		call.On = c.Active(st.State)
@@ -931,6 +950,7 @@ func (s *Server) handleAction(w http.ResponseWriter, r *http.Request) {
 		frag = "side-toggle"
 	}
 	tv := newToggle(c, look, n, st, on)
+	tv.Entity = s.drew(mirror, st)
 	if err := s.render.Fragment(w, frag, tv); err != nil {
 		s.log.Error("render toggle", "err", err)
 		http.Error(w, "render error", http.StatusInternalServerError)
