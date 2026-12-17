@@ -25,6 +25,9 @@ type pageSlot struct {
 	Tids  []string
 	Color bool
 	value func(s *Server) slotView
+	// frag, for a link written as a template, draws the whole button or
+	// picture it is, in place of value.
+	frag func(s *Server) (string, error)
 }
 
 // slotView is a slot as it is drawn: its text, dimmed while it shows a
@@ -115,7 +118,7 @@ func (s *Server) sectionColor(id string, sec site.Section) slotView {
 // result, or until it has one, the linked page's title.
 func (s *Server) buttonName(ix *index, owner string, b site.Button) slotView {
 	def := slotView{}
-	if p, ok := ix.pageBySlug[b.Page]; ok {
+	if p, ok := ix.pageBySlug[s.buttonPage(ix, owner, b)]; ok {
 		def = s.pageTitle(p)
 	}
 	if _, ok := b.Fields["name"]; !ok {
@@ -131,6 +134,9 @@ func (s *Server) liveSlot(ix *index, id string) slotView {
 	if !ok {
 		return slotView{}
 	}
+	if ps.frag != nil {
+		return slotView{ID: id}
+	}
 	return s.slotDraw(ps)
 }
 
@@ -143,6 +149,9 @@ func (s *Server) slotDraw(ps pageSlot) slotView {
 
 // slotFrag is a slot's fragment on the stream: its text, or its rule.
 func (s *Server) slotFrag(ps pageSlot) (string, error) {
+	if ps.frag != nil {
+		return ps.frag(s)
+	}
 	if ps.Color {
 		return s.render.FragmentHTML("slot-color", s.slotDraw(ps))
 	}
@@ -156,6 +165,11 @@ func bannerSlot(slug string) string       { return "slot-banner-" + slug }
 func sectionID(slug string, n int) string { return fmt.Sprintf("%s-sec%d", slug, n) }
 func headSlot(sec string) string          { return sec + "-head" }
 func colorSlot(sec string) string         { return sec + "-color" }
+
+// linkSlot is the slot of a link written as a template: a picture's, for
+// its section (sectionID), or a sidebar button's, for its page and its
+// buttons' slot (one per page, as a link is lit on its own page).
+func linkSlot(of string) string { return of + "-link" }
 
 // buttonsSlot is the prefix of a sidebar's buttons' slots: the frame's
 // (panel -1) or a panel's.
@@ -205,13 +219,23 @@ func (ix *index) indexSlots(st *site.Site) {
 			}
 		}
 		add(pageSlot{ID: bannerSlot(p.Slug), Page: p.Slug, Tids: banner, value: func(s *Server) slotView { return s.pageBanner(st, p) }})
-		n := 0
+		n, npic := 0, 0
 		for _, col := range p.Sections() {
 			for _, sec := range col {
 				id := sectionID(p.Slug, n)
 				n++
 				add(pageSlot{ID: headSlot(id), Page: p.Slug, Tids: ids(sec.Head, "heading"), value: func(s *Server) slotView { return s.sectionHeading(id, sec) }})
 				add(pageSlot{ID: colorSlot(id), Page: p.Slug, Tids: ids(sec.Head, "color"), Color: true, value: func(s *Server) slotView { return s.sectionColor(id, sec) }})
+				if sec.Picture != nil {
+					camID := fmt.Sprintf("%s-pic%d", p.Slug, npic)
+					if sec.Picture.Entity != "" {
+						npic++
+					}
+					add(pageSlot{ID: linkSlot(id), Page: p.Slug, Tids: ids(sec.Layout, "navigation_path"), frag: func(s *Server) (string, error) {
+						pic, _, _ := s.sectionLayout(ix, "section "+id, sec)
+						return s.render.FragmentHTML("picture-over", s.pictureFor(ix, pic, s.sectionHeading(id, sec).Text, camID))
+					}})
+				}
 			}
 		}
 	}
@@ -222,6 +246,16 @@ func (ix *index) indexSlots(st *site.Site) {
 			}
 			id := fmt.Sprintf("%s-%d", buttonsSlot(panel), i)
 			add(pageSlot{ID: id, Tids: ids(b.Fields, "name"), value: func(s *Server) slotView { return s.buttonName(ix, id, b) }})
+			// A link written as a template: the whole button, on each page.
+			for _, p := range st.Pages {
+				add(pageSlot{ID: linkSlot(p.Slug + "-" + id), Page: p.Slug, Tids: ids(b.Fields, "navigation_path"), frag: func(s *Server) (string, error) {
+					bs := st.Sidebar
+					if panel >= 0 {
+						bs = p.Panels[panel].Buttons
+					}
+					return s.render.FragmentHTML("side-link", s.sidebarButtons(ix, p, bs, panel)[i])
+				}})
+			}
 		}
 	}
 	if len(st.Pages) > 0 {

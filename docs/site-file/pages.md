@@ -28,7 +28,7 @@ pages:
 | `slug` | yes | The page's URL path in its site (`/home/climate` in the site `home`). Lower-case letters, digits and `-`; not `healthz`. |
 | `title` | yes | Shown on the page's sidebar block and in its banner. A [template](templates.md#page-level-texts) shows its result, live. |
 | `banner` |  | The large banner text. Default: the site name and title in capitals, `EXAMPLE • CLIMATE`. A [template](templates.md#page-level-texts) shows its result, live. |
-| `screen` |  | The console size the page is laid out for, in pixels: `1280x800`, from `320x240` to `7680x4320`. In a window of another size the page is scaled to fit. Default: `1920x1080`. |
+| `screen` |  | The console size the page is laid out for, in pixels: `1280x800`, from `320x240` to `7680x4320`. In a window of another size the page is scaled to fit. Default: `1920x1080`. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly. |
 | `theme` |  | The page's theme, in place of the site's: a theme's name, `{ entity }` or a template ([Themes](pages.md#themes)). |
 | `variables` |  | The page's own [variables](pages.md#variables), over its site's of the same names. |
 | `controls` |  | Control ids for the quick-action buttons under the banner ([Controls](controls.md)), or `{ control, show_name, show_state, state_content }` ([What a button shows](controls.md#what-a-button-shows)). Keep it to one or two. |
@@ -215,7 +215,7 @@ pages:
 | Setting | Required | Meaning |
 |---|---|---|
 | `control` |  | A [control](controls.md) id: the button presses it and shows its name, and its state if the control says so. |
-| `tap_action` |  | A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page. |
+| `tap_action` |  | A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page. A `navigation_path` [template](templates.md#layout-settings) swaps the button, live. |
 | `entity` |  | An entity whose state the button shows, as a control button shows its own; pressing it does nothing ([Entity buttons](pages.md#entity-buttons)). Or a [template](templates.md#an-entity-written-as-a-template) that names one. |
 | `states` |  | An entity button: words for its states, as an item's: `{ on: MOTION, off: CLEAR }`; default the state, its `_` as spaces. |
 | `name` |  | The button's text; for a page link, default the page's title, and for an entity button the entity's friendly name. A button with no control, page link or entity shows only its name. A [template](templates.md) shows its result, live. |

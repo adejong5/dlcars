@@ -355,7 +355,7 @@ by side under a Total box, and a supply with `feeds: Total` feeds them all.
 |---|---|---|
 | `chart_type` |  | What the chart draws: `line`, `area`, `column`, `bar`, `scatter`, `rangeArea`, `candlestick`, `boxPlot`, `rangeBar`, `heatmap`, `calendar`, `themeRiver`, `polarBar`, `pie`, `donut`, `polarArea`, `radialBar`, `gauge`, `radar`, `treemap`, `sunburst`, `sankey`, `barRace`; default `line`. |
 | `graph_span` |  | How much time it shows, up to now: `30min`, `6h`, `2d`, `1w`; default `24h`. |
-| `height` |  | The chart's height, axes and legend included: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `12rem`. |
+| `height` |  | The chart's height, axes and legend included: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `12rem`. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly. |
 | `yaxis` |  | The value axes, each `{ id, show, opposite, min, max, decimals }`; sources pick one with `yaxis_id`, or use the first. One axis needs no `id`. `opposite: true` puts an axis on the right ([Value axes](charts.md#value-axes)). `min` and `max` may be templates. |
 | `state_bands` |  | Shade an entity's states behind the series, each `{ entity, attribute, states, min_duration, color, opacity, label }`; default its active states at 0.2 ([State bands](charts.md#state-bands)). |
 | `style` |  | How it looks: [below](#style). |

@@ -249,7 +249,7 @@ func (s *Server) handlePages(w http.ResponseWriter, r *http.Request) {
 		g := pageGroup{Name: si.name, Problems: problems[si.name]}
 		for _, p := range si.ix.site.Pages {
 			path := si.name + "/" + p.Slug
-			cp := corePage{Slug: path, Title: s.pageTitle(p).Text, Href: path, Screen: p.Screen.String()}
+			cp := corePage{Slug: path, Title: s.pageTitle(p).Text, Href: path, Screen: s.pageScreen(si.ix, p).String()}
 			if base != "" {
 				cp.ConsoleURL = base + "/" + path
 			}

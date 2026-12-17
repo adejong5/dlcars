@@ -186,10 +186,15 @@ everything needed; then use sensible defaults and say what you chose.
   `target` ids, worked out at the press
   (`temperature: "{{ state_attr('climate.bridge', 'temperature') | float + 1 }}"`),
   and the site's name, a page's `title` and `banner`, a section's
-  `heading` and `color`, and a sidebar link's or label's `name`, which
-  change live without reloading the page. Use one only when the value
+  `heading` and `color`, a sidebar link's or label's `name`, and a page
+  link's or picture's `navigation_path`, which change live without
+  reloading the page. Use one only when the value
   must follow something (a `max` at a thermostat's setpoint, a heading
-  naming the watched deck).
+  naming the watched deck). Layout settings (a page's `screen`, a
+  column's `width`, a chart's, slider's or picture's size) and `theme`
+  take templates too, but each new result
+  reloads every console showing the page: avoid them, and never point
+  one at a sensor's reading.
 - **Use presets** for repeated settings: the built-ins (`room_temp_f`,
   `room_temp_c`, `percent`, `battery`, `opened`, `motion`, `update`,
   `blink_on`), or the site's own under `presets:`.

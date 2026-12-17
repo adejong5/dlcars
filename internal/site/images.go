@@ -230,7 +230,7 @@ func changed(stamps map[string]fileStamp) bool {
 }
 
 // picture builds a picture section.
-func (b *builder) picture(sy sectionYAML) *Picture {
+func (b *builder) picture(sy sectionYAML, layout *Fields) *Picture {
 	p := &Picture{Line: sy.line, Alt: sy.AltText, Frame: "none", Fit: "contain"}
 	_, hasImage := sy.keys["image"]
 	entLine, hasEnt := sy.keys["image_entity"]
@@ -253,11 +253,7 @@ func (b *builder) picture(sy sectionYAML) *Picture {
 	if a := sy.TapAction; a != nil {
 		switch a.Action {
 		case "navigate":
-			path, ok := strings.CutPrefix(a.NavigationPath, "/")
-			if !ok || !slugRe.MatchString(path) {
-				b.add(at(a.keys, "navigation_path", a.line), "navigation_path %q: a page's slug after a /, like /climate", a.NavigationPath)
-			}
-			p.Page = path
+			p.Page = b.navigate(layout, a, "")
 		case "none":
 		case "":
 			b.add(a.line, "tap_action needs an action: navigate, with navigation_path, to link the picture to a page")
@@ -277,18 +273,8 @@ func (b *builder) picture(sy sectionYAML) *Picture {
 			b.add(line, "frame %q: use one of %s%s", sy.Frame, strings.Join(PictureFrames, ", "), suggest(sy.Frame, toSet(PictureFrames)))
 		}
 	}
-	if h := sy.Height; h != nil {
-		if !h.ok {
-			b.add(h.line, "height: write a number of pixels, or a length in px, rem, em or vh, like 240 or 15rem")
-		}
-		p.Height = h.css
-	}
-	if w := sy.Width; w != nil {
-		if !w.ok {
-			b.add(w.line, "width: write a number of pixels, or a length in px, rem, em or vh, like 320 or 20rem")
-		}
-		p.Width = w.css
-	}
+	p.Height, _ = b.length(layout, "height", sy.Height, "240 or 15rem")
+	p.Width, _ = b.length(layout, "width", sy.Width, "320 or 20rem")
 	if line, ok := sy.keys["inline"]; ok && sy.Inline {
 		switch {
 		case p.Entity != "":

@@ -61,7 +61,7 @@ var (
 	tBool = map[string]any{"type": "boolean"}
 	tDur  = map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?\s*[a-zA-Z]+$`}
 	// tLength is a box's height or width: pixels, or a CSS length.
-	tLength       = map[string]any{"oneOf": []any{map[string]any{"type": "number", "exclusiveMinimum": 0}, map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?(px|rem|em|vh)$`}}}
+	tLength       = map[string]any{"oneOf": []any{map[string]any{"type": "number", "exclusiveMinimum": 0, "maximum": 30720}, map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?(px|rem|em|vh)$`}}}
 	tStateContent = map[string]any{"oneOf": []any{
 		map[string]any{"type": "string", "pattern": idRe.String()},
 		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"type": "string", "pattern": idRe.String()}}}}
@@ -108,8 +108,8 @@ var pageSettings = []setting{
 	{"title", true, "Shown on the page's sidebar block and in its banner. A [template](templates.md#page-level-texts) shows its result, live.", orTemplate(tStr)},
 	{"banner", false, "The large banner text. Default: the site name and title in capitals, `EXAMPLE • CLIMATE`. A [template](templates.md#page-level-texts) shows its result, live.", orTemplate(tStr)},
 	{"screen", false, fmt.Sprintf("The console size the page is laid out for, in pixels: `1280x800`, from `%v` to `%v`. "+
-		"In a window of another size the page is scaled to fit. Default: `%v`.", MinScreen, MaxScreen, DefaultScreen),
-		map[string]any{"type": "string", "pattern": screenRe.String()}},
+		"In a window of another size the page is scaled to fit. Default: `%v`. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly.", MinScreen, MaxScreen, DefaultScreen),
+		orTemplate(map[string]any{"type": "string", "pattern": screenRe.String()})},
 	{"theme", false, "The page's theme, in place of the site's: a theme's name, `{ entity }` or a template ([Themes](pages.md#themes)).", tTheme},
 	{"variables", false, "The page's own [variables](pages.md#variables), over its site's of the same names.", tVariables},
 	{"controls", false, "Control ids for the quick-action buttons under the banner ([Controls](controls.md)), or `{ control, show_name, show_state, state_content }` ([What a button shows](controls.md#what-a-button-shows)). Keep it to one or two.",
@@ -118,8 +118,8 @@ var pageSettings = []setting{
 		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"oneOf": []any{
 			map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"$ref": "#/definitions/section"}},
 			map[string]any{"type": "object", "required": []string{"sections"}, "additionalProperties": false, "properties": map[string]any{
-				"width": map[string]any{"description": "The least the column takes on its row before it wraps below: a number of pixels, or a length in px, rem, em or vh; default 400.",
-					"oneOf": []any{map[string]any{"type": "number", "exclusiveMinimum": 0}, map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?(px|rem|em|vh)$`}}},
+				"width": map[string]any{"description": "The least the column takes on its row before it wraps below: a number of pixels, or a length in px, rem, em or vh; default 400. A template reloads the page: use one sparingly.",
+					"anyOf": []any{tLength, tTemplate}},
 				"sections": map[string]any{"description": "Its sections, top to bottom.", "type": "array", "minItems": 1, "items": map[string]any{"$ref": "#/definitions/section"}}}},
 		}}}},
 }
@@ -135,11 +135,11 @@ func orTemplate(t map[string]any) map[string]any {
 // picture's.
 var tNavigate = map[string]any{"type": "object", "additionalProperties": false, "required": []string{"action"}, "properties": map[string]any{
 	"action":          tEnum([]string{"navigate", "none"}),
-	"navigation_path": map[string]any{"type": "string", "pattern": `^/[a-z0-9][a-z0-9-]*$`}}}
+	"navigation_path": orTemplate(map[string]any{"type": "string", "pattern": `^/[a-z0-9][a-z0-9-]*$`})}}
 
 var buttonSettings = []setting{
 	{"control", false, "A [control](controls.md) id: the button presses it and shows its name, and its state if the control says so.", tCtlRef},
-	{"tap_action", false, "A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page.", tNavigate},
+	{"tap_action", false, "A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page. A `navigation_path` [template](templates.md#layout-settings) swaps the button, live.", tNavigate},
 	{"entity", false, "An entity whose state the button shows, as a control button shows its own; pressing it does nothing ([Entity buttons](pages.md#entity-buttons)). Or a [template](templates.md#an-entity-written-as-a-template) that names one.",
 		orTemplate(map[string]any{"type": "string", "pattern": entityRe.String()})},
 	{"states", false, "An entity button: words for its states, as an item's: `{ on: MOTION, off: CLEAR }`; default the state, its `_` as spaces.",
@@ -183,7 +183,7 @@ var sectionSettings = []setting{
 var chartSettings = []setting{
 	{"chart_type", false, "What the chart draws: " + strings.Join(quoteAll(chart.Types), ", ") + "; default `line`.", tEnum(chart.Types)},
 	{"graph_span", false, "How much time it shows, up to now: `30min`, `6h`, `2d`, `1w`; default `24h`.", tDur},
-	{"height", false, "The chart's height, axes and legend included: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `12rem`.", tLength},
+	{"height", false, "The chart's height, axes and legend included: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `12rem`. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly.", orTemplate(tLength)},
 	{"yaxis", false, "The value axes, each `{ id, show, opposite, min, max, decimals }`; sources pick one with `yaxis_id`, or use the first. One axis needs no `id`. `opposite: true` puts an axis on the right ([Value axes](charts.md#value-axes)). `min` and `max` may be templates.",
 		map[string]any{"type": "array", "items": map[string]any{"type": "object", "additionalProperties": false,
 			"properties": map[string]any{"id": tStr, "show": tBool, "opposite": tBool, "min": orTemplate(tNumber), "max": orTemplate(tNumber),
@@ -207,8 +207,8 @@ var sliderSettings = []setting{
 		orTemplate(map[string]any{"type": "string", "pattern": entityRe.String()})},
 	{"preset", false, "LCARdS's look for it: " + strings.Join(quoteAll(SliderPresets), ", ") + " ([Presets](sliders.md#presets)).", tEnum(SliderPresets)},
 	{"component", false, "The drawing, when no preset sets it: " + strings.Join(quoteAll(SliderComponents), ", ") + "; default `default`.", tEnum(SliderComponents)},
-	{"height", false, "The slider's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `5rem`, `3rem` for a row of pills, `14rem` for a ring and `18rem` for an upright slider.", tLength},
-	{"width", false, "The slider's width, in the same units as `height`; default its column's, or `8rem` for an upright slider. It never grows past its column.", tLength},
+	{"height", false, "The slider's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `5rem`, `3rem` for a row of pills, `14rem` for a ring and `18rem` for an upright slider. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly.", orTemplate(tLength)},
+	{"width", false, "The slider's width, in the same units as `height`; default its column's, or `8rem` for an upright slider. It never grows past its column. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly.", orTemplate(tLength)},
 	{"control", false, "What it sets and how: [below](#control).", map[string]any{"$ref": "#/definitions/slider_control"}},
 	{"style", false, "LCARdS's slider style, as its card takes it: the track, pills, gauge, ring, borders, colors, ranges and markers. Duotronic LCARS passes it to LCARdS, which checks it. A marker or band can follow another entity: [Markers that follow other entities](sliders.md#markers-that-follow-other-entities). Its Jinja2 is rendered by Home Assistant ([Templates](templates.md#templates-in-drawings)).", map[string]any{"type": "object"}},
 	{"text", false, "LCARdS's text fields: the name and value labels, where they go and how they look, and fields of your own. Its Jinja2 is rendered by Home Assistant ([Templates](templates.md#templates-in-drawings)).", map[string]any{"type": "object"}},
@@ -223,11 +223,11 @@ var pictureSettings = []setting{
 	{"image_entity", false, "Instead of `image`, an `image`, `camera` or `person` entity whose picture it shows, as Home Assistant does: an image entity's and a person's when it changes, a camera's every 10 seconds.", map[string]any{"type": "string", "pattern": `^(image|camera|person)\.[a-z0-9_]+$`}},
 	{"alt_text", false, "What the image shows, for a screen reader; without it the picture is decoration.", tStr},
 	{"frame", false, "What is drawn round it: `none` (the default), `picture` (the image frame, the `heading` its title) or `bracket` (a bracket on each side).", tEnum(PictureFrames)},
-	{"height", false, "The picture's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; the image fits it as `fit` says. Default the image's own shape at the picture's width.", tLength},
-	{"width", false, "The picture's width, in the same units as `height`; default its column's. It never grows past its column.", tLength},
+	{"height", false, "The picture's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; the image fits it as `fit` says. Default the image's own shape at the picture's width. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly.", orTemplate(tLength)},
+	{"width", false, "The picture's width, in the same units as `height`; default its column's. It never grows past its column. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly.", orTemplate(tLength)},
 	{"fit", false, "With a `height`: `contain` shows the whole image (the default), `cover` fills the box and crops the image, `fill` stretches the image to the box.", tEnum(PictureFits)},
 	{"inline", false, "`true` draws an SVG from the `" + ImageDir + "` folder in the page, where it takes the theme's colors: `currentColor` and `var(--…)` in its styles ([Theme colors](#theme-colors)). Up to 256 KB.", tBool},
-	{"tap_action", false, "A press opens a page, as Home Assistant's: `{ action: navigate, navigation_path: /engineering }`; or `{ action: none }`, the default.", tNavigate},
+	{"tap_action", false, "A press opens a page, as Home Assistant's: `{ action: navigate, navigation_path: /engineering }`; or `{ action: none }`, the default. A `navigation_path` [template](templates.md#layout-settings) swaps the link, live.", tNavigate},
 }
 
 // sliderControlSettings are a slider's control settings, LCARdS's.

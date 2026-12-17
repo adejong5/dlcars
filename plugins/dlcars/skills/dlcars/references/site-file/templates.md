@@ -46,7 +46,8 @@ have none.
 | The site ([Pages](pages.md)) | `site`, `theme` ([Themes](pages.md#themes)) | the name: its text swapped on every page; the theme: every page that follows it loads again, at most once in 30 seconds |
 | A page | `title`, `banner`, `theme` | the title and banner: their texts swapped; the theme: the page loads again, at most once in 30 seconds |
 | A section | `heading`; `color` (`controls`, `readouts`) | its heading's text, or its color's rule, swapped |
-| A sidebar's page link or label, the frame's or a panel's | `name` | its text swapped |
+| A sidebar's page link or label, the frame's or a panel's | `name`; a link's `navigation_path` | the name: its text swapped; the link: the button swapped |
+| A picture ([Pictures](pictures.md)) | its `tap_action`'s `navigation_path` | its link swapped, laid over the picture |
 | The alert overlay, and each of its conditions ([Alerts](alerts.md#the-overlay)) | `alert_text` and `sub_text`; `dismiss_mode`, `auto_dismiss_seconds`, `display`, and the band's `position`, `height` and `emblem` | the texts: redrawn while the overlay shows; the others: when an alert next shows it |
 | An item in cells, bars, meters, readouts or a cascade ([Items](items.md)) | `name`, `unit`, `float_precision`, `min`, `max`, `segment_count`, `color`, each of `states`' words, each segment's `from` and `color`, each animation's `while` | the item redrawn; in a cascade, the whole cascade |
 | A control ([Controls](controls.md)), or a control in a place | `name`; `color` and `text_color`, one color or each of `active`, `inactive` and `unavailable`; `state_classification: { active: … }` | its buttons redrawn, wherever they show |
@@ -56,12 +57,19 @@ have none.
 | A chart's source | `name`, `unit`, `float_precision`, `color` | as the chart's |
 | A slider ([Sliders](sliders.md)) | its `control`'s `min`, `max`, `step` and `locked`; Jinja2 anywhere in its `style` and `text` ([below](#templates-in-drawings)) | the slider redrawn |
 | Items, chart sources, controls, entity buttons and sliders | `entity` ([below](#an-entity-written-as-a-template)) | what shows it redrawn; a chart drawn again with the new entity's history |
+| **Layout:** a page ([below](#layout-settings)) | `screen`; each column's `width` | ⚠️ **the whole page reloads** on every console showing it, at most once in 30 seconds |
+| **Layout:** a chart, slider or picture section | the chart's `height`; the slider's or picture's `height` and `width` | ⚠️ **every page showing it reloads** (a panel's: every page), at most once in 30 seconds |
 
 Each template runs once per change on the server, however many consoles
 show it ([When they run again](#when-they-run-again)); the last column is
 what each console then does. A swapped text or rule is the least work, a
-page loaded again the most: write a theme's template to follow a state
-that changes rarely.
+page loaded again the most.
+
+> [!WARNING]
+> A theme or layout template can load the whole page again on every
+> console showing it. Carefully consider how frequently the template
+> result will change and if the server and console hardware can support
+> it.
 
 A preset's template is the item's that takes it, unless the item writes
 the setting itself. A place's own colors replace the control's, templates
@@ -102,6 +110,43 @@ pages:
   in page links without a `name`, and in the default banner; the browser
   tab's title takes the result when the page loads. A heading in a
   picture's frame takes the result when the page loads.
+
+## Layout settings
+
+A page's `screen`, its columns' widths, and a chart's, slider's or
+picture's size lay the page out, so they can't change in place: a page is
+drawn with their results, and a new result **loads again every page it
+lays out**, on every console showing it.
+
+```yaml
+pages:
+  - slug: bridge
+    title: Bridge
+    screen: "{{ 'kiosk' in states('input_select.bridge_display') and '1280x800' or '1920x1080' }}"
+    columns:
+      - - type: chart
+          height: "[[[ return states['input_boolean.chart_focus'].state === 'on' ? '24rem' : '12rem' ]]]"
+          sources: [{ entity: sensor.demo_temperature }]
+```
+
+- **At most once in 30 seconds** a page loads again, for its layout and
+  its theme together: a result that changes again within them loads the
+  page once when they end, with the results of then.
+- **Until a result**, each setting takes its default: the screen
+  `1920x1080`, a column 400 px, and a section's own size. `dlcars check`
+  checks the page with these defaults: whether its columns fit, and its
+  sidebar.
+- **A result is checked** as the site file's value is: a screen within its
+  limits, and a size in pixels or `px`, `rem`, `em` or `vh`. One that
+  isn't keeps the last good value, and the Core says why.
+- **A page link's** `navigation_path`, a sidebar's or a picture's, lays
+  nothing out: its result swaps the button, or the picture's link, in
+  place, as a [page-level text](#page-level-texts) does. Until a result the link has
+  no page, so it shows as a label, and `dlcars check` counts it as linking
+  any page. A result must be `/` and one of the site's pages; one that
+  isn't keeps the last good page.
+- Structure stays as written: slugs, ids, a section's `type`, the lists
+  of pages, sections, items and buttons, and presets take no templates.
 
 ## An entity written as a template
 
