@@ -11,7 +11,7 @@
      with the toggle colors; it lives inside the fragment because live updates
      replace only the pill's contents. Alert classes go on the value.
      Single line — also used as SSE event data. */}}
-{{define "cell"}}{{if .Lit}}<span class="cell-lit lit-{{.Lit}}"></span>{{end}}<span>{{.Label}}</span><span class="val{{with .Anim}} {{.}}{{end}}"{{with .AnimStyle}} style="{{css .}}"{{end}}>{{.Value}}</span>{{end}}
+{{define "cell"}}{{if .Lit}}<span class="cell-lit lit-{{.Lit}}"></span>{{end}}<span>{{.Label}}</span><span class="val{{with .Anim}} {{.}}{{end}}"{{with .AnimStyle}} style="{{css .}}"{{end}}>{{.Value}}</span>{{if .Waiting}}<i class="tpl-wait" aria-hidden="true"></i>{{end}}{{end}}
 
 {{/* pill-gauge: a value against a range, gradient fill clipped to Frac.
      Data: view.Gauge {Label, Display, Frac, OK}. */}}
@@ -23,13 +23,13 @@
 
 {{/* bar-row: one bar's inner fragment (label + track + value). Data: view.Bar.
      Also used as SSE event data, swapped into its .bar-row wrapper. */}}
-{{define "bar-row"}}<span class="bar-label">{{.Label}}</span><div class="bar-track"><div class="bar-fill" style="{{widthpct .Frac}};background:{{css .Color}}"></div></div><span class="bar-value">{{.Display}}</span>{{end}}
+{{define "bar-row"}}<span class="bar-label">{{.Label}}</span><div class="bar-track"><div class="bar-fill" style="{{widthpct .Frac}};background:{{css .Color}}"></div></div><span class="bar-value">{{.Display}}</span>{{if .Waiting}}<i class="tpl-wait" aria-hidden="true"></i>{{end}}{{end}}
 
 {{/* readout: one instrument line's inner fragment — left cap, label, the state
      as large text on the black cutout (text-bar style), a color-coded chip,
      and a pill end cap with the unit. Data: view.Readout. Single line — also
      used as SSE event data, swapped into its .readout wrapper. */}}
-{{define "readout"}}<span class="ro-cap"></span><span class="ro-label">{{.Label}}</span><span class="ro-value"{{if .Color}} style="{{css (printf "color:%s" .Color)}}"{{end}}>{{.Value}}</span><span class="ro-chip"{{if .Color}} style="{{css (printf "background:%s" .Color)}}"{{end}}></span><span class="ro-unit">{{.Unit}}</span>{{end}}
+{{define "readout"}}<span class="ro-cap"></span><span class="ro-label">{{.Label}}</span><span class="ro-value"{{if .Color}} style="{{css (printf "color:%s" .Color)}}"{{end}}>{{.Value}}</span><span class="ro-chip"{{if .Color}} style="{{css (printf "background:%s" .Color)}}"{{end}}></span><span class="ro-unit">{{.Unit}}</span>{{if .Waiting}}<i class="tpl-wait" aria-hidden="true"></i>{{end}}{{end}}
 
 {{/* readout-stack: a vertical stack of readouts sharing section widths. The
      stack owns the layout: per-section widths come from --ro-label-w /
@@ -51,7 +51,7 @@
      may have replaced the button while its post was on its way. Data:
      serverToggle {ID, Look, Label, State, ShowName, ShowState, On}. */}}
 {{define "toggle"}}<form hx-post="_/action/{{.ID}}?look={{.Look}}{{if .Entity}}&amp;e={{.Entity}}{{end}}" hx-target="closest [sse-swap]" hx-swap="innerHTML" style="display:inline">
-  <button type="submit" class="btn toggle-{{.Lit}}"{{template "toggle-aria" .}}>{{template "toggle-text" .}}</button>
+  <button type="submit" class="btn toggle-{{.Lit}}{{if .Waiting}} tpl-waiting{{end}}"{{template "toggle-aria" .}}>{{template "toggle-text" .}}</button>
 </form>{{end}}
 
 {{/* toggle-text: a toggle's or side-toggle's text, NAME · STATE, either
@@ -65,13 +65,13 @@
      (light, lock) shown label-left / state-right, gold when on, dim when off.
      Posts with ?s=pill so the action handler returns this variant. Data:
      serverToggle. */}}
-{{define "pill-toggle"}}<button type="submit" class="pill pill-toggle pill-{{.Lit}}"{{template "toggle-aria" .}}
+{{define "pill-toggle"}}<button type="submit" class="pill pill-toggle pill-{{.Lit}}{{if .Waiting}} tpl-waiting{{end}}"{{template "toggle-aria" .}}
     hx-post="_/action/{{.ID}}?s=pill&amp;look={{.Look}}{{if .Entity}}&amp;e={{.Entity}}{{end}}" hx-target="closest [sse-swap]" hx-swap="innerHTML">{{if .ShowName}}{{.Label}}{{end}}{{if .ShowState}}<span class="val">{{.State}}</span>{{end}}{{if not (or .ShowName .ShowState)}}&nbsp;{{end}}</button>{{end}}
 
 {{/* side-toggle: the same control as a sidebar block, gold when on,
      dim when off. Posts with ?s=side so the action handler returns this
      variant. Data: serverToggle. */}}
-{{define "side-toggle"}}<button type="submit" class="side-button side-toggle toggle-{{.Lit}}"{{template "toggle-aria" .}}
+{{define "side-toggle"}}<button type="submit" class="side-button side-toggle toggle-{{.Lit}}{{if .Waiting}} tpl-waiting{{end}}"{{template "toggle-aria" .}}
     hx-post="_/action/{{.ID}}?s=side&amp;look={{.Look}}{{if .Entity}}&amp;e={{.Entity}}{{end}}" hx-target="closest [sse-swap]" hx-swap="innerHTML">{{template "toggle-text" .}}</button>{{end}}
 
 {{/* side-buttons: a sidebar's buttons, a panel's or the frame's as the
@@ -88,7 +88,7 @@
      unavailable colors while unavailable, and off otherwise, as a
      side-toggle; pressing it does nothing. ID is its slot. Data:
      serverToggle. */}}
-{{define "side-state"}}<div class="side-button side-state toggle-{{.Lit}}"{{with .Colors}} style="{{css .}}"{{end}}{{if not .ShowName}} aria-label="{{.Label}}{{if .ShowState}} {{.State}}{{end}}" title="{{.Label}}"{{end}}>{{template "toggle-text" .}}</div>{{end}}
+{{define "side-state"}}<div class="side-button side-state toggle-{{.Lit}}{{if .Waiting}} tpl-waiting{{end}}"{{with .Colors}} style="{{css .}}"{{end}}{{if not .ShowName}} aria-label="{{.Label}}{{if .ShowState}} {{.State}}{{end}}" title="{{.Label}}"{{end}}>{{template "toggle-text" .}}</div>{{end}}
 
 {{/* level-meter: segmented vertical gauge (inline SVG, geometry precomputed).
      Lit segments use solid per-segment colors: a gradient's url(#id) breaks
@@ -100,7 +100,7 @@
 {{/* meter-block: a labeled segmented gauge's inner fragment (level-meter +
      value + label). Data: view.MeterBlock. Also used as SSE event data,
      swapped into its .meter-block wrapper. */}}
-{{define "meter-block"}}{{template "level-meter" .Meter}}<span class="meter-value">{{.Display}}</span><span class="meter-label">{{.Label}}</span>{{end}}
+{{define "meter-block"}}{{template "level-meter" .Meter}}<span class="meter-value">{{.Display}}</span><span class="meter-label">{{.Label}}</span>{{if .Waiting}}<i class="tpl-wait" aria-hidden="true"></i>{{end}}{{end}}
 
 {{/* cascade-cols: the columns of a data cascade (no wrapper — the caller owns
      it, so live cascades can swap just the body). Data: [][]cascadeCell. */}}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http/httptest"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -529,4 +530,47 @@ pages:
 		t.Errorf("display %q from a result it can't take", l.Display)
 	}
 	waitWarning(t, srv, "use overlay or band")
+}
+
+// A Jinja2 template Home Assistant can't render shows its own text in a
+// setting of text, and dims what shows it; one it renders doesn't. The
+// Core says why.
+func TestJinjaWaiting(t *testing.T) {
+	srv := themeServer(t, "", `
+controls:
+  lamp: { name: "{{ states('input_text.room') | upper }}", entity: light.bridge }
+pages:
+  - slug: a
+    title: A
+    controls: [lamp]
+    columns:
+      - - type: cells
+          items:
+            - { entity: sensor.demo_temperature, name: "{{ states('input_text.room') | upper }}" }
+            - { entity: sensor.demo_temperature, name: "{{ states('input_text.room') }}" }
+        - type: cascade
+          items:
+            - { entity: sensor.demo_temperature, unit: "{{ states('input_text.room') | upper }}" }
+            - { entity: sensor.demo_humidity }
+`)
+	setText(srv, "input_text.room", "bridge")
+	body := serve(t, srv, httptest.NewRequest("GET", "/t/a", nil)).Body.String()
+	if n := strings.Count(body, `class="tpl-wait"`); n != 1 {
+		t.Errorf("%d cells dimmed, want the one Home Assistant can't render", n)
+	}
+	mustContain(t, body, "{{ states(&#39;input_text.room&#39;) | upper }}")
+	mustContain(t, body, ">bridge<")
+	if n := strings.Count(body, " tpl-waiting\""); n != 2 {
+		t.Errorf("%d buttons and cascade cells dimmed, want the control and one cell", n)
+	}
+	if !regexp.MustCompile(`class="cg-\d tpl-waiting"`).MatchString(body) {
+		t.Error("the cascade cell isn't dimmed")
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for !slices.ContainsFunc(warningsOf(srv), func(w string) bool { return strings.Contains(w, "the template's own text, dimmed") }) {
+		if time.Now().After(deadline) {
+			t.Fatalf("warnings %v", warningsOf(srv))
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 }

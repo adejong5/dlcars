@@ -16,6 +16,8 @@ type Readout struct {
 	Frac  float64 // value position in [Min,Max], clamped 0..1
 	Color string  // coded color for the value and chip; "" the section's
 	OK    bool
+	// Waiting: a text shows a Jinja2 template's own text, for want of a result: dimmed.
+	Waiting bool
 }
 
 // ReadoutSpec describes how to present one entity as a Readout.

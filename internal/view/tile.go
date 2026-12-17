@@ -13,6 +13,8 @@ type Tile struct {
 	AnimStyle string // its inline animation timing, or ""
 	Lit       string // "on" or "off" for a two-state entity (colored like a toggle); "" otherwise
 	OK        bool   // false when the state is missing/unavailable
+	// Waiting: a text shows a Jinja2 template's own text, for want of a result: dimmed.
+	Waiting bool
 }
 
 // TileSpec describes how to present one entity as a Tile.

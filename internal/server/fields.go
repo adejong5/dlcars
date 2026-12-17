@@ -36,11 +36,14 @@ type fieldState struct {
 }
 
 // fieldDraw is one drawing of an owner with its templates' results: what
-// it found wrong with each, noted once it is drawn (done).
+// it found wrong with each, noted once it is drawn (done), and whether a
+// text shows a Jinja2 template's own text for want of a result (waiting),
+// which dims the owner.
 type fieldDraw struct {
-	s     *Server
-	owner string
-	why   map[string]string // id → why, or "" for nothing
+	s       *Server
+	owner   string
+	why     map[string]string // id → why, or "" for nothing
+	waiting bool
 }
 
 func (s *Server) drawing(owner string) *fieldDraw {
@@ -64,13 +67,15 @@ func (d *fieldDraw) done() {
 // value is the result of a setting's template t, for site.Value: a
 // result that isn't what the setting takes (a color that isn't one)
 // gives the last good one, or none, and shows in the Core. A Jinja2
-// template Home Assistant can't render shows its text in a setting of
-// text (decision 6a).
+// template with no result yet, which Home Assistant can't render (offline,
+// in mock mode, or not yet), shows its text in a setting of text, and the
+// drawing is waiting (decision 6a).
 func (d *fieldDraw) value(key string, t site.Template, k site.Kind) (string, bool) {
 	id := tpl.ID(t)
 	st, ok := d.s.src.State(id)
 	if !ok || (st.State == "" && tpl.Error(st) != "") {
 		if t.Syntax == site.SyntaxJinja && k == site.KindText {
+			d.waiting = true
 			return t.Source, true
 		}
 		return "", false
@@ -149,10 +154,11 @@ func (f *fieldState) whyLocked(id string) string {
 
 // resolveElem is an element with its templates' results; slot is where
 // it is drawn. Results that make it one the site file couldn't load leave
-// it as the file gives it, and show in the Core.
-func (s *Server) resolveElem(slot string, e site.Elem) site.Elem {
+// it as the file gives it, and show in the Core. waiting is whether a text
+// shows a Jinja2 template's own text (fieldDraw).
+func (s *Server) resolveElem(slot string, e site.Elem) (out site.Elem, waiting bool) {
 	if len(e.Fields) == 0 {
-		return e
+		return e, false
 	}
 	d := s.drawing("item " + slot)
 	defer d.done()
@@ -162,23 +168,26 @@ func (s *Server) resolveElem(slot string, e site.Elem) site.Elem {
 			d.note(tpl.ID(t), "the templates' results don't make an item: "+probs[0])
 		}
 	}
-	return out
+	return out, d.waiting
 }
 
 // resolveControl is a control in a look (its number n) with their
-// templates' results.
-func (s *Server) resolveControl(c site.Control, l site.ButtonLook, n int) (site.Control, site.ButtonLook) {
+// templates' results, and whether its name shows a Jinja2 template's own
+// text (fieldDraw).
+func (s *Server) resolveControl(c site.Control, l site.ButtonLook, n int) (site.Control, site.ButtonLook, bool) {
 	d := s.drawing(fmt.Sprintf("control %s %d", c.ID, n))
 	defer d.done()
-	return c.Resolve(d.value), l.Resolve(d.value)
+	c, l = c.Resolve(d.value), l.Resolve(d.value)
+	return c, l, d.waiting
 }
 
-// resolveButton is an entity button with its templates' results.
-func (s *Server) resolveButton(b stateButton) stateButton {
+// resolveButton is an entity button with its templates' results, and
+// whether a text shows a Jinja2 template's own text (fieldDraw).
+func (s *Server) resolveButton(b stateButton) (stateButton, bool) {
 	d := s.drawing("button " + b.StateID)
 	defer d.done()
 	b.Button, b.Look = b.Button.Resolve(d.value), b.Look.Resolve(d.value)
-	return b
+	return b, d.waiting
 }
 
 // awaitTemplates waits, up to firstResults, for the first results ids

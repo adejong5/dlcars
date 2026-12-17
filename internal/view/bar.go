@@ -12,6 +12,8 @@ type Bar struct {
 	Display string  // formatted value + unit, or Placeholder
 	Frac    float64 // value / max, clamped to 0..1
 	Color   string  // CSS color for the fill
+	// Waiting: a text shows a Jinja2 template's own text, for want of a result: dimmed.
+	Waiting bool
 }
 
 // BarSpec describes how to present one entity as a Bar.
