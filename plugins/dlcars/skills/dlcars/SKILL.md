@@ -182,11 +182,14 @@ everything needed; then use sensible defaults and say what you chose.
   button or a slider (`light.{variables.room}`: it follows the entity the
   template names), a chart source's `name`, `unit` and `color`, a chart's
   thresholds and `yaxis` `min` and `max`, the alert overlay's settings,
-  and a control's `perform-action` `perform_action`, `data` values and
+  a control's `perform-action` `perform_action`, `data` values and
   `target` ids, worked out at the press
-  (`temperature: "{{ state_attr('climate.bridge', 'temperature') | float + 1 }}"`).
-  Use one only when the value must follow something (a `max` at a
-  thermostat's setpoint); titles, banners and headings take none.
+  (`temperature: "{{ state_attr('climate.bridge', 'temperature') | float + 1 }}"`),
+  and the site's name, a page's `title` and `banner`, a section's
+  `heading` and `color`, and a sidebar link's or label's `name`, which
+  change live without reloading the page. Use one only when the value
+  must follow something (a `max` at a thermostat's setpoint, a heading
+  naming the watched deck).
 - **Use presets** for repeated settings: the built-ins (`room_temp_f`,
   `room_temp_c`, `percent`, `battery`, `opened`, `motion`, `update`,
   `blink_on`), or the site's own under `presets:`.

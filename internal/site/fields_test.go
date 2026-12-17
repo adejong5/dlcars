@@ -211,12 +211,12 @@ pages:
     title: A
     columns: [[{ type: cells, items: [{ entity: sensor.x }] }]]
 `, "a page link's or a label's colors take no templates"},
-		{"heading", `
+		{"heading entity", `
 pages:
   - slug: a
     title: A
-    columns: [[{ heading: "{{ states('sun.sun') }}", type: cells, items: [{ entity: sensor.x }] }]]
-`, "a section's heading takes no template yet"},
+    columns: [[{ heading: "{entity.state}", type: cells, items: [{ entity: sensor.x }] }]]
+`, "heading: {entity.state}: there is no entity here"},
 		{"active and inactive", `
 controls:
   c: { name: C, entity: light.c, state_classification: { active: "[[[ return true ]]]", inactive: ["off"] } }
@@ -620,5 +620,63 @@ pages:
 	}
 	if len(probs) != 1 || !strings.HasPrefix(probs[0], "dismiss_mode:") {
 		t.Errorf("problems: %v", probs)
+	}
+}
+
+// Page-level texts and a section's color written as templates go into
+// Fields, with what shows until they have results.
+func TestSlotTemplates(t *testing.T) {
+	st, err := Parse("t.yaml", []byte(`
+site: "{states.input_text.ship.state}"
+sidebar:
+  - { name: "{states.input_text.link.state}", tap_action: { action: navigate, navigation_path: /a } }
+  - { name: Galley }
+pages:
+  - slug: a
+    title: "{{ states('input_text.title') }}"
+    columns:
+      - - type: readouts
+          heading: "[[[ return 'Helm' ]]]"
+          color: "{states.input_text.hue.state}"
+          items: [{ entity: sensor.x }]
+  - slug: b
+    title: B
+    banner: "{states.input_text.banner.state}"
+    columns: [[{ type: readouts, heading: Ops, color: red, items: [{ entity: sensor.x }] }]]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := st.Fields["site"]; !ok || st.Label != "LCARS" || !st.Named {
+		t.Errorf("site: %v %q %v", st.Fields, st.Label, st.Named)
+	}
+	a, b := st.Pages[0], st.Pages[1]
+	if _, ok := a.Fields["title"]; !ok || a.Title != "a" || !a.AutoBanner || a.Banner != "LCARS • A" {
+		t.Errorf("page a: %v title %q banner %q auto %v", a.Fields, a.Title, a.Banner, a.AutoBanner)
+	}
+	if _, ok := b.Fields["banner"]; !ok || b.Banner != "" || b.AutoBanner {
+		t.Errorf("page b: %v banner %q auto %v", b.Fields, b.Banner, b.AutoBanner)
+	}
+	sec := a.Cols[0][0]
+	if len(sec.Head) != 2 || sec.Heading != "" || sec.Color != "" {
+		t.Errorf("section a: head %v heading %q color %q", sec.Head, sec.Heading, sec.Color)
+	}
+	if sec := b.Cols[0][0]; len(sec.Head) != 0 || sec.Heading != "Ops" || sec.Color == "" {
+		t.Errorf("section b: head %v heading %q color %q", sec.Head, sec.Heading, sec.Color)
+	}
+	if bt := st.Sidebar[0]; bt.Fields["name"].Source != "{states.input_text.link.state}" || bt.Label != "" {
+		t.Errorf("link: %v %q", bt.Fields, bt.Label)
+	}
+	if bt := st.Sidebar[1]; len(bt.Fields) != 0 || bt.Label != "Galley" {
+		t.Errorf("label: %v %q", bt.Fields, bt.Label)
+	}
+	n := 0
+	for _, tp := range st.Templates() {
+		if tp.Syntax != SyntaxEntity {
+			n++
+		}
+	}
+	if n != 6 {
+		t.Errorf("%d templates to run, want 6", n)
 	}
 }

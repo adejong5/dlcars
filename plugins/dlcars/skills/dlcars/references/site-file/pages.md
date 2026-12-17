@@ -28,8 +28,8 @@ pages:
 | Setting | Required | Meaning |
 |---|---|---|
 | `slug` | yes | The page's URL path in its site (`/home/climate` in the site `home`). Lower-case letters, digits and `-`; not `healthz`. |
-| `title` | yes | Shown on the page's sidebar block and in its banner. |
-| `banner` |  | The large banner text. Default: the site name and title in capitals, `EXAMPLE • CLIMATE`. |
+| `title` | yes | Shown on the page's sidebar block and in its banner. A [template](templates.md#page-level-texts) shows its result, live. |
+| `banner` |  | The large banner text. Default: the site name and title in capitals, `EXAMPLE • CLIMATE`. A [template](templates.md#page-level-texts) shows its result, live. |
 | `screen` |  | The console size the page is laid out for, in pixels: `1280x800`, from `320x240` to `7680x4320`. In a window of another size the page is scaled to fit. Default: `1920x1080`. |
 | `theme` |  | The page's theme, in place of the site's: a theme's name, `{ entity }` or a template ([Themes](pages.md#themes)). |
 | `variables` |  | The page's own [variables](pages.md#variables), over its site's of the same names. |
@@ -220,7 +220,7 @@ pages:
 | `tap_action` |  | A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page. |
 | `entity` |  | An entity whose state the button shows, as a control button shows its own; pressing it does nothing ([Entity buttons](pages.md#entity-buttons)). Or a [template](templates.md#an-entity-written-as-a-template) that names one. |
 | `states` |  | An entity button: words for its states, as an item's: `{ on: MOTION, off: CLEAR }`; default the state, its `_` as spaces. |
-| `name` |  | The button's text; for a page link, default the page's title, and for an entity button the entity's friendly name. A button with no control, page link or entity shows only its name. |
+| `name` |  | The button's text; for a page link, default the page's title, and for an entity button the entity's friendly name. A button with no control, page link or entity shows only its name. A [template](templates.md) shows its result, live. |
 | `color` |  | A page link or label's [color](colors.md); default the sidebar blocks' colors in turn. A control button: its colors here, as the control's `color`; default the control's. An entity button: its colors, as a control's `color`; off, default the sidebar blocks' colors in turn. |
 | `text_color` |  | A page link or label's text [color](colors.md); default the theme's. A control or entity button: its text colors, as a control's `text_color`; default the control's. |
 | `show_name` |  | A control or entity button: `false` hides its name here; default the control's ([What a button shows](controls.md#what-a-button-shows)), and an entity button's shown. |

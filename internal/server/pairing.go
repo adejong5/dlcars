@@ -425,12 +425,12 @@ type placeView struct {
 // places are the pages console d can be moved to: every site's, since the
 // admin may move it to another site. The one it shows is marked; a console
 // with no page yet shows its site's first.
-func places(sites []namedIndex, d devices.Device) []placeView {
+func (s *Server) places(sites []namedIndex, d devices.Device) []placeView {
 	var out []placeView
 	for _, si := range sites {
 		for i, p := range si.ix.site.Pages {
 			here := si.name == d.Site && (p.Slug == d.Page || (i == 0 && si.ix.pageBySlug[d.Page].Slug == ""))
-			out = append(out, placeView{Value: si.name + "/" + p.Slug, Label: si.name + " · " + p.Title, Here: here})
+			out = append(out, placeView{Value: si.name + "/" + p.Slug, Label: si.name + " · " + s.pageTitle(p).Text, Here: here})
 		}
 	}
 	return out
@@ -465,7 +465,7 @@ func (s *Server) consolesView(r *http.Request) consolesData {
 	}
 	devs, seen := s.devices.Devices()
 	for _, x := range devs {
-		v := deviceView{Name: x.Name, Hash: x.Hash, Created: x.Created.Local().Format("2 Jan 2006"), Places: places(sites, x),
+		v := deviceView{Name: x.Name, Hash: x.Hash, Created: x.Created.Local().Format("2 Jan 2006"), Places: s.places(sites, x),
 			User: x.User, UserName: x.UserName}
 		if x.User != "" && d.UsersErr == "" {
 			v.UserGone = true
@@ -636,7 +636,7 @@ func (s *Server) handleConsolesPlace(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		s.log.Info("console moved", "name", dev.Name, "site", siteName, "page", page)
-		d.Message = dev.Name + " shows " + siteName + " · " + p.Title + "."
+		d.Message = dev.Name + " shows " + siteName + " · " + s.pageTitle(p).Text + "."
 		return nil
 	})
 }

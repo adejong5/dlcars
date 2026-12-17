@@ -127,6 +127,15 @@ func sortProblems(ps []Problem) {
 
 const defaultLabel = "LCARS"
 
+// DefaultBanner is the banner of a page whose site file gives none: its
+// title, after the site's name when the site file gives one.
+func DefaultBanner(site, title string) string {
+	if site == "" {
+		return strings.ToUpper(title)
+	}
+	return strings.ToUpper(site) + " • " + strings.ToUpper(title)
+}
+
 // ── file schema ─────────────────────────────────────────────
 
 type fileYAML struct {
@@ -1382,14 +1391,6 @@ type builder struct {
 	ctlEntity map[string]string // each control's entity, by id
 }
 
-// noTemplate refuses a template in a setting that takes none, which
-// would otherwise show as written.
-func (b *builder) noTemplate(line int, what, v string) {
-	if _, ok, _ := ParseTemplate(v, "sensor.x", 0); ok {
-		b.add(line, "%s takes no template yet; write its text (an item's, a control's and an entity button's settings take them)", what)
-	}
-}
-
 func (b *builder) add(line int, format string, a ...any) {
 	b.errs.Problems = append(b.errs.Problems, Problem{line, fmt.Sprintf(format, a...)})
 }
@@ -1417,8 +1418,7 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 		b.presets[k] = p
 	}
 
-	s := &Site{Label: f.Site, Alert: AlertFollow}
-	b.noTemplate(at(f.keys, "site", f.line), "the site's name", f.Site)
+	s := &Site{Label: f.Site, Named: f.Site != "", Alert: AlertFollow}
 	if s.Label == "" {
 		s.Label = defaultLabel
 	}
@@ -1431,6 +1431,10 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 	}
 	s.Variables = b.variables(f.Variables, nil, "")
 	b.vars = s.Variables
+	siteTpl := b.slot(&s.Fields, "site", f.Site, at(f.keys, "site", f.line))
+	if siteTpl {
+		s.Label = defaultLabel
+	}
 	s.Overlay = b.overlay(f.Overlay)
 	s.Theme = b.theme(f.Theme, s.Variables, "")
 
@@ -1490,15 +1494,19 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 			b.add(py.line, "page slug %q is used twice (first at line %d)", py.Slug, slugs[py.Slug])
 		}
 		slugs[py.Slug] = py.line
-		b.noTemplate(at(py.keys, "title", py.line), "a page's title", py.Title)
-		b.noTemplate(at(py.keys, "banner", py.line), "a page's banner", py.Banner)
 		if py.Title == "" {
 			b.add(py.line, "page %q needs a title", py.Slug)
 		}
-		if p.Banner == "" {
-			p.Banner = strings.ToUpper(py.Title)
-			if f.Site != "" {
-				p.Banner = strings.ToUpper(f.Site) + " • " + p.Banner
+		if b.slot(&p.Fields, "title", py.Title, at(py.keys, "title", py.line)) {
+			p.Title = py.Slug
+		}
+		if b.slot(&p.Fields, "banner", py.Banner, at(py.keys, "banner", py.line)) {
+			p.Banner = ""
+		}
+		if py.Banner == "" {
+			p.Banner, p.AutoBanner = DefaultBanner(f.Site, p.Title), true
+			if siteTpl {
+				p.Banner = DefaultBanner(s.Label, p.Title)
 			}
 		}
 		for _, pl := range py.Controls {
@@ -1658,9 +1666,6 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 	bt := Button{Line: by.line, Control: by.Control, Entity: by.Entity, EntityTpl: etpl, States: by.States}
 	if by.Name != nil {
 		bt.Label = *by.Name
-		if by.Entity == "" {
-			b.noTemplate(at(by.keys, "name", by.line), "a page link's or a label's name", *by.Name)
-		}
 	}
 	if a := by.TapAction; a != nil {
 		switch a.Action {
@@ -1707,6 +1712,7 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 				b.add(line, "%s is for a control or an entity button: a page link or a label shows its name", k)
 			}
 		}
+		bt.Fields = b.fields(by.tpls, "", "") // its name: a live slot
 	}
 	if by.Control != "" && !ctlIDs[by.Control] {
 		b.add(at(by.keys, "control", by.line), "control %q is not defined under controls%s", by.Control, suggest(by.Control, ctlIDs))
@@ -1952,7 +1958,9 @@ var itemFields = map[string][]string{
 
 func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 	sec := Section{Heading: sy.Heading, Kind: sy.Type, PillCols: sy.PillCols}
-	b.noTemplate(at(sy.keys, "heading", sy.line), "a section's heading", sy.Heading)
+	if b.slot(&sec.Head, "heading", sy.Heading, at(sy.keys, "heading", sy.line)) {
+		sec.Heading = ""
+	}
 	allowed, ok := sectionFields[sy.Type]
 	switch {
 	case ok:
@@ -1980,7 +1988,7 @@ func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 	if line, ok := sy.keys["pill_cols"]; ok && sy.PillCols != 1 && sy.PillCols != 3 {
 		b.add(line, "pill_cols must be 1 or 3 (leave it out for the default)")
 	}
-	if line, ok := sy.keys["color"]; ok {
+	if line, ok := sy.keys["color"]; ok && !b.slot(&sec.Head, "color", sy.Color, line) {
 		sec.Color = b.color(line, sy.Color)
 	}
 

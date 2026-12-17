@@ -80,8 +80,8 @@
 {{define "side-buttons"}}{{range .}}
   {{- if .Toggle}}<span class="side-slot" sse-swap="side-{{.Toggle.ID}}-{{.Toggle.Look}}">{{template "side-toggle" .Toggle}}</span>
   {{- else if .State}}<span class="side-slot" sse-swap="{{.State.ID}}">{{template "side-state" .State}}</span>
-  {{- else if .Href}}<a class="side-button{{if .Here}} here{{end}}" href="{{.Href}}" style="{{css (printf "background-color:%s" .Color)}}{{with .TextColor}}{{css (printf ";color:%s" .)}}{{end}}">{{if .N}}{{printf "%02d" .N}}<span class="block-code">-{{.Label}}</span>{{else}}{{.Label}}{{end}}</a>
-  {{- else}}<div class="side-button side-label" style="{{css (printf "background-color:%s" .Color)}}{{with .TextColor}}{{css (printf ";color:%s" .)}}{{end}}">{{.Label}}</div>{{end}}
+  {{- else if .Href}}<a class="side-button{{if .Here}} here{{end}}" href="{{.Href}}" style="{{css (printf "background-color:%s" .Color)}}{{with .TextColor}}{{css (printf ";color:%s" .)}}{{end}}">{{if .N}}{{printf "%02d" .N}}<span class="block-code">-{{template "button-label" .}}</span>{{else}}{{template "button-label" .}}{{end}}</a>
+  {{- else}}<div class="side-button side-label" style="{{css (printf "background-color:%s" .Color)}}{{with .TextColor}}{{css (printf ";color:%s" .)}}{{end}}">{{template "button-label" .}}</div>{{end}}
 {{end}}{{end}}
 
 {{/* side-state: an entity's state as a sidebar button, lit on, in its
@@ -297,13 +297,25 @@
      Every live element is an SSE swap target (event = element id) with an
      infrequent hx-get fallback poll; the SSE connection is opened by the
      frame. */}}
+{{- /* Live slots (server/slots.go): a page-level text a template writes,
+     which the stream swaps (slot-text) when its result changes, dimmed
+     while it shows a Jinja2 template's own text; and a section's color,
+     a rule naming the section (slot-color). Data: slotView. */}}
+{{define "slot"}}<span sse-swap="{{.ID}}">{{template "slot-text" .}}</span>{{end}}
+{{define "slot-text"}}{{if .Waiting}}<span class="tpl-waiting">{{.Text}}</span>{{else}}{{.Text}}{{end}}{{end}}
+{{define "slot-color"}}{{.Rule}}{{end}}
+{{define "button-label"}}{{if .LabelSlot.ID}}{{template "slot" .LabelSlot}}{{else}}{{.Label}}{{end}}{{end}}
+{{define "section-heading"}}{{if .HeadSlot.ID}}{{template "slot" .HeadSlot}}{{else}}{{.Heading}}{{end}}{{end}}
+{{define "section-color"}}{{if .ColorSlot.ID}}<style sse-swap="{{.ColorSlot.ID}}">{{.ColorSlot.Rule}}</style>{{end}}{{end}}
+
 {{define "dash-section"}}
   {{if .BotGroup}}
     {{/* control cluster → boxed bezel: header (top) → content group per
          middle piece → last content group in the bottom (base) piece. */}}
     {{$s := .}}
-    <div class="dash-sec bezel-box"{{if .Color}} style="{{css (printf "--bezel-color:%s" .Color)}}"{{end}}>
-      <div class="bezel top-bezel bezel--left"><div class="bezel-content"><h1>{{.Heading}}</h1></div></div>
+    <div class="dash-sec bezel-box"{{with .SecID}} id="{{.}}"{{end}}{{if .Color}} style="{{css (printf "--bezel-color:%s" .Color)}}"{{end}}>
+      {{- template "section-color" .}}
+      <div class="bezel top-bezel bezel--left"><div class="bezel-content"><h1>{{template "section-heading" .}}</h1></div></div>
       {{range .MidGroups}}
         <div class="bezel bezel--left middle"><div class="bezel-content">
           <div class="pillbox{{if $s.PillCols}} pb-{{$s.PillCols}}{{end}}">
@@ -319,8 +331,9 @@
     </div>
   {{else}}
     {{/* read-only readout → bar heading, no frame */}}
-    <div class="dash-sec">
-      {{if and .Heading (ne .Picture.Frame "picture")}}<div class="text-bar the-end"><div class="tb-cap"></div><h4>{{.Heading}}</h4><div class="tb-bar"></div><div class="tb-cap tb-end"></div></div>{{end}}
+    <div class="dash-sec"{{with .SecID}} id="{{.}}"{{end}}>
+      {{- template "section-color" .}}
+      {{if and (or .Heading .HeadSlot.ID) (ne .Picture.Frame "picture")}}<div class="text-bar the-end"><div class="tb-cap"></div><h4>{{template "section-heading" .}}</h4><div class="tb-bar"></div><div class="tb-cap tb-end"></div></div>{{end}}
 
       {{if eq .Kind "cells"}}
         <div class="pillbox{{if .PillCols}} pb-{{.PillCols}}{{end}}">

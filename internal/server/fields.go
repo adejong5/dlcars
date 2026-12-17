@@ -296,6 +296,9 @@ func (ix *index) indexFields(st *site.Site) {
 		}
 		slot("s", sid, "", tids, b.EntityTpl)
 	}
+	for _, ps := range ix.pageSlots {
+		slot("t", ps.ID, ps.Page, ps.Tids)
+	}
 	for id := range ix.overlayTexts { // the alert overlay's, over every page
 		page[""] = append(page[""], id)
 	}

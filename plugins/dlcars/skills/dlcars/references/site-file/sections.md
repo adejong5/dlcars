@@ -25,11 +25,11 @@ cluster of controls. Its `type` sets how it looks.
 | Setting | Required | Meaning |
 |---|---|---|
 | `type` | yes | What the section shows: `cells`, `bars`, `meters`, `readouts`, `cascade`, `controls`, `chart`, `slider`, `picture`. A card copied from LCARdS may keep its own: `custom:lcards-chart` is `chart`, `custom:lcards-slider` is `slider`. |
-| `heading` |  | The section's title: a text bar, or for `controls` the bezel's top piece, and for a `picture` in the image frame the frame's title. |
+| `heading` |  | The section's title: a text bar, or for `controls` the bezel's top piece, and for a `picture` in the image frame the frame's title. A [template](templates.md#page-level-texts) shows its result, live (in a picture's frame, the result when the page loads). |
 | `items` |  | Every type but `controls`, `chart`, `slider` and `picture`: the readouts, each naming an entity ([Items](items.md)). |
 | `groups` |  | `controls`: lists of control ids, one list per bezel piece (below); an id may be `{ control, show_name, show_state, state_content }` ([What a button shows](controls.md#what-a-button-shows)). |
 | `pill_cols` |  | `cells` and `controls`: the pill grid, `1` for wide rows or `3` for a dense array; default 2 across. Which ends of each pill are rounded: [Pill corners](sections.md#pill-corners). |
-| `color` |  | `controls`: the bezel [color](colors.md); `readouts`: the readout shell color. |
+| `color` |  | `controls`: the bezel [color](colors.md); `readouts`: the readout shell color. A [template](templates.md#page-level-texts) shows its result, live. |
 <!-- end generated -->
 
 A setting that a section's type doesn't take is an error.
