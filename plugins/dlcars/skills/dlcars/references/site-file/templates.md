@@ -120,9 +120,11 @@ entities does:
   condition's setting, written out or a template, replaces the
   overlay's.
 
-A result in a slider's `style` or `text` is plain text: one written as a
-template (`[[[ … ]]]`, a token or Jinja2) is refused, so that no state's
-text is ever run as code.
+A result in a slider's `style` or `text` is taken as written, into the
+slider's drawing: one written as a template (`[[[ … ]]]`, a token or
+Jinja2) is refused, so it isn't run a second time. A template that puts
+a state's text in such a setting trusts that text as much as the site
+file: a result can change the drawing's markup, not only its words.
 
 ```yaml
 - type: slider
