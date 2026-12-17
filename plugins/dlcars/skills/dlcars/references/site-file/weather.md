@@ -45,6 +45,7 @@ It shows, top to bottom:
 | `entity` | yes | The `weather` entity whose conditions it shows, like `weather.home`. |
 | `show` |  | The parts it shows, of `temperature`, `humidity`, `high_low`, `condition`, `alert`; default all of them, `alert` when it has one. They show in that order, whatever order they are written in. |
 | `condition` |  | How the condition shows: `icon` draws it on the planet (clouds, rain, snow, lightning …), `word` writes it under the planet, `both` (the default) does both. |
+| `layout` |  | How it is laid out ([Layouts](#layouts)): `scan` (the default) the planet with its readouts beside it, or below it in a narrow column; `compact` a small planet with the temperature and condition beside it, for a narrow column; `profile` the planet's edge seen from low orbit, with the temperature and humidity as gauges beside it. |
 | `alert` |  | The entity its alert follows, and how to read it: [below](#the-alert). |
 | `latitude` |  | With `longitude`, the place at the planet's middle, in degrees, north positive; default Home Assistant's home. |
 | `longitude` |  | With `latitude`, east positive. |
@@ -62,6 +63,41 @@ It shows, top to bottom:
 ```
 
 A missing or unavailable value shows `----`.
+
+## Layouts
+
+`layout` lays the same parts out three ways. The default, `scan`, is the
+one above: the planet with its readouts beside it, or below it in a column
+too narrow for both.
+
+`compact` fits a narrow column, 300px or so: a small planet with the
+temperature large beside it and the condition under that, then the
+humidity and today's low and high in a row of pills, and the alert.
+
+```yaml
+- heading: Weather
+  type: weather
+  layout: compact
+  entity: weather.home
+```
+
+![A compact weather section: a small planet, 49°F large beside it with WINDY under it, pills for the humidity, low and high, and a moderate alert](https://github.com/adejong5/dlcars/blob/main/docs/img/weather-compact.png)
+
+`profile` is the planet's edge seen from low orbit, as a sensor's
+atmospheric profile: the place 50° in from the edge with its reticle and
+condition, the atmosphere's layers over the horizon, and the alert in the
+sky. Beside it stand two gauges: the temperature on a scale from today's
+low to its high, and the humidity as a column of twelve segments. It wants
+a wide column, 700px or so; in a narrower one the gauges go below it.
+
+```yaml
+- heading: Atmospheric profile
+  type: weather
+  layout: profile
+  entity: weather.home
+```
+
+![A profile weather section: the curve of the Earth over North America with the atmosphere's layers above it, a reticle on the place and a wind symbol, LOCAL · WINDY under it, a moderate alert in the sky, and gauges for the temperature (49°F between 42 and 57) and humidity (26%)](https://github.com/adejong5/dlcars/blob/main/docs/img/weather-profile.png)
 
 ## Today's high and low
 

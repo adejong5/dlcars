@@ -25,6 +25,21 @@ func TestRender(t *testing.T) {
 	}
 }
 
+// A View frames the planet's edge: sky above it, the planet below.
+func TestRenderView(t *testing.T) {
+	noon := time.Date(2026, 3, 20, 12, 0, 0, 0, time.UTC)
+	img := Render(Params{Lat: 0, Lon: 0, Time: noon, View: &View{W: 160, H: 60, R: 130, CY: 145, Tilt: 50}})
+	if b := img.Bounds(); b.Dx() != 160 || b.Dy() != 60 {
+		t.Fatalf("bounds %v", b)
+	}
+	if a := img.NRGBAAt(0, 0).A; a != 0 {
+		t.Errorf("the sky is drawn: alpha %d", a)
+	}
+	if c := img.NRGBAAt(80, 55); c.A != 255 {
+		t.Errorf("the planet isn't: %v", c)
+	}
+}
+
 // At an equinox's noon in Greenwich the sun is over 0°, 0°.
 func TestSun(t *testing.T) {
 	x, y, z := sunVector(time.Date(2026, 3, 20, 12, 7, 0, 0, time.UTC))

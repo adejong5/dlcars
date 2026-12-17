@@ -2252,6 +2252,14 @@
           "minimum": -90,
           "type": "number"
         },
+        "layout": {
+          "description": "How it is laid out (Layouts): scan (the default) the planet with its readouts beside it, or below it in a narrow column; compact a small planet with the temperature and condition beside it, for a narrow column; profile the planet's edge seen from low orbit, with the temperature and humidity as gauges beside it.",
+          "enum": [
+            "scan",
+            "compact",
+            "profile"
+          ]
+        },
         "longitude": {
           "description": "With latitude, east positive.",
           "maximum": 180,

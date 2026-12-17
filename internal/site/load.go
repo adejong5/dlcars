@@ -245,6 +245,7 @@ type weatherYAML struct {
 	Entity    string            `yaml:"entity"`
 	Show      []string          `yaml:"show"`
 	Condition string            `yaml:"condition"`
+	Layout    string            `yaml:"layout"`
 	Alert     *weatherAlertYAML `yaml:"alert"`
 	Latitude  *float64          `yaml:"latitude"`
 	Longitude *float64          `yaml:"longitude"`
@@ -2112,7 +2113,7 @@ func eachString(v any, f func(string)) {
 // parts WeatherParts in their order, all of them by default (the alert
 // when it has one).
 func (b *builder) weather(wy *weatherYAML) *Weather {
-	w := &Weather{Line: wy.line, Entity: wy.Entity, Condition: "both"}
+	w := &Weather{Line: wy.line, Entity: wy.Entity, Condition: "both", Layout: "scan"}
 	b.noTemplate(at(wy.keys, "heading", wy.line), "a section's heading", wy.Heading)
 	if line, ok := wy.keys["entity"]; !ok {
 		b.add(wy.line, "a weather section needs an entity, like weather.home")
@@ -2124,6 +2125,13 @@ func (b *builder) weather(wy *weatherYAML) *Weather {
 			b.add(line, "condition %q: use %s%s", wy.Condition, strings.Join(WeatherConditions, ", "), suggest(wy.Condition, toSet(WeatherConditions)))
 		} else {
 			w.Condition = wy.Condition
+		}
+	}
+	if line, ok := wy.keys["layout"]; ok {
+		if !contains(WeatherLayouts, wy.Layout) {
+			b.add(line, "layout %q: use %s%s", wy.Layout, strings.Join(WeatherLayouts, ", "), suggest(wy.Layout, toSet(WeatherLayouts)))
+		} else {
+			w.Layout = wy.Layout
 		}
 	}
 	switch {

@@ -98,34 +98,51 @@ type Sky struct {
 }
 
 // Params are a drawing's: the place at its middle (degrees), its size in
-// pixels, the time (where the sun is), and the weather there.
+// pixels, the time (where the sun is), and the weather there; View, when
+// set, frames the planet otherwise.
 type Params struct {
 	Lat, Lon float64
 	Size     int
 	Time     time.Time
 	Sky      Sky
+	View     *View
+}
+
+// View is a drawing's frame other than the whole planet in a Size square:
+// the drawing W×H pixels, the planet R pixels in radius, its middle
+// centered across and CY pixels from the top, and turned Tilt degrees
+// south of the place, so the place sits above its middle, toward its edge.
+type View struct {
+	W, H  int
+	R, CY float64
+	Tilt  float64
 }
 
 // Radius is the planet's radius, a fraction of the drawing's size: the
 // rest is its atmosphere's glow.
 const Radius = 0.46
 
-// Render draws the planet: an image Size square, transparent outside the
-// planet and its glow.
+// Render draws the planet: an image Size square, or its View's,
+// transparent outside the planet and its glow.
 func Render(p Params) *image.NRGBA {
 	load()
-	n := p.Size
-	img := image.NewNRGBA(image.Rect(0, 0, n, n))
-	pr := newProjection(p.Lat, p.Lon, n)
+	v := View{W: p.Size, H: p.Size, R: Radius * float64(p.Size), CY: float64(p.Size) / 2}
+	if p.View != nil {
+		v = *p.View
+	}
+	w, n := v.W, v.H
+	img := image.NewNRGBA(image.Rect(0, 0, w, n))
+	pr := newProjection(p.Lat-v.Tilt, p.Lon, v)
 	sx, sy, sz := sunVector(p.Time)
-	cx, cy, cz := unit(pr.phi0, pr.lam0)        // the place
+	rad := math.Pi / 180
+	cx, cy, cz := unit(p.Lat*rad, p.Lon*rad)    // the place
 	seed := float64(p.Time.Unix()/3600) * 0.013 // clouds drift by the hour
 
 	// The clouds are soft, and the costliest part: work them out every
 	// other pixel and interpolate between.
-	gn := n/2 + 2
-	cls, greys := make([]float32, gn*gn), make([]float32, gn*gn)
-	for gy := range gn {
+	gn, gm := w/2+2, n/2+2
+	cls, greys := make([]float32, gn*gm), make([]float32, gn*gm)
+	for gy := range gm {
 		for gx := range gn {
 			x, y := pr.xy(2*gx, 2*gy)
 			rho := math.Hypot(x, y)
@@ -152,7 +169,7 @@ func Render(p Params) *image.NRGBA {
 	}
 
 	for py := range n {
-		for px := range n {
+		for px := range w {
 			x, y := pr.xy(px, py)
 			rho := math.Hypot(x, y)
 			o := img.PixOffset(px, py)
@@ -199,23 +216,23 @@ func Render(p Params) *image.NRGBA {
 	return img
 }
 
-// projection is the orthographic view of the Earth over a place, in a
-// drawing n pixels square.
+// projection is the orthographic view of the Earth over a point (a
+// latitude past a pole looks over it from the far side), in a View.
 type projection struct {
 	phi0, lam0, sinP0, cosP0 float64
-	n, r                     float64 // the drawing's size and the planet's radius, in pixels
+	cx, cy, r                float64 // the planet's middle and radius, in pixels
 }
 
-func newProjection(lat, lon float64, n int) projection {
+func newProjection(lat, lon float64, v View) projection {
 	rad := math.Pi / 180
-	p := projection{phi0: lat * rad, lam0: lon * rad, n: float64(n), r: Radius * float64(n)}
+	p := projection{phi0: lat * rad, lam0: lon * rad, cx: float64(v.W) / 2, cy: v.CY, r: v.R}
 	p.sinP0, p.cosP0 = math.Sin(p.phi0), math.Cos(p.phi0)
 	return p
 }
 
-// xy is a pixel's middle, in planet radii from the drawing's middle, y up.
+// xy is a pixel's middle, in planet radii from the planet's middle, y up.
 func (p projection) xy(px, py int) (x, y float64) {
-	return (float64(px) + 0.5 - p.n/2) / p.r, (p.n/2 - float64(py) - 0.5) / p.r
+	return (float64(px) + 0.5 - p.cx) / p.r, (p.cy - float64(py) - 0.5) / p.r
 }
 
 // latLon is the place on the planet (radians) at a point of the disc, and

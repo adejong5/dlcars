@@ -33,6 +33,17 @@ pages:
           show: [temperature]
           latitude: -33.9
           longitude: 151.2
+  - slug: l
+    title: L
+    columns:
+      - - type: weather
+          layout: compact
+          entity: weather.demo_home
+          alert: { entity: input_boolean.demo_alert }
+        - type: weather
+          layout: profile
+          entity: weather.demo_home
+          alert: { entity: input_boolean.demo_alert }
 `
 
 func weatherServer(t *testing.T) *Server {
@@ -167,5 +178,28 @@ func TestGlobeCache(t *testing.T) {
 	}
 	if _, ok := c.drawn["x"]; ok {
 		t.Error("a failed drawing is kept")
+	}
+}
+
+// The compact and profile layouts, and their planets' pictures.
+func TestWeatherLayouts(t *testing.T) {
+	srv := weatherServer(t)
+	page := get(t, srv.Handler(), "/t/l", nil)
+	mustContain(t, page, `class="wx-compact"`, `class="wx-pill wx-p-hum"`, `class="wx-pill wx-p-lo"`, `wx-alert wx-lv`,
+		`class="wx-profile"`, `class="wx-limb"`, `wx-sky-alert wx-lv`, `class="wx-gauge wx-g-temp"`, `class="wx-segs"`)
+	if strings.Contains(page, `class="wx-scan"`) {
+		t.Error("a scan on a page of compact and profile sections")
+	}
+	if n := strings.Count(page, `<span class="wx-lit">`) + strings.Count(page, "<span></span>"); n < humSegs {
+		t.Errorf("%d humidity segments", n)
+	}
+	for id, size := range map[string][2]int{"l-wx0": {globeSmall, globeSmall}, "l-wx1": {limbView.W, limbView.H}} {
+		src := regexp.MustCompile(`_/globe/` + id + `\.jpg\?v=[a-f0-9]+`).FindString(page)
+		rr := httptest.NewRecorder()
+		srv.Handler().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/t/"+src, nil))
+		img, err := jpeg.Decode(bytes.NewReader(rr.Body.Bytes()))
+		if err != nil || img.Bounds().Dx() != size[0] || img.Bounds().Dy() != size[1] {
+			t.Errorf("%s: %v %v", id, err, img)
+		}
 	}
 }

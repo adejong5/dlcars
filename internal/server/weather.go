@@ -33,8 +33,16 @@ import (
 // one of them changes.
 
 // globeSize is the planet's picture's size in pixels: sharp at twice the
-// size a column shows it.
-const globeSize = 384
+// size a column shows it; globeSmall a compact layout's.
+const (
+	globeSize  = 384
+	globeSmall = 256
+)
+
+// limbView frames a profile layout's planet: its edge seen from low orbit,
+// across a picture 640×240, the place 50° in from the edge. The limb's
+// marks in the template's SVG (weather-profile) are drawn to it.
+var limbView = globe.View{W: 640, H: 240, R: 520, CY: 580, Tilt: 50}
 
 // globeStep is how far the sun moves the day's edge before the planet is
 // drawn again.
@@ -47,9 +55,11 @@ type weatherView struct {
 	// the parts it shows: the temperature, humidity, today's range, the
 	// condition in words and on the planet, and the alert
 	ShowTemp, ShowHumidity, ShowRange, ShowWord, ShowIcon, ShowAlert bool
+	Layout                                                           string // of site.WeatherLayouts
 	Readouts                                                         []view.Readout
 	ValueW                                                           string // the readouts' value slot (readoutValueW)
 	MarkPct                                                          string // where the temperature is between the low and high, as a CSS left
+	HumSegs                                                          []bool // a profile's humidity meter's segments, top to bottom: lit
 	Globe                                                            string // the planet's picture's address
 	GlobeID                                                          string // its element's: a swap keeps the element, not drawing it again, while the picture is the same
 }
@@ -93,7 +103,7 @@ func (s *Server) location() *time.Location {
 
 // renderWeather builds a weather section's view; id is its slot's.
 func (s *Server) renderWeather(id string, w *site.Weather) weatherView {
-	v := weatherView{Weather: view.RenderWeather(s.weatherIn(w)), ID: id,
+	v := weatherView{Weather: view.RenderWeather(s.weatherIn(w)), ID: id, Layout: w.Layout,
 		ShowTemp: w.Shows("temperature"), ShowHumidity: w.Shows("humidity"), ShowRange: w.Shows("high_low"), ShowAlert: w.Shows("alert")}
 	if w.Shows("condition") {
 		v.ShowWord = w.Condition != "icon"
@@ -111,6 +121,13 @@ func (s *Server) renderWeather(id string, w *site.Weather) weatherView {
 	}
 	v.ValueW = readoutValueW(widest)
 	v.MarkPct = strconv.FormatFloat(v.Mark*100, 'f', 1, 64) + "%"
+	if w.Layout == "profile" && v.ShowHumidity {
+		h, _ := strconv.Atoi(v.Weather.Humidity.Value) // 0 while unknown
+		lit := (h*humSegs + 50) / 100
+		for i := range humSegs {
+			v.HumSegs = append(v.HumSegs, i >= humSegs-lit)
+		}
+	}
 	p := s.globeParams(w, v.Weather, time.Now())
 	key := globeKey(p)
 	v.Globe = "_/globe/" + id + ".jpg?v=" + key
@@ -118,11 +135,21 @@ func (s *Server) renderWeather(id string, w *site.Weather) weatherView {
 	return v
 }
 
-// globeParams are the planet's: the place, the time to the globeStep, and
-// the clouds of the weather there when the section shows the condition on
-// the planet.
+// humSegs is how many segments a profile's humidity meter has.
+const humSegs = 12
+
+// globeParams are the planet's: the place, the time to the globeStep, the
+// clouds of the weather there when the section shows the condition on the
+// planet, and the layout's frame.
 func (s *Server) globeParams(w *site.Weather, v view.Weather, now time.Time) globe.Params {
 	p := globe.Params{Lat: w.Lat, Lon: w.Lon, Size: globeSize, Time: now.Truncate(globeStep).UTC()}
+	switch w.Layout {
+	case "compact":
+		p.Size = globeSmall
+	case "profile":
+		lv := limbView
+		p.Size, p.View = 0, &lv
+	}
 	if !w.Where {
 		if h, ok := s.ha.(ha.Homer); ok {
 			p.Lat, p.Lon, _ = h.Home()
@@ -142,6 +169,9 @@ func (s *Server) globeParams(w *site.Weather, v view.Weather, now time.Time) glo
 func globeKey(p globe.Params) string {
 	h := hmac.New(sha256.New, globeSecret[:])
 	fmt.Fprintf(h, "%.3f|%.3f|%d|%d|%.2f|%.2f|%.2f", p.Lat, p.Lon, p.Size, p.Time.Unix(), p.Sky.Cover, p.Sky.Dark, p.Sky.Haze)
+	if v := p.View; v != nil {
+		fmt.Fprintf(h, "|%d|%d|%g|%g|%g", v.W, v.H, v.R, v.CY, v.Tilt)
+	}
 	return hex.EncodeToString(h.Sum(nil)[:10])
 }
 

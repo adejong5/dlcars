@@ -171,7 +171,12 @@ type Weather struct {
 	// Condition is how the condition shows, one of WeatherConditions:
 	// drawn on the planet (icon), in words, or both.
 	Condition string
-	Alert     *WeatherAlert // nil: no alert
+	// Layout is how it is laid out, one of WeatherLayouts: the planet
+	// with its readouts beside it (scan), small for a narrow column
+	// (compact), or the planet's edge from low orbit with gauges
+	// (profile).
+	Layout string
+	Alert  *WeatherAlert // nil: no alert
 	// Lat and Lon are the place at the planet's middle, in degrees, when
 	// Where is set; else Home Assistant's home.
 	Lat, Lon float64
@@ -206,11 +211,13 @@ type WeatherAlert struct {
 	TitleAttr string // the attribute that names it; "": none
 }
 
-// WeatherParts are the parts a weather section can show, and
-// WeatherConditions the ways its condition shows.
+// WeatherParts are the parts a weather section can show,
+// WeatherConditions the ways its condition shows, and WeatherLayouts its
+// layouts.
 var (
 	WeatherParts      = []string{"temperature", "humidity", "high_low", "condition", "alert"}
 	WeatherConditions = []string{"both", "icon", "word"}
+	WeatherLayouts    = []string{"scan", "compact", "profile"}
 )
 
 // Picture is a picture section: an image file from the images folder beside

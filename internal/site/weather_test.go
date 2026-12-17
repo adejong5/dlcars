@@ -20,7 +20,7 @@ func TestWeatherSection(t *testing.T) {
 	}
 	sec := s.Pages[0].Cols[0][0]
 	w := sec.Weather
-	if sec.Kind != KindWeather || sec.Heading != "Atmosphere" || w == nil || w.Entity != "weather.demo_home" || w.Condition != "both" || w.Where {
+	if sec.Kind != KindWeather || sec.Heading != "Atmosphere" || w == nil || w.Entity != "weather.demo_home" || w.Condition != "both" || w.Layout != "scan" || w.Where {
 		t.Fatalf("section %+v weather %+v", sec, w)
 	}
 	if !slices.Equal(w.Show, WeatherParts) {
@@ -37,6 +37,7 @@ func TestWeatherSection(t *testing.T) {
 	s, err = Parse("test.yaml", []byte(weatherPage(`          entity: weather.demo_home
           show: [condition, temperature]
           condition: icon
+          layout: profile
           latitude: 51.48
           longitude: 0
 `)))
@@ -44,7 +45,7 @@ func TestWeatherSection(t *testing.T) {
 		t.Fatal(err)
 	}
 	w = s.Pages[0].Cols[0][0].Weather
-	if !slices.Equal(w.Show, []string{"temperature", "condition"}) || w.Condition != "icon" || !w.Where || w.Lat != 51.48 {
+	if !slices.Equal(w.Show, []string{"temperature", "condition"}) || w.Condition != "icon" || w.Layout != "profile" || !w.Where || w.Lat != 51.48 {
 		t.Errorf("weather %+v", w)
 	}
 	s, _ = Parse("test.yaml", []byte(weatherPage("          entity: weather.demo_home\n")))
@@ -57,6 +58,7 @@ func TestWeatherProblems(t *testing.T) {
 	cases := []struct{ name, settings, want string }{
 		{"no entity", "          show: [temperature]\n", "test.yaml:5: a weather section needs an entity"},
 		{"not weather", "          entity: sensor.outside\n", `test.yaml:6: a weather section's entity is a weather entity, like weather.home (got "sensor.outside")`},
+		{"layout", "          entity: weather.x\n          layout: compcat\n", `test.yaml:7: layout "compcat": use scan, compact, profile (did you mean "compact"?)`},
 		{"part", "          entity: weather.x\n          show: [temprature]\n", `test.yaml:7: show "temprature": use temperature, humidity, high_low, condition, alert (did you mean "temperature"?)`},
 		{"condition", "          entity: weather.x\n          condition: words\n", `test.yaml:7: condition "words": use both, icon, word (did you mean "word"?)`},
 		{"alert part", "          entity: weather.x\n          show: [alert]\n", "test.yaml:7: show lists alert: give the section an alert"},

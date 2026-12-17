@@ -764,6 +764,144 @@
   .wx-lv4 .wx-beacon { animation: none; }
 }
 
+/* A compact weather section: a small planet with the temperature and
+   condition beside it, pills under them, for a narrow column. */
+.wx-compact { flex: 1 1 100%; min-width: 0; }
+.wx-c-top { display: flex; align-items: center; }
+.wx-c-scan { flex: 0 0 7rem; width: 7rem; margin-right: var(--gap-wide); }
+.wx-compact .wx-reticle { stroke-width: 3.5; }
+.wx-c-now { flex: 1 1 auto; min-width: 0; }
+.wx-c-temp {
+  color: var(--sunflower);
+  font-size: 3.2rem;
+  font-weight: bold;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.wx-c-unit { font-size: 1.4rem; margin-left: 0.1rem; vertical-align: top; }
+.wx-c-cond { display: flex; align-items: center; margin-top: var(--gap-narrow); }
+.wx-c-glyph { flex: none; width: 1.8rem; height: 1.8rem; margin-right: var(--gap-narrow); overflow: visible; }
+.wx-c-glyph * { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.wx-c-glyph .g-fill { fill: #000; }
+.wx-c-glyph .g-snow { fill: var(--wx-cloud, var(--space-white)); }
+.wx-c-cond .wx-word { margin-top: 0; font-size: 1.1rem; }
+.wx-pills { display: flex; margin-top: var(--gap-wide); }
+.wx-pill {
+  display: flex;
+  justify-content: space-between;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 1.6rem;
+  margin-left: var(--gap-narrow);
+  padding-left: 0.5rem; padding-right: 0.5rem;
+  color: black;
+  font-weight: bold;
+  line-height: 1.6rem;
+  text-transform: uppercase;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.wx-pill:first-child { margin-left: 0; border-radius: 100vmax 0 0 100vmax; padding-left: 0.8rem; }
+.wx-pill:last-child { border-radius: 0 100vmax 100vmax 0; padding-right: 0.8rem; }
+.wx-pill:first-child:last-child { border-radius: 100vmax; }
+.wx-p-hum { background: var(--african-violet); }
+.wx-p-lo { background: var(--bluey); }
+.wx-p-hi { background: var(--red); }
+
+/* A profile weather section: the planet's edge from low orbit, a picture
+   640×240 the SVG's marks are drawn to, the atmosphere's layers over it
+   and the alert in its sky; gauges for the temperature and humidity
+   beside it, below it in a narrow column. */
+.wx-profile { display: flex; flex-wrap: wrap; align-items: flex-end; flex: 1 1 100%; min-width: 0; }
+.wx-limb {
+  position: relative;
+  flex: 1 1 18rem;
+  min-width: 14rem;
+  height: 0;
+  padding-bottom: 37.5%;
+}
+.wx-layer { stroke: var(--wx-grid, var(--bluey)); stroke-width: 1.5; stroke-dasharray: 3 6; opacity: 0.7; }
+.wx-hud .wx-layer-name {
+  fill: var(--wx-grid, var(--bluey));
+  stroke: none;
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  text-anchor: middle;
+  text-transform: uppercase;
+}
+.wx-limb-word {
+  position: absolute;
+  left: 0; right: 0; bottom: 0.2rem;
+  color: var(--wx-mark, var(--gold));
+  font-size: 1.1rem;
+  font-weight: bold;
+  line-height: 1.2;
+  text-align: center;
+  text-transform: uppercase;
+  text-shadow: 0 0 4px #000, 0 0 2px #000;
+}
+.wx-sky-alert {
+  position: absolute;
+  left: 0; top: 0;
+  display: flex;
+  align-items: flex-start;
+}
+.wx-sky-alert.wx-lv0 { --wx-level: var(--gray); }
+.wx-sky-text {
+  display: flex;
+  flex-direction: column;
+  color: var(--wx-level);
+  font-weight: bold;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+.wx-sky-text .wx-alert-title { margin-left: 0; color: var(--body-ink); font-weight: normal; font-size: 0.9rem; }
+.wx-gauges { display: flex; flex: none; margin-left: var(--gap-wide); }
+.wx-gauge { margin-left: var(--gap-wide); }
+.wx-gauge:first-child { margin-left: 0; }
+.wx-g-label { color: var(--body-ink); font-size: 0.9rem; letter-spacing: 0.05em; text-transform: uppercase; }
+.wx-g-body { position: relative; width: 6.2rem; height: 10rem; margin-top: var(--gap-narrow); }
+.wx-g-hi,
+.wx-g-lo {
+  position: absolute;
+  left: 0;
+  width: 2.6rem;
+  height: 1.3rem;
+  color: black;
+  font-weight: bold;
+  line-height: 1.3rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.wx-g-hi { top: 0; background: var(--red); border-radius: 0.65rem 0.65rem 0 0; }
+.wx-g-lo { bottom: 0; background: var(--bluey); border-radius: 0 0 0.65rem 0.65rem; }
+.wx-g-track {
+  position: absolute;
+  left: 1.05rem; top: 1.6rem; bottom: 1.6rem;
+  width: 0.5rem;
+  background: var(--gray);
+}
+.wx-g-fill { position: absolute; left: 0; bottom: 0; width: 100%; background: var(--active-color, var(--gold)); }
+.wx-g-mark { position: absolute; left: -0.45rem; width: 1.4rem; height: 0.4rem; margin-bottom: -0.2rem; background: var(--sunflower); }
+.wx-g-value {
+  position: absolute;
+  left: 3rem; top: 50%;
+  margin-top: -1.2rem;
+  color: var(--sunflower);
+  font-size: 2rem;
+  font-weight: bold;
+  line-height: 2.4rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.wx-g-value small { font-size: 1rem; margin-left: 0.1rem; }
+.wx-g-hum .wx-g-body { width: 6rem; }
+.wx-g-hum .wx-g-value { left: 2.4rem; color: var(--african-violet); }
+.wx-segs { position: absolute; left: 0; top: 0; bottom: 0; width: 1.9rem; display: flex; flex-direction: column; }
+.wx-segs span { flex: 1 1 0; margin-top: 3px; background: var(--wx-seg-off, #2a2238); }
+.wx-segs span:first-child { margin-top: 0; }
+.wx-segs .wx-lit { background: var(--african-violet); }
+
 /* ── Kiosk sizing ──────────────────────────────────────────── */
 /* A dashboard fills exactly its page's screen, with no scrolling: it is laid
    out at that size (the frame's sized stylesheets) and scaled to the window.
