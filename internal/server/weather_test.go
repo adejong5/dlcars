@@ -191,7 +191,7 @@ func TestWeatherLayouts(t *testing.T) {
 	page := get(t, srv.Handler(), "/t/l", nil)
 	mustContain(t, page, `class="wx-compact"`, `class="wx-pill wx-p-hum"`, `class="wx-pill wx-p-lo"`, `wx-alert wx-lv`,
 		`class="wx-profile"`, `class="wx-limb"`, `wx-sky-alert wx-lv`, `class="wx-gauge wx-g-temp"`, `class="wx-segs"`,
-		`class="wx-frame"`, `class="wxf-side wxf-left"`, `class="wxf-side wxf-right"`, `class="wxf-mark"`, `<b>100</b>`, `<b>000</b>`)
+		`class="wx-frame"`, `class="wxf-side wxf-left"`, `class="wxf-side wxf-right"`, `class="wxf-mark"`, `class="wxf-piece`, `class="wxf-tick`, `>100</b>`, `>000</b>`)
 	if strings.Contains(page, `class="wx-scan"`) {
 		t.Error("a scan on a page of compact and profile sections")
 	}
@@ -217,6 +217,9 @@ func TestFrameSides(t *testing.T) {
 	l, r := frameSides(v)
 	if l.Meter == nil || l.Meter.Mark != "25.00%" || l.Meter.Value != "75%" || l.Meter.BandTop != "25.00%" || l.Meter.BandH != "75.00%" {
 		t.Errorf("humidity %+v", l.Meter)
+	}
+	if p := l.Meter.Pieces; len(p) != 3 || p[0].Height != "40.00%" || p[2].Top != "80.00%" || p[2].Height != "20.00%" || !p[1].Alt {
+		t.Errorf("humidity's pieces %+v", p)
 	}
 	m := r.Meter
 	if m == nil || m.Value != "51°" || m.Ticks[0].Label != "056" || m.Ticks[len(m.Ticks)-1].Label != "046" {

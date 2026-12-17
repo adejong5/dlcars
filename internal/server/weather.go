@@ -152,10 +152,17 @@ type wxSide struct {
 // the scale's top.
 type wxMeter struct {
 	Ticks          []wxTick
+	Pieces         []wxPiece // the outer column's
 	BandTop, BandH string
 	Mark           string // "": no value
 	Value          string // the value as the marker shows it
 	Label          string // what it measures
+}
+
+// wxPiece is a piece of a meter's outer column, Alt the other color.
+type wxPiece struct {
+	Top, Height string
+	Alt         bool
 }
 
 type wxTick struct {
@@ -227,6 +234,12 @@ func meterOn(min, max, step, lo, hi, v float64, known bool, label string) *wxMet
 		if x-step/2 > min-step/4 && step >= 2 {
 			m.Ticks = append(m.Ticks, wxTick{Top: pct(at(x - step/2))})
 		}
+	}
+	// the outer column in pieces of two steps, from the head; the last
+	// may be shorter
+	for x, alt := max, false; x > min+step/4; x, alt = x-2*step, !alt {
+		top, foot := at(x), at(math.Max(min, x-2*step))
+		m.Pieces = append(m.Pieces, wxPiece{Top: pct(top), Height: pct(foot - top), Alt: alt})
 	}
 	m.BandTop, m.BandH = pct(at(hi)), pct(at(lo)-at(hi))
 	if known {

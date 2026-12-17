@@ -101,11 +101,13 @@ a wide column, 700px or so; in a narrower one the gauges go below it.
 
 `frame` sets the planet, its reticle and the condition's symbol between
 two LCARS brackets, drawn as the [picture section's bracket
-frame](pictures.md) draws them, each with a meter on its column. The left
-one is the humidity, on a scale from 000 to 100 with the band lit up to
-it; the right one is the temperature, on a scale a step past today's low
-and high with the band lit between them. A marker inside each bracket
-gives the value, and the scale's numbers on the band are lit too. Without
+frame](pictures.md) draws them, each with a meter on its column. The
+column is split in two: the outer half in pieces, cut by the scale's
+ticks, the inner half the scale's colors. The left bracket is the
+humidity, on a scale from 000 to 100 with the band lit up to it; the right
+one is the temperature, on a scale a step past today's low and high with
+the band lit between them. An oval inside each bracket marks the value,
+and the scale's numbers on the band are lit too. Without
 the humidity or the temperature, its bracket is plain; without today's
 range, the temperature's scale is centered on it. The condition in words
 and the alert go under the frame.
@@ -117,7 +119,7 @@ and the alert go under the frame.
   entity: weather.home
 ```
 
-![A frame weather section: the Earth between two LCARS brackets with a reticle and a sun symbol, the left bracket's scale 000 to 100 with a marker at 44%, the right's 045 to 075 with today's 52 to 68 lit and a marker at 66°, SUNNY under it, and no alerts](https://github.com/adejong5/dlcars/blob/main/docs/img/weather-frame.png)
+![A frame weather section: the Earth between two LCARS brackets with a reticle and a sun symbol, the left bracket's scale 000 to 100 with a marker at 44, the right's 045 to 075 with today's 52 to 68 lit and a marker at 66, SUNNY under it, and no alerts](https://github.com/adejong5/dlcars/blob/main/docs/img/weather-frame.png)
 
 ## Today's high and low
 

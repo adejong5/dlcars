@@ -921,50 +921,61 @@
 }
 .wxf-left .wxf-scale { margin-right: 3px; }
 .wxf-right .wxf-scale { margin-left: 3px; }
-.wxf-tick {
+.wxf-num {
   position: absolute;
-  width: 0.6rem;
-  height: 0;
-  border-top: 2px solid var(--bracket-elbow);
-  margin-top: -1px;
-}
-.wxf-minor { width: 0.35rem; }
-.wxf-left .wxf-tick { right: 0; }
-.wxf-right .wxf-tick { left: 0; }
-.wxf-tick b {
-  position: absolute;
-  top: -0.6rem;
+  margin-top: -0.6rem;
   color: var(--wx-scale, var(--bluey));
   font-size: 0.95rem;
+  font-weight: normal;
   line-height: 1.2rem;
   font-variant-numeric: tabular-nums;
 }
-.wxf-in b { color: var(--wx-scale-in, var(--gold)); }
-.wxf-left .wxf-tick b { right: 0.85rem; }
-.wxf-right .wxf-tick b { left: 0.85rem; }
-.wxf-meter {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 24px;
-  margin: var(--gap-narrow) 0;
-  background: var(--wx-meter, var(--red));
+.wxf-in { color: var(--wx-scale-in, var(--gold)); }
+.wxf-left .wxf-num { right: 0; }
+.wxf-right .wxf-num { left: 0; }
+/* the column between the elbows: two, side by side, the outer in pieces
+   with the ticks cut into them from outside, the inner the meter */
+.wxf-cols { display: flex; flex: 1 1 auto; min-height: 24px; margin: var(--gap-narrow) 0; }
+.bf-right .wxf-cols { flex-direction: row-reverse; }
+.wxf-outer, .wxf-meter { position: relative; flex: 2 1 0px; }
+.wxf-outer { flex-grow: 3; }
+/* a bracket wider than the picture frame's, its elbows to match */
+.wxf-side .bf-side { width: 46px; }
+.wxf-side .bf-cap { width: 86px; }
+.wxf-left .bf-cap:after { left: 46px; }
+.wxf-left .wxf-outer { margin-right: 4px; }
+.wxf-right .wxf-outer { margin-left: 4px; }
+.wxf-piece {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  border-bottom: 4px solid #000; /* the gap to the next piece */
+  -moz-box-sizing: border-box; box-sizing: border-box;
+  background-clip: padding-box;
+  background-color: var(--bracket-elbow);
 }
+.wxf-alt { background-color: var(--bracket-3); }
+.wxf-piece:last-of-type { border-bottom: 0; }
+.wxf-tick {
+  position: absolute;
+  width: 12px;
+  height: 3px;
+  margin-top: -1px;
+  background: #000;
+}
+.wxf-minor { width: 7px; height: 2px; }
+.wxf-left .wxf-tick { left: 0; }
+.wxf-right .wxf-tick { right: 0; }
+.wxf-meter { background: var(--wx-meter, var(--red)); }
 .wxf-band { position: absolute; left: 0; width: 100%; background: var(--wx-band, var(--bracket-elbow)); }
 .wxf-mark {
   position: absolute;
   z-index: 2; /* over the planet's box */
-  min-width: 2.6rem;
-  height: 1.4rem;
-  margin-top: -0.7rem;
-  padding-left: 0.3rem; padding-right: 0.3rem;
+  width: 2.2rem;
+  height: 1.1rem;
+  margin-top: -0.55rem;
   border-radius: 50%;
   background: var(--wx-marker, var(--space-white));
-  color: black;
-  font-weight: bold;
-  line-height: 1.4rem;
-  text-align: center;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
 }
 .wxf-left .wxf-mark { left: 100%; margin-left: 0.4rem; }
 .wxf-right .wxf-mark { right: 100%; margin-right: 0.4rem; }

@@ -547,18 +547,25 @@
   {{if .ShowAlert}}{{template "wx-alert" .}}{{end}}
 </div>{{end}}
 
-{{/* wxf-side: a frame's bracket, and its meter: the scale's labels and
-     ticks outside the column, the band on it, the marker inside. Without
-     a meter, the bracket frame's blocks. Data: wxSide. */}}
+{{/* wxf-side: a frame's bracket, and its meter: the scale's numbers
+     outside; the column split in two, the outer in pieces cut by the
+     scale's ticks, the inner the scale's colors, its band lit; the marker
+     inside. Without a meter, the bracket frame's blocks. Data: wxSide. */}}
 {{define "wxf-side"}}<div class="wxf-side wxf-{{.Side}}">
   {{- with .Meter}}
-  <div class="wxf-scale" aria-hidden="true">{{range .Ticks}}<span class="wxf-tick{{if not .Label}} wxf-minor{{end}}{{if .In}} wxf-in{{end}}" style="{{css (printf "top:%s" .Top)}}">{{with .Label}}<b>{{.}}</b>{{end}}</span>{{end}}</div>
+  <div class="wxf-scale" aria-hidden="true">{{range .Ticks}}{{if .Label}}<b class="wxf-num{{if .In}} wxf-in{{end}}" style="{{css (printf "top:%s" .Top)}}">{{.Label}}</b>{{end}}{{end}}</div>
   {{- end}}
   <div class="bf-side bf-{{.Side}}"><div class="bf-cap bf-top"></div>
   {{- with .Meter}}
-    <div class="wxf-meter" role="img" aria-label="{{.Label}} {{.Value}}">
-      <i class="wxf-band" style="{{css (printf "top:%s;height:%s" .BandTop .BandH)}}"></i>
-      {{- with .Mark}}<span class="wxf-mark" style="{{css (printf "top:%s" .)}}">{{$.Meter.Value}}</span>{{end}}
+    <div class="wxf-cols" role="img" aria-label="{{.Label}} {{.Value}}">
+      <div class="wxf-outer">
+        {{- range .Pieces}}<i class="wxf-piece{{if .Alt}} wxf-alt{{end}}" style="{{css (printf "top:%s;height:%s" .Top .Height)}}"></i>{{end}}
+        {{- range .Ticks}}<span class="wxf-tick{{if not .Label}} wxf-minor{{end}}" style="{{css (printf "top:%s" .Top)}}"></span>{{end}}
+      </div>
+      <div class="wxf-meter">
+        <i class="wxf-band" style="{{css (printf "top:%s;height:%s" .BandTop .BandH)}}"></i>
+        {{- with .Mark}}<span class="wxf-mark" style="{{css (printf "top:%s" .)}}"></span>{{end}}
+      </div>
     </div>
   {{- else}}
     <div class="bf-bars"><div class="bf-col"><i class="bf-e" style="flex-grow:3"></i><i class="bf-1" style="flex-grow:5"></i><i class="bf-e" style="flex-grow:2"></i></div></div>
