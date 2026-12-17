@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"html/template"
@@ -213,11 +212,12 @@ func (s *Server) chartSource(id string) chartSource {
 
 // serveChart answers a chart's request with its drawing at the size the
 // browser gives (w and h), or a note when it can't be drawn. site is the
-// chart's site ("" for the component demo's).
-func (s *Server) serveChart(w http.ResponseWriter, r *http.Request, site, id string, sp *chart.Spec) {
+// chart's site ("" for the component demo's); results are its templates'
+// (resultsPrint), "" for a chart without.
+func (s *Server) serveChart(w http.ResponseWriter, r *http.Request, site, id string, sp *chart.Spec, results string) {
 	width, _ := strconv.Atoi(r.FormValue("w"))
 	height, _ := strconv.Atoi(r.FormValue("h"))
-	svg, err := s.drawChart(r.Context(), site, id, sp, width, height, s.pageTheme(r.Context(), site, chartPage(id)), s.shownAlert(r, site))
+	svg, err := s.drawChart(r.Context(), site, id, sp, results, width, height, s.pageTheme(r.Context(), site, chartPage(id)), s.shownAlert(r, site))
 	var many tooManyReadings
 	switch {
 	case errors.As(err, &many):
@@ -233,9 +233,10 @@ func (s *Server) serveChart(w http.ResponseWriter, r *http.Request, site, id str
 }
 
 // drawChart draws a chart section w by h pixels in theme's colors, or
-// returns the drawing made a moment ago for the same size and states.
-// Requests that come while the same drawing is being made share it.
-func (s *Server) drawChart(ctx context.Context, site, id string, sp *chart.Spec, w, h int, theme, alert string) (template.HTML, error) {
+// returns the drawing made a moment ago for the same size, states and
+// template results. Requests that come while the same drawing is being
+// made share it.
+func (s *Server) drawChart(ctx context.Context, site, id string, sp *chart.Spec, results string, w, h int, theme, alert string) (template.HTML, error) {
 	w, h = fitSize(w, chartWidth), fitSize(h, chartHeight)
 	key := fmt.Sprintf("%s|%s|%d|%d|%s|%s", site, id, w, h, alert, theme)
 	cs := s.chartSource(id)
@@ -243,7 +244,7 @@ func (s *Server) drawChart(ctx context.Context, site, id string, sp *chart.Spec,
 	if chart.IsValue(sp.Type) {
 		fresh = valueEvery * time.Second
 	}
-	return s.chartDrawings.get(ctx, key, cs.stamp(sp)+specPrint(sp), func() (template.HTML, time.Duration, error) {
+	return s.chartDrawings.get(ctx, key, cs.stamp(sp)+results, func() (template.HTML, time.Duration, error) {
 		svg, err := s.renderChart(ctx, cs, sp, id, w, h, theme, alert)
 		return svg, fresh, err
 	})
@@ -520,50 +521,62 @@ func zoneName(loc *time.Location) string {
 	return "UTC"
 }
 
-// specPrint is a chart's config: a chart drawn with other templates'
-// results is another drawing.
-func specPrint(sp *chart.Spec) string {
-	b, _ := json.Marshal(sp.LCARdS())
-	return string(b)
-}
-
 // chartFields are a chart section's templates: its sources' (with their
-// templated entities) and its own, and their results' ids.
+// templated entities) and its own. IDs are their results' ids, mirrors
+// included; Watch are the results that redraw the chart: a templated
+// entity's own template, which names it, in place of its mirror. A chart
+// of history follows its entity on its timer, as any chart of history
+// does; a pie, donut or gauge follows the mirror as its source.
 type chartFields struct {
 	Elems  []site.Elem
 	Fields site.Fields
 	IDs    []string
+	Watch  []string
 }
 
 func newChartFields(sec site.Section) chartFields {
 	cf := chartFields{Elems: sec.Elems, Fields: sec.Fields}
-	add := func(id string) {
-		if !slices.Contains(cf.IDs, id) {
-			cf.IDs = append(cf.IDs, id)
+	add := func(ids *[]string, id string) {
+		if !slices.Contains(*ids, id) {
+			*ids = append(*ids, id)
 		}
 	}
+	both := func(id string) { add(&cf.IDs, id); add(&cf.Watch, id) }
 	for _, e := range sec.Elems {
 		if e.EntityTpl != nil {
-			add(e.EntityTpl.ID())
+			add(&cf.IDs, e.EntityTpl.ID())
+			add(&cf.Watch, tpl.ID(*e.EntityTpl.Of))
 		}
 		for _, t := range e.Fields.Templates() {
-			add(tpl.ID(t))
+			both(tpl.ID(t))
 		}
 	}
 	for _, t := range sec.Fields.Templates() {
-		add(tpl.ID(t))
+		both(tpl.ID(t))
 	}
 	return cf
 }
 
 // resolveChart is a chart with its templates' results, once they have
-// their first (up to firstResults): its sources' entities and settings,
-// and its own. Results its settings can't take show in the Core.
-func (s *Server) resolveChart(ctx context.Context, id string, sp *chart.Spec, cf chartFields) *chart.Spec {
+// their first (up to firstResults), and its mirrors have caught up with
+// their entities' templates (up to holdLimit): its sources' entities and
+// settings, and its own. Results its settings can't take show in the
+// Core. results is what of them makes another drawing (resultsPrint).
+func (s *Server) resolveChart(ctx context.Context, id string, sp *chart.Spec, cf chartFields) (out *chart.Spec, results string) {
 	s.awaitTemplates(ctx, cf.IDs)
+	var mirrors []string
+	for _, tid := range cf.IDs {
+		if site.IsMirror(tid) {
+			mirrors = append(mirrors, tid)
+		}
+	}
+	if len(mirrors) > 0 {
+		s.awaitPending(ctx, mirrors)
+	}
+	results = s.resultsPrint(cf.IDs)
 	d := s.drawing("chart " + id)
 	defer d.done()
-	out, probs := site.ResolveChart(*sp, cf.Elems, cf.Fields, d.value, func(e site.Elem) string {
+	resolved, probs := site.ResolveChart(*sp, cf.Elems, cf.Fields, d.value, func(e site.Elem) string {
 		st, _ := s.src.State(e.Entity)
 		return tpl.Mirrored(st)
 	})
@@ -574,5 +587,22 @@ func (s *Server) resolveChart(ctx context.Context, id string, sp *chart.Spec, cf
 			}
 		}
 	}
-	return &out
+	return &resolved, results
+}
+
+// resultsPrint is what of templates' results changes a drawing: each
+// result's value, and for a mirror the entity it names, not that entity's
+// state, which a drawing reads as its own.
+func (s *Server) resultsPrint(ids []string) string {
+	var b strings.Builder
+	for _, id := range ids {
+		st, _ := s.src.State(id)
+		if site.IsMirror(id) {
+			b.WriteString(tpl.Mirrored(st))
+		} else {
+			b.WriteString(st.State)
+		}
+		b.WriteByte(0)
+	}
+	return b.String()
 }

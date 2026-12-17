@@ -284,7 +284,7 @@ func newIndex(st *site.Site) *index {
 					}
 					if cf := newChartFields(sec); len(cf.IDs) > 0 {
 						ix.chartTpls[id] = cf
-						for _, tid := range cf.IDs {
+						for _, tid := range cf.Watch {
 							if !slices.Contains(ix.chartsByEnt[tid], id) {
 								ix.chartsByEnt[tid] = append(ix.chartsByEnt[tid], id)
 							}
@@ -718,10 +718,11 @@ func (s *Server) handleCell(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if sp, ok := ix.chartByID[id]; ok {
+		var results string
 		if cf, ok := ix.chartTpls[id]; ok {
-			sp = s.resolveChart(r.Context(), id, sp, cf)
+			sp, results = s.resolveChart(r.Context(), id, sp, cf)
 		}
-		s.serveChart(w, r, name, id, sp)
+		s.serveChart(w, r, name, id, sp, results)
 		return
 	}
 	if sl, ok := ix.sliderByID[id]; ok {
@@ -984,7 +985,7 @@ func (s *Server) handleDemoCell(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	s.serveChart(w, r, "", demoChartID, demoChart())
+	s.serveChart(w, r, "", demoChartID, demoChart(), "")
 }
 
 // handleDemoAction presses the component demo's toggle: it changes only

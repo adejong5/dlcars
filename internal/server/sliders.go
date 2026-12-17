@@ -213,11 +213,7 @@ func (s *Server) learnedPart(siteName, id string, states map[string]slider.State
 // as they were doesn't change the drawing.
 func (s *Server) sliderPrint(siteName, id string, sl *site.Slider) [32]byte {
 	own, others := s.sliderStates(siteName, id, sl, "")
-	var cfg map[string]any
-	if len(sl.Fields) > 0 {
-		cfg = s.sliderConfig(id, sl)
-	}
-	b, _ := json.Marshal([]any{own, others, cfg})
+	b, _ := json.Marshal([]any{own, others, s.resultsPrint(sliderTpls(sl))})
 	return sha256.Sum256(b)
 }
 

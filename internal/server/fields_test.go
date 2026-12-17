@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/adejong5/dlcars/internal/site"
 	"github.com/adejong5/dlcars/internal/tpl"
 )
 
@@ -451,7 +452,8 @@ pages:
 
 // A chart is drawn with its templates' results, its templated source's
 // entity the one its template names, and redrawn on its stream when they
-// change.
+// change; a chart of history isn't redrawn on its mirror, which follows
+// every change of the entity.
 func TestChartTemplates(t *testing.T) {
 	srv := themeServer(t, "", `
 pages:
@@ -470,15 +472,27 @@ pages:
 	if !ok {
 		t.Fatal("the chart's templates aren't indexed")
 	}
-	for _, tid := range cf.IDs {
+	for _, tid := range cf.Watch {
 		if !slices.Contains(ix.chartsByEnt[tid], "a-chart0") {
 			t.Errorf("a result %s doesn't redraw the chart", tid)
 		}
 	}
-	sp := srv.resolveChart(context.Background(), "a-chart0", ix.chartByID["a-chart0"], cf)
+	mirror := ix.chartByID["a-chart0"].Series[0].Entity
+	if !site.IsMirror(mirror) || !slices.Contains(cf.IDs, mirror) {
+		t.Fatalf("source entity %q, ids %v", mirror, cf.IDs)
+	}
+	if slices.Contains(ix.chartsByEnt[mirror], "a-chart0") {
+		t.Error("the chart of history is redrawn on its mirror")
+	}
+	sp, before := srv.resolveChart(context.Background(), "a-chart0", ix.chartByID["a-chart0"], cf)
 	if s := sp.Series[0]; s.Entity != "sensor.demo_temperature" || s.Label != "HULL" || sp.Thresholds[0].Value != 70 {
 		t.Errorf("resolved: %+v, %+v", s, sp.Thresholds)
 	}
+	setText(srv, "input_text.label", "WARP")
+	if sp, after := srv.resolveChart(context.Background(), "a-chart0", ix.chartByID["a-chart0"], cf); after == before || sp.Series[0].Label != "WARP" {
+		t.Errorf("a new result: label %q, results %q then %q", sp.Series[0].Label, before, after)
+	}
+	setText(srv, "input_text.label", "HULL")
 	if ix.chartByID["a-chart0"].Series[0].Entity == "sensor.demo_temperature" {
 		t.Error("resolving changed the site's chart")
 	}
