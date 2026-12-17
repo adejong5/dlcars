@@ -23,14 +23,16 @@ import (
 
 // historyCache keeps what charts have read from Home Assistant's recorder, so
 // a refresh asks only for what changed since, and charts on several consoles
-// share one read. What no chart has read for unread is dropped: a chart
-// whose entity is a template may name any entity over time.
+// share one read. An entity no site's chart names by its id, which a
+// template named, is dropped once no chart has read it for unread: such a
+// template may name any entity over time.
 type historyCache struct {
 	h     ha.Historian
 	mu    sync.Mutex
-	hist  map[string]*histEntry // entity, or entity@attribute
-	stats map[string]*statEntry // entity|period
-	swept time.Time             // when unread entries were last dropped
+	hist  map[string]*histEntry      // entity, or entity@attribute
+	stats map[string]*statEntry      // entity|period
+	named map[string]map[string]bool // site → the entities its charts name by id
+	swept time.Time                  // when unread entries were last dropped
 }
 
 // Re-read history at most this often, and statistics (which Home Assistant
@@ -62,7 +64,61 @@ type statEntry struct {
 }
 
 func newHistoryCache(h ha.Historian) *historyCache {
-	return &historyCache{h: h, hist: map[string]*histEntry{}, stats: map[string]*statEntry{}}
+	return &historyCache{h: h, hist: map[string]*histEntry{}, stats: map[string]*statEntry{}, named: map[string]map[string]bool{}}
+}
+
+// name records the entities a site's charts name by id (chartEntities),
+// which are kept however long no chart reads them; nil forgets the site.
+func (c *historyCache) name(site string, ids []string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if ids == nil {
+		delete(c.named, site)
+		return
+	}
+	set := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		set[id] = true
+	}
+	c.named[site] = set
+}
+
+// isNamed reports whether a site's chart names the entity by id. c.mu is
+// held.
+func (c *historyCache) isNamed(id string) bool {
+	for _, set := range c.named {
+		if set[id] {
+			return true
+		}
+	}
+	return false
+}
+
+// chartEntities are the entities a site's charts name by id: their
+// sources' and bands', not those a template names.
+func chartEntities(st *site.Site) []string {
+	ids := []string{}
+	add := func(id string) {
+		if id != "" && !tpl.IsID(id) && !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	for _, p := range st.Pages {
+		for _, col := range p.Sections() {
+			for _, sec := range col {
+				if sec.Chart == nil {
+					continue
+				}
+				for _, se := range sec.Chart.Series {
+					add(se.Entity)
+				}
+				for _, b := range sec.Chart.Bands {
+					add(b.Entity)
+				}
+			}
+		}
+	}
+	return ids
 }
 
 // history returns an entity's states (or an attribute's values) from start
@@ -109,20 +165,23 @@ func (c *historyCache) history(ctx context.Context, id, attribute string, start,
 	return e.points, nil
 }
 
-// sweep drops the entries no chart has read for unread, once every
-// sweepEvery. A request still using one keeps its own copy. c.mu is held.
+// sweep drops the entries of entities no site's chart names by id that no
+// chart has read for unread, once every sweepEvery. A request still using
+// one keeps its own copy. c.mu is held.
 func (c *historyCache) sweep(now time.Time) {
 	if now.Sub(c.swept) < sweepEvery {
 		return
 	}
 	c.swept = now
 	for k, e := range c.hist {
-		if now.Sub(e.used) >= unread {
+		id, _, _ := strings.Cut(k, "@")
+		if now.Sub(e.used) >= unread && !c.isNamed(id) {
 			delete(c.hist, k)
 		}
 	}
 	for k, e := range c.stats {
-		if now.Sub(e.used) >= unread {
+		id, _, _ := strings.Cut(k, "|")
+		if now.Sub(e.used) >= unread && !c.isNamed(id) {
 			delete(c.stats, k)
 		}
 	}
@@ -333,9 +392,19 @@ func checkReadings(sp *chart.Spec, req echarts.Request) error {
 	return nil
 }
 
-// forgetCharts drops the drawings kept of a site's charts, on its reload.
-func (s *Server) forgetCharts(site string) {
-	s.chartDrawings.forget(func(key string) bool { return strings.HasPrefix(key, site+"|") })
+// forgetCharts drops the drawings kept of a site's charts, on its reload,
+// and tells the history cache which entities they name now (st), or none
+// (nil, when the site is gone).
+func (s *Server) forgetCharts(name string, st *site.Site) {
+	s.chartDrawings.forget(func(key string) bool { return strings.HasPrefix(key, name+"|") })
+	if s.hist == nil {
+		return
+	}
+	var ids []string
+	if st != nil {
+		ids = chartEntities(st)
+	}
+	s.hist.name(name, ids)
 }
 
 func fitSize(n, def int) int {
