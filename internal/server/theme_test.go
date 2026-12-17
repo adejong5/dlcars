@@ -335,7 +335,7 @@ func TestThemeReloadGap(t *testing.T) {
 	if d := time.Since(start); d < gap {
 		t.Errorf("reloaded again after %v, want %v or more", d, gap)
 	}
-	if got, _ := srv.nextTheme(context.Background(), "t", "b", "nemesis-blue"); got != "lower-decks-padd" {
+	if got, _, _ := srv.nextPage(context.Background(), "t", "b", "nemesis-blue", ""); got != "lower-decks-padd" {
 		t.Errorf("it reloaded into %q, want the theme of the gap's end", got)
 	}
 

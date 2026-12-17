@@ -37,10 +37,17 @@ const (
 	// where LCARdS would run a template (a slider's style and text) must
 	// not become one.
 	KindPlain
+	// KindScreen is a page's screen, WIDTHxHEIGHT within its limits;
+	// KindLength a size, a number of pixels or a length in px, rem, em or
+	// vh; KindPath a page link's navigation_path, /slug.
+	KindScreen
+	KindLength
+	KindPath
 )
 
 func (k Kind) String() string {
-	return [...]string{"text", "a whole number", "a number", "a color", "true or false", "plain text"}[k]
+	return [...]string{"text", "a whole number", "a number", "a color", "true or false", "plain text",
+		"a screen", "a length", "a page's path"}[k]
 }
 
 // Check reports whether a template's result s is a k, and says why not.
@@ -71,8 +78,43 @@ func Check(k Kind, s string) error {
 		if _, ok, _ := ParseTemplate(s, "sensor.x", 0); ok || strings.Contains(s, "[[[") {
 			return fmt.Errorf("%q, which is written as a template: a state's text is never run as one", s)
 		}
+	case KindScreen:
+		if _, ok := parseScreen(v); !ok {
+			return fmt.Errorf("%q is not a screen: WIDTHxHEIGHT, from %v to %v", s, MinScreen, MaxScreen)
+		}
+	case KindLength:
+		if _, ok := ParseLength(v); !ok {
+			return fmt.Errorf("%q is not a length: a number of pixels, or a length in px, rem, em or vh", s)
+		}
+	case KindPath:
+		if _, ok := ParsePath(v); !ok {
+			return fmt.Errorf("%q is not a page's path: a slug after a /, like /climate", s)
+		}
 	}
 	return nil
+}
+
+// ParseScreen reads a screen setting's value or result.
+func ParseScreen(v string) (Screen, bool) { return parseScreen(strings.TrimSpace(v)) }
+
+// ParseLength reads a size setting's value or result as CSS: a number of
+// pixels, or a length in px, rem, em or vh, more than nothing.
+func ParseLength(v string) (string, bool) {
+	v = strings.TrimSpace(v)
+	if f, err := strconv.ParseFloat(v, 64); err == nil {
+		return strconv.FormatFloat(f, 'f', -1, 64) + "px", f > 0
+	}
+	if m := lengthRe.FindStringSubmatch(v); m != nil {
+		f, _ := strconv.ParseFloat(m[1], 64)
+		return v, f > 0
+	}
+	return "", false
+}
+
+// ParsePath reads a navigation_path, /slug, as the slug.
+func ParsePath(v string) (string, bool) {
+	path, ok := strings.CutPrefix(strings.TrimSpace(v), "/")
+	return path, ok && slugRe.MatchString(path)
 }
 
 // Truthy reads a template's result as true or false, as JavaScript's
@@ -196,6 +238,37 @@ func (b *builder) slot(fs *Fields, key, v string, line int) bool {
 		(*fs)[k] = t
 	}
 	return true
+}
+
+// length reads a size setting, l (nil: not given), as CSS; one written as
+// a template goes into fs as key, a layout template, and css is then ""
+// until it has a result.
+func (b *builder) length(fs *Fields, key string, l *lengthYAML, eg string) (css string, templated bool) {
+	if l == nil {
+		return "", false
+	}
+	if b.slot(fs, key, l.raw, l.line) {
+		return "", true
+	}
+	if !l.ok {
+		b.add(l.line, "%s: write a number of pixels, or a length in px, rem, em or vh, like %s", key[strings.LastIndex(key, ".")+1:], eg)
+	}
+	return l.css, false
+}
+
+// navigate reads a navigate action's navigation_path as the page's slug,
+// what for is in its error; one written as a template goes into fs as
+// navigation_path, a layout template, and the slug is then "".
+func (b *builder) navigate(fs *Fields, a *actionYAML, what string) string {
+	line := at(a.keys, "navigation_path", a.line)
+	if b.slot(fs, "navigation_path", a.NavigationPath, line) {
+		return ""
+	}
+	path, ok := ParsePath(a.NavigationPath)
+	if !ok {
+		b.add(line, "%snavigation_path %q: a page's slug after a /, like /climate", what, a.NavigationPath)
+	}
+	return path
 }
 
 // entity reads an entity setting, v, at line: an entity id, or a template
@@ -349,6 +422,7 @@ func (s *Site) Templates() []Template {
 	for _, p := range s.Pages {
 		addTheme(p.Theme)
 		add(p.Fields)
+		add(p.Layout)
 		for _, pl := range p.Controls {
 			add(pl.Look.Fields)
 		}
@@ -360,6 +434,7 @@ func (s *Site) Templates() []Template {
 				}
 				add(sec.Fields)
 				add(sec.Head)
+				add(sec.Layout)
 				if sl := sec.Slider; sl != nil {
 					entity(sl.EntityTpl)
 					add(sl.Fields)

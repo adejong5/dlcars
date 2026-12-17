@@ -54,12 +54,25 @@ have none.
 | A chart's source | `name`, `unit`, `float_precision`, `color` | as the chart's |
 | A slider ([Sliders](sliders.md)) | its `control`'s `min`, `max`, `step` and `locked`; Jinja2 anywhere in its `style` and `text` ([below](#templates-in-drawings)) | the slider redrawn |
 | Items, chart sources, controls, entity buttons and sliders | `entity` ([below](#an-entity-written-as-a-template)) | what shows it redrawn; a chart drawn again with the new entity's history |
+| **Layout:** a page ([below](#layout-settings)) | `screen`; each column's `width` | ⚠️ **the whole page reloads** on every console showing it, at most once in 30 seconds |
+| **Layout:** a chart, slider or picture section | the chart's `height`; the slider's or picture's `height` and `width`; the picture's `navigation_path` | ⚠️ **every page showing it reloads** (a panel's: every page), at most once in 30 seconds |
+| **Layout:** a sidebar's page link, the frame's or a panel's | `navigation_path` | ⚠️ **every page of the site reloads**, at most once in 30 seconds |
 
 Each template runs once per change on the server, however many consoles
 show it ([When they run again](#when-they-run-again)); the last column is
 what each console then does. A swapped text or rule is the least work, a
-page loaded again the most: write a theme's template to follow a state
-that changes rarely.
+page loaded again the most.
+
+> [!WARNING]
+> **A theme or layout template is the most expensive setting a site file
+> can have.** Each new result loads the whole page again on every
+> console showing it: the screen goes blank, then every readout, chart
+> and slider is fetched and drawn again. On an old tablet or a Raspberry
+> Pi that takes seconds, and the server draws every chart and slider
+> again for each console. Write one only to follow a state that changes
+> a few times a day at most (day and night, a mode, who is home), never
+> a sensor's reading. Where a live setting will do, use it: a heading, a
+> color or a name changes without a reload.
 
 A preset's template is the item's that takes it, unless the item writes
 the setting itself. A place's own colors replace the control's, templates
@@ -100,6 +113,39 @@ pages:
   in page links without a `name`, and in the default banner; the browser
   tab's title takes the result when the page loads. A heading in a
   picture's frame takes the result when the page loads.
+
+## Layout settings
+
+A page's `screen`, its columns' widths, a chart's, slider's or picture's
+size, and the `navigation_path` of a sidebar's page link or a picture lay
+the page out, so they can't change in place: a page is drawn with their
+results, and a new result **loads again every page it lays out**, on
+every console showing it.
+
+```yaml
+pages:
+  - slug: bridge
+    title: Bridge
+    screen: "{{ 'kiosk' in states('input_select.bridge_display') and '1280x800' or '1920x1080' }}"
+    columns:
+      - - type: chart
+          height: "[[[ return states['input_boolean.chart_focus'].state === 'on' ? '24rem' : '12rem' ]]]"
+          sources: [{ entity: sensor.demo_temperature }]
+```
+
+- **At most once in 30 seconds** a page loads again, for its layout and
+  its theme together: a result that changes again within them loads the
+  page once when they end, with the results of then.
+- **Until a result**, each setting takes its default: the screen
+  `1920x1080`, a column 400 px, a section's own size, and a page link no
+  page, so it shows as a label. `dlcars check` checks the page with these
+  defaults: whether its columns fit, and its sidebar.
+- **A result is checked** as the site file's value is: a screen within its
+  limits, a size in pixels or `px`, `rem`, `em` or `vh`, and a path that
+  is `/` and one of the site's pages. One that isn't keeps the last good
+  value, and the Core says why.
+- Structure stays as written: slugs, ids, a section's `type`, the lists
+  of pages, sections, items and buttons, and presets take no templates.
 
 ## An entity written as a template
 

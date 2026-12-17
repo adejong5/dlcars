@@ -17,9 +17,10 @@ import (
 )
 
 const (
-	// themeGap is a page's least time between two theme reloads: a
-	// template on a noisy entity that flips back and forth doesn't
-	// reload old consoles every few seconds.
+	// themeGap is a page's least time between two reloads for its theme
+	// or its layout templates (layout.go): a template on a noisy entity
+	// that flips back and forth doesn't reload old consoles every few
+	// seconds.
 	themeGap = 30 * time.Second
 )
 
@@ -35,13 +36,14 @@ type themeEngine struct {
 	// now, by site|the line of its setting; logged and shown in the Core
 	// once per change.
 	bad map[string]site.Problem
-	// reloads is the last theme reload each page was sent, by site|page.
+	// reloads is the last reload each page was sent for its theme or its
+	// layout, by site|page.
 	reloads map[string]themeReload
 }
 
 type themeReload struct {
-	at    time.Time
-	theme string
+	at            time.Time
+	theme, layout string
 }
 
 // forget drops what the engine keeps of a site, on its reload: its themes'
@@ -83,43 +85,44 @@ func (s *Server) pageTheme(ctx context.Context, siteName, slug string) string {
 	return s.themeOf(ctx, siteName, slug, p.Theme)
 }
 
-// nextTheme is the theme a stream's page, drawn under theme, reloads into
-// now: its page's theme, or theme itself when that is unchanged. When the
-// page was sent a reload into another theme less than the engine's gap
-// ago, it is theme, and wait is how long until the page may reload. A
+// nextPage is the theme and the layout print (layoutPrint) a stream's
+// page, drawn under theme and layout, reloads into now: its page's, or
+// theme and layout themselves when they are unchanged. When the page was
+// sent a reload into others less than the engine's gap ago, they are
+// theme and layout, and wait is how long until the page may reload. A
 // stream with no page (or one the site no longer has, whose reload is on
 // the way) stays.
-func (s *Server) nextTheme(ctx context.Context, siteName, page, theme string) (next string, wait time.Duration) {
+func (s *Server) nextPage(ctx context.Context, siteName, page, theme, layout string) (nextTheme, nextLayout string, wait time.Duration) {
 	if siteName == "" || page == "" {
-		return theme, 0
+		return theme, layout, 0
 	}
 	ix, ok := s.siteIndex(siteName)
 	if !ok {
-		return theme, 0
+		return theme, layout, 0
 	}
 	if _, ok := ix.pageBySlug[page]; !ok {
-		return theme, 0
+		return theme, layout, 0
 	}
 	theme = baseTheme(theme)
-	now := s.pageTheme(ctx, siteName, page)
-	if now == theme || ctx.Err() != nil {
-		return theme, 0
+	now, nowLayout := s.pageTheme(ctx, siteName, page), s.layoutPrint(ix, page)
+	if (now == theme && nowLayout == layout) || ctx.Err() != nil {
+		return theme, layout, 0
 	}
 	e := &s.themes
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	key, at := siteName+"|"+page, time.Now()
-	// The page's other streams reloading into the same theme go too.
-	if last := e.reloads[key]; last.theme != now {
+	// The page's other streams reloading into the same go too.
+	if last := e.reloads[key]; last.theme != now || last.layout != nowLayout {
 		if wait := last.at.Add(e.gap).Sub(at); wait > 0 {
-			return theme, wait
+			return theme, layout, wait
 		}
 		if e.reloads == nil {
 			e.reloads = map[string]themeReload{}
 		}
-		e.reloads[key] = themeReload{at: at, theme: now}
+		e.reloads[key] = themeReload{at: at, theme: now, layout: nowLayout}
 	}
-	return now, 0
+	return now, nowLayout, 0
 }
 
 // themeOf works out a theme for its owner, a site's page (slug; "" for a

@@ -48,7 +48,11 @@ type Page struct {
 	// is the site's name and the title, following their templates.
 	Fields     Fields
 	AutoBanner bool
-	Screen     Screen
+	// Layout are its screen and its columns' widths written as templates
+	// (screen, columns.0.width), whose new results reload it; Screen and
+	// ColWidths are then the defaults until they have results.
+	Layout Fields
+	Screen Screen
 	// Theme is the page's theme: its own, else its site's; zero: the
 	// server's default.
 	Theme Theme
@@ -102,8 +106,11 @@ type Button struct {
 	EntityTpl *Template
 	// Fields are a button's settings written as templates: an entity
 	// button's name and its states' words (states.on), a page link's or
-	// a label's name (a live slot).
+	// a label's name (a live slot), a page link's navigation_path (a
+	// layout template, whose new result reloads every page; Page is then
+	// "" until it has one, and Nav is set).
 	Fields Fields
+	Nav    bool
 }
 
 // Buttons is every sidebar's buttons: each sidebar panel's (every page has
@@ -171,7 +178,12 @@ type Section struct {
 	Fields Fields
 	// Head are its heading and color written as templates (heading,
 	// color), live slots; Heading and Color are then empty.
-	Head    Fields
+	Head Fields
+	// Layout are its chart's, slider's or picture's sizes and its
+	// picture's link written as templates (height, width,
+	// navigation_path), whose new results reload the pages showing it;
+	// the settings are then their defaults until they have results.
+	Layout  Fields
 	Slider  *Slider  // slider sections
 	Picture *Picture // picture sections
 }

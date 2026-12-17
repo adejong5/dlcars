@@ -24,6 +24,9 @@ import (
 // the sidebar blocks (primary navigation), and the page's functional
 // controls (the button array top-right under the banner).
 type frameData struct {
+	// Layout is the print of the page's layout templates' results
+	// (layout.go), which its stream carries.
+	Layout string
 	Title  string
 	Banner string
 	Site   string // installation name in the 01 panel (the site label)
@@ -182,6 +185,10 @@ type index struct {
 	// drawn with.
 	pageSlots  map[string]pageSlot
 	slotsByEnt map[string][]string
+	// layoutRefs are each page's layout templates (layout.go), by slug,
+	// and layoutReads the pages each one's result lays out, by its id.
+	layoutRefs  map[string][]layoutRef
+	layoutReads map[string][]string
 }
 
 // slotKey is a live slot's key in index.slotTpls and a stream's held
@@ -341,6 +348,7 @@ func newIndex(st *site.Site) *index {
 	}
 	ix.indexSlots(st)
 	ix.indexFields(st)
+	ix.indexLayout(st)
 	return ix
 }
 
@@ -350,7 +358,7 @@ func newIndex(st *site.Site) *index {
 func (ix *index) shows(id string) bool {
 	return len(ix.elemsByEntity[id]) > 0 || len(ix.cascadesByEnt[id]) > 0 || len(ix.chartsByEnt[id]) > 0 ||
 		len(ix.slidersByEnt[id]) > 0 || len(ix.stateSlots[id]) > 0 || len(ix.controlsByEnt[id]) > 0 ||
-		len(ix.picsByEnt[id]) > 0 || len(ix.themeReads[id]) > 0 || len(ix.slotsByEnt[id]) > 0 || ix.hasOverlayText(id)
+		len(ix.picsByEnt[id]) > 0 || len(ix.themeReads[id]) > 0 || len(ix.slotsByEnt[id]) > 0 || len(ix.layoutReads[id]) > 0 || ix.hasOverlayText(id)
 }
 
 // sameLook reports whether two buttons look the same: what they show and
@@ -587,14 +595,15 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.awaitTemplates(r.Context(), ix.pageTpls[p.Slug])
+	screen := s.pageScreen(ix, p)
 	data := dashData{frameData: frameData{
 		Title: s.pageTitle(p).Text, Banner: s.pageBanner(ix.site, p).Text, Site: s.siteName(ix.site).Text,
 		SiteSlot: s.liveSlot(ix, siteNameSlot()), BannerSlot: s.liveSlot(ix, bannerSlot(p.Slug)),
 		Theme: s.pageTheme(r.Context(), name, p.Slug), Base: BasePath(r) + "/" + name, Live: true, Page: p.Slug,
 		Home: true, HomeHref: homeHref(r, "../"), Blocks: s.sidebarBlocks(ix, p.Slug), Controls: s.pageControls(ix, p),
-		ScreenW: p.Screen.W, ScreenH: p.Screen.H, SideHeight: strconv.FormatFloat(site.SidebarHeight(p.Screen), 'f', 2, 64),
-	}, ColWidths: make([]string, len(p.Cols)), RowWidth: strconv.FormatFloat(site.ColumnsWidth(p.Screen, p.Panels), 'f', 2, 64)}
-	copy(data.ColWidths, p.ColWidths) // one per column, as the template indexes them
+		ScreenW: screen.W, ScreenH: screen.H, SideHeight: strconv.FormatFloat(site.SidebarHeight(screen), 'f', 2, 64),
+		Layout: s.layoutPrint(ix, p.Slug),
+	}, ColWidths: s.colWidths(ix, p), RowWidth: strconv.FormatFloat(site.ColumnsWidth(screen, p.Panels), 'f', 2, 64)}
 	if ix.site.Sidebar != nil {
 		data.SideButtons = s.sidebarButtons(ix, p, ix.site.Sidebar, -1)
 	}
@@ -615,6 +624,8 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 			if sv.ColorSlot.ID != "" {
 				sv.SecID = secID
 			}
+			// Its sizes and link written as templates: their results.
+			pic, slider, chartHeight := s.sectionLayout(ix, "section "+secID, sec)
 			for gi, group := range sec.Groups {
 				var ts []serverToggle
 				var rounded []string
@@ -633,7 +644,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 					sv.MidGroups = append(sv.MidGroups, ts)
 				}
 			}
-			if pc := sec.Picture; pc != nil {
+			if pc := pic; pc != nil {
 				img := pc.Image
 				if pc.Local != "" {
 					img = s.localImage(pc.Local)
@@ -654,11 +665,12 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 			} else if sec.Slider != nil {
 				sv.ID = fmt.Sprintf("%s-slider%d", p.Slug, ns)
 				ns++
-				sv.Slider = sliderView{ID: sv.ID, Height: sec.Slider.Height, Width: sec.Slider.Width}
+				sv.Slider = sliderView{ID: sv.ID, Height: slider.Height, Width: slider.Width}
 			} else if sec.Kind == site.KindChart {
 				sv.ID = fmt.Sprintf("%s-chart%d", p.Slug, nch)
 				nch++
 				sv.Chart = s.chartSlot(sv.ID, sec.Chart)
+				sv.Chart.Height = chartHeight
 				if cf, ok := ix.chartTpls[sv.ID]; ok && len(cf.Redraw) > 0 {
 					sv.Chart.Live = true // redrawn with its templates' results
 				}
@@ -708,8 +720,9 @@ func (s *Server) sidebarButtons(ix *index, p site.Page, buttons []site.Button, p
 	numbered := panel < 0
 	for i, b := range buttons {
 		bv := buttonView{Label: b.Label, Color: b.Color, TextColor: b.TextColor}
+		id := fmt.Sprintf("%s-%d", buttonsSlot(panel), i)
+		b.Page = s.buttonPage(ix, id, b) // a link written as a template: its result
 		if b.Entity == "" && b.Control == "" {
-			id := fmt.Sprintf("%s-%d", buttonsSlot(panel), i)
 			if _, ok := b.Fields["name"]; ok {
 				bv.LabelSlot = s.liveSlot(ix, id)
 				bv.Label = bv.LabelSlot.Text

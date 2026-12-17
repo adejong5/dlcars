@@ -383,6 +383,7 @@ func (sy sourceYAML) item() itemYAML {
 // length written out.
 type lengthYAML struct {
 	css  string
+	raw  string // as the file writes it, for a template
 	ok   bool
 	line int
 }
@@ -394,15 +395,8 @@ func (l *lengthYAML) UnmarshalYAML(n *yaml.Node) error {
 	if n.Kind != yaml.ScalarNode {
 		return nil
 	}
-	v := strings.TrimSpace(n.Value)
-	if f, err := strconv.ParseFloat(v, 64); err == nil {
-		l.css, l.ok = strconv.FormatFloat(f, 'f', -1, 64)+"px", f > 0
-		return nil
-	}
-	if m := lengthRe.FindStringSubmatch(v); m != nil {
-		f, _ := strconv.ParseFloat(m[1], 64)
-		l.css, l.ok = v, f > 0
-	}
+	l.raw = n.Value
+	l.css, l.ok = ParseLength(n.Value)
 	return nil
 }
 
@@ -1475,7 +1469,7 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 		if py.Theme.set {
 			p.Theme = b.theme(py.Theme, p.Variables, fmt.Sprintf("page %q", py.Slug))
 		}
-		if py.Screen != "" {
+		if py.Screen != "" && !b.slot(&p.Layout, "screen", py.Screen, at(py.keys, "screen", py.line)) {
 			if sc, ok := parseScreen(py.Screen); ok {
 				p.Screen = sc
 			} else {
@@ -1531,13 +1525,7 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 				cs = append(cs, b.section(sy, ctlIDs))
 			}
 			p.Cols = append(p.Cols, cs)
-			width := ""
-			if w := col.Width; w != nil {
-				if !w.ok {
-					b.add(w.line, "width: write a number of pixels, or a length in px, rem, em or vh, like 200 or 12rem")
-				}
-				width = w.css
-			}
+			width, _ := b.length(&p.Layout, fmt.Sprintf("columns.%d.width", len(p.ColWidths)), col.Width, "200 or 12rem")
 			p.ColWidths = append(p.ColWidths, width)
 		}
 		if wraps, row := ColumnsWrap(p); wraps {
@@ -1561,14 +1549,15 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 		for _, by := range f.Sidebar {
 			s.Sidebar = append(s.Sidebar, b.button(by, ctlIDs))
 		}
-		linked := map[string]bool{}
+		linked, any := map[string]bool{}, false
 		for _, bs := range append(panelButtons(panels), s.Sidebar) {
 			for _, bt := range bs {
 				linked[bt.Page] = true
+				any = any || bt.Nav // a template may link any page
 			}
 		}
 		for _, p := range s.Pages {
-			if !linked[p.Slug] {
+			if !linked[p.Slug] && !any {
 				b.warn(line, "page %q has no link in the sidebar or a sidebar panel, so a console can reach it only by its address: add { tap_action: { action: navigate, navigation_path: /%s } }", p.Slug, p.Slug)
 			}
 		}
@@ -1670,11 +1659,8 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 	if a := by.TapAction; a != nil {
 		switch a.Action {
 		case "navigate":
-			path, ok := strings.CutPrefix(a.NavigationPath, "/")
-			if !ok || !slugRe.MatchString(path) {
-				b.add(at(a.keys, "navigation_path", a.line), "navigation_path %q: a page's slug after a /, like /climate", a.NavigationPath)
-			}
-			bt.Page = path
+			bt.Page = b.navigate(&bt.Fields, a, "")
+			bt.Nav = bt.Fields["navigation_path"].Source != ""
 		case "none":
 		case "":
 			b.add(a.line, "tap_action needs an action: navigate, with navigation_path, for a page link")
@@ -1712,7 +1698,12 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 				b.add(line, "%s is for a control or an entity button: a page link or a label shows its name", k)
 			}
 		}
-		bt.Fields = b.fields(by.tpls, "", "") // its name: a live slot
+		for k, t := range b.fields(by.tpls, "", "") { // its name: a live slot
+			if bt.Fields == nil {
+				bt.Fields = Fields{}
+			}
+			bt.Fields[k] = t
+		}
 	}
 	if by.Control != "" && !ctlIDs[by.Control] {
 		b.add(at(by.keys, "control", by.line), "control %q is not defined under controls%s", by.Control, suggest(by.Control, ctlIDs))
@@ -1975,7 +1966,7 @@ func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 		return sec
 	}
 	if sy.Slider != nil {
-		sec.Slider = b.slider(sy.Slider)
+		sec.Slider = b.slider(sy.Slider, &sec.Layout)
 		return sec
 	}
 	for k, line := range sy.keys {
@@ -1993,7 +1984,7 @@ func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 	}
 
 	if sy.Type == KindPicture {
-		sec.Picture = b.picture(sy)
+		sec.Picture = b.picture(sy, &sec.Layout)
 		return sec
 	}
 	if sy.Type == KindControls {
@@ -2028,7 +2019,7 @@ func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 			e.Series.Draw = src.States.draw
 			sec.Elems = append(sec.Elems, e)
 		}
-		sec.Chart, sec.Fields = b.chart(sy, sec.Elems)
+		sec.Chart, sec.Fields = b.chart(sy, sec.Elems, &sec.Layout)
 		return sec
 	}
 	if len(sy.Items) == 0 {
@@ -2068,7 +2059,7 @@ func eachString(v any, f func(string)) {
 
 // slider builds a slider section: LCARdS's card config, checked as far as
 // the site file goes (LCARdS checks the rest as it draws).
-func (b *builder) slider(sy *sliderYAML) *Slider {
+func (b *builder) slider(sy *sliderYAML, layout *Fields) *Slider {
 	var etpl *Template
 	if _, ok := sy.keys["entity"]; !ok {
 		b.add(sy.line, "a slider section needs an entity, like light.bridge")
@@ -2093,19 +2084,14 @@ func (b *builder) slider(sy *sliderYAML) *Slider {
 		}
 		sl.Config["component"] = sy.Component
 	}
-	if h := sy.Height; h != nil {
-		if !h.ok {
-			b.add(h.line, "height: write a number of pixels, or a length in px, rem, em or vh, like 60 or 4rem")
-		}
-		sl.Height = h.css
+	// A size written as a template takes the default until its result.
+	if h, t := b.length(layout, "height", sy.Height, "60 or 4rem"); sy.Height != nil && !t {
+		sl.Height = h
 	} else {
 		sl.Height = sliderHeight(sy.Preset, sy.Component)
 	}
-	if w := sy.Width; w != nil {
-		if !w.ok {
-			b.add(w.line, "width: write a number of pixels, or a length in px, rem, em or vh, like 120 or 8rem")
-		}
-		sl.Width = w.css
+	if w, t := b.length(layout, "width", sy.Width, "120 or 8rem"); sy.Width != nil && !t {
+		sl.Width = w
 	} else {
 		sl.Width = sliderWidth(sy.Preset)
 	}
@@ -2250,7 +2236,7 @@ func jsonable(v any) any {
 }
 
 // chart builds a chart section's spec, its series from the built sources.
-func (b *builder) chart(sy sectionYAML, elems []Elem) (*chart.Spec, Fields) {
+func (b *builder) chart(sy sectionYAML, elems []Elem, layout *Fields) (*chart.Spec, Fields) {
 	sp := &chart.Spec{Type: chart.Line, Span: chart.DefaultSpan}
 	if line, ok := sy.keys["chart_type"]; ok {
 		switch {
@@ -2272,12 +2258,7 @@ func (b *builder) chart(sy sectionYAML, elems []Elem) (*chart.Spec, Fields) {
 		}
 		sp.Span = d
 	}
-	if h := sy.Height; h != nil {
-		if !h.ok {
-			b.add(h.line, "height: write a number of pixels, or a length in px, rem, em or vh, like 200 or 12rem")
-		}
-		sp.Height = h.css
-	}
+	sp.Height, _ = b.length(layout, "height", sy.Height, "200 or 12rem")
 	value := chart.IsValue(sp.Type)
 	// The settings (the section's and its style's) that don't apply to the type.
 	style := sy.Style

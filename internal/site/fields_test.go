@@ -680,3 +680,51 @@ pages:
 		t.Errorf("%d templates to run, want 6", n)
 	}
 }
+
+// Layout settings written as templates go into Layout, or a page link's
+// Fields, and take their defaults until they have results; a templated
+// link counts as linking any page.
+func TestLayoutTemplates(t *testing.T) {
+	st, err := Parse("t.yaml", []byte(`
+sidebar:
+  - { name: Go, tap_action: { action: navigate, navigation_path: "/{states.input_text.target.state}" } }
+pages:
+  - slug: a
+    title: A
+    screen: "{states.input_text.screen.state}"
+    columns:
+      - width: "{states.input_text.width.state}"
+        sections:
+          - { type: chart, height: "[[[ return '12rem' ]]]", sources: [{ entity: sensor.x }] }
+          - { type: slider, entity: light.x, width: "{{ states('input_text.w') }}" }
+          - { type: picture, image_entity: camera.x, height: "{states.input_text.h.state}", tap_action: { action: navigate, navigation_path: "/{states.input_text.p.state}" } }
+  - slug: b
+    title: B
+    columns: [[{ type: cells, items: [{ entity: sensor.x }] }]]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range st.Warnings {
+		if strings.Contains(w.Msg, "no link") {
+			t.Errorf("warning %q", w.Msg)
+		}
+	}
+	a := st.Pages[0]
+	if len(a.Layout) != 2 || a.Screen != DefaultScreen || a.ColWidths[0] != "" {
+		t.Errorf("page: layout %v screen %v widths %v", a.Layout, a.Screen, a.ColWidths)
+	}
+	col := a.Cols[0]
+	if _, ok := col[0].Layout["height"]; !ok || col[0].Chart.Height != "" {
+		t.Errorf("chart: %v %q", col[0].Layout, col[0].Chart.Height)
+	}
+	if _, ok := col[1].Layout["width"]; !ok || col[1].Slider.Width != "" {
+		t.Errorf("slider: %v %q, want the column's width until a result", col[1].Layout, col[1].Slider.Width)
+	}
+	if len(col[2].Layout) != 2 || col[2].Picture.Page != "" || col[2].Picture.Height != "" {
+		t.Errorf("picture: %v %+v", col[2].Layout, col[2].Picture)
+	}
+	if bt := st.Sidebar[0]; !bt.Nav || bt.Page != "" || bt.Label != "Go" {
+		t.Errorf("link: %+v", bt)
+	}
+}

@@ -115,7 +115,7 @@ func (s *Server) sectionColor(id string, sec site.Section) slotView {
 // result, or until it has one, the linked page's title.
 func (s *Server) buttonName(ix *index, owner string, b site.Button) slotView {
 	def := slotView{}
-	if p, ok := ix.pageBySlug[b.Page]; ok {
+	if p, ok := ix.pageBySlug[s.buttonPage(ix, owner, b)]; ok {
 		def = s.pageTitle(p)
 	}
 	if _, ok := b.Fields["name"]; !ok {
