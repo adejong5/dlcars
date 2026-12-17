@@ -80,6 +80,19 @@ func checkFile(cfg config.Config, path string, offline, strict bool) int {
 		return 2
 	}
 
+	if x := st.Structure; x != nil {
+		// The site is built from its structural templates' results, which
+		// only the server has: the rest is checked when it builds it.
+		var ps []site.Problem
+		for _, t := range x.Templates {
+			ps = append(ps, site.Problem{Line: t.Line, Msg: "a structural template: the site is built from its result"})
+		}
+		for _, line := range site.Format(path, "note: ", ps) {
+			fmt.Println(line)
+		}
+		fmt.Fprintf(os.Stderr, "%s: ok so far; the rest is checked when the server builds the site from its %d structural template(s)' results, and shown in the Core\n", path, len(x.Templates))
+		return 0
+	}
 	summary := fmt.Sprintf("%s: ok (%d pages, %d controls)", path, len(st.Pages), len(st.Controls))
 	for _, line := range site.Format(path, "warning: ", st.Warnings) {
 		fmt.Println(line)

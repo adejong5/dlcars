@@ -51,35 +51,78 @@
       "additionalProperties": false,
       "properties": {
         "alert_button": {
-          "additionalProperties": false,
-          "description": "The symbol's text: text: { alert_text: { content: … }, sub_text: { content: … } }. Their defaults are ALERT and CONDITION: RED (and so on); either may be a template, such as {{ states('input_text.lcards_alert_message') }}, LCARdS's alert message helper.",
-          "properties": {
-            "text": {
+          "anyOf": [
+            {
               "additionalProperties": false,
+              "description": "The symbol's text: text: { alert_text: { content: … }, sub_text: { content: … } }. Their defaults are ALERT and CONDITION: RED (and so on); either may be a template, such as {{ states('input_text.lcards_alert_message') }}, LCARdS's alert message helper.",
               "properties": {
-                "alert_text": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "content": {
-                      "type": "string"
+                "text": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "alert_text": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "content": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/template"
+                                    }
+                                  ]
+                                }
+                              },
+                              "type": "object"
+                            },
+                            {
+                              "$ref": "#/definitions/template"
+                            }
+                          ]
+                        },
+                        "sub_text": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "content": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/template"
+                                    }
+                                  ]
+                                }
+                              },
+                              "type": "object"
+                            },
+                            {
+                              "$ref": "#/definitions/template"
+                            }
+                          ]
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/definitions/template"
                     }
-                  },
-                  "type": "object"
-                },
-                "sub_text": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "content": {
-                      "type": "string"
-                    }
-                  },
-                  "type": "object"
+                  ]
                 }
               },
               "type": "object"
+            },
+            {
+              "$ref": "#/definitions/template"
             }
-          },
-          "type": "object"
+          ],
+          "description": "The symbol's text: text: { alert_text: { content: … }, sub_text: { content: … } }. Their defaults are ALERT and CONDITION: RED (and so on); either may be a template, such as {{ states('input_text.lcards_alert_message') }}, LCARdS's alert message helper."
         },
         "auto_dismiss_seconds": {
           "anyOf": [
@@ -95,7 +138,15 @@
           "description": "Seconds before an auto mode dismisses the alert, at least 1. Without it, an auto mode waits for a tap."
         },
         "band": {
-          "$ref": "#/definitions/alert_band",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/alert_band",
+              "description": "The band's position, height and emblem (The band)."
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
           "description": "The band's position, height and emblem (The band)."
         },
         "dismiss_mode": {
@@ -137,35 +188,78 @@
       "additionalProperties": false,
       "properties": {
         "alert_button": {
-          "additionalProperties": false,
-          "description": "The symbol's text: text: { alert_text: { content: … }, sub_text: { content: … } }. Their defaults are ALERT and CONDITION: RED (and so on); either may be a template, such as {{ states('input_text.lcards_alert_message') }}, LCARdS's alert message helper.",
-          "properties": {
-            "text": {
+          "anyOf": [
+            {
               "additionalProperties": false,
+              "description": "The symbol's text: text: { alert_text: { content: … }, sub_text: { content: … } }. Their defaults are ALERT and CONDITION: RED (and so on); either may be a template, such as {{ states('input_text.lcards_alert_message') }}, LCARdS's alert message helper.",
               "properties": {
-                "alert_text": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "content": {
-                      "type": "string"
+                "text": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "alert_text": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "content": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/template"
+                                    }
+                                  ]
+                                }
+                              },
+                              "type": "object"
+                            },
+                            {
+                              "$ref": "#/definitions/template"
+                            }
+                          ]
+                        },
+                        "sub_text": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "content": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/template"
+                                    }
+                                  ]
+                                }
+                              },
+                              "type": "object"
+                            },
+                            {
+                              "$ref": "#/definitions/template"
+                            }
+                          ]
+                        }
+                      },
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/definitions/template"
                     }
-                  },
-                  "type": "object"
-                },
-                "sub_text": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "content": {
-                      "type": "string"
-                    }
-                  },
-                  "type": "object"
+                  ]
                 }
               },
               "type": "object"
+            },
+            {
+              "$ref": "#/definitions/template"
             }
-          },
-          "type": "object"
+          ],
+          "description": "The symbol's text: text: { alert_text: { content: … }, sub_text: { content: … } }. Their defaults are ALERT and CONDITION: RED (and so on); either may be a template, such as {{ states('input_text.lcards_alert_message') }}, LCARdS's alert message helper."
         },
         "auto_dismiss_seconds": {
           "anyOf": [
@@ -181,30 +275,81 @@
           "description": "Seconds before an auto mode dismisses the alert, at least 1. Without it, an auto mode waits for a tap."
         },
         "band": {
-          "$ref": "#/definitions/alert_band",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/alert_band",
+              "description": "The band's position, height and emblem (The band)."
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
           "description": "The band's position, height and emblem (The band)."
         },
         "conditions": {
-          "additionalProperties": false,
-          "description": "A condition's own settings, by its mode (red_alert, yellow_alert, blue_alert, gray_alert, black_alert): any of the settings above but conditions, over the overlay's.",
-          "properties": {
-            "black_alert": {
-              "$ref": "#/definitions/alert_condition"
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "description": "A condition's own settings, by its mode (red_alert, yellow_alert, blue_alert, gray_alert, black_alert): any of the settings above but conditions, over the overlay's.",
+              "properties": {
+                "black_alert": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/alert_condition"
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                },
+                "blue_alert": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/alert_condition"
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                },
+                "gray_alert": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/alert_condition"
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                },
+                "red_alert": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/alert_condition"
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                },
+                "yellow_alert": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/alert_condition"
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                }
+              },
+              "type": "object"
             },
-            "blue_alert": {
-              "$ref": "#/definitions/alert_condition"
-            },
-            "gray_alert": {
-              "$ref": "#/definitions/alert_condition"
-            },
-            "red_alert": {
-              "$ref": "#/definitions/alert_condition"
-            },
-            "yellow_alert": {
-              "$ref": "#/definitions/alert_condition"
+            {
+              "$ref": "#/definitions/template"
             }
-          },
-          "type": "object"
+          ],
+          "description": "A condition's own settings, by its mode (red_alert, yellow_alert, blue_alert, gray_alert, black_alert): any of the settings above but conditions, over the overlay's."
         },
         "dismiss_mode": {
           "anyOf": [
@@ -245,46 +390,110 @@
       "additionalProperties": false,
       "properties": {
         "duration": {
-          "description": "Milliseconds each way; default the preset's.",
-          "exclusiveMinimum": 0,
-          "type": "number"
+          "anyOf": [
+            {
+              "description": "Milliseconds each way; default the preset's.",
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Milliseconds each way; default the preset's."
         },
         "enabled": {
-          "description": "false keeps the entry but never plays it.",
-          "type": "boolean"
+          "anyOf": [
+            {
+              "description": "false keeps the entry but never plays it.",
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "false keeps the entry but never plays it."
         },
         "entity": {
-          "description": "The entity it watches: the item's own, the default.",
-          "type": "string"
+          "anyOf": [
+            {
+              "description": "The entity it watches: the item's own, the default.",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "The entity it watches: the item's own, the default."
         },
         "essential_motion": {
-          "description": "true plays it even on a device set to reduce motion, which otherwise stills it, as in LCARdS. Only for motion that carries meaning.",
-          "type": "boolean"
+          "anyOf": [
+            {
+              "description": "true plays it even on a device set to reduce motion, which otherwise stills it, as in LCARdS. Only for motion that carries meaning.",
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "true plays it even on a device set to reduce motion, which otherwise stills it, as in LCARdS. Only for motion that carries meaning."
         },
         "id": {
-          "description": "A name for the entry.",
-          "type": "string"
+          "anyOf": [
+            {
+              "description": "A name for the entry.",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "A name for the entry."
         },
         "loop": {
-          "description": "true, LCARdS's default: it loops while it plays.",
-          "enum": [
-            true
-          ]
+          "anyOf": [
+            {
+              "description": "true, LCARdS's default: it loops while it plays.",
+              "enum": [
+                true
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "true, LCARdS's default: it loops while it plays."
         },
         "preset": {
-          "description": "What it does, as LCARdS's preset of the name: blink (fades to 30% and back, 1.2 s each way), strobe (to nothing and back, 0.1 s each way) or pulse (grows a little and brightens, 1.2 s each way).",
-          "enum": [
-            "blink",
-            "strobe",
-            "pulse"
-          ]
+          "anyOf": [
+            {
+              "description": "What it does, as LCARdS's preset of the name: blink (fades to 30% and back, 1.2 s each way), strobe (to nothing and back, 0.1 s each way) or pulse (grows a little and brightens, 1.2 s each way).",
+              "enum": [
+                "blink",
+                "strobe",
+                "pulse"
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "What it does, as LCARdS's preset of the name: blink (fades to 30% and back, 1.2 s each way), strobe (to nothing and back, 0.1 s each way) or pulse (grows a little and brightens, 1.2 s each way)."
         },
         "trigger": {
-          "description": "When it plays: on_load (the default) always; on_entity_change while while holds.",
-          "enum": [
-            "on_load",
-            "on_entity_change"
-          ]
+          "anyOf": [
+            {
+              "description": "When it plays: on_load (the default) always; on_entity_change while while holds.",
+              "enum": [
+                "on_load",
+                "on_entity_change"
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "When it plays: on_load (the default) always; on_entity_change while while holds."
         },
         "while": {
           "anyOf": [
@@ -308,28 +517,76 @@
       "additionalProperties": false,
       "properties": {
         "above": {
-          "description": "Play while the value is more than this.",
-          "type": "number"
+          "anyOf": [
+            {
+              "description": "Play while the value is more than this.",
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Play while the value is more than this."
         },
         "at_least": {
-          "description": "Play while the value is this or more.",
-          "type": "number"
+          "anyOf": [
+            {
+              "description": "Play while the value is this or more.",
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Play while the value is this or more."
         },
         "at_most": {
-          "description": "Play while the value is this or less.",
-          "type": "number"
+          "anyOf": [
+            {
+              "description": "Play while the value is this or less.",
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Play while the value is this or less."
         },
         "below": {
-          "description": "Play while the value is less than this.",
-          "type": "number"
+          "anyOf": [
+            {
+              "description": "Play while the value is less than this.",
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Play while the value is less than this."
         },
         "not_state": {
-          "description": "Play while the state is anything but this text.",
-          "type": "string"
+          "anyOf": [
+            {
+              "description": "Play while the state is anything but this text.",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Play while the state is anything but this text."
         },
         "state": {
-          "description": "Play while the state is this text (\"on\", unavailable).",
-          "type": "string"
+          "anyOf": [
+            {
+              "description": "Play while the state is this text (\"on\", unavailable).",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Play while the state is this text (\"on\", unavailable)."
         }
       },
       "type": "object"
@@ -394,9 +651,17 @@
           "description": "A page link or label's color; default the sidebar blocks' colors in turn. A control button: its colors here, as the control's color; default the control's. An entity button: its colors, as a control's color; off, default the sidebar blocks' colors in turn."
         },
         "control": {
-          "description": "A control id: the button presses it and shows its name, and its state if the control says so.",
-          "pattern": "^[a-z0-9_]+$",
-          "type": "string"
+          "anyOf": [
+            {
+              "description": "A control id: the button presses it and shows its name, and its state if the control says so.",
+              "pattern": "^[a-z0-9_]+$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "A control id: the button presses it and shows its name, and its state if the control says so."
         },
         "entity": {
           "anyOf": [
@@ -424,64 +689,118 @@
           "description": "The button's text; for a page link, default the page's title, and for an entity button the entity's friendly name. A button with no control, page link or entity shows only its name. A template shows its result, live."
         },
         "show_name": {
-          "description": "A control or entity button: false hides its name here; default the control's (What a button shows), and an entity button's shown.",
-          "type": "boolean"
+          "anyOf": [
+            {
+              "description": "A control or entity button: false hides its name here; default the control's (What a button shows), and an entity button's shown.",
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "A control or entity button: false hides its name here; default the control's (What a button shows), and an entity button's shown."
         },
         "show_state": {
-          "description": "A control or entity button: true shows its state here, false hides it; default the control's, and an entity button's shown.",
-          "type": "boolean"
+          "anyOf": [
+            {
+              "description": "A control or entity button: true shows its state here, false hides it; default the control's, and an entity button's shown.",
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "A control or entity button: true shows its state here, false hides it; default the control's, and an entity button's shown."
         },
         "state_content": {
-          "description": "A control or entity button: what its state shows here; default the control's, and an entity button's state.",
-          "oneOf": [
+          "anyOf": [
             {
-              "pattern": "^[a-z0-9_]+$",
-              "type": "string"
-            },
-            {
-              "items": {
-                "pattern": "^[a-z0-9_]+$",
-                "type": "string"
-              },
-              "minItems": 1,
-              "type": "array"
-            }
-          ]
-        },
-        "states": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "description": "An entity button: words for its states, as an item's: { on: MOTION, off: CLEAR }; default the state, its _ as spaces.",
-          "type": "object"
-        },
-        "tap_action": {
-          "additionalProperties": false,
-          "description": "A link to a page, as Home Assistant's and LCARdS's: { action: navigate, navigation_path: /climate }. The button is lit on that page. A navigation_path template swaps the button, live.",
-          "properties": {
-            "action": {
-              "enum": [
-                "navigate",
-                "none"
-              ]
-            },
-            "navigation_path": {
-              "anyOf": [
+              "description": "A control or entity button: what its state shows here; default the control's, and an entity button's state.",
+              "oneOf": [
                 {
-                  "pattern": "^/[a-z0-9][a-z0-9-]*$",
+                  "pattern": "^[a-z0-9_]+$",
                   "type": "string"
                 },
                 {
-                  "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
-                  "type": "string"
+                  "items": {
+                    "anyOf": [
+                      {
+                        "pattern": "^[a-z0-9_]+$",
+                        "type": "string"
+                      },
+                      {
+                        "$ref": "#/definitions/template"
+                      }
+                    ]
+                  },
+                  "minItems": 1,
+                  "type": "array"
                 }
               ]
+            },
+            {
+              "$ref": "#/definitions/template"
             }
-          },
-          "required": [
-            "action"
           ],
-          "type": "object"
+          "description": "A control or entity button: what its state shows here; default the control's, and an entity button's state."
+        },
+        "states": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "An entity button: words for its states, as an item's: { on: MOTION, off: CLEAR }; default the state, its _ as spaces.",
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "An entity button: words for its states, as an item's: { on: MOTION, off: CLEAR }; default the state, its _ as spaces."
+        },
+        "tap_action": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "description": "A link to a page, as Home Assistant's and LCARdS's: { action: navigate, navigation_path: /climate }. The button is lit on that page. A navigation_path template swaps the button, live.",
+              "properties": {
+                "action": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "navigate",
+                        "none"
+                      ]
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                },
+                "navigation_path": {
+                  "anyOf": [
+                    {
+                      "pattern": "^/[a-z0-9][a-z0-9-]*$",
+                      "type": "string"
+                    },
+                    {
+                      "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "A link to a page, as Home Assistant's and LCARdS's: { action: navigate, navigation_path: /climate }. The button is lit on that page. A navigation_path template swaps the button, live."
         },
         "text_color": {
           "anyOf": [
@@ -546,114 +865,238 @@
       "additionalProperties": false,
       "properties": {
         "gauge": {
-          "additionalProperties": false,
-          "description": "gauge and radialBar: { start_angle, end_angle, min, max }, and for radialBar { hollow, total, percent }. The arc runs clockwise from start_angle to end_angle, degrees from the top, -360–360; default -135 to 135 on a gauge, -90 to 90 on a radial bar. The range runs min to max; default 0 to 100. hollow is a radial bar's empty middle, percent of the radius, 0–95; default 65. total: true shows the sum of the rings in the middle; percent: true shows each value as a percentage of the range, rounded (Gauges).",
-          "properties": {
-            "end_angle": {
-              "maximum": 360,
-              "minimum": -360,
-              "type": "number"
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "description": "gauge and radialBar: { start_angle, end_angle, min, max }, and for radialBar { hollow, total, percent }. The arc runs clockwise from start_angle to end_angle, degrees from the top, -360–360; default -135 to 135 on a gauge, -90 to 90 on a radial bar. The range runs min to max; default 0 to 100. hollow is a radial bar's empty middle, percent of the radius, 0–95; default 65. total: true shows the sum of the rings in the middle; percent: true shows each value as a percentage of the range, rounded (Gauges).",
+              "properties": {
+                "end_angle": {
+                  "anyOf": [
+                    {
+                      "maximum": 360,
+                      "minimum": -360,
+                      "type": "number"
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                },
+                "hollow": {
+                  "anyOf": [
+                    {
+                      "maximum": 95,
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                },
+                "max": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                },
+                "min": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                },
+                "percent": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                },
+                "start_angle": {
+                  "anyOf": [
+                    {
+                      "maximum": 360,
+                      "minimum": -360,
+                      "type": "number"
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                },
+                "total": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                }
+              },
+              "type": "object"
             },
-            "hollow": {
-              "maximum": 95,
-              "minimum": 0,
-              "type": "number"
-            },
-            "max": {
-              "type": "number"
-            },
-            "min": {
-              "type": "number"
-            },
-            "percent": {
-              "type": "boolean"
-            },
-            "start_angle": {
-              "maximum": 360,
-              "minimum": -360,
-              "type": "number"
-            },
-            "total": {
-              "type": "boolean"
+            {
+              "$ref": "#/definitions/template"
             }
-          },
-          "type": "object"
+          ],
+          "description": "gauge and radialBar: { start_angle, end_angle, min, max }, and for radialBar { hollow, total, percent }. The arc runs clockwise from start_angle to end_angle, degrees from the top, -360–360; default -135 to 135 on a gauge, -90 to 90 on a radial bar. The range runs min to max; default 0 to 100. hollow is a radial bar's empty middle, percent of the radius, 0–95; default 65. total: true shows the sum of the rings in the middle; percent: true shows each value as a percentage of the range, rounded (Gauges)."
         },
         "legend": {
-          "additionalProperties": false,
-          "description": "{ show }: each series' name, color and latest value; default shown when there are two or more, and on a pie, donut or polar area.",
-          "properties": {
-            "show": {
-              "type": "boolean"
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "description": "{ show }: each series' name, color and latest value; default shown when there are two or more, and on a pie, donut or polar area.",
+              "properties": {
+                "show": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                }
+              },
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/template"
             }
-          },
-          "type": "object"
+          ],
+          "description": "{ show }: each series' name, color and latest value; default shown when there are two or more, and on a pie, donut or polar area."
         },
         "radar": {
-          "additionalProperties": false,
-          "description": "radar: { min, max }, the scale every spoke shares; default 0 to just above the highest value.",
-          "properties": {
-            "max": {
-              "type": "number"
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "description": "radar: { min, max }, the scale every spoke shares; default 0 to just above the highest value.",
+              "properties": {
+                "max": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                },
+                "min": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                }
+              },
+              "type": "object"
             },
-            "min": {
-              "type": "number"
+            {
+              "$ref": "#/definitions/template"
             }
-          },
-          "type": "object"
+          ],
+          "description": "radar: { min, max }, the scale every spoke shares; default 0 to just above the highest value."
         },
         "thresholds": {
-          "description": "Lines across the chart at values, each { value, label, color, dash }; default color the alert red. value, label and color may be templates.",
-          "items": {
-            "additionalProperties": false,
-            "properties": {
-              "color": {
+          "anyOf": [
+            {
+              "description": "Lines across the chart at values, each { value, label, color, dash }; default color the alert red. value, label and color may be templates.",
+              "items": {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/color"
+                    "additionalProperties": false,
+                    "properties": {
+                      "color": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/color"
+                          },
+                          {
+                            "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "dash": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "$ref": "#/definitions/template"
+                          }
+                        ]
+                      },
+                      "label": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "value": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                            "type": "string"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ],
+                    "type": "object"
                   },
                   {
-                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
-                    "type": "string"
+                    "$ref": "#/definitions/template"
                   }
                 ]
               },
-              "dash": {
-                "type": "boolean"
-              },
-              "label": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
-                    "type": "string"
-                  }
-                ]
-              },
-              "value": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
-                    "type": "string"
-                  }
-                ]
-              }
+              "type": "array"
             },
-            "required": [
-              "value"
-            ],
-            "type": "object"
-          },
-          "type": "array"
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Lines across the chart at values, each { value, label, color, dash }; default color the alert red. value, label and color may be templates."
         },
         "zero_line": {
-          "description": "true draws a dashed line at 0.",
-          "type": "boolean"
+          "anyOf": [
+            {
+              "description": "true draws a dashed line at 0.",
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "true draws a dashed line at 0."
         }
       },
       "type": "object"
@@ -772,69 +1215,152 @@
           "description": "The entity whose state lights it, and that a toggle acts on; or a template that names one."
         },
         "name": {
-          "description": "The button text, as in Home Assistant and LCARdS.",
-          "type": "string"
-        },
-        "show_name": {
-          "description": "false hides the name, as Home Assistant's button card; default true (What a button shows).",
-          "type": "boolean"
-        },
-        "show_state": {
-          "description": "true shows the state after the name, as Home Assistant's button card; default false, or true with state_content.",
-          "type": "boolean"
-        },
-        "state_classification": {
-          "additionalProperties": false,
-          "description": "When it is lit, as LCARdS's: { active, inactive, else } (Lit or not); or { active: … }, a template that gives true or false.",
-          "properties": {
-            "active": {
-              "anyOf": [
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
-                {
-                  "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
-                  "type": "string"
-                }
-              ]
-            },
-            "else": {
-              "enum": [
-                "active",
-                "inactive"
-              ]
-            },
-            "inactive": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            }
-          },
-          "type": "object"
-        },
-        "state_content": {
-          "description": "What the state shows, as Home Assistant's tile card: state (ON or OFF) or an attribute's name, such as brightness, or a list of them; default state.",
-          "oneOf": [
+          "anyOf": [
             {
-              "pattern": "^[a-z0-9_]+$",
+              "description": "The button text, as in Home Assistant and LCARdS.",
               "type": "string"
             },
             {
-              "items": {
-                "pattern": "^[a-z0-9_]+$",
-                "type": "string"
-              },
-              "minItems": 1,
-              "type": "array"
+              "$ref": "#/definitions/template"
             }
-          ]
+          ],
+          "description": "The button text, as in Home Assistant and LCARdS."
+        },
+        "show_name": {
+          "anyOf": [
+            {
+              "description": "false hides the name, as Home Assistant's button card; default true (What a button shows).",
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "false hides the name, as Home Assistant's button card; default true (What a button shows)."
+        },
+        "show_state": {
+          "anyOf": [
+            {
+              "description": "true shows the state after the name, as Home Assistant's button card; default false, or true with state_content.",
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "true shows the state after the name, as Home Assistant's button card; default false, or true with state_content."
+        },
+        "state_classification": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "description": "When it is lit, as LCARdS's: { active, inactive, else } (Lit or not); or { active: … }, a template that gives true or false.",
+              "properties": {
+                "active": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "$ref": "#/definitions/template"
+                          }
+                        ]
+                      },
+                      "type": "array"
+                    },
+                    {
+                      "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "else": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "active",
+                        "inactive"
+                      ]
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                },
+                "inactive": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "$ref": "#/definitions/template"
+                          }
+                        ]
+                      },
+                      "type": "array"
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                }
+              },
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "When it is lit, as LCARdS's: { active, inactive, else } (Lit or not); or { active: … }, a template that gives true or false."
+        },
+        "state_content": {
+          "anyOf": [
+            {
+              "description": "What the state shows, as Home Assistant's tile card: state (ON or OFF) or an attribute's name, such as brightness, or a list of them; default state.",
+              "oneOf": [
+                {
+                  "pattern": "^[a-z0-9_]+$",
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "pattern": "^[a-z0-9_]+$",
+                        "type": "string"
+                      },
+                      {
+                        "$ref": "#/definitions/template"
+                      }
+                    ]
+                  },
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "What the state shows, as Home Assistant's tile card: state (ON or OFF) or an attribute's name, such as brightness, or a list of them; default state."
         },
         "tap_action": {
-          "$ref": "#/definitions/tap_action",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/tap_action",
+              "description": "What a press does, as Home Assistant's and LCARdS's tap_action: toggle (the default), perform-action or none (Pressing). A perform-action's settings may be templates."
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
           "description": "What a press does, as Home Assistant's and LCARdS's tap_action: toggle (the default), perform-action or none (Pressing). A perform-action's settings may be templates."
         },
         "text_color": {
@@ -960,43 +1486,90 @@
           "description": "Its colors here, as the control's color; default the control's."
         },
         "control": {
-          "description": "The control id.",
-          "pattern": "^[a-z0-9_]+$",
-          "type": "string"
-        },
-        "rounded": {
-          "description": "In a controls section: which ends of its pill are rounded, both, none, left or right; default as a cell's (Pill corners). Not in a page's controls, which are rounded at both ends.",
-          "enum": [
-            "both",
-            "none",
-            "left",
-            "right"
-          ]
-        },
-        "show_name": {
-          "description": "false hides its name here; default the control's.",
-          "type": "boolean"
-        },
-        "show_state": {
-          "description": "true shows its state here, false hides it; default the control's.",
-          "type": "boolean"
-        },
-        "state_content": {
-          "description": "What its state shows here; default the control's.",
-          "oneOf": [
+          "anyOf": [
             {
+              "description": "The control id.",
               "pattern": "^[a-z0-9_]+$",
               "type": "string"
             },
             {
-              "items": {
-                "pattern": "^[a-z0-9_]+$",
-                "type": "string"
-              },
-              "minItems": 1,
-              "type": "array"
+              "$ref": "#/definitions/template"
             }
-          ]
+          ],
+          "description": "The control id."
+        },
+        "rounded": {
+          "anyOf": [
+            {
+              "description": "In a controls section: which ends of its pill are rounded, both, none, left or right; default as a cell's (Pill corners). Not in a page's controls, which are rounded at both ends.",
+              "enum": [
+                "both",
+                "none",
+                "left",
+                "right"
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "In a controls section: which ends of its pill are rounded, both, none, left or right; default as a cell's (Pill corners). Not in a page's controls, which are rounded at both ends."
+        },
+        "show_name": {
+          "anyOf": [
+            {
+              "description": "false hides its name here; default the control's.",
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "false hides its name here; default the control's."
+        },
+        "show_state": {
+          "anyOf": [
+            {
+              "description": "true shows its state here, false hides it; default the control's.",
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "true shows its state here, false hides it; default the control's."
+        },
+        "state_content": {
+          "anyOf": [
+            {
+              "description": "What its state shows here; default the control's.",
+              "oneOf": [
+                {
+                  "pattern": "^[a-z0-9_]+$",
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "pattern": "^[a-z0-9_]+$",
+                        "type": "string"
+                      },
+                      {
+                        "$ref": "#/definitions/template"
+                      }
+                    ]
+                  },
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "What its state shows here; default the control's."
         },
         "text_color": {
           "anyOf": [
@@ -1115,26 +1688,57 @@
           "description": "The top of the scale. Required (directly or from a preset) on bars and meters; on a readout, it colors a number (Readouts of any state)."
         },
         "name": {
-          "description": "The caption, as in Home Assistant and LCARdS.",
-          "type": "string"
-        },
-        "preset": {
-          "description": "One preset name, or a list applied in order.",
-          "oneOf": [
+          "anyOf": [
             {
+              "description": "The caption, as in Home Assistant and LCARdS.",
               "type": "string"
             },
             {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
+              "$ref": "#/definitions/template"
             }
-          ]
+          ],
+          "description": "The caption, as in Home Assistant and LCARdS."
+        },
+        "preset": {
+          "anyOf": [
+            {
+              "description": "One preset name, or a list applied in order.",
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "$ref": "#/definitions/template"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                }
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "One preset name, or a list applied in order."
         },
         "unit": {
-          "description": "Appended to the value; write \" ms\" for a space.",
-          "type": "string"
+          "anyOf": [
+            {
+              "description": "Appended to the value; write \" ms\" for a space.",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Appended to the value; write \" ms\" for a space."
         }
       },
       "required": [
@@ -1146,11 +1750,26 @@
       "additionalProperties": false,
       "properties": {
         "animations": {
-          "description": "LCARdS's animations, each played while its condition holds: [{ trigger: on_entity_change, preset: blink, while: { state: \"on\" } }]. They move the value; its colors stay.",
-          "items": {
-            "$ref": "#/definitions/animation"
-          },
-          "type": "array"
+          "anyOf": [
+            {
+              "description": "LCARdS's animations, each played while its condition holds: [{ trigger: on_entity_change, preset: blink, while: { state: \"on\" } }]. They move the value; its colors stay.",
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/animation"
+                  },
+                  {
+                    "$ref": "#/definitions/template"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "LCARdS's animations, each played while its condition holds: [{ trigger: on_entity_change, preset: blink, while: { state: \"on\" } }]. They move the value; its colors stay."
         },
         "entity": {
           "anyOf": [
@@ -1180,29 +1799,60 @@
           "description": "Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state."
         },
         "preset": {
-          "description": "One preset name, or a list applied in order.",
-          "oneOf": [
+          "anyOf": [
             {
+              "description": "One preset name, or a list applied in order.",
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "$ref": "#/definitions/template"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                }
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "One preset name, or a list applied in order."
+        },
+        "states": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Display words for states: { on: OPEN, off: CLOSED }.",
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Display words for states: { on: OPEN, off: CLOSED }."
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "description": "Appended to the value; write \" ms\" for a space.",
               "type": "string"
             },
             {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
+              "$ref": "#/definitions/template"
             }
-          ]
-        },
-        "states": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "description": "Display words for states: { on: OPEN, off: CLOSED }.",
-          "type": "object"
-        },
-        "unit": {
-          "description": "Appended to the value; write \" ms\" for a space.",
-          "type": "string"
+          ],
+          "description": "Appended to the value; write \" ms\" for a space."
         }
       },
       "required": [
@@ -1214,11 +1864,26 @@
       "additionalProperties": false,
       "properties": {
         "animations": {
-          "description": "LCARdS's animations, each played while its condition holds: [{ trigger: on_entity_change, preset: blink, while: { state: \"on\" } }]. They move the value; its colors stay.",
-          "items": {
-            "$ref": "#/definitions/animation"
-          },
-          "type": "array"
+          "anyOf": [
+            {
+              "description": "LCARdS's animations, each played while its condition holds: [{ trigger: on_entity_change, preset: blink, while: { state: \"on\" } }]. They move the value; its colors stay.",
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/animation"
+                  },
+                  {
+                    "$ref": "#/definitions/template"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "LCARdS's animations, each played while its condition holds: [{ trigger: on_entity_change, preset: blink, while: { state: \"on\" } }]. They move the value; its colors stay."
         },
         "entity": {
           "anyOf": [
@@ -1248,42 +1913,89 @@
           "description": "Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state."
         },
         "name": {
-          "description": "The caption, as in Home Assistant and LCARdS.",
-          "type": "string"
-        },
-        "preset": {
-          "description": "One preset name, or a list applied in order.",
-          "oneOf": [
+          "anyOf": [
             {
+              "description": "The caption, as in Home Assistant and LCARdS.",
               "type": "string"
             },
             {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
+              "$ref": "#/definitions/template"
             }
-          ]
+          ],
+          "description": "The caption, as in Home Assistant and LCARdS."
+        },
+        "preset": {
+          "anyOf": [
+            {
+              "description": "One preset name, or a list applied in order.",
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "$ref": "#/definitions/template"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                }
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "One preset name, or a list applied in order."
         },
         "rounded": {
-          "description": "Which ends of its pill are rounded: both, none, left or right. Default: an end beside another pill in its row is square, the others are rounded or square at random, and a pill alone is rounded at both (Pill corners).",
-          "enum": [
-            "both",
-            "none",
-            "left",
-            "right"
-          ]
+          "anyOf": [
+            {
+              "description": "Which ends of its pill are rounded: both, none, left or right. Default: an end beside another pill in its row is square, the others are rounded or square at random, and a pill alone is rounded at both (Pill corners).",
+              "enum": [
+                "both",
+                "none",
+                "left",
+                "right"
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Which ends of its pill are rounded: both, none, left or right. Default: an end beside another pill in its row is square, the others are rounded or square at random, and a pill alone is rounded at both (Pill corners)."
         },
         "states": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "description": "Display words for states: { on: OPEN, off: CLOSED }.",
-          "type": "object"
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Display words for states: { on: OPEN, off: CLOSED }.",
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Display words for states: { on: OPEN, off: CLOSED }."
         },
         "unit": {
-          "description": "Appended to the value; write \" ms\" for a space.",
-          "type": "string"
+          "anyOf": [
+            {
+              "description": "Appended to the value; write \" ms\" for a space.",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Appended to the value; write \" ms\" for a space."
         }
       },
       "required": [
@@ -1346,22 +2058,45 @@
           "description": "The bottom of the scale; default 0."
         },
         "name": {
-          "description": "The caption, as in Home Assistant and LCARdS.",
-          "type": "string"
-        },
-        "preset": {
-          "description": "One preset name, or a list applied in order.",
-          "oneOf": [
+          "anyOf": [
             {
+              "description": "The caption, as in Home Assistant and LCARdS.",
               "type": "string"
             },
             {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
+              "$ref": "#/definitions/template"
             }
-          ]
+          ],
+          "description": "The caption, as in Home Assistant and LCARdS."
+        },
+        "preset": {
+          "anyOf": [
+            {
+              "description": "One preset name, or a list applied in order.",
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "$ref": "#/definitions/template"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                }
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "One preset name, or a list applied in order."
         },
         "segment_count": {
           "anyOf": [
@@ -1378,45 +2113,68 @@
           "description": "Meter segments, 2–64; default 16."
         },
         "segments": {
-          "description": "Colors by value, as Home Assistant's gauge card takes them: a list of { from, color }, each color from its value up to the next one's; default the theme's level colors, spread from min to max.",
-          "items": {
-            "additionalProperties": false,
-            "properties": {
-              "color": {
+          "anyOf": [
+            {
+              "description": "Colors by value, as Home Assistant's gauge card takes them: a list of { from, color }, each color from its value up to the next one's; default the theme's level colors, spread from min to max.",
+              "items": {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/color"
+                    "additionalProperties": false,
+                    "properties": {
+                      "color": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/color"
+                          },
+                          {
+                            "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "from": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                            "type": "string"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "from",
+                      "color"
+                    ],
+                    "type": "object"
                   },
                   {
-                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
-                    "type": "string"
+                    "$ref": "#/definitions/template"
                   }
                 ]
               },
-              "from": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
-                    "type": "string"
-                  }
-                ]
-              }
+              "minItems": 1,
+              "type": "array"
             },
-            "required": [
-              "from",
-              "color"
-            ],
-            "type": "object"
-          },
-          "minItems": 1,
-          "type": "array"
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Colors by value, as Home Assistant's gauge card takes them: a list of { from, color }, each color from its value up to the next one's; default the theme's level colors, spread from min to max."
         },
         "unit": {
-          "description": "Appended to the value; write \" ms\" for a space.",
-          "type": "string"
+          "anyOf": [
+            {
+              "description": "Appended to the value; write \" ms\" for a space.",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Appended to the value; write \" ms\" for a space."
         }
       },
       "required": [
@@ -1479,70 +2237,124 @@
           "description": "The bottom of the scale; default 0."
         },
         "name": {
-          "description": "The caption, as in Home Assistant and LCARdS.",
-          "type": "string"
-        },
-        "preset": {
-          "description": "One preset name, or a list applied in order.",
-          "oneOf": [
+          "anyOf": [
             {
+              "description": "The caption, as in Home Assistant and LCARdS.",
               "type": "string"
             },
             {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
+              "$ref": "#/definitions/template"
             }
-          ]
+          ],
+          "description": "The caption, as in Home Assistant and LCARdS."
+        },
+        "preset": {
+          "anyOf": [
+            {
+              "description": "One preset name, or a list applied in order.",
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "$ref": "#/definitions/template"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                }
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "One preset name, or a list applied in order."
         },
         "segments": {
-          "description": "Colors by value, as Home Assistant's gauge card takes them: a list of { from, color }, each color from its value up to the next one's; default the theme's level colors, spread from min to max.",
-          "items": {
-            "additionalProperties": false,
-            "properties": {
-              "color": {
+          "anyOf": [
+            {
+              "description": "Colors by value, as Home Assistant's gauge card takes them: a list of { from, color }, each color from its value up to the next one's; default the theme's level colors, spread from min to max.",
+              "items": {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/color"
+                    "additionalProperties": false,
+                    "properties": {
+                      "color": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/color"
+                          },
+                          {
+                            "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "from": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                            "type": "string"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "from",
+                      "color"
+                    ],
+                    "type": "object"
                   },
                   {
-                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
-                    "type": "string"
+                    "$ref": "#/definitions/template"
                   }
                 ]
               },
-              "from": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
-                    "type": "string"
-                  }
-                ]
-              }
+              "minItems": 1,
+              "type": "array"
             },
-            "required": [
-              "from",
-              "color"
-            ],
-            "type": "object"
-          },
-          "minItems": 1,
-          "type": "array"
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Colors by value, as Home Assistant's gauge card takes them: a list of { from, color }, each color from its value up to the next one's; default the theme's level colors, spread from min to max."
         },
         "states": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "description": "Display words for states: { on: OPEN, off: CLOSED }.",
-          "type": "object"
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Display words for states: { on: OPEN, off: CLOSED }.",
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Display words for states: { on: OPEN, off: CLOSED }."
         },
         "unit": {
-          "description": "Appended to the value; write \" ms\" for a space.",
-          "type": "string"
+          "anyOf": [
+            {
+              "description": "Appended to the value; write \" ms\" for a space.",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Appended to the value; write \" ms\" for a space."
         }
       },
       "required": [
@@ -1566,74 +2378,126 @@
           "description": "The large banner text. Default: the site name and title in capitals, EXAMPLE • CLIMATE. A template shows its result, live."
         },
         "columns": {
-          "description": "Columns left to right; each is a list of sections top to bottom, or { width, sections } (Column widths).",
-          "items": {
-            "oneOf": [
-              {
-                "items": {
-                  "$ref": "#/definitions/section"
-                },
-                "minItems": 1,
-                "type": "array"
-              },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "sections": {
-                    "description": "Its sections, top to bottom.",
-                    "items": {
-                      "$ref": "#/definitions/section"
-                    },
-                    "minItems": 1,
-                    "type": "array"
-                  },
-                  "width": {
-                    "anyOf": [
+          "anyOf": [
+            {
+              "description": "Columns left to right; each is a list of sections top to bottom, or { width, sections } (Column widths).",
+              "items": {
+                "anyOf": [
+                  {
+                    "oneOf": [
                       {
-                        "oneOf": [
-                          {
-                            "exclusiveMinimum": 0,
-                            "maximum": 30720,
-                            "type": "number"
-                          },
-                          {
-                            "pattern": "^\\d+(\\.\\d+)?(px|rem|em|vh)$",
-                            "type": "string"
-                          }
-                        ]
+                        "items": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/definitions/section"
+                            },
+                            {
+                              "$ref": "#/definitions/template"
+                            }
+                          ]
+                        },
+                        "minItems": 1,
+                        "type": "array"
                       },
                       {
-                        "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
-                        "type": "string"
+                        "additionalProperties": false,
+                        "properties": {
+                          "sections": {
+                            "anyOf": [
+                              {
+                                "description": "Its sections, top to bottom.",
+                                "items": {
+                                  "anyOf": [
+                                    {
+                                      "$ref": "#/definitions/section"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/template"
+                                    }
+                                  ]
+                                },
+                                "minItems": 1,
+                                "type": "array"
+                              },
+                              {
+                                "$ref": "#/definitions/template"
+                              }
+                            ],
+                            "description": "Its sections, top to bottom."
+                          },
+                          "width": {
+                            "anyOf": [
+                              {
+                                "oneOf": [
+                                  {
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 30720,
+                                    "type": "number"
+                                  },
+                                  {
+                                    "pattern": "^\\d+(\\.\\d+)?(px|rem|em|vh)$",
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              {
+                                "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                                "type": "string"
+                              }
+                            ],
+                            "description": "The least the column takes on its row before it wraps below: a number of pixels, or a length in px, rem, em or vh; default 400. A template reloads the page: use one sparingly."
+                          }
+                        },
+                        "required": [
+                          "sections"
+                        ],
+                        "type": "object"
                       }
-                    ],
-                    "description": "The least the column takes on its row before it wraps below: a number of pixels, or a length in px, rem, em or vh; default 400. A template reloads the page: use one sparingly."
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/template"
                   }
-                },
-                "required": [
-                  "sections"
-                ],
-                "type": "object"
-              }
-            ]
-          },
-          "minItems": 1,
-          "type": "array"
+                ]
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Columns left to right; each is a list of sections top to bottom, or { width, sections } (Column widths)."
         },
         "controls": {
-          "description": "Control ids for the quick-action buttons under the banner (Controls), or { control, show_name, show_state, state_content } (What a button shows). Keep it to one or two.",
-          "items": {
-            "oneOf": [
-              {
-                "pattern": "^[a-z0-9_]+$",
-                "type": "string"
+          "anyOf": [
+            {
+              "description": "Control ids for the quick-action buttons under the banner (Controls), or { control, show_name, show_state, state_content } (What a button shows). Keep it to one or two.",
+              "items": {
+                "anyOf": [
+                  {
+                    "oneOf": [
+                      {
+                        "pattern": "^[a-z0-9_]+$",
+                        "type": "string"
+                      },
+                      {
+                        "$ref": "#/definitions/control_place"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/template"
+                  }
+                ]
               },
-              {
-                "$ref": "#/definitions/control_place"
-              }
-            ]
-          },
-          "type": "array"
+              "type": "array"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Control ids for the quick-action buttons under the banner (Controls), or { control, show_name, show_state, state_content } (What a button shows). Keep it to one or two."
         },
         "screen": {
           "anyOf": [
@@ -1649,72 +2513,96 @@
           "description": "The console size the page is laid out for, in pixels: 1280x800, from 320x240 to 7680x4320. In a window of another size the page is scaled to fit. Default: 1920x1080. A template reloads the pages it lays out: use one sparingly."
         },
         "slug": {
-          "description": "The page's URL path in its site (/home/climate in the site home). Lower-case letters, digits and -; not healthz.",
-          "not": {
-            "enum": [
-              "healthz"
-            ]
-          },
-          "pattern": "^[a-z0-9][a-z0-9-]*$",
-          "type": "string"
+          "anyOf": [
+            {
+              "description": "The page's URL path in its site (/home/climate in the site home). Lower-case letters, digits and -; not healthz.",
+              "not": {
+                "enum": [
+                  "healthz"
+                ]
+              },
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "The page's URL path in its site (/home/climate in the site home). Lower-case letters, digits and -; not healthz."
         },
         "theme": {
           "anyOf": [
             {
-              "enum": [
-                "classic",
-                "lower-decks",
-                "lower-decks-padd",
-                "nemesis-blue",
-                "ha-lcars-25c",
-                "ha-lcars-breen",
-                "ha-lcars-cardassia",
-                "ha-lcars-classic",
-                "ha-lcars-default",
-                "ha-lcars-kronos",
-                "ha-lcars-lower-decks-i",
-                "ha-lcars-lower-decks-ii",
-                "ha-lcars-modern",
-                "ha-lcars-navigation",
-                "ha-lcars-nemesis-blue",
-                "ha-lcars-picard-i",
-                "ha-lcars-picard-ii",
-                "ha-lcars-red-alert",
-                "ha-lcars-romulus",
-                "ha-lcars-tng",
-                "ha-lcars-tngbuttons",
-                "ha-lcars-transporter",
-                "ha-lcars-zeldaar",
-                "lcards-picard-blue-accent",
-                "lcards-picard-red-accent"
-              ],
-              "type": "string"
-            },
-            {
-              "pattern": "^\\[\\[\\[[\\s\\S]*\\]\\]\\]$",
-              "type": "string"
-            },
-            {
-              "pattern": "\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}",
-              "type": "string"
-            },
-            {
-              "pattern": "(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
-              "type": "string"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "entity": {
-                  "description": "An entity whose state is a theme's name, such as an input_select of theme names.",
-                  "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+              "anyOf": [
+                {
+                  "enum": [
+                    "classic",
+                    "lower-decks",
+                    "lower-decks-padd",
+                    "nemesis-blue",
+                    "ha-lcars-25c",
+                    "ha-lcars-breen",
+                    "ha-lcars-cardassia",
+                    "ha-lcars-classic",
+                    "ha-lcars-default",
+                    "ha-lcars-kronos",
+                    "ha-lcars-lower-decks-i",
+                    "ha-lcars-lower-decks-ii",
+                    "ha-lcars-modern",
+                    "ha-lcars-navigation",
+                    "ha-lcars-nemesis-blue",
+                    "ha-lcars-picard-i",
+                    "ha-lcars-picard-ii",
+                    "ha-lcars-red-alert",
+                    "ha-lcars-romulus",
+                    "ha-lcars-tng",
+                    "ha-lcars-tngbuttons",
+                    "ha-lcars-transporter",
+                    "ha-lcars-zeldaar",
+                    "lcards-picard-blue-accent",
+                    "lcards-picard-red-accent"
+                  ],
                   "type": "string"
+                },
+                {
+                  "pattern": "^\\[\\[\\[[\\s\\S]*\\]\\]\\]$",
+                  "type": "string"
+                },
+                {
+                  "pattern": "\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}",
+                  "type": "string"
+                },
+                {
+                  "pattern": "(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                  "type": "string"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "entity": {
+                      "anyOf": [
+                        {
+                          "description": "An entity whose state is a theme's name, such as an input_select of theme names.",
+                          "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+                          "type": "string"
+                        },
+                        {
+                          "$ref": "#/definitions/template"
+                        }
+                      ],
+                      "description": "An entity whose state is a theme's name, such as an input_select of theme names."
+                    }
+                  },
+                  "required": [
+                    "entity"
+                  ],
+                  "type": "object"
                 }
-              },
-              "required": [
-                "entity"
               ],
-              "type": "object"
+              "description": "The page's theme, in place of the site's: a theme's name, { entity } or a template (Themes)."
+            },
+            {
+              "$ref": "#/definitions/template"
             }
           ],
           "description": "The page's theme, in place of the site's: a theme's name, { entity } or a template (Themes)."
@@ -1732,11 +2620,19 @@
           "description": "Shown on the page's sidebar block and in its banner. A template shows its result, live."
         },
         "variables": {
-          "description": "The page's own variables, over its site's of the same names.",
-          "propertyNames": {
-            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
-          },
-          "type": "object"
+          "anyOf": [
+            {
+              "description": "The page's own variables, over its site's of the same names.",
+              "propertyNames": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "The page's own variables, over its site's of the same names."
         }
       },
       "required": [
@@ -1751,7 +2647,14 @@
       "oneOf": [
         {
           "items": {
-            "$ref": "#/definitions/section"
+            "anyOf": [
+              {
+                "$ref": "#/definitions/section"
+              },
+              {
+                "$ref": "#/definitions/template"
+              }
+            ]
           },
           "minItems": 1,
           "type": "array"
@@ -1760,12 +2663,27 @@
           "additionalProperties": false,
           "properties": {
             "buttons": {
-              "description": "The sidebar's buttons, top to bottom.",
-              "items": {
-                "$ref": "#/definitions/button"
-              },
-              "minItems": 1,
-              "type": "array"
+              "anyOf": [
+                {
+                  "description": "The sidebar's buttons, top to bottom.",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/definitions/button"
+                      },
+                      {
+                        "$ref": "#/definitions/template"
+                      }
+                    ]
+                  },
+                  "minItems": 1,
+                  "type": "array"
+                },
+                {
+                  "$ref": "#/definitions/template"
+                }
+              ],
+              "description": "The sidebar's buttons, top to bottom."
             }
           },
           "required": [
@@ -1780,11 +2698,26 @@
       "description": "Item settings, applied wherever the preset is used; settings that don't apply to an item's section kind are ignored.",
       "properties": {
         "animations": {
-          "description": "LCARdS's animations, each played while its condition holds: [{ trigger: on_entity_change, preset: blink, while: { state: \"on\" } }]. They move the value; its colors stay.",
-          "items": {
-            "$ref": "#/definitions/animation"
-          },
-          "type": "array"
+          "anyOf": [
+            {
+              "description": "LCARdS's animations, each played while its condition holds: [{ trigger: on_entity_change, preset: blink, while: { state: \"on\" } }]. They move the value; its colors stay.",
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/animation"
+                  },
+                  {
+                    "$ref": "#/definitions/template"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "LCARdS's animations, each played while its condition holds: [{ trigger: on_entity_change, preset: blink, while: { state: \"on\" } }]. They move the value; its colors stay."
         },
         "color": {
           "anyOf": [
@@ -1837,17 +2770,33 @@
           "description": "The bottom of the scale; default 0."
         },
         "name": {
-          "description": "The caption, as in Home Assistant and LCARdS.",
-          "type": "string"
+          "anyOf": [
+            {
+              "description": "The caption, as in Home Assistant and LCARdS.",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "The caption, as in Home Assistant and LCARdS."
         },
         "rounded": {
-          "description": "Which ends of its pill are rounded: both, none, left or right. Default: an end beside another pill in its row is square, the others are rounded or square at random, and a pill alone is rounded at both (Pill corners).",
-          "enum": [
-            "both",
-            "none",
-            "left",
-            "right"
-          ]
+          "anyOf": [
+            {
+              "description": "Which ends of its pill are rounded: both, none, left or right. Default: an end beside another pill in its row is square, the others are rounded or square at random, and a pill alone is rounded at both (Pill corners).",
+              "enum": [
+                "both",
+                "none",
+                "left",
+                "right"
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Which ends of its pill are rounded: both, none, left or right. Default: an end beside another pill in its row is square, the others are rounded or square at random, and a pill alone is rounded at both (Pill corners)."
         },
         "segment_count": {
           "anyOf": [
@@ -1864,52 +2813,83 @@
           "description": "Meter segments, 2–64; default 16."
         },
         "segments": {
-          "description": "Colors by value, as Home Assistant's gauge card takes them: a list of { from, color }, each color from its value up to the next one's; default the theme's level colors, spread from min to max.",
-          "items": {
-            "additionalProperties": false,
-            "properties": {
-              "color": {
+          "anyOf": [
+            {
+              "description": "Colors by value, as Home Assistant's gauge card takes them: a list of { from, color }, each color from its value up to the next one's; default the theme's level colors, spread from min to max.",
+              "items": {
                 "anyOf": [
                   {
-                    "$ref": "#/definitions/color"
+                    "additionalProperties": false,
+                    "properties": {
+                      "color": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/color"
+                          },
+                          {
+                            "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "from": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                            "type": "string"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "from",
+                      "color"
+                    ],
+                    "type": "object"
                   },
                   {
-                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
-                    "type": "string"
+                    "$ref": "#/definitions/template"
                   }
                 ]
               },
-              "from": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
-                    "type": "string"
-                  }
-                ]
-              }
+              "minItems": 1,
+              "type": "array"
             },
-            "required": [
-              "from",
-              "color"
-            ],
-            "type": "object"
-          },
-          "minItems": 1,
-          "type": "array"
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Colors by value, as Home Assistant's gauge card takes them: a list of { from, color }, each color from its value up to the next one's; default the theme's level colors, spread from min to max."
         },
         "states": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "description": "Display words for states: { on: OPEN, off: CLOSED }.",
-          "type": "object"
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Display words for states: { on: OPEN, off: CLOSED }.",
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Display words for states: { on: OPEN, off: CLOSED }."
         },
         "unit": {
-          "description": "Appended to the value; write \" ms\" for a space.",
-          "type": "string"
+          "anyOf": [
+            {
+              "description": "Appended to the value; write \" ms\" for a space.",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Appended to the value; write \" ms\" for a space."
         }
       },
       "type": "object"
@@ -1935,9 +2915,23 @@
             "properties": {
               "heading": true,
               "items": {
-                "items": {
-                  "$ref": "#/definitions/item_cells"
-                }
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/item_cells"
+                        },
+                        {
+                          "$ref": "#/definitions/template"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/template"
+                  }
+                ]
               },
               "pill_cols": true,
               "type": true
@@ -1965,9 +2959,23 @@
             "properties": {
               "heading": true,
               "items": {
-                "items": {
-                  "$ref": "#/definitions/item_bars"
-                }
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/item_bars"
+                        },
+                        {
+                          "$ref": "#/definitions/template"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/template"
+                  }
+                ]
               },
               "type": true
             },
@@ -1994,9 +3002,23 @@
             "properties": {
               "heading": true,
               "items": {
-                "items": {
-                  "$ref": "#/definitions/item_meters"
-                }
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/item_meters"
+                        },
+                        {
+                          "$ref": "#/definitions/template"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/template"
+                  }
+                ]
               },
               "type": true
             },
@@ -2024,9 +3046,23 @@
               "color": true,
               "heading": true,
               "items": {
-                "items": {
-                  "$ref": "#/definitions/item_readouts"
-                }
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/item_readouts"
+                        },
+                        {
+                          "$ref": "#/definitions/template"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/template"
+                  }
+                ]
               },
               "type": true
             },
@@ -2053,9 +3089,23 @@
             "properties": {
               "heading": true,
               "items": {
-                "items": {
-                  "$ref": "#/definitions/item_cascade"
-                }
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/item_cascade"
+                        },
+                        {
+                          "$ref": "#/definitions/template"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "$ref": "#/definitions/template"
+                  }
+                ]
               },
               "type": true
             },
@@ -2115,7 +3165,14 @@
               "sources": true,
               "state_bands": true,
               "style": {
-                "$ref": "#/definitions/chart_style"
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/chart_style"
+                  },
+                  {
+                    "$ref": "#/definitions/template"
+                  }
+                ]
               },
               "type": true,
               "yaxis": true
@@ -2151,7 +3208,14 @@
               "ranges_attribute": true,
               "state_attribute": true,
               "style": {
-                "type": "object"
+                "anyOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "$ref": "#/definitions/template"
+                  }
+                ]
               },
               "text": true,
               "type": true,
@@ -2207,36 +3271,52 @@
       ],
       "properties": {
         "alt_text": {
-          "description": "What the image shows, for a screen reader; without it the picture is decoration.",
-          "type": "string"
+          "anyOf": [
+            {
+              "description": "What the image shows, for a screen reader; without it the picture is decoration.",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "What the image shows, for a screen reader; without it the picture is decoration."
         },
         "chart_type": {
-          "description": "What the chart draws: line, area, column, bar, scatter, rangeArea, candlestick, boxPlot, rangeBar, heatmap, calendar, themeRiver, polarBar, pie, donut, polarArea, radialBar, gauge, radar, treemap, sunburst, sankey, barRace; default line.",
-          "enum": [
-            "line",
-            "area",
-            "column",
-            "bar",
-            "scatter",
-            "rangeArea",
-            "candlestick",
-            "boxPlot",
-            "rangeBar",
-            "heatmap",
-            "calendar",
-            "themeRiver",
-            "polarBar",
-            "pie",
-            "donut",
-            "polarArea",
-            "radialBar",
-            "gauge",
-            "radar",
-            "treemap",
-            "sunburst",
-            "sankey",
-            "barRace"
-          ]
+          "anyOf": [
+            {
+              "description": "What the chart draws: line, area, column, bar, scatter, rangeArea, candlestick, boxPlot, rangeBar, heatmap, calendar, themeRiver, polarBar, pie, donut, polarArea, radialBar, gauge, radar, treemap, sunburst, sankey, barRace; default line.",
+              "enum": [
+                "line",
+                "area",
+                "column",
+                "bar",
+                "scatter",
+                "rangeArea",
+                "candlestick",
+                "boxPlot",
+                "rangeBar",
+                "heatmap",
+                "calendar",
+                "themeRiver",
+                "polarBar",
+                "pie",
+                "donut",
+                "polarArea",
+                "radialBar",
+                "gauge",
+                "radar",
+                "treemap",
+                "sunburst",
+                "sankey",
+                "barRace"
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "What the chart draws: line, area, column, bar, scatter, rangeArea, candlestick, boxPlot, rangeBar, heatmap, calendar, themeRiver, polarBar, pie, donut, polarArea, radialBar, gauge, radar, treemap, sunburst, sankey, barRace; default line."
         },
         "color": {
           "anyOf": [
@@ -2251,17 +3331,33 @@
           "description": "controls: the bezel color; readouts: the readout shell color. A template shows its result, live."
         },
         "component": {
-          "description": "The drawing, when no preset sets it: default, picard, demo, shaped, ring; default default.",
-          "enum": [
-            "default",
-            "picard",
-            "demo",
-            "shaped",
-            "ring"
-          ]
+          "anyOf": [
+            {
+              "description": "The drawing, when no preset sets it: default, picard, demo, shaped, ring; default default.",
+              "enum": [
+                "default",
+                "picard",
+                "demo",
+                "shaped",
+                "ring"
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "The drawing, when no preset sets it: default, picard, demo, shaped, ring; default default."
         },
         "control": {
-          "$ref": "#/definitions/slider_control",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/slider_control",
+              "description": "What it sets and how: below."
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
           "description": "What it sets and how: below."
         },
         "entity": {
@@ -2278,45 +3374,91 @@
           "description": "The entity it shows and sets: a light's brightness, a cover's position, a fan's speed, a climate's or water heater's temperature, a media player's volume, a humidifier's humidity, a valve's position, an input_number or a number. Any other number, a sensor's say, it only shows. Or a template that names one."
         },
         "fit": {
-          "description": "With a height: contain shows the whole image (the default), cover fills the box and crops the image, fill stretches the image to the box.",
-          "enum": [
-            "contain",
-            "cover",
-            "fill"
-          ]
-        },
-        "frame": {
-          "description": "What is drawn round it: none (the default), picture (the image frame, the heading its title) or bracket (a bracket on each side).",
-          "enum": [
-            "none",
-            "picture",
-            "bracket"
-          ]
-        },
-        "graph_span": {
-          "description": "How much time it shows, up to now: 30min, 6h, 2d, 1w; default 24h.",
-          "pattern": "^\\d+(\\.\\d+)?\\s*[a-zA-Z]+$",
-          "type": "string"
-        },
-        "groups": {
-          "description": "controls: lists of control ids, one list per bezel piece (below); an id may be { control, show_name, show_state, state_content } (What a button shows).",
-          "items": {
-            "items": {
-              "oneOf": [
-                {
-                  "pattern": "^[a-z0-9_]+$",
-                  "type": "string"
-                },
-                {
-                  "$ref": "#/definitions/control_place"
-                }
+          "anyOf": [
+            {
+              "description": "With a height: contain shows the whole image (the default), cover fills the box and crops the image, fill stretches the image to the box.",
+              "enum": [
+                "contain",
+                "cover",
+                "fill"
               ]
             },
-            "minItems": 1,
-            "type": "array"
-          },
-          "minItems": 1,
-          "type": "array"
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "With a height: contain shows the whole image (the default), cover fills the box and crops the image, fill stretches the image to the box."
+        },
+        "frame": {
+          "anyOf": [
+            {
+              "description": "What is drawn round it: none (the default), picture (the image frame, the heading its title) or bracket (a bracket on each side).",
+              "enum": [
+                "none",
+                "picture",
+                "bracket"
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "What is drawn round it: none (the default), picture (the image frame, the heading its title) or bracket (a bracket on each side)."
+        },
+        "graph_span": {
+          "anyOf": [
+            {
+              "description": "How much time it shows, up to now: 30min, 6h, 2d, 1w; default 24h.",
+              "pattern": "^\\d+(\\.\\d+)?\\s*[a-zA-Z]+$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "How much time it shows, up to now: 30min, 6h, 2d, 1w; default 24h."
+        },
+        "groups": {
+          "anyOf": [
+            {
+              "description": "controls: lists of control ids, one list per bezel piece (below); an id may be { control, show_name, show_state, state_content } (What a button shows).",
+              "items": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "anyOf": [
+                        {
+                          "oneOf": [
+                            {
+                              "pattern": "^[a-z0-9_]+$",
+                              "type": "string"
+                            },
+                            {
+                              "$ref": "#/definitions/control_place"
+                            }
+                          ]
+                        },
+                        {
+                          "$ref": "#/definitions/template"
+                        }
+                      ]
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  {
+                    "$ref": "#/definitions/template"
+                  }
+                ]
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "controls: lists of control ids, one list per bezel piece (below); an id may be { control, show_name, show_state, state_content } (What a button shows)."
         },
         "heading": {
           "anyOf": [
@@ -2353,167 +3495,348 @@
           "description": "The chart's height, axes and legend included: a number of pixels, or a length in px, rem, em or vh; default 12rem. A template reloads the pages it lays out: use one sparingly."
         },
         "image": {
-          "description": "The image: a file in the images folder beside the site file, like deck-plan.svg or plans/deck.svg, or in Home Assistant's www folder, like /local/deck-plan.svg. SVG, PNG, JPEG, GIF or WebP, up to 4 MB.",
-          "type": "string"
+          "anyOf": [
+            {
+              "description": "The image: a file in the images folder beside the site file, like deck-plan.svg or plans/deck.svg, or in Home Assistant's www folder, like /local/deck-plan.svg. SVG, PNG, JPEG, GIF or WebP, up to 4 MB.",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "The image: a file in the images folder beside the site file, like deck-plan.svg or plans/deck.svg, or in Home Assistant's www folder, like /local/deck-plan.svg. SVG, PNG, JPEG, GIF or WebP, up to 4 MB."
         },
         "image_entity": {
-          "description": "Instead of image, an image, camera or person entity whose picture it shows, as Home Assistant does: an image entity's and a person's when it changes, a camera's every 10 seconds.",
-          "pattern": "^(image|camera|person)\\.[a-z0-9_]+$",
-          "type": "string"
+          "anyOf": [
+            {
+              "description": "Instead of image, an image, camera or person entity whose picture it shows, as Home Assistant does: an image entity's and a person's when it changes, a camera's every 10 seconds.",
+              "pattern": "^(image|camera|person)\\.[a-z0-9_]+$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Instead of image, an image, camera or person entity whose picture it shows, as Home Assistant does: an image entity's and a person's when it changes, a camera's every 10 seconds."
         },
         "inline": {
-          "description": "true draws an SVG from the images folder in the page, where it takes the theme's colors: currentColor and var(--…) in its styles (Theme colors). Up to 256 KB.",
-          "type": "boolean"
+          "anyOf": [
+            {
+              "description": "true draws an SVG from the images folder in the page, where it takes the theme's colors: currentColor and var(--…) in its styles (Theme colors). Up to 256 KB.",
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "true draws an SVG from the images folder in the page, where it takes the theme's colors: currentColor and var(--…) in its styles (Theme colors). Up to 256 KB."
         },
         "items": {
-          "description": "Every type but controls, chart, slider and picture: the readouts, each naming an entity (Items).",
-          "minItems": 1,
-          "type": "array"
+          "anyOf": [
+            {
+              "description": "Every type but controls, chart, slider and picture: the readouts, each naming an entity (Items).",
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Every type but controls, chart, slider and picture: the readouts, each naming an entity (Items)."
         },
         "pill_cols": {
-          "description": "cells and controls: the pill grid, 1 for wide rows or 3 for a dense array; default 2 across. Which ends of each pill are rounded: Pill corners.",
-          "enum": [
-            1,
-            3
-          ]
+          "anyOf": [
+            {
+              "description": "cells and controls: the pill grid, 1 for wide rows or 3 for a dense array; default 2 across. Which ends of each pill are rounded: Pill corners.",
+              "enum": [
+                1,
+                3
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "cells and controls: the pill grid, 1 for wide rows or 3 for a dense array; default 2 across. Which ends of each pill are rounded: Pill corners."
         },
         "preset": {
-          "description": "LCARdS's look for it: pills-basic, pills-left-border, pills-left-border-rounded, gauge-basic, gauge-left-border, gauge-left-border-rounded, shaped-horizontal, shaped-vertical, ring, picard-ring, picard-gauge-vertical, picard-gauge-column (Presets).",
-          "enum": [
-            "pills-basic",
-            "pills-left-border",
-            "pills-left-border-rounded",
-            "gauge-basic",
-            "gauge-left-border",
-            "gauge-left-border-rounded",
-            "shaped-horizontal",
-            "shaped-vertical",
-            "ring",
-            "picard-ring",
-            "picard-gauge-vertical",
-            "picard-gauge-column"
-          ]
+          "anyOf": [
+            {
+              "description": "LCARdS's look for it: pills-basic, pills-left-border, pills-left-border-rounded, gauge-basic, gauge-left-border, gauge-left-border-rounded, shaped-horizontal, shaped-vertical, ring, picard-ring, picard-gauge-vertical, picard-gauge-column (Presets).",
+              "enum": [
+                "pills-basic",
+                "pills-left-border",
+                "pills-left-border-rounded",
+                "gauge-basic",
+                "gauge-left-border",
+                "gauge-left-border-rounded",
+                "shaped-horizontal",
+                "shaped-vertical",
+                "ring",
+                "picard-ring",
+                "picard-gauge-vertical",
+                "picard-gauge-column"
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "LCARdS's look for it: pills-basic, pills-left-border, pills-left-border-rounded, gauge-basic, gauge-left-border, gauge-left-border-rounded, shaped-horizontal, shaped-vertical, ring, picard-ring, picard-gauge-vertical, picard-gauge-column (Presets)."
         },
         "ranges_attribute": {
-          "description": "The attribute LCARdS compares with a style's above, below and between ranges; default the state. brightness_pct is a light's brightness, 0–100.",
-          "type": "string"
+          "anyOf": [
+            {
+              "description": "The attribute LCARdS compares with a style's above, below and between ranges; default the state. brightness_pct is a light's brightness, 0–100.",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "The attribute LCARdS compares with a style's above, below and between ranges; default the state. brightness_pct is a light's brightness, 0–100."
         },
         "sources": {
-          "description": "What it shows: below.",
-          "items": {
-            "$ref": "#/definitions/source"
-          },
-          "minItems": 1,
-          "type": "array"
+          "anyOf": [
+            {
+              "description": "What it shows: below.",
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/source"
+                  },
+                  {
+                    "$ref": "#/definitions/template"
+                  }
+                ]
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "What it shows: below."
         },
         "state_attribute": {
-          "description": "The attribute whose value picks a style's state color, before the state.",
-          "type": "string"
+          "anyOf": [
+            {
+              "description": "The attribute whose value picks a style's state color, before the state.",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "The attribute whose value picks a style's state color, before the state."
         },
         "state_bands": {
-          "description": "Shade an entity's states behind the series, each { entity, attribute, states, min_duration, color, opacity, label }; default its active states at 0.2 (State bands).",
-          "items": {
-            "additionalProperties": false,
-            "properties": {
-              "attribute": {
-                "type": "string"
-              },
-              "color": {
-                "oneOf": [
+          "anyOf": [
+            {
+              "description": "Shade an entity's states behind the series, each { entity, attribute, states, min_duration, color, opacity, label }; default its active states at 0.2 (State bands).",
+              "items": {
+                "anyOf": [
                   {
-                    "$ref": "#/definitions/color"
-                  },
-                  {
-                    "additionalProperties": {
-                      "$ref": "#/definitions/color"
+                    "additionalProperties": false,
+                    "properties": {
+                      "attribute": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "$ref": "#/definitions/template"
+                          }
+                        ]
+                      },
+                      "color": {
+                        "anyOf": [
+                          {
+                            "oneOf": [
+                              {
+                                "$ref": "#/definitions/color"
+                              },
+                              {
+                                "additionalProperties": {
+                                  "$ref": "#/definitions/color"
+                                },
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          {
+                            "$ref": "#/definitions/template"
+                          }
+                        ]
+                      },
+                      "entity": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "$ref": "#/definitions/template"
+                          }
+                        ]
+                      },
+                      "label": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "$ref": "#/definitions/template"
+                          }
+                        ]
+                      },
+                      "min_duration": {
+                        "anyOf": [
+                          {
+                            "pattern": "^\\d+(\\.\\d+)?\\s*[a-zA-Z]+$",
+                            "type": "string"
+                          },
+                          {
+                            "$ref": "#/definitions/template"
+                          }
+                        ]
+                      },
+                      "opacity": {
+                        "anyOf": [
+                          {
+                            "maximum": 1,
+                            "minimum": 0,
+                            "type": "number"
+                          },
+                          {
+                            "$ref": "#/definitions/template"
+                          }
+                        ]
+                      },
+                      "states": {
+                        "anyOf": [
+                          {
+                            "oneOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "items": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "$ref": "#/definitions/template"
+                                    }
+                                  ]
+                                },
+                                "type": "array"
+                              }
+                            ]
+                          },
+                          {
+                            "$ref": "#/definitions/template"
+                          }
+                        ]
+                      }
                     },
+                    "required": [
+                      "entity"
+                    ],
                     "type": "object"
-                  }
-                ]
-              },
-              "entity": {
-                "type": "string"
-              },
-              "label": {
-                "type": "boolean"
-              },
-              "min_duration": {
-                "pattern": "^\\d+(\\.\\d+)?\\s*[a-zA-Z]+$",
-                "type": "string"
-              },
-              "opacity": {
-                "maximum": 1,
-                "minimum": 0,
-                "type": "number"
-              },
-              "states": {
-                "oneOf": [
-                  {
-                    "type": "string"
                   },
                   {
-                    "items": {
-                      "type": "string"
-                    },
-                    "type": "array"
+                    "$ref": "#/definitions/template"
                   }
                 ]
-              }
+              },
+              "type": "array"
             },
-            "required": [
-              "entity"
-            ],
-            "type": "object"
-          },
-          "type": "array"
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Shade an entity's states behind the series, each { entity, attribute, states, min_duration, color, opacity, label }; default its active states at 0.2 (State bands)."
         },
         "tap_action": {
-          "additionalProperties": false,
-          "description": "A press opens a page, as Home Assistant's: { action: navigate, navigation_path: /engineering }; or { action: none }, the default. A navigation_path template swaps the link, live.",
-          "properties": {
-            "action": {
-              "enum": [
-                "navigate",
-                "none"
-              ]
-            },
-            "navigation_path": {
-              "anyOf": [
-                {
-                  "pattern": "^/[a-z0-9][a-z0-9-]*$",
-                  "type": "string"
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "description": "A press opens a page, as Home Assistant's: { action: navigate, navigation_path: /engineering }; or { action: none }, the default. A navigation_path template swaps the link, live.",
+              "properties": {
+                "action": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "navigate",
+                        "none"
+                      ]
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
                 },
-                {
-                  "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
-                  "type": "string"
+                "navigation_path": {
+                  "anyOf": [
+                    {
+                      "pattern": "^/[a-z0-9][a-z0-9-]*$",
+                      "type": "string"
+                    },
+                    {
+                      "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                      "type": "string"
+                    }
+                  ]
                 }
-              ]
+              },
+              "required": [
+                "action"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/template"
             }
-          },
-          "required": [
-            "action"
           ],
-          "type": "object"
+          "description": "A press opens a page, as Home Assistant's: { action: navigate, navigation_path: /engineering }; or { action: none }, the default. A navigation_path template swaps the link, live."
         },
         "text": {
-          "description": "LCARdS's text fields: the name and value labels, where they go and how they look, and fields of your own. Its Jinja2 is rendered by Home Assistant (Templates).",
-          "type": "object"
+          "anyOf": [
+            {
+              "description": "LCARdS's text fields: the name and value labels, where they go and how they look, and fields of your own. Its Jinja2 is rendered by Home Assistant (Templates).",
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "LCARdS's text fields: the name and value labels, where they go and how they look, and fields of your own. Its Jinja2 is rendered by Home Assistant (Templates)."
         },
         "type": {
-          "description": "What the section shows: cells, bars, meters, readouts, cascade, controls, chart, slider, picture. A card copied from LCARdS may keep its own: custom:lcards-chart is chart, custom:lcards-slider is slider.",
-          "enum": [
-            "cells",
-            "bars",
-            "meters",
-            "readouts",
-            "cascade",
-            "controls",
-            "chart",
-            "slider",
-            "picture",
-            "custom:lcards-chart",
-            "custom:lcards-slider"
-          ]
+          "anyOf": [
+            {
+              "description": "What the section shows: cells, bars, meters, readouts, cascade, controls, chart, slider, picture. A card copied from LCARdS may keep its own: custom:lcards-chart is chart, custom:lcards-slider is slider.",
+              "enum": [
+                "cells",
+                "bars",
+                "meters",
+                "readouts",
+                "cascade",
+                "controls",
+                "chart",
+                "slider",
+                "picture",
+                "custom:lcards-chart",
+                "custom:lcards-slider"
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "What the section shows: cells, bars, meters, readouts, cascade, controls, chart, slider, picture. A card copied from LCARdS may keep its own: custom:lcards-chart is chart, custom:lcards-slider is slider."
         },
         "width": {
           "anyOf": [
@@ -2538,50 +3861,93 @@
           "description": "The slider's width, in the same units as height; default its column's, or 8rem for an upright slider. It never grows past its column. A template reloads the pages it lays out: use one sparingly."
         },
         "yaxis": {
-          "description": "The value axes, each { id, show, opposite, min, max, decimals }; sources pick one with yaxis_id, or use the first. One axis needs no id. opposite: true puts an axis on the right (Value axes). min and max may be templates.",
-          "items": {
-            "additionalProperties": false,
-            "properties": {
-              "decimals": {
-                "maximum": 6,
-                "minimum": 0,
-                "type": "integer"
-              },
-              "id": {
-                "type": "string"
-              },
-              "max": {
+          "anyOf": [
+            {
+              "description": "The value axes, each { id, show, opposite, min, max, decimals }; sources pick one with yaxis_id, or use the first. One axis needs no id. opposite: true puts an axis on the right (Value axes). min and max may be templates.",
+              "items": {
                 "anyOf": [
                   {
-                    "type": "number"
+                    "additionalProperties": false,
+                    "properties": {
+                      "decimals": {
+                        "anyOf": [
+                          {
+                            "maximum": 6,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          {
+                            "$ref": "#/definitions/template"
+                          }
+                        ]
+                      },
+                      "id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "$ref": "#/definitions/template"
+                          }
+                        ]
+                      },
+                      "max": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "min": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "opposite": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "$ref": "#/definitions/template"
+                          }
+                        ]
+                      },
+                      "show": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "$ref": "#/definitions/template"
+                          }
+                        ]
+                      }
+                    },
+                    "type": "object"
                   },
                   {
-                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
-                    "type": "string"
+                    "$ref": "#/definitions/template"
                   }
                 ]
               },
-              "min": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
-                    "type": "string"
-                  }
-                ]
-              },
-              "opposite": {
-                "type": "boolean"
-              },
-              "show": {
-                "type": "boolean"
-              }
+              "type": "array"
             },
-            "type": "object"
-          },
-          "type": "array"
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "The value axes, each { id, show, opposite, min, max, decimals }; sources pick one with yaxis_id, or use the first. One axis needs no id. opposite: true puts an axis on the right (Value axes). min and max may be templates."
         }
       },
       "required": [
@@ -2593,16 +3959,40 @@
       "additionalProperties": false,
       "properties": {
         "attribute": {
-          "description": "The attribute it shows and sets; default the domain's: a light's brightness, a cover's current_position … Also settable: a light's color_temp_kelvin, a cover's current_tilt_position, a climate's target_temp_low, target_temp_high and humidity. Any other attribute is shown, not set.",
-          "type": "string"
+          "anyOf": [
+            {
+              "description": "The attribute it shows and sets; default the domain's: a light's brightness, a cover's current_position … Also settable: a light's color_temp_kelvin, a cover's current_tilt_position, a climate's target_temp_low, target_temp_high and humidity. Any other attribute is shown, not set.",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "The attribute it shows and sets; default the domain's: a light's brightness, a cover's current_position … Also settable: a light's color_temp_kelvin, a cover's current_tilt_position, a climate's target_temp_low, target_temp_high and humidity. Any other attribute is shown, not set."
         },
         "invert_value": {
-          "description": "true swaps the ends: the slider's low end sets the high value.",
-          "type": "boolean"
+          "anyOf": [
+            {
+              "description": "true swaps the ends: the slider's low end sets the high value.",
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "true swaps the ends: the slider's low end sets the high value."
         },
         "live_update": {
-          "description": "The entity follows the slider while it is dragged, at most five times a second, not only when it is let go. Default true for a light, false for anything else.",
-          "type": "boolean"
+          "anyOf": [
+            {
+              "description": "The entity follows the slider while it is dragged, at most five times a second, not only when it is let go. Default true for a light, false for anything else.",
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "The entity follows the slider while it is dragged, at most five times a second, not only when it is let go. Default true for a light, false for anything else."
         },
         "locked": {
           "anyOf": [
@@ -2672,13 +4062,21 @@
           "description": "Its color; default the next chart color; on a rangeBar, every active state's."
         },
         "curve": {
-          "description": "The line: smooth, straight, stepline, monotoneCubic; default smooth.",
-          "enum": [
-            "smooth",
-            "straight",
-            "stepline",
-            "monotoneCubic"
-          ]
+          "anyOf": [
+            {
+              "description": "The line: smooth, straight, stepline, monotoneCubic; default smooth.",
+              "enum": [
+                "smooth",
+                "straight",
+                "stepline",
+                "monotoneCubic"
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "The line: smooth, straight, stepline, monotoneCubic; default smooth."
         },
         "entity": {
           "anyOf": [
@@ -2694,8 +4092,16 @@
           "description": "The Home Assistant entity id, like sensor.outside_temp, or a template that names one."
         },
         "feeds": {
-          "description": "sankey: the box it supplies, like House (a supply, drawn on the left).",
-          "type": "string"
+          "anyOf": [
+            {
+              "description": "sankey: the box it supplies, like House (a supply, drawn on the left).",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "sankey: the box it supplies, like House (a supply, drawn on the left)."
         },
         "float_precision": {
           "anyOf": [
@@ -2712,46 +4118,83 @@
           "description": "Decimal places, 0–6."
         },
         "group_by": {
-          "additionalProperties": false,
-          "description": "Combine readings into time buckets: { duration, func, fill }, func avg, min, max, median, sum, first, last, delta, diff, minmax, ohlc, box (default avg; minmax, ohlc and box are for rangeArea, candlestick and boxPlot), fill last, null, zero (default last).",
-          "properties": {
-            "duration": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "description": "Combine readings into time buckets: { duration, func, fill }, func avg, min, max, median, sum, first, last, delta, diff, minmax, ohlc, box (default avg; minmax, ohlc and box are for rangeArea, candlestick and boxPlot), fill last, null, zero (default last).",
+              "properties": {
+                "duration": {
+                  "anyOf": [
+                    {
+                      "pattern": "^\\d+(\\.\\d+)?\\s*[a-zA-Z]+$",
+                      "type": "string"
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                },
+                "fill": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "last",
+                        "null",
+                        "zero"
+                      ]
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                },
+                "func": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "avg",
+                        "min",
+                        "max",
+                        "median",
+                        "sum",
+                        "first",
+                        "last",
+                        "delta",
+                        "diff",
+                        "minmax",
+                        "ohlc",
+                        "box"
+                      ]
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "duration"
+              ],
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Combine readings into time buckets: { duration, func, fill }, func avg, min, max, median, sum, first, last, delta, diff, minmax, ohlc, box (default avg; minmax, ohlc and box are for rangeArea, candlestick and boxPlot), fill last, null, zero (default last)."
+        },
+        "min_duration": {
+          "anyOf": [
+            {
+              "description": "rangeBar: states shorter than this join the one before, like 10min.",
               "pattern": "^\\d+(\\.\\d+)?\\s*[a-zA-Z]+$",
               "type": "string"
             },
-            "fill": {
-              "enum": [
-                "last",
-                "null",
-                "zero"
-              ]
-            },
-            "func": {
-              "enum": [
-                "avg",
-                "min",
-                "max",
-                "median",
-                "sum",
-                "first",
-                "last",
-                "delta",
-                "diff",
-                "minmax",
-                "ohlc",
-                "box"
-              ]
+            {
+              "$ref": "#/definitions/template"
             }
-          },
-          "required": [
-            "duration"
           ],
-          "type": "object"
-        },
-        "min_duration": {
-          "description": "rangeBar: states shorter than this join the one before, like 10min.",
-          "pattern": "^\\d+(\\.\\d+)?\\s*[a-zA-Z]+$",
-          "type": "string"
+          "description": "rangeBar: states shorter than this join the one before, like 10min."
         },
         "name": {
           "anyOf": [
@@ -2766,103 +4209,210 @@
           "description": "Its name in the legend and labels; default the entity's friendly name."
         },
         "opacity": {
-          "description": "Fill opacity, 0–1; default 0.7.",
-          "maximum": 1,
-          "minimum": 0,
-          "type": "number"
+          "anyOf": [
+            {
+              "description": "Fill opacity, 0–1; default 0.7.",
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Fill opacity, 0–1; default 0.7."
         },
         "part_of": {
-          "description": "sankey: the box it is part of, like Kitchen.",
-          "type": "string"
+          "anyOf": [
+            {
+              "description": "sankey: the box it is part of, like Kitchen.",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "sankey: the box it is part of, like Kitchen."
         },
         "path": {
-          "description": "sunburst: the rings it sits in, from the middle out, like [Deck 1, Bridge].",
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
+          "anyOf": [
+            {
+              "description": "sunburst: the rings it sits in, from the middle out, like [Deck 1, Bridge].",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/definitions/template"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "sunburst: the rings it sits in, from the middle out, like [Deck 1, Bridge]."
         },
         "preset": {
-          "description": "One preset name, or a list applied in order; a preset's name, unit, float_precision, color and states apply.",
-          "oneOf": [
+          "anyOf": [
             {
-              "type": "string"
+              "description": "One preset name, or a list applied in order; a preset's name, unit, float_precision, color and states apply.",
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "$ref": "#/definitions/template"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                }
+              ]
             },
             {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
+              "$ref": "#/definitions/template"
             }
-          ]
+          ],
+          "description": "One preset name, or a list applied in order; a preset's name, unit, float_precision, color and states apply."
         },
         "states": {
-          "description": "rangeBar: the states to draw, a list of exact states and active, inactive, unavailable, above:N, between:N:M; default every state. A mapping gives the words on their bars too: { on: OPEN, off: CLOSED }.",
-          "oneOf": [
+          "anyOf": [
             {
-              "type": "string"
+              "description": "rangeBar: the states to draw, a list of exact states and active, inactive, unavailable, above:N, between:N:M; default every state. A mapping gives the words on their bars too: { on: OPEN, off: CLOSED }.",
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "$ref": "#/definitions/template"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                },
+                {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                }
+              ]
             },
             {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "additionalProperties": {
-                "type": "string"
-              },
-              "type": "object"
+              "$ref": "#/definitions/template"
             }
-          ]
+          ],
+          "description": "rangeBar: the states to draw, a list of exact states and active, inactive, unavailable, above:N, between:N:M; default every state. A mapping gives the words on their bars too: { on: OPEN, off: CLOSED }."
         },
         "statistics": {
-          "additionalProperties": false,
-          "description": "Plot long-term statistics: { type, period }, type mean, min, max, sum, state, change (default mean), period 5minute, hour, day, week, month (default hour).",
-          "properties": {
-            "period": {
-              "enum": [
-                "5minute",
-                "hour",
-                "day",
-                "week",
-                "month"
-              ]
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "description": "Plot long-term statistics: { type, period }, type mean, min, max, sum, state, change (default mean), period 5minute, hour, day, week, month (default hour).",
+              "properties": {
+                "period": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "5minute",
+                        "hour",
+                        "day",
+                        "week",
+                        "month"
+                      ]
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                },
+                "type": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "mean",
+                        "min",
+                        "max",
+                        "sum",
+                        "state",
+                        "change"
+                      ]
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                }
+              },
+              "type": "object"
             },
-            "type": {
-              "enum": [
-                "mean",
-                "min",
-                "max",
-                "sum",
-                "state",
-                "change"
-              ]
+            {
+              "$ref": "#/definitions/template"
             }
-          },
-          "type": "object"
+          ],
+          "description": "Plot long-term statistics: { type, period }, type mean, min, max, sum, state, change (default mean), period 5minute, hour, day, week, month (default hour)."
         },
         "stroke_dash": {
-          "description": "Dash length, 0–20; default 0, a solid line.",
-          "maximum": 20,
-          "minimum": 0,
-          "type": "number"
+          "anyOf": [
+            {
+              "description": "Dash length, 0–20; default 0, a solid line.",
+              "maximum": 20,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Dash length, 0–20; default 0, a solid line."
         },
         "stroke_width": {
-          "description": "Line width, 0–20; default 2.",
-          "maximum": 20,
-          "minimum": 0,
-          "type": "number"
+          "anyOf": [
+            {
+              "description": "Line width, 0–20; default 2.",
+              "maximum": 20,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Line width, 0–20; default 2."
         },
         "type": {
-          "description": "Draw it as line, area, column, bar, scatter; default the chart's chart_type.",
-          "enum": [
-            "line",
-            "area",
-            "column",
-            "bar",
-            "scatter"
-          ]
+          "anyOf": [
+            {
+              "description": "Draw it as line, area, column, bar, scatter; default the chart's chart_type.",
+              "enum": [
+                "line",
+                "area",
+                "column",
+                "bar",
+                "scatter"
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Draw it as line, area, column, bar, scatter; default the chart's chart_type."
         },
         "unit": {
           "anyOf": [
@@ -2877,8 +4427,16 @@
           "description": "Its unit; default the entity's."
         },
         "yaxis_id": {
-          "description": "Plot it on the yaxis with this id; default the first.",
-          "type": "string"
+          "anyOf": [
+            {
+              "description": "Plot it on the yaxis with this id; default the first.",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Plot it on the yaxis with this id; default the first."
         }
       },
       "required": [
@@ -2891,16 +4449,31 @@
       "description": "What pressing the control does.",
       "properties": {
         "action": {
-          "enum": [
-            "toggle",
-            "perform-action",
-            "call-service",
-            "none"
+          "anyOf": [
+            {
+              "enum": [
+                "toggle",
+                "perform-action",
+                "call-service",
+                "none"
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
           ]
         },
         "data": {
-          "description": "perform-action: the action's data; any value may be a template, worked out at the press",
-          "type": "object"
+          "anyOf": [
+            {
+              "description": "perform-action: the action's data; any value may be a template, worked out at the press",
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "perform-action: the action's data; any value may be a template, worked out at the press"
         },
         "perform_action": {
           "anyOf": [
@@ -2916,155 +4489,330 @@
           ]
         },
         "service": {
-          "description": "Home Assistant's older name for perform_action",
-          "type": "string"
+          "anyOf": [
+            {
+              "description": "Home Assistant's older name for perform_action",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Home Assistant's older name for perform_action"
         },
         "service_data": {
-          "description": "Home Assistant's older name for data",
-          "type": "object"
+          "anyOf": [
+            {
+              "description": "Home Assistant's older name for data",
+              "type": "object"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Home Assistant's older name for data"
         },
         "target": {
-          "additionalProperties": false,
-          "description": "perform-action: what it acts on; any id may be a template, worked out at the press",
-          "properties": {
-            "area_id": {
-              "oneOf": [
-                {
-                  "type": "string"
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "description": "perform-action: what it acts on; any id may be a template, worked out at the press",
+              "properties": {
+                "area_id": {
+                  "anyOf": [
+                    {
+                      "oneOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "$ref": "#/definitions/template"
+                              }
+                            ]
+                          },
+                          "type": "array"
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
                 },
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
+                "device_id": {
+                  "anyOf": [
+                    {
+                      "oneOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "$ref": "#/definitions/template"
+                              }
+                            ]
+                          },
+                          "type": "array"
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                },
+                "entity_id": {
+                  "anyOf": [
+                    {
+                      "oneOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "$ref": "#/definitions/template"
+                              }
+                            ]
+                          },
+                          "type": "array"
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                },
+                "floor_id": {
+                  "anyOf": [
+                    {
+                      "oneOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "$ref": "#/definitions/template"
+                              }
+                            ]
+                          },
+                          "type": "array"
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
+                },
+                "label_id": {
+                  "anyOf": [
+                    {
+                      "oneOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "$ref": "#/definitions/template"
+                              }
+                            ]
+                          },
+                          "type": "array"
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ]
                 }
-              ]
+              },
+              "type": "object"
             },
-            "device_id": {
-              "oneOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                }
-              ]
-            },
-            "entity_id": {
-              "oneOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                }
-              ]
-            },
-            "floor_id": {
-              "oneOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                }
-              ]
-            },
-            "label_id": {
-              "oneOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                }
-              ]
+            {
+              "$ref": "#/definitions/template"
             }
-          },
-          "type": "object"
+          ],
+          "description": "perform-action: what it acts on; any id may be a template, worked out at the press"
         }
       },
       "required": [
         "action"
       ],
       "type": "object"
+    },
+    "template": {
+      "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+      "type": "string"
     }
   },
   "properties": {
     "alert": {
-      "description": "Whether the pages follow LCARdS's alert mode (input_select.lcards_alert_mode): follow (the default) recolors them for a red, yellow, blue, gray or black alert; ignore keeps the theme's colors (Alerts).",
-      "enum": [
-        "follow",
-        "ignore"
+      "anyOf": [
+        {
+          "description": "Whether the pages follow LCARdS's alert mode (input_select.lcards_alert_mode): follow (the default) recolors them for a red, yellow, blue, gray or black alert; ignore keeps the theme's colors (Alerts).",
+          "enum": [
+            "follow",
+            "ignore"
+          ],
+          "type": "string"
+        },
+        {
+          "$ref": "#/definitions/template"
+        }
       ],
-      "type": "string"
+      "description": "Whether the pages follow LCARdS's alert mode (input_select.lcards_alert_mode): follow (the default) recolors them for a red, yellow, blue, gray or black alert; ignore keeps the theme's colors (Alerts)."
     },
     "alert_overlay": {
-      "description": "How the pages show an alert, with LCARdS's alert overlay card's settings: the alert symbol over the page, or in a band across it (The overlay). false turns it off.",
-      "oneOf": [
+      "anyOf": [
         {
-          "enum": [
-            false
+          "description": "How the pages show an alert, with LCARdS's alert overlay card's settings: the alert symbol over the page, or in a band across it (The overlay). false turns it off.",
+          "oneOf": [
+            {
+              "enum": [
+                false
+              ]
+            },
+            {
+              "$ref": "#/definitions/alert_overlay"
+            }
           ]
         },
         {
-          "$ref": "#/definitions/alert_overlay"
+          "$ref": "#/definitions/template"
         }
-      ]
+      ],
+      "description": "How the pages show an alert, with LCARdS's alert overlay card's settings: the alert symbol over the page, or in a band across it (The overlay). false turns it off."
     },
     "controls": {
-      "additionalProperties": {
-        "$ref": "#/definitions/control"
-      },
-      "description": "The controls: buttons, by id, for pages and controls sections to use.",
-      "propertyNames": {
-        "pattern": "^[a-z0-9_]+$"
-      },
-      "type": "object"
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "$ref": "#/definitions/control"
+          },
+          "description": "The controls: buttons, by id, for pages and controls sections to use.",
+          "propertyNames": {
+            "pattern": "^[a-z0-9_]+$"
+          },
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/template"
+        }
+      ],
+      "description": "The controls: buttons, by id, for pages and controls sections to use."
     },
     "pages": {
-      "description": "The pages, in nav order. Without sidebar, each has a block in the sidebar, and a site has as many as fit (How many pages).",
-      "items": {
-        "$ref": "#/definitions/page"
-      },
-      "type": "array"
+      "anyOf": [
+        {
+          "description": "The pages, in nav order. Without sidebar, each has a block in the sidebar, and a site has as many as fit (How many pages).",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/page"
+              },
+              {
+                "$ref": "#/definitions/template"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        {
+          "$ref": "#/definitions/template"
+        }
+      ],
+      "description": "The pages, in nav order. Without sidebar, each has a block in the sidebar, and a site has as many as fit (How many pages)."
     },
     "panels": {
-      "description": "Columns left of every page's sidebar, left to right: each a list of sections, or a second sidebar of buttons (Panels).",
-      "items": {
-        "$ref": "#/definitions/panel"
-      },
-      "type": "array"
+      "anyOf": [
+        {
+          "description": "Columns left of every page's sidebar, left to right: each a list of sections, or a second sidebar of buttons (Panels).",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/panel"
+              },
+              {
+                "$ref": "#/definitions/template"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        {
+          "$ref": "#/definitions/template"
+        }
+      ],
+      "description": "Columns left of every page's sidebar, left to right: each a list of sections, or a second sidebar of buttons (Panels)."
     },
     "presets": {
-      "additionalProperties": {
-        "$ref": "#/definitions/preset"
-      },
-      "description": "Your own presets: named sets of item settings.",
-      "propertyNames": {
-        "pattern": "^[a-z0-9_]+$"
-      },
-      "type": "object"
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "$ref": "#/definitions/preset"
+          },
+          "description": "Your own presets: named sets of item settings.",
+          "propertyNames": {
+            "pattern": "^[a-z0-9_]+$"
+          },
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/template"
+        }
+      ],
+      "description": "Your own presets: named sets of item settings."
     },
     "sidebar": {
-      "description": "The frame's sidebar, top to bottom, in place of a block for each page: buttons, as a sidebar panel's (The sidebar).",
-      "items": {
-        "$ref": "#/definitions/button"
-      },
-      "minItems": 1,
-      "type": "array"
+      "anyOf": [
+        {
+          "description": "The frame's sidebar, top to bottom, in place of a block for each page: buttons, as a sidebar panel's (The sidebar).",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/button"
+              },
+              {
+                "$ref": "#/definitions/template"
+              }
+            ]
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        {
+          "$ref": "#/definitions/template"
+        }
+      ],
+      "description": "The frame's sidebar, top to bottom, in place of a block for each page: buttons, as a sidebar panel's (The sidebar)."
     },
     "site": {
       "anyOf": [
@@ -3081,70 +4829,94 @@
     "theme": {
       "anyOf": [
         {
-          "enum": [
-            "classic",
-            "lower-decks",
-            "lower-decks-padd",
-            "nemesis-blue",
-            "ha-lcars-25c",
-            "ha-lcars-breen",
-            "ha-lcars-cardassia",
-            "ha-lcars-classic",
-            "ha-lcars-default",
-            "ha-lcars-kronos",
-            "ha-lcars-lower-decks-i",
-            "ha-lcars-lower-decks-ii",
-            "ha-lcars-modern",
-            "ha-lcars-navigation",
-            "ha-lcars-nemesis-blue",
-            "ha-lcars-picard-i",
-            "ha-lcars-picard-ii",
-            "ha-lcars-red-alert",
-            "ha-lcars-romulus",
-            "ha-lcars-tng",
-            "ha-lcars-tngbuttons",
-            "ha-lcars-transporter",
-            "ha-lcars-zeldaar",
-            "lcards-picard-blue-accent",
-            "lcards-picard-red-accent"
-          ],
-          "type": "string"
-        },
-        {
-          "pattern": "^\\[\\[\\[[\\s\\S]*\\]\\]\\]$",
-          "type": "string"
-        },
-        {
-          "pattern": "\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}",
-          "type": "string"
-        },
-        {
-          "pattern": "(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
-          "type": "string"
-        },
-        {
-          "additionalProperties": false,
-          "properties": {
-            "entity": {
-              "description": "An entity whose state is a theme's name, such as an input_select of theme names.",
-              "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+          "anyOf": [
+            {
+              "enum": [
+                "classic",
+                "lower-decks",
+                "lower-decks-padd",
+                "nemesis-blue",
+                "ha-lcars-25c",
+                "ha-lcars-breen",
+                "ha-lcars-cardassia",
+                "ha-lcars-classic",
+                "ha-lcars-default",
+                "ha-lcars-kronos",
+                "ha-lcars-lower-decks-i",
+                "ha-lcars-lower-decks-ii",
+                "ha-lcars-modern",
+                "ha-lcars-navigation",
+                "ha-lcars-nemesis-blue",
+                "ha-lcars-picard-i",
+                "ha-lcars-picard-ii",
+                "ha-lcars-red-alert",
+                "ha-lcars-romulus",
+                "ha-lcars-tng",
+                "ha-lcars-tngbuttons",
+                "ha-lcars-transporter",
+                "ha-lcars-zeldaar",
+                "lcards-picard-blue-accent",
+                "lcards-picard-red-accent"
+              ],
               "type": "string"
+            },
+            {
+              "pattern": "^\\[\\[\\[[\\s\\S]*\\]\\]\\]$",
+              "type": "string"
+            },
+            {
+              "pattern": "\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}",
+              "type": "string"
+            },
+            {
+              "pattern": "(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "entity": {
+                  "anyOf": [
+                    {
+                      "description": "An entity whose state is a theme's name, such as an input_select of theme names.",
+                      "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+                      "type": "string"
+                    },
+                    {
+                      "$ref": "#/definitions/template"
+                    }
+                  ],
+                  "description": "An entity whose state is a theme's name, such as an input_select of theme names."
+                }
+              },
+              "required": [
+                "entity"
+              ],
+              "type": "object"
             }
-          },
-          "required": [
-            "entity"
           ],
-          "type": "object"
+          "description": "The pages' theme (Themes): a theme's name, { entity } for an entity whose state is one, or a template that returns one: [[[ … ]]], Jinja2 ({{ … }}), or text with tokens such as {states.input_select.lcars_theme.state}. Default: the server's default theme (THEME, the app's **Default theme**)."
+        },
+        {
+          "$ref": "#/definitions/template"
         }
       ],
       "description": "The pages' theme (Themes): a theme's name, { entity } for an entity whose state is one, or a template that returns one: [[[ … ]]], Jinja2 ({{ … }}), or text with tokens such as {states.input_select.lcars_theme.state}. Default: the server's default theme (THEME, the app's **Default theme**)."
     },
     "variables": {
-      "description": "Values the templates read as variables.name ({variables.name} in a token): any value, or a template whose result is the value (Variables).",
-      "propertyNames": {
-        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
-      },
-      "type": "object"
+      "anyOf": [
+        {
+          "description": "Values the templates read as variables.name ({variables.name} in a token): any value, or a template whose result is the value (Variables).",
+          "propertyNames": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "type": "object"
+        },
+        {
+          "$ref": "#/definitions/template"
+        }
+      ],
+      "description": "Values the templates read as variables.name ({variables.name} in a token): any value, or a template whose result is the value (Variables)."
     }
   },
   "title": "Duotronic LCARS site file",

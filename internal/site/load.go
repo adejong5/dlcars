@@ -106,6 +106,20 @@ func parseWith(name string, data []byte, img *imageFiles) (*Site, error) {
 		sortProblems(errs.Problems)
 		return nil, errs
 	}
+	// Structural templates: the site is built once they have results.
+	x, err := structure(name, &root, warns, img)
+	if err != nil {
+		return nil, err
+	}
+	if x != nil {
+		return &Site{Label: defaultLabel, Structure: x}, nil
+	}
+	return finish(&root, warns, errs, img)
+}
+
+// finish builds the site from its file, read and migrated (warns are the
+// migration's).
+func finish(root *yaml.Node, warns []Problem, errs *Errors, img *imageFiles) (*Site, error) {
 	var f fileYAML
 	if err := root.Decode(&f); err != nil {
 		errs.Problems = append(errs.Problems, yamlProblems(err)...)
@@ -1383,6 +1397,18 @@ type builder struct {
 	// results (Elem.Resolve), and parses no templates.
 	resolving bool
 	ctlEntity map[string]string // each control's entity, by id
+	// seen are the templates the build looked at, taken or refused, as
+	// the file writes them: any other in the file is structural
+	// (structure.go).
+	seen map[string]bool
+}
+
+// saw notes that the build looked at template src.
+func (b *builder) saw(src string) {
+	if b.seen == nil {
+		b.seen = map[string]bool{}
+	}
+	b.seen[src] = true
 }
 
 func (b *builder) add(line int, format string, a ...any) {
@@ -1623,6 +1649,7 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 	if len(img.byName) > 0 {
 		s.Images = img.byName
 	}
+	s.seen = b.seen
 	return s
 }
 
@@ -1716,6 +1743,9 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 			continue
 		}
 		if len(c.v.tpls) > 0 {
+			for _, r := range c.v.tpls {
+				b.saw(r.src)
+			}
 			b.add(c.v.line, "a page link's or a label's colors take no templates; a control's or an entity button's do")
 			continue
 		}

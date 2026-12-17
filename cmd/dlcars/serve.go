@@ -120,6 +120,12 @@ func serve(cfg config.Config) {
 		}
 		srv.SetSiteWarnings(name, site.Format(ls.file, "", append(append([]site.Problem(nil), ls.site.Warnings...), entities...)))
 	}
+	srv.OnBuild = func(name, file string, st *site.Site) {
+		currentMu.Lock()
+		current[name] = loadedSite{file: file, site: st}
+		currentMu.Unlock()
+		checkEntities(name, true)
+	}
 	if live != nil {
 		live.OnSeed = func() {
 			currentMu.Lock()
@@ -226,6 +232,12 @@ func serve(cfg config.Config) {
 				log.Error("site problem", "at", line)
 			}
 			srv.SetSiteError(ev.Name, ev.File, ev.Err)
+		case ev.Site.Structure != nil:
+			log.Info("site loaded; it is built from its structural templates' results", "site", ev.Name, "file", ev.File, "templates", len(ev.Site.Structure.Templates))
+			currentMu.Lock()
+			delete(current, ev.Name) // until it is built
+			currentMu.Unlock()
+			srv.SetSite(ev.Name, ev.File, ev.Site)
 		default:
 			log.Info("site loaded", "site", ev.Name, "file", ev.File, "pages", len(ev.Site.Pages), "controls", len(ev.Site.Controls))
 			srv.SetSite(ev.Name, ev.File, ev.Site)

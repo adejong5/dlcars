@@ -89,6 +89,7 @@ func (b *builder) theme(t themeYAML, scope Variables, where string) Theme {
 		}
 		return Theme{Entity: t.entity, Reads: []string{t.entity}, Line: t.line}
 	case isTemplate(t.value):
+		b.saw(t.value)
 		tp, _, err := ParseTemplate(t.value, "", t.line)
 		if err == nil {
 			err = tp.bind(scope)

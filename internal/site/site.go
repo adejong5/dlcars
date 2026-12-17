@@ -25,6 +25,11 @@ type Site struct {
 	Theme   Theme         // its pages' theme; zero: the server's default
 	// Variables are what its templates read as variables.name.
 	Variables Variables
+	// Structure is the site file with structural templates (structure.go):
+	// the site is built from it (Structure.Build) once they have results;
+	// until then it has no pages.
+	Structure *Structure
+	seen      map[string]bool // the templates its build looked at (builder.seen)
 	Pages     []Page
 	Controls  []Control // in file order
 	// Sidebar is the frame's sidebar as the site file writes it, top to

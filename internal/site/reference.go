@@ -2,6 +2,7 @@ package site
 
 import (
 	"bytes"
+	"reflect"
 	"strconv"
 
 	"encoding/json"
@@ -513,6 +514,13 @@ func SchemaJSON() []byte {
 	defs["section"] = section
 
 	root := object(topSettings)
+	// Any setting, and any item of a list, may be a structural template
+	// (structure.go): the site is built from its result.
+	defs["template"] = tTemplate
+	allowTemplates(root, map[uintptr]bool{})
+	for _, d := range defs {
+		allowTemplates(d, map[uintptr]bool{})
+	}
 	root["$schema"] = "http://json-schema.org/draft-07/schema#"
 	root["$id"] = "https://raw.githubusercontent.com/adejong5/dlcars/main/docs/site-file/site.schema.json"
 	root["title"] = "Duotronic LCARS site file"
@@ -526,6 +534,75 @@ func SchemaJSON() []byte {
 		panic(err) // static data
 	}
 	return buf.Bytes()
+}
+
+// allowTemplates lets every setting under schema v, and every item of
+// its lists, be a template too (withTemplate). seen are the schemas done,
+// by their maps: many settings share one.
+func allowTemplates(v any, seen map[uintptr]bool) {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return
+	}
+	ptr := reflect.ValueOf(m).Pointer()
+	if seen[ptr] {
+		return
+	}
+	seen[ptr] = true
+	if ps, ok := m["properties"].(map[string]any); ok {
+		for k, p := range ps {
+			allowTemplates(p, seen)
+			ps[k] = withTemplate(p)
+		}
+	}
+	if it, ok := m["items"]; ok {
+		allowTemplates(it, seen)
+		m["items"] = withTemplate(it)
+	}
+	for _, k := range []string{"anyOf", "oneOf", "allOf"} {
+		if xs, ok := m[k].([]any); ok {
+			for _, x := range xs {
+				allowTemplates(x, seen)
+			}
+		}
+	}
+	for _, k := range []string{"then", "additionalProperties"} {
+		allowTemplates(m[k], seen)
+	}
+}
+
+// withTemplate is schema p, or a template; p itself when it takes one.
+func withTemplate(p any) any {
+	m, ok := p.(map[string]any)
+	if !ok || takesTemplate(m) {
+		return p
+	}
+	out := map[string]any{"anyOf": []any{m, map[string]any{"$ref": "#/definitions/template"}}}
+	if d, ok := m["description"]; ok {
+		out["description"] = d
+	}
+	return out
+}
+
+// takesTemplate reports whether schema m takes a template: it is one, or
+// one of its choices is.
+func takesTemplate(m map[string]any) bool {
+	if reflect.ValueOf(m).Pointer() == reflect.ValueOf(tTemplate).Pointer() {
+		return true
+	}
+	if r, ok := m["$ref"].(string); ok && r == "#/definitions/template" {
+		return true
+	}
+	for _, k := range []string{"anyOf", "oneOf"} {
+		if xs, ok := m[k].([]any); ok {
+			for _, x := range xs {
+				if xm, ok := x.(map[string]any); ok && takesTemplate(xm) {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // sectionTypeNames are the types that make a section of a kind: its own,

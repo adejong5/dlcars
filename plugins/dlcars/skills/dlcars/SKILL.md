@@ -194,7 +194,10 @@ everything needed; then use sensible defaults and say what you chose.
   column's `width`, a chart's, slider's or picture's size) and `theme`
   take templates too, but each new result
   reloads every console showing the page: avoid them, and never point
-  one at a sensor's reading.
+  one at a sensor's reading. A template anywhere else (a slug, a
+  section's `type`, a whole `items` list) is structural: the site is
+  built from its result and rebuilt, every page reloading, when it
+  changes. Use one only when nothing else will do.
 - **Use presets** for repeated settings: the built-ins (`room_temp_f`,
   `room_temp_c`, `percent`, `battery`, `opened`, `motion`, `update`,
   `blink_on`), or the site's own under `presets:`.

@@ -36,6 +36,12 @@ type Server struct {
 	signIns    signInLimit // wrong admin keys of the last minute
 	copyWarned onceAMinute // when a swapped-out console token was last logged
 
+	// OnBuild, when set, is told of each site built from its structural
+	// templates' results (structure.go), to check it as a loaded site
+	// file is; without it the server shows the site's own warnings.
+	OnBuild func(name, path string, st *site.Site)
+	structs structures // the sites built from structural templates
+
 	cfg config.Config
 	log *slog.Logger
 	// src is Home Assistant's states with the templates' results among
