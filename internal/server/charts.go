@@ -23,23 +23,30 @@ import (
 
 // historyCache keeps what charts have read from Home Assistant's recorder, so
 // a refresh asks only for what changed since, and charts on several consoles
-// share one read.
+// share one read. What no chart has read for unread is dropped: a chart
+// whose entity is a template may name any entity over time.
 type historyCache struct {
 	h     ha.Historian
 	mu    sync.Mutex
 	hist  map[string]*histEntry // entity, or entity@attribute
 	stats map[string]*statEntry // entity|period
+	swept time.Time             // when unread entries were last dropped
 }
 
 // Re-read history at most this often, and statistics (which Home Assistant
-// writes every 5 minutes, or hourly) as LCARdS does.
+// writes every 5 minutes, or hourly) as LCARdS does. Drop an entry no chart
+// has read for unread, a while longer than the slowest chart's timer
+// (chart.RefreshSeconds), looking at most every sweepEvery.
 const (
+	unread         = time.Hour
+	sweepEvery     = time.Minute
 	histFresh      = 10 * time.Second
 	statsFresh     = 5 * time.Minute
 	statsFreshLong = time.Hour // day, week and month periods
 )
 
 type histEntry struct {
+	used   time.Time // when a chart last asked for it; under historyCache.mu
 	mu     sync.Mutex
 	span   time.Duration // the longest window asked for: older points are dropped
 	to     time.Time     // read up to here
@@ -47,6 +54,7 @@ type histEntry struct {
 }
 
 type statEntry struct {
+	used  time.Time // when a chart last asked for it; under historyCache.mu
 	mu    sync.Mutex
 	from  time.Time
 	read  time.Time
@@ -66,11 +74,13 @@ func (c *historyCache) history(ctx context.Context, id, attribute string, start,
 		key += "@" + attribute
 	}
 	c.mu.Lock()
+	c.sweep(now)
 	e := c.hist[key]
 	if e == nil {
 		e = &histEntry{}
 		c.hist[key] = e
 	}
+	e.used = now
 	c.mu.Unlock()
 
 	e.mu.Lock()
@@ -99,6 +109,25 @@ func (c *historyCache) history(ctx context.Context, id, attribute string, start,
 	return e.points, nil
 }
 
+// sweep drops the entries no chart has read for unread, once every
+// sweepEvery. A request still using one keeps its own copy. c.mu is held.
+func (c *historyCache) sweep(now time.Time) {
+	if now.Sub(c.swept) < sweepEvery {
+		return
+	}
+	c.swept = now
+	for k, e := range c.hist {
+		if now.Sub(e.used) >= unread {
+			delete(c.hist, k)
+		}
+	}
+	for k, e := range c.stats {
+		if now.Sub(e.used) >= unread {
+			delete(c.stats, k)
+		}
+	}
+}
+
 // trimPoints drops points before from, keeping the last of them: the state
 // the window starts in.
 func trimPoints(ps []ha.Point, from time.Time) []ha.Point {
@@ -117,11 +146,13 @@ func trimPoints(ps []ha.Point, from time.Time) []ha.Point {
 func (c *historyCache) statistics(ctx context.Context, id, period string, start, now time.Time) ([]ha.Stat, error) {
 	key := id + "|" + period
 	c.mu.Lock()
+	c.sweep(now)
 	e := c.stats[key]
 	if e == nil {
 		e = &statEntry{}
 		c.stats[key] = e
 	}
+	e.used = now
 	c.mu.Unlock()
 
 	fresh := statsFresh
@@ -523,15 +554,17 @@ func zoneName(loc *time.Location) string {
 
 // chartFields are a chart section's templates: its sources' (with their
 // templated entities) and its own. IDs are their results' ids, mirrors
-// included; Watch are the results that redraw the chart: a templated
-// entity's own template, which names it, in place of its mirror. A chart
-// of history follows its entity on its timer, as any chart of history
-// does; a pie, donut or gauge follows the mirror as its source.
+// included. Redraw are the results that redraw the chart at once: a pie's,
+// donut's or gauge's results, and a templated entity's own template (which
+// names it) in place of its mirror, which its source follows. A chart over
+// time is redrawn at once only when such a template names another entity;
+// its other results show at its next timed redraw, as its entities' new
+// states do.
 type chartFields struct {
 	Elems  []site.Elem
 	Fields site.Fields
 	IDs    []string
-	Watch  []string
+	Redraw []string
 }
 
 func newChartFields(sec site.Section) chartFields {
@@ -541,11 +574,17 @@ func newChartFields(sec site.Section) chartFields {
 			*ids = append(*ids, id)
 		}
 	}
-	both := func(id string) { add(&cf.IDs, id); add(&cf.Watch, id) }
+	value := sec.Chart != nil && chart.IsValue(sec.Chart.Type)
+	both := func(id string) {
+		add(&cf.IDs, id)
+		if value {
+			add(&cf.Redraw, id)
+		}
+	}
 	for _, e := range sec.Elems {
 		if e.EntityTpl != nil {
 			add(&cf.IDs, e.EntityTpl.ID())
-			add(&cf.Watch, tpl.ID(*e.EntityTpl.Of))
+			add(&cf.Redraw, tpl.ID(*e.EntityTpl.Of))
 		}
 		for _, t := range e.Fields.Templates() {
 			both(tpl.ID(t))

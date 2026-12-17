@@ -452,8 +452,8 @@ pages:
 
 // A chart is drawn with its templates' results, its templated source's
 // entity the one its template names, and redrawn on its stream when they
-// change; a chart of history isn't redrawn on its mirror, which follows
-// every change of the entity.
+// change. A chart over time is redrawn at once only when its entity's
+// template names another; its other results show at its next timed redraw.
 func TestChartTemplates(t *testing.T) {
 	srv := themeServer(t, "", `
 pages:
@@ -472,7 +472,7 @@ pages:
 	if !ok {
 		t.Fatal("the chart's templates aren't indexed")
 	}
-	for _, tid := range cf.Watch {
+	for _, tid := range cf.Redraw {
 		if !slices.Contains(ix.chartsByEnt[tid], "a-chart0") {
 			t.Errorf("a result %s doesn't redraw the chart", tid)
 		}
@@ -483,6 +483,9 @@ pages:
 	}
 	if slices.Contains(ix.chartsByEnt[mirror], "a-chart0") {
 		t.Error("the chart of history is redrawn on its mirror")
+	}
+	if len(cf.Redraw) != 1 || cf.Redraw[0] != tpl.ID(*ix.chartTpls["a-chart0"].Elems[0].EntityTpl.Of) {
+		t.Errorf("redrawn on %v, not only its entity's template", cf.Redraw)
 	}
 	sp, before := srv.resolveChart(context.Background(), "a-chart0", ix.chartByID["a-chart0"], cf)
 	if s := sp.Series[0]; s.Entity != "sensor.demo_temperature" || s.Label != "HULL" || sp.Thresholds[0].Value != 70 {

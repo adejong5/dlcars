@@ -127,7 +127,7 @@ type index struct {
 	cascadeByID   map[string][]site.Elem    // cascade sections
 	cascadesByEnt map[string][]string       // entity → cascade ids
 	chartByID     map[string]*chart.Spec    // chart sections
-	chartsByEnt   map[string][]string       // entity → the charts redrawn when it changes: pies, donuts and gauges showing its state, and charts with templates showing their results
+	chartsByEnt   map[string][]string       // entity → the charts redrawn when it changes: pies, donuts and gauges showing its state or its template's result, and charts whose source's entity its template names (chartFields)
 	chartTpls     map[string]chartFields    // chart sections with templates
 	sliderByID    map[string]*site.Slider   // slider sections
 	slidersByEnt  map[string][]string       // entity → the sliders it is drawn on (its own, or named in their settings)
@@ -284,7 +284,7 @@ func newIndex(st *site.Site) *index {
 					}
 					if cf := newChartFields(sec); len(cf.IDs) > 0 {
 						ix.chartTpls[id] = cf
-						for _, tid := range cf.Watch {
+						for _, tid := range cf.Redraw {
 							if !slices.Contains(ix.chartsByEnt[tid], id) {
 								ix.chartsByEnt[tid] = append(ix.chartsByEnt[tid], id)
 							}
@@ -624,7 +624,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 				sv.ID = fmt.Sprintf("%s-chart%d", p.Slug, nch)
 				nch++
 				sv.Chart = s.chartSlot(sv.ID, sec.Chart)
-				if _, ok := ix.chartTpls[sv.ID]; ok {
+				if cf, ok := ix.chartTpls[sv.ID]; ok && len(cf.Redraw) > 0 {
 					sv.Chart.Live = true // redrawn with its templates' results
 				}
 			} else if sec.Kind == site.KindCascade {

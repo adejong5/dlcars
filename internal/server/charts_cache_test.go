@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/adejong5/dlcars/internal/chart"
 	"github.com/adejong5/dlcars/internal/echarts"
+	"github.com/adejong5/dlcars/internal/ha"
 )
 
 // A source bringing more readings than maxChartRows is refused before the
@@ -52,5 +54,31 @@ func TestChartDrawnOnce(t *testing.T) {
 	}
 	if d := srv.chartDrawings.draws.Load(); d != 1 {
 		t.Errorf("%d concurrent requests drew the chart %d times, want once", n, d)
+	}
+}
+
+// An entity no chart has read for unread leaves the history cache; one
+// still read stays.
+func TestHistoryCacheSweep(t *testing.T) {
+	c := newHistoryCache(ha.NewMock())
+	ctx := context.Background()
+	t0 := time.Now()
+	read := func(id string, now time.Time) {
+		if _, err := c.history(ctx, id, "", now.Add(-time.Hour), now); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.statistics(ctx, id, "hour", now.Add(-time.Hour), now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read("sensor.demo_temperature", t0)
+	read("sensor.demo_humidity", t0)
+	read("sensor.demo_temperature", t0.Add(unread/2))
+	read("sensor.demo_temperature", t0.Add(unread))
+	_, temp := c.hist["sensor.demo_temperature"]
+	_, hum := c.hist["sensor.demo_humidity"]
+	_, humStats := c.stats["sensor.demo_humidity|hour"]
+	if !temp || hum || humStats {
+		t.Errorf("kept: temperature %v, humidity %v, humidity's statistics %v", temp, hum, humStats)
 	}
 }

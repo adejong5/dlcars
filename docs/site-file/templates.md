@@ -104,8 +104,9 @@ entities does:
 
 - **A chart** follows a templated source's entity as a readout does: when
   the template names another entity, the chart is drawn again with that
-  entity's history. Between those, a chart over time follows the entity
-  on its usual timer, and a pie, donut or gauge with each change. A
+  entity's history. Otherwise a chart over time shows its entities' new
+  states and its other templates' new results when it is next drawn on
+  its timer, and a pie, donut or gauge is drawn again with each change. A
   threshold whose `value` has no result yet isn't drawn.
 - **A slider's** `control` templates may be any of the three kinds. In its
   `style` and `text`, LCARdS's card runs `[[[ … ]]]` and tokens itself
