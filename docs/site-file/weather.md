@@ -43,7 +43,7 @@ It shows, top to bottom:
 | `entity` | yes | The `weather` entity whose conditions it shows, like `weather.home`. |
 | `show` |  | The parts it shows, of `temperature`, `humidity`, `high_low`, `condition`, `alert`; default all of them, `alert` when it has one. They show in that order, whatever order they are written in. |
 | `condition` |  | How the condition shows: `icon` draws it on the planet (clouds, rain, snow, lightning …), `word` writes it under the planet, `both` (the default) does both. |
-| `layout` |  | How it is laid out ([Layouts](#layouts)): `scan` (the default) the planet with its readouts beside it, or below it in a narrow column; `compact` a small planet with the temperature and condition beside it, for a narrow column; `profile` the planet's edge seen from low orbit, with the temperature and humidity as gauges beside it. |
+| `layout` |  | How it is laid out ([Layouts](#layouts)): `scan` (the default) the planet with its readouts beside it, or below it in a narrow column; `compact` a small planet with the temperature and condition beside it, for a narrow column; `profile` the planet's edge seen from low orbit, with the temperature and humidity as gauges beside it; `frame` the planet between two LCARS brackets, the humidity on the left one's scale and the temperature on the right one's, between today's low and high. |
 | `alert` |  | The entity its alert follows, and how to read it: [below](#the-alert). |
 | `latitude` |  | With `longitude`, the place at the planet's middle, in degrees, north positive; default Home Assistant's home. |
 | `longitude` |  | With `latitude`, east positive. |
@@ -64,7 +64,7 @@ A missing or unavailable value shows `----`.
 
 ## Layouts
 
-`layout` lays the same parts out three ways. The default, `scan`, is the
+`layout` lays the same parts out four ways. The default, `scan`, is the
 one above: the planet with its readouts beside it, or below it in a column
 too narrow for both.
 
@@ -96,6 +96,26 @@ a wide column, 700px or so; in a narrower one the gauges go below it.
 ```
 
 ![A profile weather section: the curve of the Earth over North America with the atmosphere's layers above it, a reticle on the place and a wind symbol, LOCAL · WINDY under it, a moderate alert in the sky, and gauges for the temperature (49°F between 42 and 57) and humidity (26%)](../img/weather-profile.png)
+
+`frame` sets the planet, its reticle and the condition's symbol between
+two LCARS brackets, drawn as the [picture section's bracket
+frame](pictures.md) draws them, each with a meter on its column. The left
+one is the humidity, on a scale from 000 to 100 with the band lit up to
+it; the right one is the temperature, on a scale a step past today's low
+and high with the band lit between them. A marker inside each bracket
+gives the value, and the scale's numbers on the band are lit too. Without
+the humidity or the temperature, its bracket is plain; without today's
+range, the temperature's scale is centered on it. The condition in words
+and the alert go under the frame.
+
+```yaml
+- heading: Starfleet HQ
+  type: weather
+  layout: frame
+  entity: weather.home
+```
+
+![A frame weather section: the Earth between two LCARS brackets with a reticle and a sun symbol, the left bracket's scale 000 to 100 with a marker at 44%, the right's 045 to 075 with today's 52 to 68 lit and a marker at 66°, SUNNY under it, and no alerts](../img/weather-frame.png)
 
 ## Today's high and low
 

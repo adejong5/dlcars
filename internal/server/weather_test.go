@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -44,6 +45,9 @@ pages:
           layout: profile
           entity: weather.demo_home
           alert: { entity: input_boolean.demo_alert }
+        - type: weather
+          layout: frame
+          entity: weather.demo_home
 `
 
 func weatherServer(t *testing.T) *Server {
@@ -186,7 +190,8 @@ func TestWeatherLayouts(t *testing.T) {
 	srv := weatherServer(t)
 	page := get(t, srv.Handler(), "/t/l", nil)
 	mustContain(t, page, `class="wx-compact"`, `class="wx-pill wx-p-hum"`, `class="wx-pill wx-p-lo"`, `wx-alert wx-lv`,
-		`class="wx-profile"`, `class="wx-limb"`, `wx-sky-alert wx-lv`, `class="wx-gauge wx-g-temp"`, `class="wx-segs"`)
+		`class="wx-profile"`, `class="wx-limb"`, `wx-sky-alert wx-lv`, `class="wx-gauge wx-g-temp"`, `class="wx-segs"`,
+		`class="wx-frame"`, `class="wxf-side wxf-left"`, `class="wxf-side wxf-right"`, `class="wxf-mark"`, `<b>100</b>`, `<b>000</b>`)
 	if strings.Contains(page, `class="wx-scan"`) {
 		t.Error("a scan on a page of compact and profile sections")
 	}
@@ -201,5 +206,39 @@ func TestWeatherLayouts(t *testing.T) {
 		if err != nil || img.Bounds().Dx() != size[0] || img.Bounds().Dy() != size[1] {
 			t.Errorf("%s: %v %v", id, err, img)
 		}
+	}
+}
+
+// A frame's meters: the humidity from 0 to 100, the temperature a step past
+// today's range, its band the range and its numbers on it lit.
+func TestFrameSides(t *testing.T) {
+	v := weatherView{ShowTemp: true, ShowHumidity: true, ShowRange: true}
+	v.Weather.Temp.Value, v.Weather.Humidity.Value, v.Weather.Low, v.Weather.High = "51", "75", "48", "54"
+	l, r := frameSides(v)
+	if l.Meter == nil || l.Meter.Mark != "25.00%" || l.Meter.Value != "75%" || l.Meter.BandTop != "25.00%" || l.Meter.BandH != "75.00%" {
+		t.Errorf("humidity %+v", l.Meter)
+	}
+	m := r.Meter
+	if m == nil || m.Value != "51°" || m.Ticks[0].Label != "056" || m.Ticks[len(m.Ticks)-1].Label != "046" {
+		t.Fatalf("temperature %+v", m)
+	}
+	if m.Mark != "50.00%" || m.BandTop != "20.00%" || m.BandH != "60.00%" {
+		t.Errorf("temperature mark %s band %s+%s", m.Mark, m.BandTop, m.BandH)
+	}
+	for _, tk := range m.Ticks {
+		if tk.Label == "" {
+			continue
+		}
+		n, _ := strconv.Atoi(tk.Label)
+		if want := n >= 48 && n <= 54; tk.In != want {
+			t.Errorf("tick %s lit %v", tk.Label, tk.In)
+		}
+	}
+	// below zero, and no range: centered on the temperature, nothing lit
+	v.ShowRange, v.ShowHumidity = false, false
+	v.Weather.Temp.Value = "-3"
+	l, r = frameSides(v)
+	if l.Meter != nil || r.Meter.Mark != "50.00%" || r.Meter.BandH != "0%" || r.Meter.Ticks[len(r.Meter.Ticks)-1].Label != "-06" {
+		t.Errorf("no range: %+v %+v", l.Meter, r.Meter)
 	}
 }

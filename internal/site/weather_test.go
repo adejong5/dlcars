@@ -58,7 +58,7 @@ func TestWeatherProblems(t *testing.T) {
 	cases := []struct{ name, settings, want string }{
 		{"no entity", "          show: [temperature]\n", "test.yaml:5: a weather section needs an entity"},
 		{"not weather", "          entity: sensor.outside\n", `test.yaml:6: a weather section's entity is a weather entity, like weather.home (got "sensor.outside")`},
-		{"layout", "          entity: weather.x\n          layout: compcat\n", `test.yaml:7: layout "compcat": use scan, compact, profile (did you mean "compact"?)`},
+		{"layout", "          entity: weather.x\n          layout: compcat\n", `test.yaml:7: layout "compcat": use scan, compact, profile, frame (did you mean "compact"?)`},
 		{"part", "          entity: weather.x\n          show: [temprature]\n", `test.yaml:7: show "temprature": use temperature, humidity, high_low, condition, alert (did you mean "temperature"?)`},
 		{"condition", "          entity: weather.x\n          condition: words\n", `test.yaml:7: condition "words": use both, icon, word (did you mean "word"?)`},
 		{"alert part", "          entity: weather.x\n          show: [alert]\n", "test.yaml:7: show lists alert: give the section an alert"},

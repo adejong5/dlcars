@@ -383,6 +383,7 @@
 {{define "weather-body"}}
 {{- if eq .Layout "compact"}}{{template "weather-compact" .}}
 {{- else if eq .Layout "profile"}}{{template "weather-profile" .}}
+{{- else if eq .Layout "frame"}}{{template "weather-frame" .}}
 {{- else}}{{template "weather-scan" .}}{{end}}
 {{- end}}
 
@@ -512,6 +513,57 @@
     {{- end}}
   </div>
   {{- end}}
+</div>{{end}}
+
+{{/* weather-frame: the planet, its reticle and the condition's symbol,
+     between two brackets as the picture section's bracket frame draws
+     them (bf-side, bf-cap), each with a meter on its column: the humidity
+     on the left, the temperature between today's low and high on the
+     right, scales outside and markers inside. The condition in words and
+     the alert under it. */}}
+{{define "weather-frame"}}<div class="wx-framed">
+  <div class="wx-frame">
+    {{template "wxf-side" .FrameL}}
+    <div class="wxf-body"><div class="wx-planet">
+      <img class="wx-globe" id="{{.GlobeID}}" hx-preserve src="{{.Globe}}" alt="">
+      <svg class="wx-hud" viewBox="0 0 200 200" aria-hidden="true">
+        <circle class="wx-ticks" cx="100" cy="100" r="97"/>
+        <path class="wx-orbit" d="M3 131 A100 24 -16 0 0 197 69"/>
+        <rect class="wx-craft" x="181" y="66" width="11" height="6" rx="2" transform="rotate(-16 186 69)"/>
+        <circle class="wx-reticle" cx="100" cy="100" r="6"/>
+        <path class="wx-reticle" d="M100 86 V93 M100 107 V114 M86 100 H93 M107 100 H114"/>
+        {{- if and .ShowIcon .Sky.Glyph}}
+        <path class="wx-callout" d="M106 94 L136 64 H146"/>
+        <g transform="translate(146 40)">
+          <rect class="wx-glyph-box" width="48" height="48" rx="24"/>
+          <g transform="translate(4 4) scale(0.909)">{{template "wx-glyph" .Sky.Glyph}}</g>
+        </g>
+        {{- end}}
+      </svg>
+    </div></div>
+    {{template "wxf-side" .FrameR}}
+  </div>
+  {{if .ShowWord}}<div class="wx-word">{{.Word}}</div>{{end}}
+  {{if .ShowAlert}}{{template "wx-alert" .}}{{end}}
+</div>{{end}}
+
+{{/* wxf-side: a frame's bracket, and its meter: the scale's labels and
+     ticks outside the column, the band on it, the marker inside. Without
+     a meter, the bracket frame's blocks. Data: wxSide. */}}
+{{define "wxf-side"}}<div class="wxf-side wxf-{{.Side}}">
+  {{- with .Meter}}
+  <div class="wxf-scale" aria-hidden="true">{{range .Ticks}}<span class="wxf-tick{{if not .Label}} wxf-minor{{end}}{{if .In}} wxf-in{{end}}" style="{{css (printf "top:%s" .Top)}}">{{with .Label}}<b>{{.}}</b>{{end}}</span>{{end}}</div>
+  {{- end}}
+  <div class="bf-side bf-{{.Side}}"><div class="bf-cap bf-top"></div>
+  {{- with .Meter}}
+    <div class="wxf-meter" role="img" aria-label="{{.Label}} {{.Value}}">
+      <i class="wxf-band" style="{{css (printf "top:%s;height:%s" .BandTop .BandH)}}"></i>
+      {{- with .Mark}}<span class="wxf-mark" style="{{css (printf "top:%s" .)}}">{{$.Meter.Value}}</span>{{end}}
+    </div>
+  {{- else}}
+    <div class="bf-bars"><div class="bf-col"><i class="bf-e" style="flex-grow:3"></i><i class="bf-1" style="flex-grow:5"></i><i class="bf-e" style="flex-grow:2"></i></div></div>
+  {{- end}}
+  <div class="bf-cap bf-bottom"></div></div>
 </div>{{end}}
 
 {{/* wx-alert: a weather section's alert, its beacon and its bar. */}}

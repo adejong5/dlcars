@@ -10,6 +10,7 @@ import (
 	"image"
 	"image/draw"
 	"image/jpeg"
+	"math"
 	"net/http"
 	"runtime"
 	"strconv"
@@ -60,6 +61,7 @@ type weatherView struct {
 	ValueW                                                           string // the readouts' value slot (readoutValueW)
 	MarkPct                                                          string // where the temperature is between the low and high, as a CSS left
 	HumSegs                                                          []bool // a profile's humidity meter's segments, top to bottom: lit
+	FrameL, FrameR                                                   wxSide // a frame's sides: the humidity's meter and the temperature's
 	Globe                                                            string // the planet's picture's address
 	GlobeID                                                          string // its element's: a swap keeps the element, not drawing it again, while the picture is the same
 }
@@ -121,6 +123,9 @@ func (s *Server) renderWeather(id string, w *site.Weather) weatherView {
 	}
 	v.ValueW = readoutValueW(widest)
 	v.MarkPct = strconv.FormatFloat(v.Mark*100, 'f', 1, 64) + "%"
+	if w.Layout == "frame" {
+		v.FrameL, v.FrameR = frameSides(v)
+	}
 	if w.Layout == "profile" && v.ShowHumidity {
 		h, _ := strconv.Atoi(v.Weather.Humidity.Value) // 0 while unknown
 		lit := (h*humSegs + 50) / 100
@@ -133,6 +138,126 @@ func (s *Server) renderWeather(id string, w *site.Weather) weatherView {
 	v.Globe = "_/globe/" + id + ".jpg?v=" + key
 	v.GlobeID = id + "-g" + key
 	return v
+}
+
+// wxSide is a frame layout's side: a bracket with a meter on it, or plain
+// when Meter is nil.
+type wxSide struct {
+	Side  string // left or right
+	Meter *wxMeter
+}
+
+// wxMeter is a meter on a frame's bracket: a scale up its side, a band
+// lit on it, and a marker at the value. The positions are CSS tops, from
+// the scale's top.
+type wxMeter struct {
+	Ticks          []wxTick
+	BandTop, BandH string
+	Mark           string // "": no value
+	Value          string // the value as the marker shows it
+	Label          string // what it measures
+}
+
+type wxTick struct {
+	Top, Label string // Label "": a minor tick
+	In         bool   // on the band
+}
+
+// frameSides are a frame layout's meters: the humidity on the left, 0 to
+// 100% with the band up to it, and the temperature on the right, on a
+// scale a step past today's low and high with the band between them, or
+// round the temperature without a range.
+func frameSides(v weatherView) (left, right wxSide) {
+	left, right = wxSide{Side: "left"}, wxSide{Side: "right"}
+	if v.ShowHumidity {
+		h, err := strconv.Atoi(v.Weather.Humidity.Value)
+		m := meterOn(0, 100, 20, 0, float64(h), float64(h), err == nil, "Humidity")
+		if err == nil {
+			m.Value = v.Weather.Humidity.Value + "%"
+		}
+		left.Meter = m
+	}
+	if v.ShowTemp {
+		t, err := strconv.Atoi(v.Weather.Temp.Value)
+		lo, e1 := strconv.Atoi(v.Weather.Low)
+		hi, e2 := strconv.Atoi(v.Weather.High)
+		ranged := v.ShowRange && e1 == nil && e2 == nil && hi >= lo
+		if !ranged {
+			if err != nil {
+				t = 0
+			}
+			lo, hi = t, t
+		}
+		step := 1
+		for _, st := range []int{1, 2, 5, 10, 20} {
+			step = st
+			if (hi-lo)/st <= 5 {
+				break
+			}
+		}
+		min := floorTo(lo, step) - step
+		max := ceilTo(hi, step) + step
+		if !ranged {
+			min, max = floorTo(t, step)-3*step, ceilTo(t, step)+3*step
+		}
+		m := meterOn(float64(min), float64(max), float64(step), float64(lo), float64(hi), float64(t), err == nil, "Temp")
+		if !ranged {
+			m.BandTop, m.BandH = "0%", "0%"
+			for i := range m.Ticks {
+				m.Ticks[i].In = false
+			}
+		}
+		if err == nil {
+			m.Value = v.Weather.Temp.Value + "°"
+		}
+		right.Meter = m
+	}
+	return left, right
+}
+
+// meterOn is a meter from min (its foot) to max (its head), labelled
+// every step with a minor tick between, its band from lo up to hi, and its
+// value v marked when known. A band that ends at the value is empty while
+// it isn't known.
+func meterOn(min, max, step, lo, hi, v float64, known bool, label string) *wxMeter {
+	at := func(x float64) float64 { return math.Max(0, math.Min(1, (max-x)/(max-min))) }
+	m := &wxMeter{Label: label}
+	for x := max; x >= min-step/4; x -= step {
+		m.Ticks = append(m.Ticks, wxTick{Top: pct(at(x)), Label: scaleLabel(x), In: known && x >= lo-step/4 && x <= hi+step/4})
+		if x-step/2 > min-step/4 && step >= 2 {
+			m.Ticks = append(m.Ticks, wxTick{Top: pct(at(x - step/2))})
+		}
+	}
+	m.BandTop, m.BandH = pct(at(hi)), pct(at(lo)-at(hi))
+	if known {
+		m.Mark = pct(at(v))
+	}
+	return m
+}
+
+// scaleLabel is a scale's number, three digits as LCARS scales have them.
+func scaleLabel(x float64) string {
+	n := int(math.Round(x))
+	if n < 0 {
+		return fmt.Sprintf("-%02d", -n)
+	}
+	return fmt.Sprintf("%03d", n)
+}
+
+func pct(f float64) string { return strconv.FormatFloat(f*100, 'f', 2, 64) + "%" }
+
+func floorTo(n, step int) int {
+	if n >= 0 {
+		return n / step * step
+	}
+	return -ceilTo(-n, step)
+}
+
+func ceilTo(n, step int) int {
+	if n >= 0 {
+		return (n + step - 1) / step * step
+	}
+	return -floorTo(-n, step)
 }
 
 // humSegs is how many segments a profile's humidity meter has.

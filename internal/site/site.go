@@ -173,8 +173,8 @@ type Weather struct {
 	Condition string
 	// Layout is how it is laid out, one of WeatherLayouts: the planet
 	// with its readouts beside it (scan), small for a narrow column
-	// (compact), or the planet's edge from low orbit with gauges
-	// (profile).
+	// (compact), the planet's edge from low orbit with gauges (profile),
+	// or the planet between brackets with meters on them (frame).
 	Layout string
 	Alert  *WeatherAlert // nil: no alert
 	// Lat and Lon are the place at the planet's middle, in degrees, when
@@ -217,7 +217,7 @@ type WeatherAlert struct {
 var (
 	WeatherParts      = []string{"temperature", "humidity", "high_low", "condition", "alert"}
 	WeatherConditions = []string{"both", "icon", "word"}
-	WeatherLayouts    = []string{"scan", "compact", "profile"}
+	WeatherLayouts    = []string{"scan", "compact", "profile", "frame"}
 )
 
 // Picture is a picture section: an image file from the images folder beside
