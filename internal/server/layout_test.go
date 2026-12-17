@@ -176,3 +176,27 @@ func TestLayoutReload(t *testing.T) {
 		}
 	}
 }
+
+// A picture's link written as a template lies over the picture in its own
+// slot: a new result swaps the link alone, never the image.
+func TestPictureLinkSlot(t *testing.T) {
+	srv := themeServer(t, "", `
+pages:
+  - slug: a
+    title: A
+    columns:
+      - - { type: picture, image_entity: camera.demo, tap_action: { action: navigate, navigation_path: "/{states.input_text.target.state}" } }
+  - slug: b
+    title: B
+    columns: [[{ type: cells, items: [{ entity: sensor.demo_temperature }] }]]
+`)
+	setText(srv, "input_text.target", "b")
+	a := serve(t, srv, httptest.NewRequest("GET", "/t/a", nil)).Body.String()
+	mustContain(t, a, `<div class="picture-linked">`)
+	mustContain(t, a, `<div sse-swap="a-sec0-link"><a class="picture-link picture-over" href="b" aria-label="B"></a></div>`)
+	ix, _ := srv.siteIndex("t")
+	frag, err := srv.slotFrag(ix.pageSlots["a-sec0-link"])
+	if err != nil || frag != `<a class="picture-link picture-over" href="b" aria-label="B"></a>` {
+		t.Errorf("the link's fragment %q, %v: want the link alone", frag, err)
+	}
+}

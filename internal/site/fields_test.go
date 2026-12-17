@@ -728,3 +728,13 @@ pages:
 		t.Errorf("link: %+v", bt)
 	}
 }
+
+// A size is at most four of the largest screen's width in each unit.
+func TestLengthLimits(t *testing.T) {
+	for v, want := range map[string]bool{"30720": true, "30721": false, "30720px": true, "99999999px": false, "1e9": false,
+		"1920rem": true, "1921em": false, "400vh": true, "100000vh": false, "12rem": true, "0": false} {
+		if _, ok := ParseLength(v); ok != want {
+			t.Errorf("%s: %v, want %v", v, ok, want)
+		}
+	}
+}

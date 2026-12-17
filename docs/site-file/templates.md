@@ -45,7 +45,7 @@ have none.
 | A page | `title`, `banner`, `theme` | the title and banner: their texts swapped; the theme: the page loads again, at most once in 30 seconds |
 | A section | `heading`; `color` (`controls`, `readouts`) | its heading's text, or its color's rule, swapped |
 | A sidebar's page link or label, the frame's or a panel's | `name`; a link's `navigation_path` | the name: its text swapped; the link: the button swapped |
-| A picture ([Pictures](pictures.md)) | its `tap_action`'s `navigation_path` | the picture swapped |
+| A picture ([Pictures](pictures.md)) | its `tap_action`'s `navigation_path` | its link swapped, laid over the picture |
 | The alert overlay, and each of its conditions ([Alerts](alerts.md#the-overlay)) | `alert_text` and `sub_text`; `dismiss_mode`, `auto_dismiss_seconds`, `display`, and the band's `position`, `height` and `emblem` | the texts: redrawn while the overlay shows; the others: when an alert next shows it |
 | An item in cells, bars, meters, readouts or a cascade ([Items](items.md)) | `name`, `unit`, `float_precision`, `min`, `max`, `segment_count`, `color`, each of `states`' words, each segment's `from` and `color`, each animation's `while` | the item redrawn; in a cascade, the whole cascade |
 | A control ([Controls](controls.md)), or a control in a place | `name`; `color` and `text_color`, one color or each of `active`, `inactive` and `unavailable`; `state_classification: { active: … }` | its buttons redrawn, wherever they show |
@@ -138,8 +138,8 @@ pages:
   limits, and a size in pixels or `px`, `rem`, `em` or `vh`. One that
   isn't keeps the last good value, and the Core says why.
 - **A page link's** `navigation_path`, a sidebar's or a picture's, lays
-  nothing out: its result swaps the button or the picture in place, as a
-  [page-level text](#page-level-texts) does. Until a result the link has
+  nothing out: its result swaps the button, or the picture's link, in
+  place, as a [page-level text](#page-level-texts) does. Until a result the link has
   no page, so it shows as a label, and `dlcars check` counts it as linking
   any page. A result must be `/` and one of the site's pages; one that
   isn't keeps the last good page.

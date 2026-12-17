@@ -129,7 +129,12 @@
 {{/* picture: an image, bare or in a frame, and a link to a page when
      Href is set. Data: server.pictureView {ID, Title, Src, Alt, Href,
      Link, Frame, Height, Width, Fit}. */}}
-{{define "picture"}}{{if .Href}}<a class="picture-link" href="{{.Href}}"{{if not .Alt}} aria-label="{{.Link}}"{{end}}>{{end}}{{if eq .Frame "picture"}}{{template "image-frame" .}}{{else if eq .Frame "bracket"}}{{template "bracket-frame" .}}{{else}}{{template "picture-slot" .}}{{end}}{{if .Href}}</a>{{end}}{{end}}
+{{define "picture"}}{{if .LinkSlot}}<div class="picture-linked">{{template "picture-body" .}}<div sse-swap="{{.LinkSlot}}">{{template "picture-over" .}}</div></div>
+{{- else}}{{if .Href}}<a class="picture-link" href="{{.Href}}"{{if not .Alt}} aria-label="{{.Link}}"{{end}}>{{end}}{{template "picture-body" .}}{{if .Href}}</a>{{end}}{{end}}{{end}}
+{{define "picture-body"}}{{if eq .Frame "picture"}}{{template "image-frame" .}}{{else if eq .Frame "bracket"}}{{template "bracket-frame" .}}{{else}}{{template "picture-slot" .}}{{end}}{{end}}
+{{- /* picture-over: a link written as a template, laid over its picture,
+     so its live slot swaps the link alone and never the image. */}}
+{{define "picture-over"}}{{if .Href}}<a class="picture-link picture-over" href="{{.Href}}" aria-label="{{.Link}}"></a>{{end}}{{end}}
 
 {{/* picture-slot: the image, in a slot the stream refreshes when it is an
      entity's (ID); page.js loads a new image before it is swapped in. */}}
@@ -378,7 +383,7 @@
       {{end}}
 
       {{if eq .Kind "picture"}}
-        {{if .Picture.LinkSlot}}<div sse-swap="{{.Picture.LinkSlot}}">{{template "picture" .Picture}}</div>{{else}}{{template "picture" .Picture}}{{end}}
+        {{template "picture" .Picture}}
       {{end}}
 
       {{if eq .Kind "cascade"}}

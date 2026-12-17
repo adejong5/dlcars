@@ -233,7 +233,7 @@ func (ix *index) indexSlots(st *site.Site) {
 					}
 					add(pageSlot{ID: linkSlot(id), Page: p.Slug, Tids: ids(sec.Layout, "navigation_path"), frag: func(s *Server) (string, error) {
 						pic, _, _ := s.sectionLayout(ix, "section "+id, sec)
-						return s.render.FragmentHTML("picture", s.pictureFor(ix, pic, s.sectionHeading(id, sec).Text, camID))
+						return s.render.FragmentHTML("picture-over", s.pictureFor(ix, pic, s.sectionHeading(id, sec).Text, camID))
 					}})
 				}
 			}

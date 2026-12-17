@@ -1593,6 +1593,7 @@
                         "oneOf": [
                           {
                             "exclusiveMinimum": 0,
+                            "maximum": 30720,
                             "type": "number"
                           },
                           {
@@ -2335,6 +2336,7 @@
               "oneOf": [
                 {
                   "exclusiveMinimum": 0,
+                  "maximum": 30720,
                   "type": "number"
                 },
                 {
@@ -2467,7 +2469,7 @@
         },
         "tap_action": {
           "additionalProperties": false,
-          "description": "A press opens a page, as Home Assistant's: { action: navigate, navigation_path: /engineering }; or { action: none }, the default. A navigation_path template swaps the picture, live.",
+          "description": "A press opens a page, as Home Assistant's: { action: navigate, navigation_path: /engineering }; or { action: none }, the default. A navigation_path template swaps the link, live.",
           "properties": {
             "action": {
               "enum": [
@@ -2519,6 +2521,7 @@
               "oneOf": [
                 {
                   "exclusiveMinimum": 0,
+                  "maximum": 30720,
                   "type": "number"
                 },
                 {

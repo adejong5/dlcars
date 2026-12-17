@@ -61,7 +61,7 @@ var (
 	tBool = map[string]any{"type": "boolean"}
 	tDur  = map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?\s*[a-zA-Z]+$`}
 	// tLength is a box's height or width: pixels, or a CSS length.
-	tLength       = map[string]any{"oneOf": []any{map[string]any{"type": "number", "exclusiveMinimum": 0}, map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?(px|rem|em|vh)$`}}}
+	tLength       = map[string]any{"oneOf": []any{map[string]any{"type": "number", "exclusiveMinimum": 0, "maximum": 30720}, map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?(px|rem|em|vh)$`}}}
 	tStateContent = map[string]any{"oneOf": []any{
 		map[string]any{"type": "string", "pattern": idRe.String()},
 		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"type": "string", "pattern": idRe.String()}}}}
@@ -227,7 +227,7 @@ var pictureSettings = []setting{
 	{"width", false, "The picture's width, in the same units as `height`; default its column's. It never grows past its column. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly.", orTemplate(tLength)},
 	{"fit", false, "With a `height`: `contain` shows the whole image (the default), `cover` fills the box and crops the image, `fill` stretches the image to the box.", tEnum(PictureFits)},
 	{"inline", false, "`true` draws an SVG from the `" + ImageDir + "` folder in the page, where it takes the theme's colors: `currentColor` and `var(--…)` in its styles ([Theme colors](#theme-colors)). Up to 256 KB.", tBool},
-	{"tap_action", false, "A press opens a page, as Home Assistant's: `{ action: navigate, navigation_path: /engineering }`; or `{ action: none }`, the default. A `navigation_path` [template](templates.md#layout-settings) swaps the picture, live.", tNavigate},
+	{"tap_action", false, "A press opens a page, as Home Assistant's: `{ action: navigate, navigation_path: /engineering }`; or `{ action: none }`, the default. A `navigation_path` [template](templates.md#layout-settings) swaps the link, live.", tNavigate},
 }
 
 // sliderControlSettings are a slider's control settings, LCARdS's.

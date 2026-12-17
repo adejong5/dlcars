@@ -84,7 +84,7 @@ func Check(k Kind, s string) error {
 		}
 	case KindLength:
 		if _, ok := ParseLength(v); !ok {
-			return fmt.Errorf("%q is not a length: a number of pixels, or a length in px, rem, em or vh", s)
+			return fmt.Errorf("%q is not a length: a number of pixels, or a length in px, rem, em or vh, up to %s", s, MaxLengths)
 		}
 	case KindPath:
 		if _, ok := ParsePath(v); !ok {
@@ -97,16 +97,25 @@ func Check(k Kind, s string) error {
 // ParseScreen reads a screen setting's value or result.
 func ParseScreen(v string) (Screen, bool) { return parseScreen(strings.TrimSpace(v)) }
 
+// maxLength is the most a size may be in each unit: four of the largest
+// screen's width, so a template's result can't ask an old console for a
+// box it can't draw; MaxLengths says it.
+var maxLength = map[string]float64{"px": 4 * float64(MaxScreen.W), "rem": 4 * float64(MaxScreen.W) / 16, "em": 4 * float64(MaxScreen.W) / 16, "vh": 400}
+
+// MaxLengths is maxLength as the site file writes it.
+const MaxLengths = "30720px, 1920rem or 400vh"
+
 // ParseLength reads a size setting's value or result as CSS: a number of
-// pixels, or a length in px, rem, em or vh, more than nothing.
+// pixels, or a length in px, rem, em or vh, more than nothing and at most
+// maxLength.
 func ParseLength(v string) (string, bool) {
 	v = strings.TrimSpace(v)
 	if f, err := strconv.ParseFloat(v, 64); err == nil {
-		return strconv.FormatFloat(f, 'f', -1, 64) + "px", f > 0
+		return strconv.FormatFloat(f, 'f', -1, 64) + "px", f > 0 && f <= maxLength["px"]
 	}
 	if m := lengthRe.FindStringSubmatch(v); m != nil {
 		f, _ := strconv.ParseFloat(m[1], 64)
-		return v, f > 0
+		return v, f > 0 && f <= maxLength[m[2]]
 	}
 	return "", false
 }
@@ -251,7 +260,7 @@ func (b *builder) length(fs *Fields, key string, l *lengthYAML, eg string) (css 
 		return "", true
 	}
 	if !l.ok {
-		b.add(l.line, "%s: write a number of pixels, or a length in px, rem, em or vh, like %s", key[strings.LastIndex(key, ".")+1:], eg)
+		b.add(l.line, "%s: write a number of pixels, or a length in px, rem, em or vh, like %s, up to %s", key[strings.LastIndex(key, ".")+1:], eg, MaxLengths)
 	}
 	return l.css, false
 }
