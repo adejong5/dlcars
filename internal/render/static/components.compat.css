@@ -804,6 +804,7 @@
 .wx-pill:first-child { margin-left: 0; border-radius: 100vmax 0 0 100vmax; padding-left: 0.8rem; }
 .wx-pill:last-child { border-radius: 0 100vmax 100vmax 0; padding-right: 0.8rem; }
 .wx-pill:first-child:last-child { border-radius: 100vmax; }
+.wx-pill span + span { margin-left: 0.4rem; }
 .wx-p-hum { background: var(--african-violet); }
 .wx-p-lo { background: var(--bluey); }
 .wx-p-hi { background: var(--red); }
