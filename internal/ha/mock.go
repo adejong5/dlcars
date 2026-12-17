@@ -78,8 +78,7 @@ func (m *MockSource) State(id string) (State, bool) {
 	}
 	if seed, ok := lcardsHelpers[id]; ok {
 		st := State{EntityID: id, State: seed.state, Attributes: seed.attrs, LastUpdated: time.Now().UTC()}
-		m.store.Set(st)
-		return st, true
+		return m.store.Add(st), true
 	}
 	rnd := entityRand(id)
 	r, ranged := m.rangeOf(id)
@@ -89,8 +88,8 @@ func (m *MockSource) State(id string) (State, bool) {
 		LastUpdated: time.Now().UTC(),
 	}
 	st.Attributes = mockAttributes(rnd, id, st.State)
-	m.store.Set(st)
-	return st, true
+	// Add, not Set: another caller may have set the entity meanwhile.
+	return m.store.Add(st), true
 }
 
 // All returns every fabricated state, sorted by entity_id.

@@ -77,6 +77,31 @@ func (s *Store) Set(st State) {
 	}
 }
 
+// Add inserts st unless the store already has its entity, and returns
+// the state the store has then: st, or the one already there. Unlike a
+// Get then a Set, two callers can't both find the entity missing, so a
+// state made up for one that is missing never replaces one set meanwhile.
+func (s *Store) Add(st State) State {
+	s.mu.Lock()
+	if old, ok := s.m[st.EntityID]; ok {
+		s.mu.Unlock()
+		return old
+	}
+	s.keep(st.EntityID)
+	s.m[st.EntityID] = st
+	s.version.Add(1)
+	targets := make([]*Changes, 0, len(s.subs))
+	for _, c := range s.subs {
+		targets = append(targets, c)
+	}
+	s.mu.Unlock()
+
+	for _, c := range targets {
+		c.add(st.EntityID)
+	}
+	return st
+}
+
 // Delete drops a state, if there is one, and tells no one: a state no
 // one shows any more.
 func (s *Store) Delete(id string) {

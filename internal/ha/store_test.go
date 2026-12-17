@@ -251,3 +251,47 @@ func TestStoreRemoveKept(t *testing.T) {
 		t.Error("a deleted entity came back")
 	}
 }
+
+// Add inserts a state only when the store has none for its entity, and
+// tells subscribers of the one it inserts.
+func TestStoreAdd(t *testing.T) {
+	s := NewStore()
+	c, cancel := s.Subscribe(func(string) bool { return true })
+	defer cancel()
+	if got := s.Add(State{EntityID: "input_text.room", State: "5.8"}); got.State != "5.8" {
+		t.Fatalf("added %+v", got)
+	}
+	if ids := c.Take(); !slices.Equal(ids, []string{"input_text.room"}) {
+		t.Errorf("told %v", ids)
+	}
+	s.Set(State{EntityID: "input_text.room", State: "bridge"})
+	c.Take()
+	if got := s.Add(State{EntityID: "input_text.room", State: "7.1"}); got.State != "bridge" {
+		t.Errorf("Add replaced the state: %+v", got)
+	}
+	if st, _ := s.Get("input_text.room"); st.State != "bridge" {
+		t.Errorf("state %q", st.State)
+	}
+	if ids := c.Take(); len(ids) != 0 {
+		t.Errorf("an Add that inserted nothing told %v", ids)
+	}
+}
+
+// A state the mock makes up for an entity read the first time never
+// replaces one set meanwhile.
+func TestMockSeedKeepsSetState(t *testing.T) {
+	for i := range 1000 {
+		m := NewMock()
+		id := fmt.Sprintf("input_text.room_%d", i)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			m.State(id)
+		}()
+		m.CallService("input_text", "set_value", map[string]any{"value": "bridge"}, map[string]any{"entity_id": id})
+		<-done
+		if st, _ := m.State(id); st.State != "bridge" {
+			t.Fatalf("run %d: %s is %q, not the value set", i, id, st.State)
+		}
+	}
+}
