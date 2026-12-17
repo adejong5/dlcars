@@ -638,7 +638,7 @@
 .wx-hud * { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .wx-ticks { stroke: var(--wx-grid, var(--bluey)); stroke-width: 1.5; stroke-dasharray: 1 5.1; opacity: 0.8; }
 .wx-orbit { stroke: var(--wx-orbit, var(--moonlit-violet)); stroke-width: 2; }
-.wx-hud .wx-craft { fill: var(--sunflower); stroke: none; }
+.wx-hud .wx-craft { fill: var(--wx-value, var(--sunflower)); stroke: none; }
 .wx-reticle { stroke: var(--wx-mark, var(--gold)); stroke-width: 2.5; }
 .wx-callout { stroke: var(--wx-mark, var(--gold)); stroke-width: 1.5; }
 .wx-hud .wx-glyph-box { fill: #000; stroke: var(--wx-mark, var(--gold)); stroke-width: 2; }
@@ -657,7 +657,7 @@
 .wx-glyph .g-alert { stroke: var(--wx-extreme, var(--red)); }
 .wx-word {
   margin-top: var(--gap-narrow);
-  color: var(--wx-rain, var(--ice));
+  color: var(--wx-word, var(--ice));
   font-size: 1.3rem;
   font-weight: bold;
   line-height: 1.2;
@@ -695,8 +695,8 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.wx-lo { background: var(--bluey); border-radius: 100vmax 0 0 100vmax; margin-right: var(--gap-narrow); }
-.wx-hi { background: var(--red); border-radius: 0 100vmax 100vmax 0; margin-left: var(--gap-narrow); }
+.wx-lo { background: var(--wx-lo, var(--bluey)); border-radius: 100vmax 0 0 100vmax; margin-right: var(--gap-narrow); }
+.wx-hi { background: var(--wx-hi, var(--red)); border-radius: 0 100vmax 100vmax 0; margin-left: var(--gap-narrow); }
 .wx-track {
   position: relative;
   flex: 1 1 auto;
@@ -715,7 +715,7 @@
   width: 0.4rem;
   height: 1.3rem;
   margin-left: -0.2rem;
-  background: var(--sunflower);
+  background: var(--wx-value, var(--sunflower));
 }
 .wx-alert {
   display: flex;
@@ -772,7 +772,7 @@
 .wx-compact .wx-reticle { stroke-width: 3.5; }
 .wx-c-now { flex: 1 1 auto; min-width: 0; }
 .wx-c-temp {
-  color: var(--sunflower);
+  color: var(--wx-value, var(--sunflower));
   font-size: 3.2rem;
   font-weight: bold;
   line-height: 1;
@@ -805,9 +805,9 @@
 .wx-pill:last-child { border-radius: 0 100vmax 100vmax 0; padding-right: 0.8rem; }
 .wx-pill:first-child:last-child { border-radius: 100vmax; }
 .wx-pill span + span { margin-left: 0.4rem; }
-.wx-p-hum { background: var(--african-violet); }
-.wx-p-lo { background: var(--bluey); }
-.wx-p-hi { background: var(--red); }
+.wx-p-hum { background: var(--wx-hum, var(--african-violet)); }
+.wx-p-lo { background: var(--wx-lo, var(--bluey)); }
+.wx-p-hi { background: var(--wx-hi, var(--red)); }
 
 /* A profile weather section: the planet's edge from low orbit, a picture
    640×240 the SVG's marks are drawn to, the atmosphere's layers over it
@@ -874,8 +874,8 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.wx-g-hi { top: 0; background: var(--red); border-radius: 0.65rem 0.65rem 0 0; }
-.wx-g-lo { bottom: 0; background: var(--bluey); border-radius: 0 0 0.65rem 0.65rem; }
+.wx-g-hi { top: 0; background: var(--wx-hi, var(--red)); border-radius: 0.65rem 0.65rem 0 0; }
+.wx-g-lo { bottom: 0; background: var(--wx-lo, var(--bluey)); border-radius: 0 0 0.65rem 0.65rem; }
 .wx-g-track {
   position: absolute;
   left: 1.05rem; top: 1.6rem; bottom: 1.6rem;
@@ -883,12 +883,12 @@
   background: var(--gray);
 }
 .wx-g-fill { position: absolute; left: 0; bottom: 0; width: 100%; background: var(--active-color, var(--gold)); }
-.wx-g-mark { position: absolute; left: -0.45rem; width: 1.4rem; height: 0.4rem; margin-bottom: -0.2rem; background: var(--sunflower); }
+.wx-g-mark { position: absolute; left: -0.45rem; width: 1.4rem; height: 0.4rem; margin-bottom: -0.2rem; background: var(--wx-value, var(--sunflower)); }
 .wx-g-value {
   position: absolute;
   left: 3rem; top: 50%;
   margin-top: -1.2rem;
-  color: var(--sunflower);
+  color: var(--wx-value, var(--sunflower));
   font-size: 2rem;
   font-weight: bold;
   line-height: 2.4rem;
@@ -897,11 +897,11 @@
 }
 .wx-g-value small { font-size: 1rem; margin-left: 0.1rem; }
 .wx-g-hum .wx-g-body { width: 6rem; }
-.wx-g-hum .wx-g-value { left: 2.4rem; color: var(--african-violet); }
+.wx-g-hum .wx-g-value { left: 2.4rem; color: var(--wx-hum, var(--african-violet)); }
 .wx-segs { position: absolute; left: 0; top: 0; bottom: 0; width: 1.9rem; display: flex; flex-direction: column; }
 .wx-segs span { flex: 1 1 0; margin-top: 3px; background: var(--wx-seg-off, #2a2238); }
 .wx-segs span:first-child { margin-top: 0; }
-.wx-segs .wx-lit { background: var(--african-violet); }
+.wx-segs .wx-lit { background: var(--wx-hum, var(--african-violet)); }
 
 /* A frame weather section: the planet between two brackets drawn as the
    picture section's bracket frame draws them (.bf-side, .bf-cap), each
