@@ -393,6 +393,7 @@
 {{define "weather-scan"}}<div class="wx-scan">
   <div class="wx-planet">
     <img class="wx-globe" id="{{.GlobeID}}" hx-preserve src="{{.Globe}}" alt="">
+    {{template "wx-anim" .}}
     <svg class="wx-hud" viewBox="0 0 200 200" aria-hidden="true">
       <circle class="wx-ticks" cx="100" cy="100" r="97"/>
       <path class="wx-orbit" d="M3 131 A100 24 -16 0 0 197 69"/>
@@ -429,6 +430,7 @@
   <div class="wx-c-top">
     <div class="wx-c-scan"><div class="wx-planet">
       <img class="wx-globe" id="{{.GlobeID}}" hx-preserve src="{{.Globe}}" alt="">
+    {{template "wx-anim" .}}
       <svg class="wx-hud" viewBox="0 0 200 200" aria-hidden="true">
         <circle class="wx-ticks" cx="100" cy="100" r="97"/>
         <path class="wx-orbit" d="M3 131 A100 24 -16 0 0 197 69"/>
@@ -462,6 +464,7 @@
 {{define "weather-profile"}}<div class="wx-profile">
   <div class="wx-limb">
     <img class="wx-globe" id="{{.GlobeID}}" hx-preserve src="{{.Globe}}" alt="">
+    {{template "wx-anim" .}}
     <svg class="wx-hud" viewBox="0 0 640 240" aria-hidden="true">
       <path class="wx-layer" d="M0 147.5 A538 538 0 0 1 640 147.5"/>
       <path class="wx-layer" d="M0 122.9 A558 558 0 0 1 640 122.9"/>
@@ -526,6 +529,7 @@
     {{template "wxf-side" .FrameL}}
     <div class="wxf-body"><div class="wx-planet">
       <img class="wx-globe" id="{{.GlobeID}}" hx-preserve src="{{.Globe}}" alt="">
+    {{template "wx-anim" .}}
       <svg class="wx-hud" viewBox="0 0 200 200" aria-hidden="true">
         <circle class="wx-ticks" cx="100" cy="100" r="97"/>
         <path class="wx-orbit" d="M3 131 A100 24 -16 0 0 197 69"/>
@@ -630,3 +634,17 @@
   <text class="alert-text" x="50" y="37" text-anchor="middle" font-size="13" textLength="65.67" lengthAdjust="spacingAndGlyphs">{{.AlertText}}</text>
   <text class="alert-text" x="50" y="47" text-anchor="middle" font-size="7.5" textLength="65.67" lengthAdjust="spacingAndGlyphs">{{.SubText}}</text>
 </svg>{{end}}
+
+{{/* wx-anim: the clouds over the planet, sliding east: two pictures of
+     them, each sliding across and fading in and out, half a cycle apart,
+     so the clouds are always moving and never jump back; and a storm's
+     lightning. CSS animations only: a browser without them, or asked for
+     less motion, shows the first picture, still. */}}
+{{define "wx-anim"}}{{if index .Clouds 0}}<div class="wx-anim" id="{{.GlobeID}}-a" hx-preserve aria-hidden="true">
+  <div class="wx-sky"><div class="wx-drift">
+    <img class="wx-cl" src="{{index .Clouds 0}}" alt=""><img class="wx-cl wx-cl1" src="{{index .Clouds 1}}" alt="">
+  </div></div>
+  {{- range .Bolts}}
+  <i class="wx-bolt" style="left:{{.X}};top:{{.Y}};width:{{.Size}};padding-bottom:{{.Size}};-webkit-animation-delay:{{.Delay}};animation-delay:{{.Delay}};-webkit-animation-duration:{{.Dur}};animation-duration:{{.Dur}}"></i>
+  {{- end}}
+</div>{{end}}{{end}}

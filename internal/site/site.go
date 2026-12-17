@@ -176,7 +176,9 @@ type Weather struct {
 	// (compact), the planet's edge from low orbit with gauges (profile),
 	// or the planet between brackets with meters on them (frame).
 	Layout string
-	Alert  *WeatherAlert // nil: no alert
+	// Animate moves the clouds over the planet, and a storm's lightning.
+	Animate bool
+	Alert   *WeatherAlert // nil: no alert
 	// Lat and Lon are the place at the planet's middle, in degrees, when
 	// Where is set; else Home Assistant's home.
 	Lat, Lon float64

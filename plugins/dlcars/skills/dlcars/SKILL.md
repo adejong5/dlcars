@@ -174,7 +174,9 @@ everything needed; then use sensible defaults and say what you chose.
     from its forecast, and with `alert: { entity, severity_attribute,
     title_attribute }` an alert beacon by severity. `show` picks the parts
     (`temperature`, `humidity`, `high_low`, `condition`, `alert`);
-    `condition` is `icon`, `word` or `both`.
+    `condition` is `icon`, `word` or `both`; `layout` is `scan`,
+    `compact`, `profile` or `frame`. The clouds move and storms flash;
+    `animate: false` keeps the planet still for the slowest consoles.
 - **Settings depend on the type.** `references/site-file/items.md` has the
   table (a chart's sources are in `charts.md`): `segment_count` only on
   meters, `segments` (colors) on meters and readouts, `color` on bar items,

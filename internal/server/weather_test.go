@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"image/jpeg"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -16,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/adejong5/dlcars/internal/globe"
 	"github.com/adejong5/dlcars/internal/render"
 	"github.com/adejong5/dlcars/internal/site"
 )
@@ -32,6 +34,7 @@ pages:
         - type: weather
           entity: weather.demo_home
           show: [temperature]
+          animate: false
           latitude: -33.9
           longitude: 151.2
   - slug: l
@@ -243,5 +246,63 @@ func TestFrameSides(t *testing.T) {
 	l, r = frameSides(v)
 	if l.Meter != nil || r.Meter.Mark != "50.00%" || r.Meter.BandH != "0%" || r.Meter.Ticks[len(r.Meter.Ticks)-1].Label != "-06" {
 		t.Errorf("no range: %+v %+v", l.Meter, r.Meter)
+	}
+}
+
+// A section's clouds move: two pictures of them, half the planet's size,
+// over nothing; a still section has none. A storm flashes near the place.
+func TestWeatherAnimation(t *testing.T) {
+	srv := weatherServer(t)
+	page := get(t, srv.Handler(), "/t/w", nil)
+	mustContain(t, page, `<div class="wx-anim" id="w-wx0-g`, `<img class="wx-cl" src="_/globe/w-wx0-c0.png?v=`, `<img class="wx-cl wx-cl1" src="_/globe/w-wx0-c1.png?v=`)
+	if strings.Contains(page, "w-wx1-c0") {
+		t.Error("animate: false, but clouds to move")
+	}
+	src := regexp.MustCompile(`_/globe/w-wx0-c1\.png\?v=[a-f0-9]+`).FindString(page)
+	rr := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/t/"+src, nil))
+	img, err := png.Decode(bytes.NewReader(rr.Body.Bytes()))
+	if err != nil || rr.Header().Get("Content-Type") != "image/png" || img.Bounds().Dx() != globeSize/2 {
+		t.Fatalf("clouds: %v %v", err, rr.Header())
+	}
+	if _, _, _, a := img.At(0, 0).RGBA(); a != 0 {
+		t.Error("the clouds' picture isn't clear round the planet")
+	}
+	for _, path := range []string{"/t/_/globe/w-wx1-c0.png", "/t/_/globe/w-wx0-c2.png", "/t/_/globe/w-wx0.png"} {
+		rr := httptest.NewRecorder()
+		srv.Handler().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, path, nil))
+		if rr.Code != http.StatusNotFound {
+			t.Errorf("%s: %d", path, rr.Code)
+		}
+	}
+
+	p := globe.Params{Lat: 40, Lon: -100, Size: globeSize}
+	if b := bolts(p, "sun"); b != nil {
+		t.Errorf("lightning when sunny: %v", b)
+	}
+	b := bolts(p, "storm")
+	if len(b) != 5 {
+		t.Fatalf("storm: %v", b)
+	}
+	for _, f := range b {
+		x, _ := strconv.ParseFloat(strings.TrimSuffix(f.X, "%"), 64)
+		y, _ := strconv.ParseFloat(strings.TrimSuffix(f.Y, "%"), 64)
+		if x < 30 || x > 70 || y < 30 || y > 70 {
+			t.Errorf("a flash far from the place: %+v", f)
+		}
+	}
+}
+
+// The components page shows each layout, its planets at /_/globe/.
+func TestDemoWeather(t *testing.T) {
+	srv := exampleServer(t)
+	page := get(t, srv.Handler(), "/_/components", nil)
+	mustContain(t, page, `class="wx-scan"`, `class="wx-compact"`, `class="wx-profile"`, `class="wx-frame"`, `class="wx-bolt"`, `High Wind Warning`)
+	for _, path := range []string{"/_/globe/demo-wx-frame.jpg", "/_/globe/demo-wx-profile-c1.png"} {
+		rr := httptest.NewRecorder()
+		srv.Handler().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, path, nil))
+		if rr.Code != http.StatusOK {
+			t.Errorf("%s: %d", path, rr.Code)
+		}
 	}
 }

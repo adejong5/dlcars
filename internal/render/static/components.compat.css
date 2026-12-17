@@ -294,6 +294,15 @@
 .demo-render > * + * { margin-top: 0.5rem; }
 .demo-render > .picture-frame { -ms-flex-item-align: center; align-self: center; }
 .demo-bracket { max-width: 28rem; }
+/* The weather layouts side by side, as wide as the page, the code under them. */
+.demo-weather { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
+.demo-render.demo-weather > * + * { margin-top: 0; }
+.demo-weather .weather { margin: 0 1.5rem 1.5rem 0; }
+.demo-weather .demo-wx-scan { width: 34rem; }
+.demo-weather .demo-wx-compact { width: 18rem; }
+.demo-weather .demo-wx-profile,
+.demo-weather .demo-wx-frame { width: 40rem; }
+.demo-weather + .demo-code { grid-column: 1 / -1; }
 .demo-code { margin: 0; padding: 0.75rem 1rem; background: #11131c; border-radius: 0.4rem; color: var(--highlight-color, #f5f6fa); font-size: 0.8rem; line-height: 1.4; overflow-x: auto; white-space: pre; }
 .demo-code .k { color: var(--gold); }
 
@@ -1346,4 +1355,58 @@
 
 @media (prefers-reduced-motion: reduce) {
   .alert-bar { -webkit-animation: none; animation: none; }
+}
+
+/* The planet's clouds, moving, and a storm's lightning (wx-anim):
+   opacity and transform only, which even old tablets leave to the GPU. */
+.wx-anim,
+.wx-sky,
+.wx-drift,
+.wx-cl {
+  position: absolute;
+  left: 0; top: 0;
+  width: 100%;
+  height: 100%;
+}
+.wx-sky {
+  overflow: hidden;
+  -webkit-transform: translateZ(0); /* old WebKit: clip the moving clouds to its rounding */
+}
+/* the planet's disc (globe.Radius), its clouds drawn 1.15 times as big */
+.wx-planet .wx-sky { left: 4%; top: 4%; width: 92%; height: 92%; border-radius: 50%; }
+.wx-planet .wx-drift { left: -4.35%; top: -4.35%; width: 108.7%; height: 108.7%; }
+.wx-limb .wx-drift { left: -5%; width: 110%; }
+.wx-cl {
+  -webkit-animation: wx-flow 20s linear infinite;
+  animation: wx-flow 20s linear infinite;
+}
+.wx-cl1 {
+  opacity: 0; /* still, the first picture alone */
+  -webkit-animation-delay: -10s;
+  animation-delay: -10s;
+}
+.wx-limb .wx-cl {
+  -webkit-animation-name: wx-flow-limb;
+  animation-name: wx-flow-limb;
+}
+.wx-bolt {
+  position: absolute;
+  height: 0;
+  margin: -7% 0 0 -7%;
+  border-radius: 50%;
+  background: -webkit-radial-gradient(center, circle, #fff 0, rgba(235, 240, 255, 0.9) 10%, rgba(190, 210, 255, 0.45) 32%, rgba(170, 195, 255, 0) 68%);
+  background: radial-gradient(circle, #fff 0, rgba(235, 240, 255, 0.9) 10%, rgba(190, 210, 255, 0.45) 32%, rgba(170, 195, 255, 0) 68%);
+  opacity: 0;
+  -webkit-animation: wx-flash 8s linear infinite;
+  animation: wx-flash 8s linear infinite;
+}
+.wx-limb .wx-bolt { margin: -3.5% 0 0 -3.5%; }
+@-webkit-keyframes wx-flow { 0% { opacity: 0; -webkit-transform: translate(-6%, 0); } 30% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; -webkit-transform: translate(6%, 0); } }
+@keyframes wx-flow { 0% { opacity: 0; -webkit-transform: translate(-6%, 0); transform: translate(-6%, 0); } 30% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; -webkit-transform: translate(6%, 0); transform: translate(6%, 0); } }
+@-webkit-keyframes wx-flow-limb { 0% { opacity: 0; -webkit-transform: translate(-3%, 0); } 30% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; -webkit-transform: translate(3%, 0); } }
+@keyframes wx-flow-limb { 0% { opacity: 0; -webkit-transform: translate(-3%, 0); transform: translate(-3%, 0); } 30% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; -webkit-transform: translate(3%, 0); transform: translate(3%, 0); } }
+@-webkit-keyframes wx-flash { 0% { opacity: 0; } 1% { opacity: 1; } 2% { opacity: 0.15; } 3.5% { opacity: 0.85; } 6% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes wx-flash { 0% { opacity: 0; } 1% { opacity: 1; } 2% { opacity: 0.15; } 3.5% { opacity: 0.85; } 6% { opacity: 0; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .wx-cl, .wx-bolt { -webkit-animation: none; animation: none; }
 }

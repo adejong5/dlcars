@@ -261,9 +261,10 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /{$}", s.handleRoot) // the Core's LCARS tab, or a console's page
 	s.mux.HandleFunc("GET /healthz", s.handleHealth)
 	s.mux.Handle("GET /_/static/", static)
-	s.mux.HandleFunc("GET /_/status", s.handleStatus)         // a console's status
-	s.mux.HandleFunc("GET /_/pages", s.handlePages)           // the sites' pages and their addresses
-	s.mux.HandleFunc("GET /_/components", s.handleComponents) // component demo
+	s.mux.HandleFunc("GET /_/status", s.handleStatus)          // a console's status
+	s.mux.HandleFunc("GET /_/pages", s.handlePages)            // the sites' pages and their addresses
+	s.mux.HandleFunc("GET /_/components", s.handleComponents)  // component demo
+	s.mux.HandleFunc("GET /_/globe/{file}", s.handleDemoGlobe) // its weather sections' planets
 	s.mux.HandleFunc("GET /_/sse", s.handleSSE)
 	s.mux.HandleFunc("GET /_/reload", s.handleReload)
 	s.mux.HandleFunc("GET /_/goto", s.handleGoto)

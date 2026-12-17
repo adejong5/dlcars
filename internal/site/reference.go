@@ -239,6 +239,7 @@ var weatherSettings = []setting{
 		map[string]any{"type": "array", "minItems": 1, "uniqueItems": true, "items": tEnum(WeatherParts)}},
 	{"condition", false, "How the condition shows: `icon` draws it on the planet (clouds, rain, snow, lightning …), `word` writes it under the planet, `both` (the default) does both.", tEnum(WeatherConditions)},
 	{"layout", false, "How it is laid out ([Layouts](#layouts)): `scan` (the default) the planet with its readouts beside it, or below it in a narrow column; `compact` a small planet with the temperature and condition beside it, for a narrow column; `profile` the planet's edge seen from low orbit, with the temperature and humidity as gauges beside it; `frame` the planet between two LCARS brackets, the humidity on the left one's scale and the temperature on the right one's, between today's low and high.", tEnum(WeatherLayouts)},
+	{"animate", false, "Whether the clouds move over the planet, and a storm's lightning flashes ([Animation](#animation)); default `true`. `false` keeps the planet still, for the slowest consoles.", tBool},
 	{"alert", false, "The entity its alert follows, and how to read it: [below](#the-alert).", map[string]any{"$ref": "#/definitions/weather_alert"}},
 	{"latitude", false, "With `longitude`, the place at the planet's middle, in degrees, north positive; default Home Assistant's home.", map[string]any{"type": "number", "minimum": -90, "maximum": 90}},
 	{"longitude", false, "With `latitude`, east positive.", map[string]any{"type": "number", "minimum": -180, "maximum": 180}},

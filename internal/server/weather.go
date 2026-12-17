@@ -10,6 +10,7 @@ import (
 	"image"
 	"image/draw"
 	"image/jpeg"
+	"image/png"
 	"math"
 	"net/http"
 	"runtime"
@@ -53,6 +54,10 @@ const globeStep = 10 * time.Minute
 type weatherView struct {
 	view.Weather
 	ID string
+	// the animation, when the section has one (wx-anim): two pictures of
+	// the clouds, to slide over the planet, and a storm's flashes
+	Clouds [2]string
+	Bolts  []wxBolt
 	// the parts it shows: the temperature, humidity, today's range, the
 	// condition in words and on the planet, and the alert
 	ShowTemp, ShowHumidity, ShowRange, ShowWord, ShowIcon, ShowAlert bool
@@ -79,6 +84,9 @@ func weatherReads(w *site.Weather) []string {
 // weatherIn gathers what a weather section shows.
 func (s *Server) weatherIn(w *site.Weather) view.WeatherIn {
 	in := view.WeatherIn{Now: time.Now().In(s.location())}
+	if demo, ok := demoWeatherIn(w, in.Now); ok {
+		return demo
+	}
 	if st, ok := s.src.State(w.Entity); ok {
 		in.State, in.Known, in.Attrs = st.State, true, st.Attributes
 	}
@@ -137,7 +145,71 @@ func (s *Server) renderWeather(id string, w *site.Weather) weatherView {
 	key := globeKey(p)
 	v.Globe = "_/globe/" + id + ".jpg?v=" + key
 	v.GlobeID = id + "-g" + key
+	if w.Animate {
+		for i := range v.Clouds {
+			v.Clouds[i] = "_/globe/" + id + "-c" + strconv.Itoa(i) + ".png?v=" + globeKey(cloudParams(p, i))
+		}
+		if w.Shows("condition") && w.Condition != "word" {
+			v.Bolts = bolts(p, v.Weather.Sky.Glyph)
+		}
+	}
 	return v
+}
+
+// cloudDrift is how far the second picture of the clouds has moved on
+// from the first: the page slides each across in turn.
+const cloudDrift = 0.08
+
+// cloudParams are a section's cloud layer's, the first or second: half
+// the planet's size (the clouds are soft), the second's clouds moved on.
+func cloudParams(p globe.Params, i int) globe.Params {
+	p.Layer, p.Drift = globe.LayerClouds, float64(i)*cloudDrift
+	if p.View == nil {
+		// the whole planet's, the clouds drawn 1.15 times as big, so
+		// slid across it they still cover it (components.compat.css)
+		n := p.Size / 2
+		p.View = &globe.View{W: n, H: n, R: globe.Radius * float64(n) * 1.15, CY: float64(n) / 2}
+		p.Size = 0
+		return p
+	}
+	v := *p.View
+	// a tenth wider than the picture, so the clouds slid across still
+	// reach its sides
+	v.W, v.H, v.R, v.CY = v.W*11/20, v.H/2, v.R/2, v.CY/2
+	p.View = &v
+	return p
+}
+
+// wxBolt is a lightning flash on the planet: where (percentages of the
+// picture), how big, and its timing.
+type wxBolt struct {
+	X, Y, Size, Delay, Dur string
+}
+
+// bolts are a storm's lightning flashes, near the place, each on its own
+// beat so they never fall into a rhythm.
+func bolts(p globe.Params, glyph string) []wxBolt {
+	if glyph != "bolt" && glyph != "storm" {
+		return nil
+	}
+	offs := [][2]float64{{1.2, -2.5}, {-2.2, 1.8}, {3.4, 2.6}, {-0.8, -4.6}, {-3.6, -1.2}}
+	durs := []float64{6.3, 8.9, 7.4, 10.7, 9.6}
+	delays := []float64{0.4, 2.9, 5.1, 1.7, 7.2}
+	size, spread := 14.0, 2.6 // the whole planet, smaller: further apart in degrees
+	if p.View != nil {
+		size, spread = 7, 1
+	}
+	var out []wxBolt
+	for i, o := range offs {
+		fx, fy, ok := globe.Locate(p, p.Lat+o[0]*spread, p.Lon+o[1]*spread)
+		if !ok {
+			continue
+		}
+		pct := func(f float64) string { return strconv.FormatFloat(f*100, 'f', 2, 64) + "%" }
+		sec := func(f float64) string { return strconv.FormatFloat(f, 'f', 1, 64) + "s" }
+		out = append(out, wxBolt{X: pct(fx), Y: pct(fy), Size: pct(size / 100), Delay: sec(delays[i]), Dur: sec(durs[i])})
+	}
+	return out
 }
 
 // wxSide is a frame layout's side: a bracket with a meter on it, or plain
@@ -298,6 +370,9 @@ func (s *Server) globeParams(w *site.Weather, v view.Weather, now time.Time) glo
 		sky = v.Sky
 	}
 	p.Sky = globe.Sky{Cover: sky.Cover, Dark: sky.Dark, Haze: sky.Haze}
+	if w.Animate {
+		p.Layer = globe.LayerEarth // its clouds come apart, to move
+	}
 	return p
 }
 
@@ -306,7 +381,7 @@ func (s *Server) globeParams(w *site.Weather, v view.Weather, now time.Time) glo
 // away the place, finer than the picture does, to anyone who has it.
 func globeKey(p globe.Params) string {
 	h := hmac.New(sha256.New, globeSecret[:])
-	fmt.Fprintf(h, "%.3f|%.3f|%d|%d|%.2f|%.2f|%.2f", p.Lat, p.Lon, p.Size, p.Time.Unix(), p.Sky.Cover, p.Sky.Dark, p.Sky.Haze)
+	fmt.Fprintf(h, "%.3f|%.3f|%d|%d|%.2f|%.2f|%.2f|%d|%g", p.Lat, p.Lon, p.Size, p.Time.Unix(), p.Sky.Cover, p.Sky.Dark, p.Sky.Haze, p.Layer, p.Drift)
 	if v := p.View; v != nil {
 		fmt.Fprintf(h, "|%d|%d|%g|%g|%g", v.W, v.H, v.R, v.CY, v.Tilt)
 	}
@@ -400,33 +475,65 @@ func globeJPEG(p globe.Params) ([]byte, error) {
 	return buf.Bytes(), err
 }
 
+// globePNG is a cloud layer, over nothing.
+func globePNG(p globe.Params) ([]byte, error) {
+	var buf bytes.Buffer
+	err := (&png.Encoder{CompressionLevel: png.BestCompression}).Encode(&buf, globe.Render(p))
+	return buf.Bytes(), err
+}
+
 // handleGlobe serves a weather section's planet, /<site>/_/globe/<id>.jpg,
-// as it is now. Its address changes with the picture (renderWeather), so a
+// and its clouds when they move, <id>-c0.png and <id>-c1.png, as they are
+// now. Its address changes with the picture (renderWeather), so a
 // browser keeps it.
 func (s *Server) handleGlobe(w http.ResponseWriter, r *http.Request) {
 	_, ix, ok := s.requestSite(w, r)
 	if !ok {
 		return
 	}
-	id, isJPEG := strings.CutSuffix(r.PathValue("file"), ".jpg")
-	wx, found := ix.weatherByID[id]
-	if !isJPEG || !found {
+	s.serveGlobe(w, r, func(id string) *site.Weather { return ix.weatherByID[id] })
+}
+
+// serveGlobe serves a planet or its clouds, the weather section's whose id
+// the file names, of those find finds.
+func (s *Server) serveGlobe(w http.ResponseWriter, r *http.Request, find func(id string) *site.Weather) {
+	// <id>.jpg the planet, <id>-c0.png and <id>-c1.png its clouds
+	file, layer := r.PathValue("file"), -1
+	id, known := strings.CutSuffix(file, ".jpg")
+	if c, isPNG := strings.CutSuffix(file, ".png"); isPNG {
+		for i, sfx := range []string{"-c0", "-c1"} {
+			if base, ok := strings.CutSuffix(c, sfx); ok {
+				id, layer, known = base, i, true
+			}
+		}
+	}
+	var wx *site.Weather
+	if known {
+		wx = find(id)
+	}
+	if wx == nil || (layer >= 0 && !wx.Animate) {
 		http.NotFound(w, r)
 		return
 	}
 	p := s.globeParams(wx, view.RenderWeather(s.weatherIn(wx)), time.Now())
+	encode := globeJPEG
+	ctype := "image/jpeg"
+	if layer >= 0 {
+		p = cloudParams(p, layer)
+		encode, ctype = globePNG, "image/png"
+	}
 	key := globeKey(p)
 	if r.Header.Get("If-None-Match") == `"`+key+`"` { // the picture it has
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
-	b, err := s.globes.get(key, p.Time, func() ([]byte, error) { return globeJPEG(p) })
+	b, err := s.globes.get(key, p.Time, func() ([]byte, error) { return encode(p) })
 	if err != nil {
 		s.log.Error("draw planet", "err", err)
 		http.Error(w, "draw error", http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Content-Type", ctype)
 	if r.URL.Query().Get("v") == key {
 		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
 	} else {

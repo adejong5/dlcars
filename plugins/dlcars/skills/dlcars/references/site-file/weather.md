@@ -28,7 +28,7 @@ It shows, top to bottom:
   overcast, a storm's, a fog's veil), and the condition's symbol is beside
   the reticle. The server draws the planet, from NASA's Blue Marble, and
   again every 10 minutes as the sun moves; a console only shows the
-  picture.
+  pictures, the clouds moving over the planet ([Animation](#animation)).
 - **The condition** in words under the planet, as Home Assistant's
   weather card names it: `partlycloudy` is PARTLY CLOUDY, `lightning-rainy`
   STORMS.
@@ -46,6 +46,7 @@ It shows, top to bottom:
 | `show` |  | The parts it shows, of `temperature`, `humidity`, `high_low`, `condition`, `alert`; default all of them, `alert` when it has one. They show in that order, whatever order they are written in. |
 | `condition` |  | How the condition shows: `icon` draws it on the planet (clouds, rain, snow, lightning …), `word` writes it under the planet, `both` (the default) does both. |
 | `layout` |  | How it is laid out ([Layouts](#layouts)): `scan` (the default) the planet with its readouts beside it, or below it in a narrow column; `compact` a small planet with the temperature and condition beside it, for a narrow column; `profile` the planet's edge seen from low orbit, with the temperature and humidity as gauges beside it; `frame` the planet between two LCARS brackets, the humidity on the left one's scale and the temperature on the right one's, between today's low and high. |
+| `animate` |  | Whether the clouds move over the planet, and a storm's lightning flashes ([Animation](#animation)); default `true`. `false` keeps the planet still, for the slowest consoles. |
 | `alert` |  | The entity its alert follows, and how to read it: [below](#the-alert). |
 | `latitude` |  | With `longitude`, the place at the planet's middle, in degrees, north positive; default Home Assistant's home. |
 | `longitude` |  | With `latitude`, east positive. |
@@ -120,6 +121,28 @@ and the alert go under the frame.
 ```
 
 ![A frame weather section: the Earth between two LCARS brackets with a reticle and a sun symbol, the left bracket's scale 000 to 100 with a marker at 44, the right's 045 to 075 with today's 52 to 68 lit and a marker at 66, SUNNY under it, and no alerts](https://github.com/adejong5/dlcars/blob/main/docs/img/weather-frame.png)
+
+## Animation
+
+The clouds slide slowly east across the planet, about a quarter of its
+width every 20 seconds, and in a storm (`lightning`, `lightning-rainy`)
+lightning flashes in them near the place, each flash on its own beat. The
+server draws the clouds apart from the planet, twice, a little apart in
+time, every 10 minutes with the planet; the console slides each across in
+turn, fading one in as the other fades out, so they never jump back. It
+only moves and fades pictures, which even an old tablet leaves to its
+graphics chip, with no script and nothing drawn again.
+
+A browser that can't animate, or a device set to reduce motion, shows the
+planet still, with its clouds. `animate: false` keeps it still everywhere,
+and fetches one picture instead of three: for the slowest consoles.
+
+```yaml
+- heading: Atmosphere
+  type: weather
+  entity: weather.home
+  animate: false
+```
 
 ## Today's high and low
 

@@ -2103,6 +2103,10 @@
           "description": "What the image shows, for a screen reader; without it the picture is decoration.",
           "type": "string"
         },
+        "animate": {
+          "description": "Whether the clouds move over the planet, and a storm's lightning flashes (Animation); default true. false keeps the planet still, for the slowest consoles.",
+          "type": "boolean"
+        },
         "chart_type": {
           "description": "What the chart draws: line, area, column, bar, scatter, rangeArea, candlestick, boxPlot, rangeBar, heatmap, calendar, themeRiver, polarBar, pie, donut, polarArea, radialBar, gauge, radar, treemap, sunburst, sankey, barRace; default line.",
           "enum": [

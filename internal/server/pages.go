@@ -1070,6 +1070,7 @@ type indexData struct {
 	Bracket   pictureView
 	Gallery   galleryData
 	Accordion accordionData
+	Weather   []weatherView // each layout's
 }
 
 func (s *Server) handleComponents(w http.ResponseWriter, r *http.Request) {
@@ -1108,6 +1109,9 @@ func (s *Server) handleComponents(w http.ResponseWriter, r *http.Request) {
 		Accordion: accordionData{Title: "Diagnostics", Body: "Collapsible detail — secondary readouts tucked away until needed."},
 	}
 	data.Toggle = demoToggle(s.demoOn.Load())
+	for _, d := range demoWeathers {
+		data.Weather = append(data.Weather, s.renderWeather(d.ID, d.Weather))
+	}
 	if err := s.render.Page(w, "demo", data); err != nil {
 		s.log.Error("render components", "err", err)
 		http.Error(w, "render error", http.StatusInternalServerError)

@@ -20,7 +20,7 @@ func TestWeatherSection(t *testing.T) {
 	}
 	sec := s.Pages[0].Cols[0][0]
 	w := sec.Weather
-	if sec.Kind != KindWeather || sec.Heading != "Atmosphere" || w == nil || w.Entity != "weather.demo_home" || w.Condition != "both" || w.Layout != "scan" || w.Where {
+	if sec.Kind != KindWeather || sec.Heading != "Atmosphere" || w == nil || w.Entity != "weather.demo_home" || w.Condition != "both" || w.Layout != "scan" || !w.Animate || w.Where {
 		t.Fatalf("section %+v weather %+v", sec, w)
 	}
 	if !slices.Equal(w.Show, WeatherParts) {
@@ -38,6 +38,7 @@ func TestWeatherSection(t *testing.T) {
           show: [condition, temperature]
           condition: icon
           layout: profile
+          animate: false
           latitude: 51.48
           longitude: 0
 `)))
@@ -45,7 +46,7 @@ func TestWeatherSection(t *testing.T) {
 		t.Fatal(err)
 	}
 	w = s.Pages[0].Cols[0][0].Weather
-	if !slices.Equal(w.Show, []string{"temperature", "condition"}) || w.Condition != "icon" || w.Layout != "profile" || !w.Where || w.Lat != 51.48 {
+	if !slices.Equal(w.Show, []string{"temperature", "condition"}) || w.Condition != "icon" || w.Layout != "profile" || w.Animate || !w.Where || w.Lat != 51.48 {
 		t.Errorf("weather %+v", w)
 	}
 	s, _ = Parse("test.yaml", []byte(weatherPage("          entity: weather.demo_home\n")))

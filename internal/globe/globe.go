@@ -106,6 +106,34 @@ type Params struct {
 	Time     time.Time
 	Sky      Sky
 	View     *View
+	// Layer, when set, draws a part of the picture only: LayerEarth the
+	// planet without its clouds, LayerClouds its clouds alone, over
+	// nothing. Drift moves the clouds on from where Time has them.
+	Layer int
+	Drift float64
+}
+
+// The layers of a drawing, to animate the clouds over the planet.
+const (
+	LayerAll = iota
+	LayerEarth
+	LayerClouds
+)
+
+// Locate is where a point (degrees) is in a drawing, as fractions of its
+// width and height, and whether it's on the side facing the viewer.
+func Locate(p Params, lat, lon float64) (fx, fy float64, ok bool) {
+	v := View{W: p.Size, H: p.Size, R: Radius * float64(p.Size), CY: float64(p.Size) / 2}
+	if p.View != nil {
+		v = *p.View
+	}
+	pr := newProjection(p.Lat-v.Tilt, p.Lon, v)
+	rad := math.Pi / 180
+	phi, lam := lat*rad, lon*rad-pr.lam0
+	cosC := pr.sinP0*math.Sin(phi) + pr.cosP0*math.Cos(phi)*math.Cos(lam)
+	x := math.Cos(phi) * math.Sin(lam)
+	y := pr.cosP0*math.Sin(phi) - pr.sinP0*math.Cos(phi)*math.Cos(lam)
+	return (pr.cx + x*pr.r) / float64(v.W), (pr.cy - y*pr.r) / float64(v.H), cosC > 0
 }
 
 // View is a drawing's frame other than the whole planet in a Size square:
@@ -135,14 +163,17 @@ func Render(p Params) *image.NRGBA {
 	pr := newProjection(p.Lat-v.Tilt, p.Lon, v)
 	sx, sy, sz := sunVector(p.Time)
 	rad := math.Pi / 180
-	cx, cy, cz := unit(p.Lat*rad, p.Lon*rad)    // the place
-	seed := float64(p.Time.Unix()/3600) * 0.013 // clouds drift by the hour
+	cx, cy, cz := unit(p.Lat*rad, p.Lon*rad)            // the place
+	seed := float64(p.Time.Unix()/3600)*0.013 + p.Drift // clouds drift by the hour
 
 	// The clouds are soft, and the costliest part: work them out every
 	// other pixel and interpolate between.
 	gn, gm := w/2+2, n/2+2
 	cls, greys := make([]float32, gn*gm), make([]float32, gn*gm)
 	for gy := range gm {
+		if p.Layer == LayerEarth { // no clouds to work out
+			break
+		}
 		for gx := range gn {
 			x, y := pr.xy(2*gx, 2*gy)
 			rho := math.Hypot(x, y)
@@ -173,6 +204,9 @@ func Render(p Params) *image.NRGBA {
 			x, y := pr.xy(px, py)
 			rho := math.Hypot(x, y)
 			o := img.PixOffset(px, py)
+			if rho > 1 && p.Layer == LayerClouds {
+				continue
+			}
 			if rho > 1 {
 				// the atmosphere's glow, fading out from the limb
 				g := math.Max(0, 1-(rho-1)/0.07)
@@ -197,6 +231,16 @@ func Render(p Params) *image.NRGBA {
 			// clouds: scattered everywhere, as thick as the weather says
 			// near the place
 			cl, grey := cloudAt(px, py)
+			if p.Layer == LayerEarth {
+				cl = 0
+			}
+			if p.Layer == LayerClouds {
+				// the clouds' color, by day and by night, and how much they hide
+				r, g, b := mix(0.2*grey, grey*shade, lit), mix(0.22*grey, grey*shade, lit), mix(0.28*grey, grey*shade*1.02, lit)
+				a := cl * mix(0.85, 1, lit) * math.Min(1, (1-rho)*pr.r)
+				img.Pix[o], img.Pix[o+1], img.Pix[o+2], img.Pix[o+3] = to8(r), to8(g), to8(b), to8(a)
+				continue
+			}
 			dr, dg, db = mix(dr, grey*shade, cl), mix(dg, grey*shade, cl), mix(db, grey*shade*1.02, cl)
 			nr, ng, nb = mix(nr, 0.2*grey, cl*0.85), mix(ng, 0.22*grey, cl*0.85), mix(nb, 0.28*grey, cl*0.85)
 
