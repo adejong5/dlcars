@@ -923,8 +923,6 @@ func TestSliderProblems(t *testing.T) {
 		{"animations", "          entity: light.x\n          animations: []\n", `test.yaml:7: unknown setting "animations": LCARdS animates a slider in the browser`},
 		{"tap action", "          entity: light.x\n          tap_action: { action: toggle }\n", `test.yaml:7: unknown setting "tap_action": a slider's actions need LCARdS in the browser`},
 		{"chart key", "          entity: light.x\n          sources: []\n", `test.yaml:7: unknown setting "sources" in a slider section`},
-		{"jinja text", "          entity: light.x\n          text:\n            name: { content: \"{{ states('light.x') }}\" }\n", `test.yaml:7: text: "{{ states('light.x') }}" is a Jinja2 template, which needs Home Assistant to run it`},
-		{"jinja range", "          entity: light.x\n          style:\n            ranges: [{ value: 50, label: { text: \"{% if true %}HI{% endif %}\" } }]\n", `test.yaml:7: style: "{% if true %}HI{% endif %}" is a Jinja2 template`},
 	}
 	for _, c := range cases {
 		_, err := Parse("test.yaml", []byte(sliderPage(c.settings)))

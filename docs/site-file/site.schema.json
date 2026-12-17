@@ -7,18 +7,42 @@
       "additionalProperties": false,
       "properties": {
         "emblem": {
-          "description": "false leaves the symbol out: just the dashes, which only the timer or a change of mode clears.",
-          "type": "boolean"
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "false leaves the symbol out: just the dashes, which only the timer or a change of mode clears."
         },
         "height": {
-          "description": "The dashes' height in px (48px); 32px by default. The symbol is four times as tall.",
-          "pattern": "^[1-9][0-9]{0,2}(px)?$",
-          "type": "string"
+          "anyOf": [
+            {
+              "pattern": "^[1-9][0-9]{0,2}(px)?$",
+              "type": "string"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The dashes' height in px (48px); 32px by default. The symbol is four times as tall."
         },
         "position": {
-          "description": "Where the band's middle is: top, center (the default), bottom, or a percentage of the screen's height (75%). At the top or bottom, the symbol is kept 16px from the edge.",
-          "pattern": "^(top|center|bottom|(100|[1-9]?[0-9])%)$",
-          "type": "string"
+          "anyOf": [
+            {
+              "pattern": "^(top|center|bottom|(100|[1-9]?[0-9])%)$",
+              "type": "string"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "Where the band's middle is: top, center (the default), bottom, or a percentage of the screen's height (75%). At the top or bottom, the symbol is kept 16px from the edge."
         }
       },
       "type": "object"
@@ -58,29 +82,53 @@
           "type": "object"
         },
         "auto_dismiss_seconds": {
-          "description": "Seconds before an auto mode dismisses the alert, at least 1. Without it, an auto mode waits for a tap.",
-          "minimum": 1,
-          "type": "integer"
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "Seconds before an auto mode dismisses the alert, at least 1. Without it, an auto mode waits for a tap."
         },
         "band": {
           "$ref": "#/definitions/alert_band",
           "description": "The band's position, height and emblem (The band)."
         },
         "dismiss_mode": {
-          "description": "What a dismiss does: dismiss (the default) hides the alert on this screen until the mode changes; reset also clears it everywhere (back to green alert); auto-dismiss and auto-reset do the same after auto_dismiss_seconds, or at a tap.",
-          "enum": [
-            "dismiss",
-            "reset",
-            "auto-dismiss",
-            "auto-reset"
-          ]
+          "anyOf": [
+            {
+              "enum": [
+                "dismiss",
+                "reset",
+                "auto-dismiss",
+                "auto-reset"
+              ]
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "What a dismiss does: dismiss (the default) hides the alert on this screen until the mode changes; reset also clears it everywhere (back to green alert); auto-dismiss and auto-reset do the same after auto_dismiss_seconds, or at a tap."
         },
         "display": {
-          "description": "overlay (the default): the symbol over the page, dimmed, which a tap anywhere outside the symbol dismisses. band: a band of dashes across the page with the symbol in the middle, which leaves the page usable; a tap on the symbol dismisses it.",
-          "enum": [
-            "overlay",
-            "band"
-          ]
+          "anyOf": [
+            {
+              "enum": [
+                "overlay",
+                "band"
+              ]
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "overlay (the default): the symbol over the page, dimmed, which a tap anywhere outside the symbol dismisses. band: a band of dashes across the page with the symbol in the middle, which leaves the page usable; a tap on the symbol dismisses it."
         }
       },
       "type": "object"
@@ -120,9 +168,17 @@
           "type": "object"
         },
         "auto_dismiss_seconds": {
-          "description": "Seconds before an auto mode dismisses the alert, at least 1. Without it, an auto mode waits for a tap.",
-          "minimum": 1,
-          "type": "integer"
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "Seconds before an auto mode dismisses the alert, at least 1. Without it, an auto mode waits for a tap."
         },
         "band": {
           "$ref": "#/definitions/alert_band",
@@ -151,20 +207,36 @@
           "type": "object"
         },
         "dismiss_mode": {
-          "description": "What a dismiss does: dismiss (the default) hides the alert on this screen until the mode changes; reset also clears it everywhere (back to green alert); auto-dismiss and auto-reset do the same after auto_dismiss_seconds, or at a tap.",
-          "enum": [
-            "dismiss",
-            "reset",
-            "auto-dismiss",
-            "auto-reset"
-          ]
+          "anyOf": [
+            {
+              "enum": [
+                "dismiss",
+                "reset",
+                "auto-dismiss",
+                "auto-reset"
+              ]
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "What a dismiss does: dismiss (the default) hides the alert on this screen until the mode changes; reset also clears it everywhere (back to green alert); auto-dismiss and auto-reset do the same after auto_dismiss_seconds, or at a tap."
         },
         "display": {
-          "description": "overlay (the default): the symbol over the page, dimmed, which a tap anywhere outside the symbol dismisses. band: a band of dashes across the page with the symbol in the middle, which leaves the page usable; a tap on the symbol dismisses it.",
-          "enum": [
-            "overlay",
-            "band"
-          ]
+          "anyOf": [
+            {
+              "enum": [
+                "overlay",
+                "band"
+              ]
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "overlay (the default): the symbol over the page, dimmed, which a tap anywhere outside the symbol dismisses. band: a band of dashes across the page with the symbol in the middle, which leaves the page usable; a tap on the symbol dismisses it."
         }
       },
       "type": "object"
@@ -515,21 +587,45 @@
           "type": "object"
         },
         "thresholds": {
-          "description": "Lines across the chart at values, each { value, label, color, dash }; default color the alert red.",
+          "description": "Lines across the chart at values, each { value, label, color, dash }; default color the alert red. value, label and color may be templates.",
           "items": {
             "additionalProperties": false,
             "properties": {
               "color": {
-                "$ref": "#/definitions/color"
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/color"
+                  },
+                  {
+                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                    "type": "string"
+                  }
+                ]
               },
               "dash": {
                 "type": "boolean"
               },
               "label": {
-                "type": "string"
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                    "type": "string"
+                  }
+                ]
               },
               "value": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                    "type": "string"
+                  }
+                ]
               }
             },
             "required": [
@@ -2318,7 +2414,7 @@
           "type": "object"
         },
         "text": {
-          "description": "LCARdS's text fields: the name and value labels, where they go and how they look, and fields of your own.",
+          "description": "LCARdS's text fields: the name and value labels, where they go and how they look, and fields of your own. Its Jinja2 is rendered by Home Assistant (Templates).",
           "type": "object"
         },
         "type": {
@@ -2351,7 +2447,7 @@
           ]
         },
         "yaxis": {
-          "description": "The value axes, each { id, show, opposite, min, max, decimals }; sources pick one with yaxis_id, or use the first. One axis needs no id. opposite: true puts an axis on the right (Value axes).",
+          "description": "The value axes, each { id, show, opposite, min, max, decimals }; sources pick one with yaxis_id, or use the first. One axis needs no id. opposite: true puts an axis on the right (Value axes). min and max may be templates.",
           "items": {
             "additionalProperties": false,
             "properties": {
@@ -2364,10 +2460,26 @@
                 "type": "string"
               },
               "max": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                    "type": "string"
+                  }
+                ]
               },
               "min": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                    "type": "string"
+                  }
+                ]
               },
               "opposite": {
                 "type": "boolean"
@@ -2402,21 +2514,53 @@
           "type": "boolean"
         },
         "locked": {
-          "description": "true: it only shows the value. Default false when it can set its attribute.",
-          "type": "boolean"
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "true: it only shows the value. Default false when it can set its attribute. May be a template."
         },
         "max": {
-          "description": "The high end; default the attribute's (100 for a percentage).",
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The high end; default the attribute's (100 for a percentage). May be a template."
         },
         "min": {
-          "description": "The low end; default the attribute's (0 for a percentage).",
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The low end; default the attribute's (0 for a percentage). May be a template."
         },
         "step": {
-          "description": "The step between values; default the attribute's.",
-          "exclusiveMinimum": 0,
-          "type": "number"
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The step between values; default the attribute's. May be a template."
         }
       },
       "type": "object"
@@ -2425,7 +2569,15 @@
       "additionalProperties": false,
       "properties": {
         "color": {
-          "$ref": "#/definitions/color",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/color"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
           "description": "Its color; default the next chart color; on a rangeBar, every active state's."
         },
         "curve": {
@@ -2438,19 +2590,35 @@
           ]
         },
         "entity": {
-          "description": "The Home Assistant entity id, like sensor.outside_temp.",
-          "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
-          "type": "string"
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The Home Assistant entity id, like sensor.outside_temp, or a template that names one."
         },
         "feeds": {
           "description": "sankey: the box it supplies, like House (a supply, drawn on the left).",
           "type": "string"
         },
         "float_precision": {
-          "description": "Decimal places, 0–6.",
-          "maximum": 6,
-          "minimum": 0,
-          "type": "integer"
+          "anyOf": [
+            {
+              "maximum": 6,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "Decimal places, 0–6."
         },
         "group_by": {
           "additionalProperties": false,
@@ -2495,8 +2663,16 @@
           "type": "string"
         },
         "name": {
-          "description": "Its name in the legend and labels; default the entity's friendly name.",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "Its name in the legend and labels; default the entity's friendly name."
         },
         "opacity": {
           "description": "Fill opacity, 0–1; default 0.7.",
@@ -2598,8 +2774,16 @@
           ]
         },
         "unit": {
-          "description": "Its unit; default the entity's.",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "Its unit; default the entity's."
         },
         "yaxis_id": {
           "description": "Plot it on the yaxis with this id; default the first.",

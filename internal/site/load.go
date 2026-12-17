@@ -215,6 +215,7 @@ type controlYAML struct {
 	InvertValue *bool    `yaml:"invert_value"`
 	line        int
 	keys        map[string]int
+	tpls        map[string]rawTemplate
 }
 
 // sliderKeys are LCARdS slider card settings a slider drawn on the server
@@ -252,11 +253,12 @@ func (sl *sliderYAML) UnmarshalYAML(n *yaml.Node) error {
 
 func (c *controlYAML) UnmarshalYAML(n *yaml.Node) error {
 	type plain controlYAML
+	tpls := takeTemplates(n, "control.", "min", "max", "step", "locked")
 	keys, err := strictDecode(n, (*plain)(c), "a slider's control")
 	if err != nil {
 		return err
 	}
-	c.line, c.keys = n.Line, keys
+	c.line, c.keys, c.tpls = n.Line, keys, tpls
 	return nil
 }
 
@@ -334,7 +336,12 @@ type sourceYAML struct {
 	PartOf         *string      `yaml:"part_of"`
 	line           int
 	keys           map[string]int
+	tpls           map[string]rawTemplate
 }
+
+// sourceTemplates are the settings of a chart's source that may be
+// templates.
+var sourceTemplates = []string{"name", "unit", "float_precision", "color"}
 
 // sourceStates are a rangeBar source's states: LCARdS's list of the states
 // to draw, or a mapping of them to the words on their bars.
@@ -360,7 +367,7 @@ func (sy sourceYAML) item() itemYAML {
 	return itemYAML{Entity: sy.Entity, Preset: sy.Preset, Name: sy.Name, Unit: sy.Unit, FloatPrecision: sy.FloatPrecision,
 		Color: sy.Color, States: sy.States.words, Type: sy.Type, Curve: sy.Curve, StrokeWidth: sy.StrokeWidth, StrokeDash: sy.StrokeDash,
 		Opacity: sy.Opacity, Statistics: sy.Statistics, GroupBy: sy.GroupBy, MinDuration: sy.MinDuration, YAxisID: sy.YAxisID,
-		Path: sy.Path, Feeds: sy.Feeds, PartOf: sy.PartOf, line: sy.line, keys: sy.keys}
+		Path: sy.Path, Feeds: sy.Feeds, PartOf: sy.PartOf, line: sy.line, keys: sy.keys, tpls: sy.tpls}
 }
 
 // lengthYAML is a size: a number of pixels, as LCARdS reads one, or a CSS
@@ -399,6 +406,7 @@ type axisYAML struct {
 	Decimals *int     `yaml:"decimals"`
 	line     int
 	keys     map[string]int
+	tpls     map[string]rawTemplate
 }
 
 type bandYAML struct {
@@ -438,6 +446,7 @@ type thresholdYAML struct {
 	Color string   `yaml:"color"`
 	Dash  bool     `yaml:"dash"`
 	line  int
+	tpls  map[string]rawTemplate
 }
 
 type statsYAML struct {
@@ -940,20 +949,22 @@ var AnimationPresets = []string{"blink", "strobe", "pulse"}
 
 func (t *thresholdYAML) UnmarshalYAML(n *yaml.Node) error {
 	type plain thresholdYAML
+	tpls := takeTemplates(n, "", "value", "label", "color")
 	if _, err := strictDecode(n, (*plain)(t), "a threshold"); err != nil {
 		return err
 	}
-	t.line = n.Line
+	t.line, t.tpls = n.Line, tpls
 	return nil
 }
 
 func (a *axisYAML) UnmarshalYAML(n *yaml.Node) error {
 	type plain axisYAML
+	tpls := takeTemplates(n, "", "min", "max")
 	keys, err := strictDecode(n, (*plain)(a), "an axis")
 	if err != nil {
 		return err
 	}
-	a.line, a.keys = n.Line, keys
+	a.line, a.keys, a.tpls = n.Line, keys, tpls
 	return nil
 }
 
@@ -988,11 +999,12 @@ func (sy *sourceYAML) UnmarshalYAML(n *yaml.Node) error {
 	if err := hint(n, sourceKeys); err != nil {
 		return err
 	}
+	tpls := takeTemplates(n, "", sourceTemplates...)
 	keys, err := strictDecode(n, (*plain)(sy), "a source")
 	if err != nil {
 		return err
 	}
-	sy.line, sy.keys = n.Line, keys
+	sy.line, sy.keys, sy.tpls = n.Line, keys, tpls
 	return nil
 }
 
@@ -2008,7 +2020,7 @@ func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 			e.Series.Draw = src.States.draw
 			sec.Elems = append(sec.Elems, e)
 		}
-		sec.Chart = b.chart(sy, sec.Elems)
+		sec.Chart, sec.Fields = b.chart(sy, sec.Elems)
 		return sec
 	}
 	if len(sy.Items) == 0 {
@@ -2028,9 +2040,6 @@ func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 var (
 	statesToken = regexp.MustCompile(`\{\s*states\.(?:([a-z_]+\.[a-z0-9_]+)\.(?:(state)\b|attributes\.(\w+))?)?`)
 	statesIndex = regexp.MustCompile(`states\[\s*['"]([a-z_]+\.[a-z0-9_]+)['"]\s*\]`)
-	// jinjaTemplate is the start of a Jinja2 template, as LCARdS recognizes
-	// one: an expression, a statement or a comment.
-	jinjaTemplate = regexp.MustCompile(`\{\{|\{%|\{#`)
 )
 
 // eachString calls f with each string in v, a value decoded from YAML.
@@ -2063,6 +2072,7 @@ func (b *builder) slider(sy *sliderYAML) *Slider {
 		}
 	}
 	sl := &Slider{Entity: sy.Entity, EntityTpl: etpl, Line: sy.line, Config: map[string]any{"entity": sy.Entity}}
+	var raw map[string]rawTemplate
 	if line, ok := sy.keys["preset"]; ok {
 		if !contains(SliderPresets, sy.Preset) {
 			b.add(line, "slider preset %q: use one of %s%s", sy.Preset, strings.Join(SliderPresets, ", "), suggest(sy.Preset, toSet(SliderPresets)))
@@ -2108,6 +2118,7 @@ func (b *builder) slider(sy *sliderYAML) *Slider {
 			b.add(c.keys["max"], "control min and max are the same")
 		}
 		sl.Config["control"] = ctl
+		raw = c.tpls
 	}
 	named := map[string]*SliderRead{}
 	read := func(id string) *SliderRead {
@@ -2123,11 +2134,19 @@ func (b *builder) slider(sy *sliderYAML) *Slider {
 		}
 		v := map[string]map[string]any{"style": sy.Style, "text": sy.Text}[k]
 		sl.Config[k] = jsonable(v)
-		jinja := false
+		// Jinja2 is Home Assistant's to render: the server puts its result
+		// in the config before each drawing. LCARdS runs the rest itself.
+		eachTemplate(sl.Config[k], k, func(path, src string) {
+			if isJinja(src) {
+				if raw == nil {
+					raw = map[string]rawTemplate{}
+				}
+				raw[path] = rawTemplate{src, line}
+			}
+		})
 		eachString(sl.Config[k], func(s string) {
-			if !jinja && jinjaTemplate.MatchString(s) {
-				jinja = true
-				b.add(line, "%s: %q is a Jinja2 template, which needs Home Assistant to run it, and a slider is drawn on the server: write a {states.…} token or a [[[ … ]]] template, like {states.sensor.demo_temperature.state} or [[[ return states['sensor.demo_temperature'].state ]]]", k, s)
+			if isJinja(s) {
+				return
 			}
 			for _, m := range statesToken.FindAllStringSubmatch(s, -1) {
 				if m[1] == "" {
@@ -2164,6 +2183,7 @@ func (b *builder) slider(sy *sliderYAML) *Slider {
 			sl.Config[k] = v
 		}
 	}
+	sl.Fields = b.fields(raw, sy.Entity, "")
 	return sl
 }
 
@@ -2222,7 +2242,7 @@ func jsonable(v any) any {
 }
 
 // chart builds a chart section's spec, its series from the built sources.
-func (b *builder) chart(sy sectionYAML, elems []Elem) *chart.Spec {
+func (b *builder) chart(sy sectionYAML, elems []Elem) (*chart.Spec, Fields) {
 	sp := &chart.Spec{Type: chart.Line, Span: chart.DefaultSpan}
 	if line, ok := sy.keys["chart_type"]; ok {
 		switch {
@@ -2275,11 +2295,22 @@ func (b *builder) chart(sy sectionYAML, elems []Elem) *chart.Spec {
 	applies(style.keys, "style.")
 
 	sp.Axes = b.axes(sy)
+	raw := map[string]rawTemplate{}
+	for i, y := range sy.YAxis {
+		for k, r := range y.tpls {
+			raw[fmt.Sprintf("yaxis.%d.%s", i, k)] = r
+		}
+	}
 	if chart.Applies(chart.SettingTypes, "thresholds", sp.Type) {
 		sp.ZeroLine = style.ZeroLine
-		for _, t := range style.Thresholds {
+		for i, t := range style.Thresholds {
+			for k, r := range t.tpls {
+				raw[fmt.Sprintf("style.thresholds.%d.%s", i, k)] = r
+			}
 			th := chart.Threshold{Label: t.Label, Dash: t.Dash}
-			if t.Value == nil {
+			if _, ok := t.tpls["value"]; ok {
+				// its template's result, when it has one
+			} else if t.Value == nil {
 				b.add(t.line, "a threshold needs a value")
 			} else {
 				th.Value = *t.Value
@@ -2377,7 +2408,7 @@ func (b *builder) chart(sy sectionYAML, elems []Elem) *chart.Spec {
 		}
 		sp.Series = append(sp.Series, s)
 	}
-	return sp
+	return sp, b.fields(raw, "", "")
 }
 
 // gaugeStyle reads style.gauge for a gauge or a radial bar: the arc and the
@@ -2502,10 +2533,6 @@ func (b *builder) elem(kind string, it itemYAML) Elem {
 		if !ok {
 			b.add(it.line, "item needs an entity id like sensor.outside_temp (got %q)", it.Entity)
 		}
-		if etpl != nil && kind == KindChart {
-			b.add(it.line, "a chart source's entity takes no template yet; write its id")
-			etpl = nil
-		}
 	}
 	allowed := toSet(itemFields[kind])
 	for k, line := range it.keys {
@@ -2603,12 +2630,6 @@ func (b *builder) elem(kind string, it itemYAML) Elem {
 	case KindChart:
 		e.Kind = ElemSeries
 		e.Series = b.series(it.Entity, it.line, m)
-		for _, k := range sortedKeys(m.tpls) {
-			b.add(m.tpls[k].line, "%s: a chart's sources take no templates; write the value", k)
-		}
-		m.tpls = nil
-		b.noTemplate(at(it.keys, "name", it.line), "a chart source's name", str(m.Name))
-		b.noTemplate(at(it.keys, "unit", it.line), "a chart source's unit", str(m.Unit))
 	default: // cells, cascade
 		e.Kind = ElemTile
 		e.Tile = view.TileSpec{Label: str(m.Name), Unit: str(m.Unit), Format: formatter(m), Animations: b.animations(it.Entity, m)}

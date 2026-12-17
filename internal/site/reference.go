@@ -184,9 +184,9 @@ var chartSettings = []setting{
 	{"chart_type", false, "What the chart draws: " + strings.Join(quoteAll(chart.Types), ", ") + "; default `line`.", tEnum(chart.Types)},
 	{"graph_span", false, "How much time it shows, up to now: `30min`, `6h`, `2d`, `1w`; default `24h`.", tDur},
 	{"height", false, "The chart's height, axes and legend included: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `12rem`.", tLength},
-	{"yaxis", false, "The value axes, each `{ id, show, opposite, min, max, decimals }`; sources pick one with `yaxis_id`, or use the first. One axis needs no `id`. `opposite: true` puts an axis on the right ([Value axes](charts.md#value-axes)).",
+	{"yaxis", false, "The value axes, each `{ id, show, opposite, min, max, decimals }`; sources pick one with `yaxis_id`, or use the first. One axis needs no `id`. `opposite: true` puts an axis on the right ([Value axes](charts.md#value-axes)). `min` and `max` may be templates.",
 		map[string]any{"type": "array", "items": map[string]any{"type": "object", "additionalProperties": false,
-			"properties": map[string]any{"id": tStr, "show": tBool, "opposite": tBool, "min": tNumber, "max": tNumber,
+			"properties": map[string]any{"id": tStr, "show": tBool, "opposite": tBool, "min": orTemplate(tNumber), "max": orTemplate(tNumber),
 				"decimals": map[string]any{"type": "integer", "minimum": 0, "maximum": 6}}}}},
 	{"state_bands", false, "Shade an entity's states behind the series, each `{ entity, attribute, states, min_duration, color, opacity, label }`; default its active states at 0.2 ([State bands](charts.md#state-bands)).",
 		map[string]any{"type": "array", "items": map[string]any{"type": "object", "additionalProperties": false, "required": []string{"entity"},
@@ -210,8 +210,8 @@ var sliderSettings = []setting{
 	{"height", false, "The slider's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `5rem`, `3rem` for a row of pills, `14rem` for a ring and `18rem` for an upright slider.", tLength},
 	{"width", false, "The slider's width, in the same units as `height`; default its column's, or `8rem` for an upright slider. It never grows past its column.", tLength},
 	{"control", false, "What it sets and how: [below](#control).", map[string]any{"$ref": "#/definitions/slider_control"}},
-	{"style", false, "LCARdS's slider style, as its card takes it: the track, pills, gauge, ring, borders, colors, ranges and markers. Duotronic LCARS passes it to LCARdS, which checks it. A marker or band can follow another entity: [Markers that follow other entities](sliders.md#markers-that-follow-other-entities).", map[string]any{"type": "object"}},
-	{"text", false, "LCARdS's text fields: the name and value labels, where they go and how they look, and fields of your own.", map[string]any{"type": "object"}},
+	{"style", false, "LCARdS's slider style, as its card takes it: the track, pills, gauge, ring, borders, colors, ranges and markers. Duotronic LCARS passes it to LCARdS, which checks it. A marker or band can follow another entity: [Markers that follow other entities](sliders.md#markers-that-follow-other-entities). Its Jinja2 is rendered by Home Assistant ([Templates](templates.md#templates-in-drawings)).", map[string]any{"type": "object"}},
+	{"text", false, "LCARdS's text fields: the name and value labels, where they go and how they look, and fields of your own. Its Jinja2 is rendered by Home Assistant ([Templates](templates.md#templates-in-drawings)).", map[string]any{"type": "object"}},
 	{"ranges_attribute", false, "The attribute LCARdS compares with a style's `above`, `below` and `between` ranges; default the state. `brightness_pct` is a light's brightness, 0–100.", tStr},
 	{"state_attribute", false, "The attribute whose value picks a style's state color, before the state.", tStr},
 }
@@ -232,20 +232,20 @@ var pictureSettings = []setting{
 
 // sliderControlSettings are a slider's control settings, LCARdS's.
 var sliderControlSettings = []setting{
-	{"min", false, "The low end; default the attribute's (0 for a percentage).", tNumber},
-	{"max", false, "The high end; default the attribute's (100 for a percentage).", tNumber},
-	{"step", false, "The step between values; default the attribute's.", map[string]any{"type": "number", "exclusiveMinimum": 0}},
+	{"min", false, "The low end; default the attribute's (0 for a percentage). May be a template.", orTemplate(tNumber)},
+	{"max", false, "The high end; default the attribute's (100 for a percentage). May be a template.", orTemplate(tNumber)},
+	{"step", false, "The step between values; default the attribute's. May be a template.", orTemplate(map[string]any{"type": "number", "exclusiveMinimum": 0})},
 	{"attribute", false, "The attribute it shows and sets; default the domain's: a light's `brightness`, a cover's `current_position` … Also settable: a light's `color_temp_kelvin`, a cover's `current_tilt_position`, a climate's `target_temp_low`, `target_temp_high` and `humidity`. Any other attribute is shown, not set.", tStr},
-	{"locked", false, "`true`: it only shows the value. Default `false` when it can set its attribute.", tBool},
+	{"locked", false, "`true`: it only shows the value. Default `false` when it can set its attribute. May be a template.", orTemplate(tBool)},
 	{"live_update", false, "The entity follows the slider while it is dragged, at most five times a second, not only when it is let go. Default `true` for a light, `false` for anything else.", tBool},
 	{"invert_value", false, "`true` swaps the ends: the slider's low end sets the high value.", tBool},
 }
 
 // styleSettings are the part of LCARdS's chart style Duotronic LCARS takes.
 var styleSettings = []setting{
-	{"thresholds", false, "Lines across the chart at values, each `{ value, label, color, dash }`; default color the alert red.",
+	{"thresholds", false, "Lines across the chart at values, each `{ value, label, color, dash }`; default color the alert red. `value`, `label` and `color` may be templates.",
 		map[string]any{"type": "array", "items": map[string]any{"type": "object", "required": []string{"value"}, "additionalProperties": false,
-			"properties": map[string]any{"value": tNumber, "label": tStr, "color": tColor, "dash": tBool}}}},
+			"properties": map[string]any{"value": orTemplate(tNumber), "label": orTemplate(tStr), "color": tColorT, "dash": tBool}}}},
 	{"zero_line", false, "`true` draws a dashed line at 0.", tBool},
 	{"legend", false, "`{ show }`: each series' name, color and latest value; default shown when there are two or more, and on a pie, donut or polar area.",
 		map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{"show": tBool}}},
@@ -262,14 +262,14 @@ var styleSettings = []setting{
 
 // sourceSettings are a chart source's settings, LCARdS's.
 var sourceSettings = []setting{
-	{"entity", true, "The Home Assistant entity id, like `sensor.outside_temp`.",
-		map[string]any{"type": "string", "pattern": entityRe.String()}},
+	{"entity", true, "The Home Assistant entity id, like `sensor.outside_temp`, or a [template](templates.md#an-entity-written-as-a-template) that names one.",
+		orTemplate(map[string]any{"type": "string", "pattern": entityRe.String()})},
 	{"preset", false, "One [preset](presets.md) name, or a list applied in order; a preset's `name`, `unit`, `float_precision`, `color` and `states` apply.",
 		map[string]any{"oneOf": []any{tStr, tStrList}}},
-	{"name", false, "Its name in the legend and labels; default the entity's friendly name.", tStr},
-	{"unit", false, "Its unit; default the entity's.", tStr},
-	{"float_precision", false, "Decimal places, 0–6.", map[string]any{"type": "integer", "minimum": 0, "maximum": 6}},
-	{"color", false, "Its [color](colors.md); default the next chart color; on a `rangeBar`, every active state's.", tColor},
+	{"name", false, "Its name in the legend and labels; default the entity's friendly name.", orTemplate(tStr)},
+	{"unit", false, "Its unit; default the entity's.", orTemplate(tStr)},
+	{"float_precision", false, "Decimal places, 0–6.", orTemplate(map[string]any{"type": "integer", "minimum": 0, "maximum": 6})},
+	{"color", false, "Its [color](colors.md); default the next chart color; on a `rangeBar`, every active state's.", tColorT},
 	{"type", false, "Draw it as " + strings.Join(quoteAll(chart.SeriesTypes), ", ") + "; default the chart's `chart_type`.", tEnum(chart.SeriesTypes)},
 	{"curve", false, "The line: " + strings.Join(quoteAll(chart.Curves), ", ") + "; default `smooth`.", tEnum(chart.Curves)},
 	{"stroke_width", false, "Line width, 0–20; default 2.", map[string]any{"type": "number", "minimum": 0, "maximum": 20}},
@@ -348,11 +348,11 @@ var whileSettings = []setting{
 // take, for every condition or for one.
 var overlaySettings = []setting{
 	{"dismiss_mode", false, "What a dismiss does: `dismiss` (the default) hides the alert on this screen until the mode changes; `reset` also clears it everywhere (back to green alert); `auto-dismiss` and `auto-reset` do the same after `auto_dismiss_seconds`, or at a tap.",
-		tEnum([]string{"dismiss", "reset", "auto-dismiss", "auto-reset"})},
+		orTemplate(tEnum([]string{"dismiss", "reset", "auto-dismiss", "auto-reset"}))},
 	{"auto_dismiss_seconds", false, "Seconds before an auto mode dismisses the alert, at least 1. Without it, an auto mode waits for a tap.",
-		map[string]any{"type": "integer", "minimum": 1}},
+		orTemplate(map[string]any{"type": "integer", "minimum": 1})},
 	{"display", false, "`overlay` (the default): the symbol over the page, dimmed, which a tap anywhere outside the symbol dismisses. `band`: a band of dashes across the page with the symbol in the middle, which leaves the page usable; a tap on the symbol dismisses it.",
-		tEnum([]string{"overlay", "band"})},
+		orTemplate(tEnum([]string{"overlay", "band"}))},
 	{"band", false, "The band's `position`, `height` and `emblem` ([The band](alerts.md#the-band)).", map[string]any{"$ref": "#/definitions/alert_band"}},
 	{"alert_button", false, "The symbol's text: `text: { alert_text: { content: … }, sub_text: { content: … } }`. Their defaults are `ALERT` and `CONDITION: RED` (and so on); either may be a template, such as `{{ states('input_text.lcards_alert_message') }}`, LCARdS's alert message helper.",
 		map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{
@@ -376,10 +376,10 @@ var overlayCardSettings = append(append([]setting{}, overlaySettings...),
 
 var alertBandSettings = []setting{
 	{"position", false, "Where the band's middle is: `top`, `center` (the default), `bottom`, or a percentage of the screen's height (`75%`). At the top or bottom, the symbol is kept 16px from the edge.",
-		map[string]any{"type": "string", "pattern": `^(top|center|bottom|(100|[1-9]?[0-9])%)$`}},
+		orTemplate(map[string]any{"type": "string", "pattern": `^(top|center|bottom|(100|[1-9]?[0-9])%)$`})},
 	{"height", false, "The dashes' height in px (`48px`); 32px by default. The symbol is four times as tall.",
-		map[string]any{"type": "string", "pattern": `^[1-9][0-9]{0,2}(px)?$`}},
-	{"emblem", false, "`false` leaves the symbol out: just the dashes, which only the timer or a change of mode clears.", tBool},
+		orTemplate(map[string]any{"type": "string", "pattern": `^[1-9][0-9]{0,2}(px)?$`})},
+	{"emblem", false, "`false` leaves the symbol out: just the dashes, which only the timer or a change of mode clears.", orTemplate(tBool)},
 }
 
 var controlSettings = []setting{

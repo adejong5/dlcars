@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/adejong5/dlcars/internal/chart"
 )
 
 // Templates in settings (#85): an item's, a control's or an entity
@@ -31,10 +33,14 @@ const (
 	KindNumber             // a number
 	KindColor              // a color, as the site file writes one
 	KindBool               // true or false (Truthy)
+	// KindPlain is text that isn't written as a template: a result put
+	// where LCARdS would run a template (a slider's style and text) must
+	// not become one.
+	KindPlain
 )
 
 func (k Kind) String() string {
-	return [...]string{"text", "a whole number", "a number", "a color", "true or false"}[k]
+	return [...]string{"text", "a whole number", "a number", "a color", "true or false", "plain text"}[k]
 }
 
 // Check reports whether a template's result s is a k, and says why not.
@@ -60,6 +66,10 @@ func Check(k Kind, s string) error {
 	case KindBool:
 		if _, ok := Truthy(v); !ok {
 			return fmt.Errorf("%q is not true or false", s)
+		}
+	case KindPlain:
+		if _, ok, _ := ParseTemplate(s, "sensor.x", 0); ok || strings.Contains(s, "[[[") {
+			return fmt.Errorf("%q, which is written as a template: a state's text is never run as one", s)
 		}
 	}
 	return nil
@@ -298,6 +308,7 @@ func (s *Site) Templates() []Template {
 					one(t)
 				}
 			}
+			add(l.Fields)
 		}
 	}
 	entity := func(t *Template) {
@@ -329,8 +340,10 @@ func (s *Site) Templates() []Template {
 					entity(e.EntityTpl)
 					add(e.Fields)
 				}
+				add(sec.Fields)
 				if sl := sec.Slider; sl != nil {
 					entity(sl.EntityTpl)
+					add(sl.Fields)
 				}
 				for _, g := range sec.Groups {
 					for _, pl := range g {
@@ -341,6 +354,215 @@ func (s *Site) Templates() []Template {
 		}
 	}
 	return ts
+}
+
+// Resolved is the slider's config with its templates' results (val) in
+// place of the settings they are written for. A setting whose template has
+// no result is left out, for LCARdS's default; results that would make the
+// control one the site file couldn't load (a step of 0, min equal to max)
+// are left out too, and said.
+func (sl *Slider) Resolved(val Value) (map[string]any, []string) {
+	if len(sl.Fields) == 0 {
+		return sl.Config, nil
+	}
+	cfg, _ := deepCopy(sl.Config).(map[string]any)
+	ctl, _ := cfg["control"].(map[string]any)
+	var probs []string
+	for _, k := range sortedKeys(sl.Fields) {
+		path := strings.Split(k, ".")
+		kind := KindPlain
+		if path[0] == "control" {
+			kind = KindNumber
+			if k == "control.locked" {
+				kind = KindBool
+			}
+		}
+		v, ok := val(k, sl.Fields[k], kind)
+		if !ok {
+			deletePath(cfg, path)
+			continue
+		}
+		var x any = v
+		switch kind {
+		case KindNumber:
+			f, _ := strconv.ParseFloat(strings.TrimSpace(v), 64)
+			if k == "control.step" && f <= 0 {
+				probs = append(probs, fmt.Sprintf("control.step: the template gave %s, and a step must be more than 0", v))
+				continue
+			}
+			x = f
+		case KindBool:
+			x, _ = Truthy(v)
+		}
+		if path[0] == "control" {
+			if ctl == nil {
+				ctl = map[string]any{}
+				cfg["control"] = ctl
+			}
+			ctl[path[1]] = x
+			continue
+		}
+		setPath(cfg, path, x)
+	}
+	if lo, ok := number(ctl["min"]); ok {
+		if hi, ok := number(ctl["max"]); ok && lo == hi {
+			probs = append(probs, fmt.Sprintf("control: min and max are both %g", lo))
+			delete(ctl, "min")
+			delete(ctl, "max")
+		}
+	}
+	return cfg, probs
+}
+
+// number is a config's number, as the site file's or a template's.
+func number(v any) (float64, bool) {
+	switch v := v.(type) {
+	case float64:
+		return v, true
+	case *float64:
+		if v != nil {
+			return *v, true
+		}
+	case int:
+		return float64(v), true
+	}
+	return 0, false
+}
+
+// deletePath removes the value at path in v, a JSON-like value; in a
+// list, the value becomes "".
+func deletePath(v any, path []string) {
+	if len(path) == 0 {
+		return
+	}
+	for _, k := range path[:len(path)-1] {
+		switch m := v.(type) {
+		case map[string]any:
+			v = m[k]
+		case []any:
+			n, err := strconv.Atoi(k)
+			if err != nil || n < 0 || n >= len(m) {
+				return
+			}
+			v = m[n]
+		default:
+			return
+		}
+	}
+	last := path[len(path)-1]
+	switch m := v.(type) {
+	case map[string]any:
+		delete(m, last)
+	case []any:
+		if n, err := strconv.Atoi(last); err == nil && n >= 0 && n < len(m) {
+			m[n] = ""
+		}
+	}
+}
+
+// ResolveChart is a chart section's chart with its templates' results
+// (val): its sources' entities (entity gives the one a templated entity
+// names now, "" for none yet) and settings (name, unit, color,
+// float_precision), and its own (fs): thresholds' value, label and color,
+// and axes' min and max. A threshold whose value has no result isn't
+// drawn; results that make an axis one the site file couldn't load (max
+// not above min) leave it fitted to the data, and are said.
+func ResolveChart(sp chart.Spec, srcs []Elem, fs Fields, val Value, entity func(Elem) string) (chart.Spec, []string) {
+	var probs []string
+	sp.Series = slices.Clone(sp.Series)
+	for i, e := range srcs {
+		if i >= len(sp.Series) {
+			break
+		}
+		se := &sp.Series[i]
+		if e.EntityTpl != nil {
+			if id := entity(e); id != "" {
+				se.Entity = id
+			}
+		}
+		if len(e.Fields) == 0 {
+			continue
+		}
+		out, ps := e.Resolve(val)
+		probs = append(probs, ps...)
+		se.Label, se.Unit, se.Color, se.Decimals = out.Series.Label, out.Series.Unit, out.Series.Color, out.Series.Decimals
+	}
+	if len(fs) == 0 {
+		return sp, probs
+	}
+	sp.Thresholds = slices.Clone(sp.Thresholds)
+	sp.Axes = slices.Clone(sp.Axes)
+	axes := map[int]bool{}
+	drop := map[int]bool{}
+	for _, k := range sortedKeys(fs) {
+		parts := strings.Split(k, ".")
+		n, _ := strconv.Atoi(parts[len(parts)-2])
+		field := parts[len(parts)-1]
+		kind := KindNumber
+		switch field {
+		case "label":
+			kind = KindText
+		case "color":
+			kind = KindColor
+		}
+		v, ok := val(k, fs[k], kind)
+		if !ok {
+			if parts[0] == "style" && field == "value" {
+				drop[n] = true
+			}
+			continue
+		}
+		v = strings.TrimSpace(v)
+		f, _ := strconv.ParseFloat(v, 64)
+		switch {
+		case parts[0] == "yaxis" && n < len(sp.Axes):
+			if !axes[n] {
+				a := sp.Axes[n]
+				a.Min, a.Max = clonePtr(a.Min), clonePtr(a.Max)
+				sp.Axes[n], axes[n] = a, true
+			}
+			if field == "min" {
+				sp.Axes[n].Min = &f
+			} else {
+				sp.Axes[n].Max = &f
+			}
+		case parts[0] == "style" && n < len(sp.Thresholds):
+			switch field {
+			case "value":
+				sp.Thresholds[n].Value = f
+			case "label":
+				sp.Thresholds[n].Label = v
+			case "color":
+				if css, err := resolveColor(v); err == nil {
+					sp.Thresholds[n].Color = css
+				}
+			}
+		}
+	}
+	for n := range axes {
+		if a := sp.Axes[n]; a.Min != nil && a.Max != nil && *a.Max <= *a.Min {
+			probs = append(probs, fmt.Sprintf("yaxis: max %g is not above min %g", *a.Max, *a.Min))
+			sp.Axes[n].Min, sp.Axes[n].Max = nil, nil
+		}
+	}
+	if len(drop) > 0 {
+		var kept []chart.Threshold
+		for i, t := range sp.Thresholds {
+			if !drop[i] {
+				kept = append(kept, t)
+			}
+		}
+		sp.Thresholds = kept
+	}
+	return sp, probs
+}
+
+func clonePtr[T any](p *T) *T {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
 }
 
 // eachTemplate calls f with each string in v, at any depth, written as a
