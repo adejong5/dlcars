@@ -175,10 +175,15 @@ a first one, and up to 2 seconds for a JavaScript or token template to
 run again for a change it hasn't run for yet (a Jinja2 template's new
 result comes from Home Assistant a moment after the change). A result an
 action can't take, or none, makes the press do nothing, with a warning in
-the server's log. A Jinja2 template Home Assistant can't render, such as
-any but `{{ states('…') }}` in mock mode, shows its text in a setting of
-text. A JavaScript template gets 1 second; one that takes longer counts
-as an error and isn't run again for a minute.
+the server's log. A JavaScript template gets 1 second; one that takes
+longer counts as an error and isn't run again for a minute.
+
+A Jinja2 template with no result yet, because Home Assistant is offline
+or can't render it (in mock mode, any but `{{ states('…') }}`), shows its
+own text in a setting of text, and the cell, bar, readout, meter, button
+or cascade cell showing it is dimmed until a result comes. The Core says
+why. A setting of any other kind takes its default meanwhile; once a
+template has given a result, it keeps its last one through a failure.
 
 ## When they run again
 

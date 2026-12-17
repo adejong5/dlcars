@@ -402,18 +402,23 @@ type elemView struct {
 }
 
 func (s *Server) renderElem(le liveElem) elemView {
-	le.Elem = s.resolveElem(le.ID, le.Elem)
+	var waiting bool
+	le.Elem, waiting = s.resolveElem(le.ID, le.Elem)
 	st, ok := s.src.State(le.Elem.Entity)
 	ev := elemView{ID: le.ID, Kind: le.Elem.Kind}
 	switch le.Elem.Kind {
 	case site.ElemBar:
 		ev.Bar = view.RenderBar(le.Elem.Bar, st.State, ok)
+		ev.Bar.Waiting = waiting
 	case site.ElemMeter:
 		ev.Meter = view.RenderMeterBlock(le.Elem.Meter, st.State, ok)
+		ev.Meter.Waiting = waiting
 	case site.ElemReadout:
 		ev.Readout = view.RenderReadout(le.Elem.Readout, st.State, ok)
+		ev.Readout.Waiting = waiting
 	default:
 		ev.Tile = view.RenderTile(le.Elem.Tile, st.State, ok)
+		ev.Tile.Waiting = waiting
 	}
 	return ev
 }
@@ -440,10 +445,14 @@ func (s *Server) renderCascade(id string, elems []site.Elem) [][]cascadeCell {
 	for i := 0; i < len(elems); i += cascadeRows {
 		var col []cascadeCell
 		for j := i; j < i+cascadeRows && j < len(elems); j++ {
-			e := s.resolveElem(fmt.Sprintf("%s.%d", id, j), elems[j])
+			e, waiting := s.resolveElem(fmt.Sprintf("%s.%d", id, j), elems[j])
 			st, ok := s.src.State(e.Entity)
 			t := view.RenderTile(e.Tile, st.State, ok)
-			col = append(col, cascadeCell{Row: (i/cascadeRows+j-i)%7 + 1, Text: t.Value, Anim: t.Anim, AnimStyle: t.AnimStyle, Delay: phase})
+			c := cascadeCell{Row: (i/cascadeRows+j-i)%7 + 1, Text: t.Value, Anim: t.Anim, AnimStyle: t.AnimStyle, Delay: phase}
+			if waiting {
+				c.Cls = "tpl-waiting"
+			}
+			col = append(col, c)
 		}
 		cols = append(cols, col)
 	}
@@ -761,6 +770,7 @@ type serverToggle struct {
 	ShowName, ShowState bool
 	On                  bool
 	Unavailable         bool   // its entity is unavailable, unknown or missing
+	Waiting             bool   // a text shows a Jinja2 template's own text, for want of a result: dimmed
 	Colors              string // the look's colors, as the theme's variables: an inline style
 	Corners             string // in a controls section: the class names that round its slot's pill (pillCorners)
 	// Entity is a templated entity's: the one it was drawn with, which a
@@ -780,13 +790,14 @@ func (t serverToggle) Lit() string {
 }
 
 func (s *Server) toggleView(c site.Control, l site.ButtonLook, n int) serverToggle {
-	c, l = s.resolveControl(c, l, n)
+	c, l, waiting := s.resolveControl(c, l, n)
 	st, ok := s.src.State(c.Entity)
 	if !ok {
 		st.State = "unavailable"
 	}
 	t := newToggle(c, l, n, st, c.Active(st.State))
 	t.Entity = s.drew(c.Entity, st)
+	t.Waiting = waiting
 	return t
 }
 
@@ -808,7 +819,7 @@ func newToggle(c site.Control, l site.ButtonLook, n int, st ha.State, on bool) s
 // word, or as the state with spaces for its underscores. ID is its live
 // slot.
 func (s *Server) stateView(b stateButton) serverToggle {
-	b = s.resolveButton(b)
+	b, waiting := s.resolveButton(b)
 	st, ok := s.src.State(b.Entity)
 	if !ok {
 		st.State = "unavailable"
@@ -834,7 +845,7 @@ func (s *Server) stateView(b stateButton) serverToggle {
 		l.Color.Inactive = b.Off
 	}
 	return serverToggle{ID: b.StateID, Label: label, State: stateContent(l.StateContent, st, word),
-		ShowName: l.ShowName, ShowState: l.ShowState, On: on, Unavailable: gone, Colors: lookColors(l)}
+		ShowName: l.ShowName, ShowState: l.ShowState, On: on, Unavailable: gone, Waiting: waiting, Colors: lookColors(l)}
 }
 
 // unavailable reports whether a state is Home Assistant's unavailable or
@@ -932,7 +943,7 @@ func (s *Server) handleAction(w http.ResponseWriter, r *http.Request) {
 	if v, err := strconv.Atoi(r.URL.Query().Get("look")); err == nil && v >= 0 && v < len(ix.looks[c.ID]) {
 		look, n = ix.looks[c.ID][v], v
 	}
-	c, look = s.resolveControl(c, look, n)
+	c, look, waiting := s.resolveControl(c, look, n)
 	st, _ := s.src.State(c.Entity)
 	mirror := c.Entity
 	pressed, err := s.pressed(r.Context(), c, st, r.URL.Query().Get("e"))
@@ -970,6 +981,7 @@ func (s *Server) handleAction(w http.ResponseWriter, r *http.Request) {
 	}
 	tv := newToggle(c, look, n, st, on)
 	tv.Entity = s.drew(mirror, st)
+	tv.Waiting = waiting
 	if err := s.render.Fragment(w, frag, tv); err != nil {
 		s.log.Error("render toggle", "err", err)
 		http.Error(w, "render error", http.StatusInternalServerError)
