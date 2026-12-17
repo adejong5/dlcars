@@ -13,11 +13,13 @@ import (
 )
 
 // Layout templates (#85, decision 9a): a page's screen and its columns'
-// widths, a chart's, slider's or picture's size, and a page link's or a
-// picture's navigation_path, written as templates. They lay the page out,
-// so they can't be live slots: a page is drawn with their results, and a
-// new result reloads the pages it lays out, at most once a themeGap per
-// page, the gap a theme's reloads keep (nextPage).
+// widths, and a chart's, slider's or picture's size, written as
+// templates. They lay the page out, so they can't be live slots: a page
+// is drawn with their results, and a new result reloads the pages it lays
+// out, at most once a themeGap per page, the gap a theme's reloads keep
+// (nextPage). A page link's or a picture's navigation_path written as a
+// template is read here too, but lays nothing out: its link is a live
+// slot (slots.go).
 
 // layoutRef is one layout template of a page: its owner, for its
 // problems in the Core, its setting's key, and what its result must be.
@@ -27,12 +29,20 @@ type layoutRef struct {
 	kind       site.Kind
 }
 
-// layoutGood keeps each layout template's last good result, by its
-// owner|key, for when a result names a page the site doesn't have; the
-// results checked by kind keep theirs in fieldState.
-type layoutGood struct {
-	mu   sync.Mutex
-	good map[string]string
+// layoutState is what a site's index keeps of its layout templates: each
+// page link's last good page, by its owner|key, for when a result names a
+// page the site doesn't have (the results checked by kind keep theirs in
+// fieldState); and each page's last layout print, by its slug, with the
+// state version it was worked out at, which the page's streams share.
+type layoutState struct {
+	mu     sync.Mutex
+	links  map[string]string
+	prints map[string]layoutPrinted
+}
+
+type layoutPrinted struct {
+	version uint64
+	print   string
 }
 
 // layoutValue is a layout template's result for page links (KindPath:
@@ -47,18 +57,18 @@ func (s *Server) layoutValue(ix *index, r layoutRef) (string, bool) {
 	}
 	slug, _ := site.ParsePath(v)
 	key := r.owner + "|" + r.key
-	g := &s.layoutGood
+	g := ix.layout
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if _, ok := ix.pageBySlug[slug]; !ok {
 		d.note(tpl.ID(r.t), fmt.Sprintf("%s: the template gave %q, which is not one of the pages", r.key, v))
-		last, had := g.good[key]
+		last, had := g.links[key]
 		return last, had
 	}
-	if g.good == nil {
-		g.good = map[string]string{}
+	if g.links == nil {
+		g.links = map[string]string{}
 	}
-	g.good[key] = slug
+	g.links[key] = slug
 	return slug, true
 }
 
@@ -138,24 +148,40 @@ func (s *Server) sectionLayout(ix *index, owner string, sec site.Section) (pic *
 
 // layoutPrint is a print of page slug's layout templates' results, which
 // its stream carries (layout=): a stream whose print is no longer the
-// page's reloads it.
+// page's reloads it. It is worked out once a change of the states, for
+// all of the page's streams.
 func (s *Server) layoutPrint(ix *index, slug string) string {
 	refs := ix.layoutRefs[slug]
 	if len(refs) == 0 {
 		return ""
 	}
+	version := s.src.Version()
+	g := ix.layout
+	g.mu.Lock()
+	if p, ok := g.prints[slug]; ok && p.version == version {
+		g.mu.Unlock()
+		return p.print
+	}
+	g.mu.Unlock()
 	h := sha256.New()
 	for _, r := range refs {
 		v, ok := s.layoutValue(ix, r)
 		fmt.Fprintf(h, "%s|%s|%s|%s\n", r.owner, r.key, strconv.FormatBool(ok), v)
 	}
-	return hex.EncodeToString(h.Sum(nil))[:16]
+	pr := hex.EncodeToString(h.Sum(nil))[:16]
+	g.mu.Lock()
+	if g.prints == nil {
+		g.prints = map[string]layoutPrinted{}
+	}
+	g.prints[slug] = layoutPrinted{version, pr}
+	g.mu.Unlock()
+	return pr
 }
 
 // indexLayout maps the site's layout templates to the pages they lay out:
-// a page's own and its sections' to it (a panel's to every page), a
-// sidebar's page links' to every page.
+// a page's own and its sections' to it (a panel's to every page).
 func (ix *index) indexLayout(st *site.Site) {
+	ix.layout = &layoutState{}
 	ix.layoutRefs = map[string][]layoutRef{}
 	ix.layoutReads = map[string][]string{}
 	add := func(slug, owner string, fs site.Fields, kinds map[string]site.Kind) {
@@ -172,8 +198,7 @@ func (ix *index) indexLayout(st *site.Site) {
 			ix.pageTpls[slug] = append(ix.pageTpls[slug], id)
 		}
 	}
-	sizes := map[string]site.Kind{"height": site.KindLength, "width": site.KindLength, "navigation_path": site.KindPath}
-	nav := map[string]site.Kind{"navigation_path": site.KindPath}
+	sizes := map[string]site.Kind{"height": site.KindLength, "width": site.KindLength}
 	for _, p := range st.Pages {
 		kinds := map[string]site.Kind{"screen": site.KindScreen}
 		for i := range p.Cols {
@@ -186,14 +211,6 @@ func (ix *index) indexLayout(st *site.Site) {
 				add(p.Slug, "section "+sectionID(p.Slug, n), sec.Layout, sizes)
 				n++
 			}
-		}
-		for ci, pn := range p.Panels {
-			for i, b := range pn.Buttons {
-				add(p.Slug, fmt.Sprintf("%s-%d", buttonsSlot(ci), i), b.Fields, nav)
-			}
-		}
-		for i, b := range st.Sidebar {
-			add(p.Slug, fmt.Sprintf("%s-%d", buttonsSlot(-1), i), b.Fields, nav)
 		}
 		slices.Sort(ix.pageTpls[p.Slug])
 		ix.pageTpls[p.Slug] = slices.Compact(ix.pageTpls[p.Slug])

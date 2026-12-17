@@ -78,11 +78,16 @@
      site file writes it: controls, entities' states, page links (the
      frame's numbered) and labels. Data: []buttonView. */}}
 {{define "side-buttons"}}{{range .}}
-  {{- if .Toggle}}<span class="side-slot" sse-swap="side-{{.Toggle.ID}}-{{.Toggle.Look}}">{{template "side-toggle" .Toggle}}</span>
+  {{- if .LinkSlot}}<span class="side-slot" sse-swap="{{.LinkSlot}}">{{template "side-link" .}}</span>
+  {{- else if .Toggle}}<span class="side-slot" sse-swap="side-{{.Toggle.ID}}-{{.Toggle.Look}}">{{template "side-toggle" .Toggle}}</span>
   {{- else if .State}}<span class="side-slot" sse-swap="{{.State.ID}}">{{template "side-state" .State}}</span>
-  {{- else if .Href}}<a class="side-button{{if .Here}} here{{end}}" href="{{.Href}}" style="{{css (printf "background-color:%s" .Color)}}{{with .TextColor}}{{css (printf ";color:%s" .)}}{{end}}">{{if .N}}{{printf "%02d" .N}}<span class="block-code">-{{template "button-label" .}}</span>{{else}}{{template "button-label" .}}{{end}}</a>
-  {{- else}}<div class="side-button side-label" style="{{css (printf "background-color:%s" .Color)}}{{with .TextColor}}{{css (printf ";color:%s" .)}}{{end}}">{{template "button-label" .}}</div>{{end}}
+  {{- else}}{{template "side-link" .}}{{end}}
 {{end}}{{end}}
+
+{{- /* side-link: a sidebar's page link, or a label; a link written as a
+     template is a live slot (LinkSlot), swapped whole. Data: buttonView. */}}
+{{define "side-link"}}{{if .Href}}<a class="side-button{{if .Here}} here{{end}}" href="{{.Href}}" style="{{css (printf "background-color:%s" .Color)}}{{with .TextColor}}{{css (printf ";color:%s" .)}}{{end}}">{{if .N}}{{printf "%02d" .N}}<span class="block-code">-{{template "button-label" .}}</span>{{else}}{{template "button-label" .}}{{end}}</a>
+  {{- else}}<div class="side-button side-label" style="{{css (printf "background-color:%s" .Color)}}{{with .TextColor}}{{css (printf ";color:%s" .)}}{{end}}">{{template "button-label" .}}</div>{{end}}{{end}}
 
 {{/* side-state: an entity's state as a sidebar button, lit on, in its
      unavailable colors while unavailable, and off otherwise, as a
@@ -373,7 +378,7 @@
       {{end}}
 
       {{if eq .Kind "picture"}}
-        {{template "picture" .Picture}}
+        {{if .Picture.LinkSlot}}<div sse-swap="{{.Picture.LinkSlot}}">{{template "picture" .Picture}}</div>{{else}}{{template "picture" .Picture}}{{end}}
       {{end}}
 
       {{if eq .Kind "cascade"}}

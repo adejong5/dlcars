@@ -1,12 +1,17 @@
 package server
 
 import (
+	"bufio"
+	"context"
 	"html"
+	"net/http"
 	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/adejong5/dlcars/internal/render"
 )
 
 // layoutSite writes a page's screen, a column's width, a chart's height,
@@ -53,7 +58,7 @@ func TestLayoutTemplates(t *testing.T) {
 	mustContain(t, a, `class="chart" id="a-chart0"`)
 	mustContain(t, a, `style="height:12rem"`)
 	mustContain(t, a, `style="flex-basis:300px"`)
-	mustContain(t, a, `<a class="side-button" href="b"`)
+	mustContain(t, a, `<span class="side-slot" sse-swap="a-slot-side-0-link"><a class="side-button" href="b"`)
 	if q := streamQuery(t, a); !strings.Contains(q, "&layout=") {
 		t.Errorf("stream %q carries no layout", q)
 	}
@@ -135,15 +140,39 @@ func TestLayoutReload(t *testing.T) {
 		t.Error("page a's screen reloaded page b")
 	}
 
-	// A sidebar link lays out every page; page a reloaded within the gap
-	// reloads when it ends.
-	start := time.Now()
-	a, b = open("a"), open("b")
-	setText(srv, "input_text.target", "a")
-	if !reloads(b, time.Second) || !reloads(a, time.Second) {
-		t.Error("the sidebar's link changed: not every page reloaded")
+	// A sidebar link lays nothing out: the stream swaps the button, lit
+	// on its own page, and no page reloads.
+	setText(srv, "input_text.screen", "1024x600")
+	time.Sleep(gap) // the gap since page a's reload ends
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, ts.URL+"/t/_/sse?boot="+render.BootID()+"&page=a&"+streamQuery(t, serve(t, srv, httptest.NewRequest("GET", "/t/a", nil)).Body.String()), nil)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if d := time.Since(start); d > 3*gap {
-		t.Errorf("reloaded after %v", d)
+	defer resp.Body.Close()
+	rd := bufio.NewReader(resp.Body)
+	rd.ReadString('\n') // ": connected"
+	setText(srv, "input_text.target", "a")
+	for {
+		line, err := rd.ReadString('\n')
+		if err != nil {
+			t.Fatalf("no link event: %v", err)
+		}
+		ev, ok := strings.CutPrefix(strings.TrimSpace(line), "event: ")
+		if !ok {
+			continue
+		}
+		if ev == evReload {
+			t.Fatal("the link's change reloaded the page")
+		}
+		if ev == "a-slot-side-0-link" {
+			data, _ := rd.ReadString('\n')
+			if !strings.Contains(data, `class="side-button here" href="a"`) {
+				t.Errorf("link %s", data)
+			}
+			return
+		}
 	}
 }

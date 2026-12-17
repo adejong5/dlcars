@@ -92,6 +92,9 @@ type panelView struct {
 // (State), a page link (Href; numbered N in the frame's sidebar, 0 in a
 // panel), or a label. Color is the CSS color of a link or label.
 type buttonView struct {
+	// LinkSlot is the live slot of a link written as a template
+	// (slots.go): the stream swaps the whole button.
+	LinkSlot  string
 	Label     string
 	LabelSlot slotView // its name's live slot, or its page's title's
 	Color     string
@@ -189,6 +192,7 @@ type index struct {
 	// and layoutReads the pages each one's result lays out, by its id.
 	layoutRefs  map[string][]layoutRef
 	layoutReads map[string][]string
+	layout      *layoutState
 }
 
 // slotKey is a live slot's key in index.slotTpls and a stream's held
@@ -644,24 +648,12 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 					sv.MidGroups = append(sv.MidGroups, ts)
 				}
 			}
-			if pc := pic; pc != nil {
-				img := pc.Image
-				if pc.Local != "" {
-					img = s.localImage(pc.Local)
-				}
-				sv.Picture = newPictureView(sv.Heading, pc, img)
-				if pc.Entity != "" {
-					sv.Picture.ID = fmt.Sprintf("%s-pic%d", p.Slug, npic)
+			if pic != nil {
+				sv.Picture = s.pictureFor(ix, pic, sv.Heading, fmt.Sprintf("%s-pic%d", p.Slug, npic))
+				if pic.Entity != "" {
 					npic++
-					sv.Picture.Src = s.pictureSrc(pc.Entity, time.Now())
-					sv.Picture.Sized = entityDomain(pc.Entity) == "camera"
 				}
-				if pc.Page != "" {
-					sv.Picture.Href = pc.Page
-					if tp, ok := ix.pageBySlug[pc.Page]; ok {
-						sv.Picture.Link = s.pageTitle(tp).Text
-					}
-				}
+				sv.Picture.LinkSlot = s.liveSlot(ix, linkSlot(secID)).ID
 			} else if sec.Slider != nil {
 				sv.ID = fmt.Sprintf("%s-slider%d", p.Slug, ns)
 				ns++
@@ -709,6 +701,28 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// pictureFor is picture pc's view, under heading; id is its slot when it
+// shows an entity's picture.
+func (s *Server) pictureFor(ix *index, pc *site.Picture, heading, id string) pictureView {
+	img := pc.Image
+	if pc.Local != "" {
+		img = s.localImage(pc.Local)
+	}
+	v := newPictureView(heading, pc, img)
+	if pc.Entity != "" {
+		v.ID = id
+		v.Src = s.pictureSrc(pc.Entity, time.Now())
+		v.Sized = entityDomain(pc.Entity) == "camera"
+	}
+	if pc.Page != "" {
+		v.Href = pc.Page
+		if tp, ok := ix.pageBySlug[pc.Page]; ok {
+			v.Link = s.pageTitle(tp).Text
+		}
+	}
+	return v
+}
+
 // sidebarButtons builds a sidebar of buttons for page p: panel's (its
 // number), or the frame's (-1; numbered: its page links are numbered from
 // 03, as the page blocks are). A link or label without a color takes the
@@ -722,6 +736,9 @@ func (s *Server) sidebarButtons(ix *index, p site.Page, buttons []site.Button, p
 		bv := buttonView{Label: b.Label, Color: b.Color, TextColor: b.TextColor}
 		id := fmt.Sprintf("%s-%d", buttonsSlot(panel), i)
 		b.Page = s.buttonPage(ix, id, b) // a link written as a template: its result
+		if b.Nav {
+			bv.LinkSlot = s.liveSlot(ix, linkSlot(p.Slug+"-"+id)).ID
+		}
 		if b.Entity == "" && b.Control == "" {
 			if _, ok := b.Fields["name"]; ok {
 				bv.LabelSlot = s.liveSlot(ix, id)
@@ -751,6 +768,8 @@ func (s *Server) sidebarButtons(ix *index, p site.Page, buttons []site.Button, p
 				bv.N = n
 				n++
 			}
+		case b.Nav && numbered:
+			n++ // a link with no page yet keeps its number
 		}
 		bs = append(bs, bv)
 	}

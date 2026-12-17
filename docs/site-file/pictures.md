@@ -31,7 +31,7 @@ works as it is.
 | `width` |  | The picture's width, in the same units as `height`; default its column's. It never grows past its column. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly. |
 | `fit` |  | With a `height`: `contain` shows the whole image (the default), `cover` fills the box and crops the image, `fill` stretches the image to the box. |
 | `inline` |  | `true` draws an SVG from the `images` folder in the page, where it takes the theme's colors: `currentColor` and `var(--…)` in its styles ([Theme colors](#theme-colors)). Up to 256 KB. |
-| `tap_action` |  | A press opens a page, as Home Assistant's: `{ action: navigate, navigation_path: /engineering }`; or `{ action: none }`, the default. A `navigation_path` [template](templates.md#layout-settings) reloads the pages showing the picture: use one sparingly. |
+| `tap_action` |  | A press opens a page, as Home Assistant's: `{ action: navigate, navigation_path: /engineering }`; or `{ action: none }`, the default. A `navigation_path` [template](templates.md#layout-settings) swaps the picture, live. |
 <!-- end generated -->
 
 ## Image files

@@ -457,7 +457,7 @@
         },
         "tap_action": {
           "additionalProperties": false,
-          "description": "A link to a page, as Home Assistant's and LCARdS's: { action: navigate, navigation_path: /climate }. The button is lit on that page. A navigation_path template reloads every page: use one sparingly.",
+          "description": "A link to a page, as Home Assistant's and LCARdS's: { action: navigate, navigation_path: /climate }. The button is lit on that page. A navigation_path template swaps the button, live.",
           "properties": {
             "action": {
               "enum": [
@@ -2467,7 +2467,7 @@
         },
         "tap_action": {
           "additionalProperties": false,
-          "description": "A press opens a page, as Home Assistant's: { action: navigate, navigation_path: /engineering }; or { action: none }, the default. A navigation_path template reloads the pages showing the picture: use one sparingly.",
+          "description": "A press opens a page, as Home Assistant's: { action: navigate, navigation_path: /engineering }; or { action: none }, the default. A navigation_path template swaps the picture, live.",
           "properties": {
             "action": {
               "enum": [

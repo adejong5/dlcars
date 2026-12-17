@@ -139,7 +139,7 @@ var tNavigate = map[string]any{"type": "object", "additionalProperties": false, 
 
 var buttonSettings = []setting{
 	{"control", false, "A [control](controls.md) id: the button presses it and shows its name, and its state if the control says so.", tCtlRef},
-	{"tap_action", false, "A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page. A `navigation_path` [template](templates.md#layout-settings) reloads every page: use one sparingly.", tNavigate},
+	{"tap_action", false, "A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page. A `navigation_path` [template](templates.md#layout-settings) swaps the button, live.", tNavigate},
 	{"entity", false, "An entity whose state the button shows, as a control button shows its own; pressing it does nothing ([Entity buttons](pages.md#entity-buttons)). Or a [template](templates.md#an-entity-written-as-a-template) that names one.",
 		orTemplate(map[string]any{"type": "string", "pattern": entityRe.String()})},
 	{"states", false, "An entity button: words for its states, as an item's: `{ on: MOTION, off: CLEAR }`; default the state, its `_` as spaces.",
@@ -227,7 +227,7 @@ var pictureSettings = []setting{
 	{"width", false, "The picture's width, in the same units as `height`; default its column's. It never grows past its column. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly.", orTemplate(tLength)},
 	{"fit", false, "With a `height`: `contain` shows the whole image (the default), `cover` fills the box and crops the image, `fill` stretches the image to the box.", tEnum(PictureFits)},
 	{"inline", false, "`true` draws an SVG from the `" + ImageDir + "` folder in the page, where it takes the theme's colors: `currentColor` and `var(--…)` in its styles ([Theme colors](#theme-colors)). Up to 256 KB.", tBool},
-	{"tap_action", false, "A press opens a page, as Home Assistant's: `{ action: navigate, navigation_path: /engineering }`; or `{ action: none }`, the default. A `navigation_path` [template](templates.md#layout-settings) reloads the pages showing the picture: use one sparingly.", tNavigate},
+	{"tap_action", false, "A press opens a page, as Home Assistant's: `{ action: navigate, navigation_path: /engineering }`; or `{ action: none }`, the default. A `navigation_path` [template](templates.md#layout-settings) swaps the picture, live.", tNavigate},
 }
 
 // sliderControlSettings are a slider's control settings, LCARdS's.
