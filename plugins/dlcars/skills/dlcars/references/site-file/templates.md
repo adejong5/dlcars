@@ -66,15 +66,10 @@ what each console then does. A swapped text or rule is the least work, a
 page loaded again the most.
 
 > [!WARNING]
-> **A theme or layout template is the most expensive setting a site file
-> can have.** Each new result loads the whole page again on every
-> console showing it: the screen goes blank, then every readout, chart
-> and slider is fetched and drawn again. On an old tablet or a Raspberry
-> Pi that takes seconds, and the server draws every chart and slider
-> again for each console. Write one only to follow a state that changes
-> a few times a day at most (day and night, a mode, who is home), never
-> a sensor's reading. Where a live setting will do, use it: a heading, a
-> color or a name changes without a reload.
+> A theme or layout template can load the whole page again on every
+> console showing it. Carefully consider how frequently the template
+> result will change and if the server and console hardware can support
+> it.
 
 A preset's template is the item's that takes it, unless the item writes
 the setting itself. A place's own colors replace the control's, templates
