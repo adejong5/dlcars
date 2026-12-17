@@ -14,7 +14,12 @@ import (
 
 // Site is one installation's dashboards.
 type Site struct {
-	Label   string        // installation name in the frame's 01 panel
+	Label string // installation name in the frame's 01 panel
+	// Fields are its name written as a template (site), a live slot on
+	// every page; Label is then the name until it has a result. Named:
+	// the site file gives a name, which default banners begin with.
+	Fields  Fields
+	Named   bool
 	Alert   Alert         // whether its pages follow LCARdS's alert mode
 	Overlay *AlertOverlay // how they show an alert; nil: LCARdS's defaults
 	Theme   Theme         // its pages' theme; zero: the server's default
@@ -37,7 +42,13 @@ type Site struct {
 // Panels are the site's panels, the same on every page, left of the sidebar.
 type Page struct {
 	Slug, Title, Banner string
-	Screen              Screen
+	// Fields are its title and banner written as templates (title,
+	// banner), live slots; Title and Banner are then what shows until
+	// they have results. AutoBanner: the site file gives no banner, so it
+	// is the site's name and the title, following their templates.
+	Fields     Fields
+	AutoBanner bool
+	Screen     Screen
 	// Theme is the page's theme: its own, else its site's; zero: the
 	// server's default.
 	Theme Theme
@@ -89,8 +100,9 @@ type Button struct {
 	// EntityTpl is its entity written as a template: Entity is then the
 	// template's mirror (Template.ID), which shows the entity it names.
 	EntityTpl *Template
-	// Fields are an entity button's settings written as templates: name
-	// and its states' words (states.on).
+	// Fields are a button's settings written as templates: an entity
+	// button's name and its states' words (states.on), a page link's or
+	// a label's name (a live slot).
 	Fields Fields
 }
 
@@ -156,7 +168,10 @@ type Section struct {
 	Chart    *chart.Spec // chart sections: the chart, its series one per elem
 	// Fields are a chart's own settings' templates (its sources' are their
 	// elems'): style.thresholds.0.value, yaxis.0.min.
-	Fields  Fields
+	Fields Fields
+	// Head are its heading and color written as templates (heading,
+	// color), live slots; Heading and Color are then empty.
+	Head    Fields
 	Slider  *Slider  // slider sections
 	Picture *Picture // picture sections
 }

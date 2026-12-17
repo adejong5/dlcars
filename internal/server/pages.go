@@ -24,16 +24,19 @@ import (
 // the sidebar blocks (primary navigation), and the page's functional
 // controls (the button array top-right under the banner).
 type frameData struct {
-	Title   string
-	Banner  string
-	Site    string // installation name in the 01 panel (the site label)
-	Theme   string // color overlay stylesheet name ("" = the classic base)
-	Base    string // ingress path prefix ("" when standalone)
-	Live    bool   // open the SSE stream (dashboard pages)
-	Page    string // the dashboard page's slug: its stream carries this page's elements only
-	Watch   bool   // reload when the site or its problems change (the Core)
-	Refresh int    // load the page again every this many seconds (pairing); 0 = never
-	Home    bool   // the home block ("LCARS") links to HomeHref
+	Title  string
+	Banner string
+	Site   string // installation name in the 01 panel (the site label)
+	// SiteSlot and BannerSlot are the site's name's and the banner's live
+	// slots, when templates write them (slots.go).
+	SiteSlot, BannerSlot slotView
+	Theme                string // color overlay stylesheet name ("" = the classic base)
+	Base                 string // ingress path prefix ("" when standalone)
+	Live                 bool   // open the SSE stream (dashboard pages)
+	Page                 string // the dashboard page's slug: its stream carries this page's elements only
+	Watch                bool   // reload when the site or its problems change (the Core)
+	Refresh              int    // load the page again every this many seconds (pairing); 0 = never
+	Home                 bool   // the home block ("LCARS") links to HomeHref
 	// HomeHref is the Core's LCARS tab for the admin, or a console's
 	// status, relative to Base.
 	HomeHref string
@@ -87,6 +90,7 @@ type panelView struct {
 // panel), or a label. Color is the CSS color of a link or label.
 type buttonView struct {
 	Label     string
+	LabelSlot slotView // its name's live slot, or its page's title's
 	Color     string
 	TextColor string
 	Href      string
@@ -100,6 +104,7 @@ type buttonView struct {
 // color: N's to 9, and then 4 to 8 in turn, as a sidebar's buttons take
 // them. Filler blocks have no Href and render inert.
 type blockLink struct {
+	Slot  slotView // the title's live slot, if it has one
 	N     int
 	Color int
 	Code  string // block text, e.g. "04-THERMAL"
@@ -172,11 +177,16 @@ type index struct {
 	// live slot is drawn with, by slotKey.
 	pageTpls map[string][]string
 	slotTpls map[string][]string
+	// pageSlots are the page-level texts written as templates, live slots
+	// (slots.go), by id, and slotsByEnt their ids by the results they are
+	// drawn with.
+	pageSlots  map[string]pageSlot
+	slotsByEnt map[string][]string
 }
 
 // slotKey is a live slot's key in index.slotTpls and a stream's held
 // slots: kind is "e" (an item), "c" (a cascade), "k" (a control, all of
-// its looks) or "s" (an entity button).
+// its looks), "s" (an entity button) or "t" (a page-level text, slots.go).
 func slotKey(kind, id string) string { return kind + ":" + id }
 
 // stateButton is an entity button with its color while not lit: the
@@ -329,6 +339,7 @@ func newIndex(st *site.Site) *index {
 		ix.controlsByEnt[c.Entity] = append(ix.controlsByEnt[c.Entity], c)
 		ix.controlByID[c.ID] = c
 	}
+	ix.indexSlots(st)
 	ix.indexFields(st)
 	return ix
 }
@@ -339,7 +350,7 @@ func newIndex(st *site.Site) *index {
 func (ix *index) shows(id string) bool {
 	return len(ix.elemsByEntity[id]) > 0 || len(ix.cascadesByEnt[id]) > 0 || len(ix.chartsByEnt[id]) > 0 ||
 		len(ix.slidersByEnt[id]) > 0 || len(ix.stateSlots[id]) > 0 || len(ix.controlsByEnt[id]) > 0 ||
-		len(ix.picsByEnt[id]) > 0 || len(ix.themeReads[id]) > 0 || ix.hasOverlayText(id)
+		len(ix.picsByEnt[id]) > 0 || len(ix.themeReads[id]) > 0 || len(ix.slotsByEnt[id]) > 0 || ix.hasOverlayText(id)
 }
 
 // sameLook reports whether two buttons look the same: what they show and
@@ -356,15 +367,17 @@ func (ix *index) look(id string, l site.ButtonLook) int {
 }
 
 // sidebarBlocks builds the sidebar: one block per dashboard page (from
-// 03) plus inert fillers up to 09, marking the current page.
-func (ix *index) sidebarBlocks(current string) []blockLink {
+// 03) plus inert fillers up to 09, marking the current page. A title
+// written as a template is its live slot.
+func (s *Server) sidebarBlocks(ix *index, current string) []blockLink {
 	var ps []blockLink
 	n := 3
 	for _, p := range ix.site.Pages {
 		ps = append(ps, blockLink{
+			Slot:  s.liveSlot(ix, titleSlot(p.Slug)),
 			N:     n,
 			Color: blockColor(n),
-			Code:  fmt.Sprintf("%02d-%s", n, strings.ToUpper(p.Title)),
+			Code:  fmt.Sprintf("%02d-%s", n, strings.ToUpper(s.pageTitle(p).Text)),
 			Href:  p.Slug,
 			Here:  p.Slug == current,
 		})
@@ -517,13 +530,18 @@ type sectionView struct {
 	Kind     string
 	PillCols int
 	Color    string
-	ID       string // cascade sections: the swap target id
-	Elems    []elemView
-	ValueW   string // readouts: the value slot's width, for the widest value (readoutValueW)
-	Chart    chartView
-	Slider   sliderView
-	Picture  pictureView
-	Cascade  [][]cascadeCell
+	// HeadSlot and ColorSlot are its heading's and color's live slots,
+	// when templates write them (slots.go); SecID is its element id, which
+	// its color's rule names.
+	HeadSlot, ColorSlot slotView
+	SecID               string
+	ID                  string // cascade sections: the swap target id
+	Elems               []elemView
+	ValueW              string // readouts: the value slot's width, for the widest value (readoutValueW)
+	Chart               chartView
+	Slider              sliderView
+	Picture             pictureView
+	Cascade             [][]cascadeCell
 	// Control bezel: each group of toggles renders in one bezel piece. BotGroup
 	// is the last group (bottom/base piece); MidGroups are the earlier ones
 	// (middle pieces). A non-empty BotGroup marks the section as a bezel.
@@ -570,13 +588,15 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 	}
 	s.awaitTemplates(r.Context(), ix.pageTpls[p.Slug])
 	data := dashData{frameData: frameData{
-		Title: p.Title, Banner: p.Banner, Site: ix.site.Label, Theme: s.pageTheme(r.Context(), name, p.Slug), Base: BasePath(r) + "/" + name, Live: true, Page: p.Slug,
-		Home: true, HomeHref: homeHref(r, "../"), Blocks: ix.sidebarBlocks(p.Slug), Controls: s.pageControls(ix, p),
+		Title: s.pageTitle(p).Text, Banner: s.pageBanner(ix.site, p).Text, Site: s.siteName(ix.site).Text,
+		SiteSlot: s.liveSlot(ix, siteNameSlot()), BannerSlot: s.liveSlot(ix, bannerSlot(p.Slug)),
+		Theme: s.pageTheme(r.Context(), name, p.Slug), Base: BasePath(r) + "/" + name, Live: true, Page: p.Slug,
+		Home: true, HomeHref: homeHref(r, "../"), Blocks: s.sidebarBlocks(ix, p.Slug), Controls: s.pageControls(ix, p),
 		ScreenW: p.Screen.W, ScreenH: p.Screen.H, SideHeight: strconv.FormatFloat(site.SidebarHeight(p.Screen), 'f', 2, 64),
 	}, ColWidths: make([]string, len(p.Cols)), RowWidth: strconv.FormatFloat(site.ColumnsWidth(p.Screen, p.Panels), 'f', 2, 64)}
 	copy(data.ColWidths, p.ColWidths) // one per column, as the template indexes them
 	if ix.site.Sidebar != nil {
-		data.SideButtons = s.sidebarButtons(ix, p, ix.site.Sidebar, true)
+		data.SideButtons = s.sidebarButtons(ix, p, ix.site.Sidebar, -1)
 	}
 	if ix.site.Follows() {
 		mode := s.openAlert(w, r, name)
@@ -584,11 +604,17 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 	}
 	// Element ids number the page's sections in Sections order, as the
 	// index does: the panels', then the columns'.
-	n, nc, nch, ns, npic := 0, 0, 0, 0, 0
+	n, nc, nch, ns, npic, nsec := 0, 0, 0, 0, 0, 0
 	for ci, col := range p.Sections() {
 		var cv []sectionView
 		for _, sec := range col {
-			sv := sectionView{Heading: sec.Heading, Kind: sec.Kind, PillCols: sec.PillCols, Color: sec.Color}
+			secID := sectionID(p.Slug, nsec)
+			nsec++
+			sv := sectionView{Heading: s.sectionHeading(secID, sec).Text, Kind: sec.Kind, PillCols: sec.PillCols, Color: sec.Color,
+				HeadSlot: s.liveSlot(ix, headSlot(secID)), ColorSlot: s.liveSlot(ix, colorSlot(secID))}
+			if sv.ColorSlot.ID != "" {
+				sv.SecID = secID
+			}
 			for gi, group := range sec.Groups {
 				var ts []serverToggle
 				var rounded []string
@@ -612,7 +638,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 				if pc.Local != "" {
 					img = s.localImage(pc.Local)
 				}
-				sv.Picture = newPictureView(sec.Heading, pc, img)
+				sv.Picture = newPictureView(sv.Heading, pc, img)
 				if pc.Entity != "" {
 					sv.Picture.ID = fmt.Sprintf("%s-pic%d", p.Slug, npic)
 					npic++
@@ -622,7 +648,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 				if pc.Page != "" {
 					sv.Picture.Href = pc.Page
 					if tp, ok := ix.pageBySlug[pc.Page]; ok {
-						sv.Picture.Link = tp.Title
+						sv.Picture.Link = s.pageTitle(tp).Text
 					}
 				}
 			} else if sec.Slider != nil {
@@ -660,7 +686,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 			cv = append(cv, sv)
 		}
 		if ci < len(p.Panels) {
-			data.SitePanels = append(data.SitePanels, panelView{Sections: cv, Buttons: s.sidebarButtons(ix, p, p.Panels[ci].Buttons, false)})
+			data.SitePanels = append(data.SitePanels, panelView{Sections: cv, Buttons: s.sidebarButtons(ix, p, p.Panels[ci].Buttons, ci)})
 		} else {
 			data.Cols = append(data.Cols, cv)
 		}
@@ -671,15 +697,26 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// sidebarButtons builds a sidebar of buttons for page p: a panel's, or
-// the frame's (numbered: its page links are numbered from 03, as the page
-// blocks are). A link or label without a color takes the sidebar blocks'
-// colors in turn.
-func (s *Server) sidebarButtons(ix *index, p site.Page, buttons []site.Button, numbered bool) []buttonView {
+// sidebarButtons builds a sidebar of buttons for page p: panel's (its
+// number), or the frame's (-1; numbered: its page links are numbered from
+// 03, as the page blocks are). A link or label without a color takes the
+// sidebar blocks' colors in turn. A name written as a template, or the
+// title of a page link without one, is a live slot.
+func (s *Server) sidebarButtons(ix *index, p site.Page, buttons []site.Button, panel int) []buttonView {
 	var bs []buttonView
 	n := 3
+	numbered := panel < 0
 	for i, b := range buttons {
 		bv := buttonView{Label: b.Label, Color: b.Color, TextColor: b.TextColor}
+		if b.Entity == "" && b.Control == "" {
+			id := fmt.Sprintf("%s-%d", buttonsSlot(panel), i)
+			if _, ok := b.Fields["name"]; ok {
+				bv.LabelSlot = s.liveSlot(ix, id)
+				bv.Label = bv.LabelSlot.Text
+			} else if bv.Label == "" && b.Page != "" {
+				bv.LabelSlot = s.liveSlot(ix, titleSlot(b.Page))
+			}
+		}
 		if bv.Color == "" {
 			bv.Color = blockFill(i)
 		}
@@ -695,7 +732,7 @@ func (s *Server) sidebarButtons(ix *index, p site.Page, buttons []site.Button, n
 		case b.Page != "":
 			bv.Href, bv.Here = b.Page, b.Page == p.Slug
 			if bv.Label == "" {
-				bv.Label = ix.pageBySlug[b.Page].Title
+				bv.Label = s.pageTitle(ix.pageBySlug[b.Page]).Text
 			}
 			if numbered {
 				bv.N = n
@@ -1126,7 +1163,7 @@ func (s *Server) demoNav(r *http.Request) []navItem {
 	}
 	var items []navItem
 	for _, p := range sites[0].ix.site.Pages {
-		items = append(items, navItem{Label: p.Title, Href: sites[0].name + "/" + p.Slug})
+		items = append(items, navItem{Label: s.pageTitle(p).Text, Href: sites[0].name + "/" + p.Slug})
 	}
 	return items
 }

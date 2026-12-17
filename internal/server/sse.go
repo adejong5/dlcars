@@ -283,6 +283,20 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 						redraw(sid)
 					}
 				}
+				// A page-level text or color drawn with a template's result
+				// (slots.go): a site-wide one on every page's stream.
+				for _, sid := range ix.slotsByEnt[id] {
+					ps := ix.pageSlots[sid]
+					if ps.Page != "" && !mine(sid) {
+						continue
+					}
+					if !send(ix, slotKey("t", sid), func(version uint64) bool {
+						frag, err := s.frags.get(ix, sid, version, func() (string, error) { return s.slotFrag(ps) })
+						return err != nil || emit(sid, frag)
+					}, version, tpl.IsID(id)) {
+						return
+					}
+				}
 				// Entity buttons show the state.
 				for _, sid := range ix.stateSlots[id] {
 					if !send(ix, slotKey("s", sid), func(version uint64) bool {

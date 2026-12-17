@@ -81,7 +81,7 @@ func without(settings []setting, names ...string) []setting {
 }
 
 var topSettings = []setting{
-	{"site", false, "The installation's name, shown in the frame and in default banners.", tStr},
+	{"site", false, "The installation's name, shown in the frame and in default banners. A [template](templates.md#page-level-texts) shows its result, live.", orTemplate(tStr)},
 	{"alert", false, "Whether the pages follow LCARdS's alert mode (`input_select.lcards_alert_mode`): `follow` (the default) recolors them for a red, yellow, blue, gray or black alert; `ignore` keeps the theme's colors ([Alerts](alerts.md)).",
 		map[string]any{"type": "string", "enum": []string{string(AlertFollow), string(AlertIgnore)}}},
 	{"alert_overlay", false, "How the pages show an alert, with LCARdS's alert overlay card's settings: the alert symbol over the page, or in a band across it ([The overlay](alerts.md#the-overlay)). `false` turns it off.",
@@ -105,8 +105,8 @@ var topSettings = []setting{
 var pageSettings = []setting{
 	{"slug", true, "The page's URL path in its site (`/home/climate` in the site `home`). Lower-case letters, digits and `-`; not " + reservedList() + ".",
 		map[string]any{"type": "string", "pattern": slugRe.String(), "not": map[string]any{"enum": reservedSlugs()}}},
-	{"title", true, "Shown on the page's sidebar block and in its banner.", tStr},
-	{"banner", false, "The large banner text. Default: the site name and title in capitals, `EXAMPLE • CLIMATE`.", tStr},
+	{"title", true, "Shown on the page's sidebar block and in its banner. A [template](templates.md#page-level-texts) shows its result, live.", orTemplate(tStr)},
+	{"banner", false, "The large banner text. Default: the site name and title in capitals, `EXAMPLE • CLIMATE`. A [template](templates.md#page-level-texts) shows its result, live.", orTemplate(tStr)},
 	{"screen", false, fmt.Sprintf("The console size the page is laid out for, in pixels: `1280x800`, from `%v` to `%v`. "+
 		"In a window of another size the page is scaled to fit. Default: `%v`.", MinScreen, MaxScreen, DefaultScreen),
 		map[string]any{"type": "string", "pattern": screenRe.String()}},
@@ -144,7 +144,7 @@ var buttonSettings = []setting{
 		orTemplate(map[string]any{"type": "string", "pattern": entityRe.String()})},
 	{"states", false, "An entity button: words for its states, as an item's: `{ on: MOTION, off: CLEAR }`; default the state, its `_` as spaces.",
 		map[string]any{"type": "object", "additionalProperties": tStr}},
-	{"name", false, "The button's text; for a page link, default the page's title, and for an entity button the entity's friendly name. A button with no control, page link or entity shows only its name.", tStr},
+	{"name", false, "The button's text; for a page link, default the page's title, and for an entity button the entity's friendly name. A button with no control, page link or entity shows only its name. A [template](templates.md) shows its result, live.", orTemplate(tStr)},
 	{"color", false, "A page link or label's [color](colors.md); default the sidebar blocks' colors in turn. A control button: its colors here, as the control's `color`; default the control's. An entity button: its colors, as a control's `color`; off, default the sidebar blocks' colors in turn.", tCtlColor},
 	{"text_color", false, "A page link or label's text [color](colors.md); default the theme's. A control or entity button: its text colors, as a control's `text_color`; default the control's.", tCtlColor},
 	{"show_name", false, "A control or entity button: `false` hides its name here; default the control's ([What a button shows](controls.md#what-a-button-shows)), and an entity button's shown.", tBool},
@@ -168,14 +168,14 @@ var sectionKindDocs = map[string]string{
 var sectionSettings = []setting{
 	{"type", true, "What the section shows: " + strings.Join(quoteAll(SectionKinds), ", ") + ". A card copied from LCARdS may keep its own: `custom:lcards-chart` is `chart`, `custom:lcards-slider` is `slider`.",
 		map[string]any{"enum": append(append([]string{}, SectionKinds...), "custom:lcards-chart", "custom:lcards-slider")}},
-	{"heading", false, "The section's title: a text bar, or for `controls` the bezel's top piece, and for a `picture` in the image frame the frame's title.", tStr},
+	{"heading", false, "The section's title: a text bar, or for `controls` the bezel's top piece, and for a `picture` in the image frame the frame's title. A [template](templates.md#page-level-texts) shows its result, live (in a picture's frame, the result when the page loads).", orTemplate(tStr)},
 	{"items", false, "Every type but `controls`, `chart`, `slider` and `picture`: the readouts, each naming an entity ([Items](items.md)).",
 		map[string]any{"type": "array", "minItems": 1}},
 	{"groups", false, "`controls`: lists of control ids, one list per bezel piece (below); an id may be `{ control, show_name, show_state, state_content }` ([What a button shows](controls.md#what-a-button-shows)).",
 		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"type": "array", "minItems": 1, "items": tCtlPlace}}},
 	{"pill_cols", false, "`cells` and `controls`: the pill grid, `1` for wide rows or `3` for a dense array; default 2 across. Which ends of each pill are rounded: [Pill corners](sections.md#pill-corners).",
 		map[string]any{"enum": []int{1, 3}}},
-	{"color", false, "`controls`: the bezel [color](colors.md); `readouts`: the readout shell color.", tColor},
+	{"color", false, "`controls`: the bezel [color](colors.md); `readouts`: the readout shell color. A [template](templates.md#page-level-texts) shows its result, live.", tColorT},
 }
 
 // chartSettings are a chart section's own settings ([Charts](charts.md)),

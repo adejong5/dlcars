@@ -60,8 +60,10 @@ func coreBlocks(here string, admin bool) []blockLink {
 // paired console, or the only site.
 func (s *Server) coreFrame(r *http.Request, tab, title, banner string) frameData {
 	label := "LCARS"
-	if sites := s.visibleSites(r); len(sites) == 1 && sites[0].ix.site.Label != "" {
-		label = sites[0].ix.site.Label
+	if sites := s.visibleSites(r); len(sites) == 1 {
+		if name := s.siteName(sites[0].ix.site).Text; name != "" {
+			label = name
+		}
 	}
 	return frameData{Title: title, Banner: strings.ToUpper(label) + " • " + banner, Site: label,
 		Theme: s.cfg.Theme, Base: BasePath(r), Home: true, HomeHref: homeHref(r, ""), AtHome: tab == tabLCARS || (tab == tabStatus && !isAdmin(r)),
@@ -247,7 +249,7 @@ func (s *Server) handlePages(w http.ResponseWriter, r *http.Request) {
 		g := pageGroup{Name: si.name, Problems: problems[si.name]}
 		for _, p := range si.ix.site.Pages {
 			path := si.name + "/" + p.Slug
-			cp := corePage{Slug: path, Title: p.Title, Href: path, Screen: p.Screen.String()}
+			cp := corePage{Slug: path, Title: s.pageTitle(p).Text, Href: path, Screen: p.Screen.String()}
 			if base != "" {
 				cp.ConsoleURL = base + "/" + path
 			}

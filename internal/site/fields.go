@@ -182,6 +182,22 @@ func (b *builder) fields(raw map[string]rawTemplate, entity, where string) Field
 	return out
 }
 
+// slot reads a page-level text or color, v, at line, written as a
+// template (any kind; there is no entity): it goes into fs as key, and
+// is true. A setting written out is false, for the caller to take.
+func (b *builder) slot(fs *Fields, key, v string, line int) bool {
+	if _, isTpl, _ := ParseTemplate(v, "", line); !isTpl {
+		return false
+	}
+	for k, t := range b.fields(map[string]rawTemplate{key: {v, line}}, "", "") {
+		if *fs == nil {
+			*fs = Fields{}
+		}
+		(*fs)[k] = t
+	}
+	return true
+}
+
 // entity reads an entity setting, v, at line: an entity id, or a template
 // whose result names the entity. For a template, id is its mirror's
 // (Template.ID), the state that shows what the entity is, and tp is the
@@ -301,6 +317,7 @@ func (s *Site) Templates() []Template {
 		}
 	}
 	addTheme(s.Theme)
+	add(s.Fields)
 	if ov := s.Overlay; ov != nil {
 		for _, l := range append([]OverlayLook{ov.Look}, slices.Collect(maps.Values(ov.Conditions))...) {
 			for _, t := range []Template{l.AlertTextTpl, l.SubTextTpl} {
@@ -331,6 +348,7 @@ func (s *Site) Templates() []Template {
 	}
 	for _, p := range s.Pages {
 		addTheme(p.Theme)
+		add(p.Fields)
 		for _, pl := range p.Controls {
 			add(pl.Look.Fields)
 		}
@@ -341,6 +359,7 @@ func (s *Site) Templates() []Template {
 					add(e.Fields)
 				}
 				add(sec.Fields)
+				add(sec.Head)
 				if sl := sec.Slider; sl != nil {
 					entity(sl.EntityTpl)
 					add(sl.Fields)
