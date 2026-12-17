@@ -39,21 +39,27 @@ have none.
 
 ## Where they go
 
-| Where | Settings that may be templates |
-|---|---|
-| The site ([Pages](pages.md)) | `site`, `theme` ([Themes](pages.md#themes)) |
-| A page | `title`, `banner`, `theme` |
-| A section | `heading`; `color` (`controls`, `readouts`) |
-| A sidebar's page link or label, the frame's or a panel's | `name` |
-| The alert overlay, and each of its conditions ([Alerts](alerts.md#the-overlay)) | `alert_text` and `sub_text`; `dismiss_mode`, `auto_dismiss_seconds`, `display`, and the band's `position`, `height` and `emblem` |
-| An item in cells, bars, meters, readouts or a cascade ([Items](items.md)) | `name`, `unit`, `float_precision`, `min`, `max`, `segment_count`, `color`, each of `states`' words, each segment's `from` and `color`, each animation's `while` |
-| A control ([Controls](controls.md)), or a control in a place | `name`; `color` and `text_color`, one color or each of `active`, `inactive` and `unavailable`; `state_classification: { active: … }` |
-| An entity button ([Entity buttons](pages.md#entity-buttons)) | `name`, each of `states`' words, `color` and `text_color` |
-| A control's `perform-action` ([Controls](controls.md#templates-in-an-action)) | `perform_action`, each value in `data` at any depth, each id in `target` |
-| A chart ([Charts](charts.md)) | each `yaxis`' `min` and `max`; each threshold's `value`, `label` and `color` |
-| A chart's source | `name`, `unit`, `float_precision`, `color` |
-| A slider ([Sliders](sliders.md)) | its `control`'s `min`, `max`, `step` and `locked`; Jinja2 anywhere in its `style` and `text` ([below](#templates-in-drawings)) |
-| Items, chart sources, controls, entity buttons and sliders | `entity` ([below](#an-entity-written-as-a-template)) |
+| Where | Settings that may be templates | When a new result shows |
+|---|---|---|
+| The site ([Pages](pages.md)) | `site`, `theme` ([Themes](pages.md#themes)) | the name: its text swapped on every page; the theme: every page that follows it loads again, at most once in 30 seconds |
+| A page | `title`, `banner`, `theme` | the title and banner: their texts swapped; the theme: the page loads again, at most once in 30 seconds |
+| A section | `heading`; `color` (`controls`, `readouts`) | its heading's text, or its color's rule, swapped |
+| A sidebar's page link or label, the frame's or a panel's | `name` | its text swapped |
+| The alert overlay, and each of its conditions ([Alerts](alerts.md#the-overlay)) | `alert_text` and `sub_text`; `dismiss_mode`, `auto_dismiss_seconds`, `display`, and the band's `position`, `height` and `emblem` | the texts: redrawn while the overlay shows; the others: when an alert next shows it |
+| An item in cells, bars, meters, readouts or a cascade ([Items](items.md)) | `name`, `unit`, `float_precision`, `min`, `max`, `segment_count`, `color`, each of `states`' words, each segment's `from` and `color`, each animation's `while` | the item redrawn; in a cascade, the whole cascade |
+| A control ([Controls](controls.md)), or a control in a place | `name`; `color` and `text_color`, one color or each of `active`, `inactive` and `unavailable`; `state_classification: { active: … }` | its buttons redrawn, wherever they show |
+| An entity button ([Entity buttons](pages.md#entity-buttons)) | `name`, each of `states`' words, `color` and `text_color` | the button redrawn |
+| A control's `perform-action` ([Controls](controls.md#templates-in-an-action)) | `perform_action`, each value in `data` at any depth, each id in `target` | nothing redrawn: read at each press |
+| A chart ([Charts](charts.md)) | each `yaxis`' `min` and `max`; each threshold's `value`, `label` and `color` | a chart over time: at its next redraw on its timer; a pie, donut or gauge: redrawn at once |
+| A chart's source | `name`, `unit`, `float_precision`, `color` | as the chart's |
+| A slider ([Sliders](sliders.md)) | its `control`'s `min`, `max`, `step` and `locked`; Jinja2 anywhere in its `style` and `text` ([below](#templates-in-drawings)) | the slider redrawn |
+| Items, chart sources, controls, entity buttons and sliders | `entity` ([below](#an-entity-written-as-a-template)) | what shows it redrawn; a chart drawn again with the new entity's history |
+
+Each template runs once per change on the server, however many consoles
+show it ([When they run again](#when-they-run-again)); the last column is
+what each console then does. A swapped text or rule is the least work, a
+page loaded again the most: write a theme's template to follow a state
+that changes rarely.
 
 A preset's template is the item's that takes it, unless the item writes
 the setting itself. A place's own colors replace the control's, templates
