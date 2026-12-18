@@ -215,11 +215,12 @@
 {{/* chart: a chart's box. The server draws the chart into it as SVG, with
      Apache ECharts and LCARdS's chart code (internal/echarts), at the size
      the box has: frame.html's script adds it to each request. The drawing
-     arrives when the page loads, when the box changes size, every .Every
-     seconds, and (.Live) with each
+     arrives when the page loads, when the box changes size, when the
+     last drawing's X-Redraw-After seconds have passed (page.js), and
+     (.Live) with each
      state change of its entities, over the SSE stream. Data: chartView
      (internal/server). */}}
-{{define "chart"}}<div class="chart" id="{{.ID}}" hx-get="_/cells/{{.ID}}" hx-trigger="load, resized, every {{.Every}}s{{if .Live}}, sse:{{.ID}} delay:200ms, dlcars-alert from:body{{end}}"{{if .Height}} style="{{css (printf "height:%s" .Height)}}"{{end}}></div>{{end}}
+{{define "chart"}}<div class="chart" id="{{.ID}}" hx-get="_/cells/{{.ID}}" hx-trigger="load, resized, redraw{{if .Live}}, sse:{{.ID}} delay:200ms, dlcars-alert from:body{{end}}"{{if .Height}} style="{{css (printf "height:%s" .Height)}}"{{end}}></div>{{end}}
 
 {{/* consoles-body: the Consoles admin page (internal/server/pairing.go):
      approve a waiting console's code with a name and its site, move a

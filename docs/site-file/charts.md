@@ -346,6 +346,36 @@ by side under a Total box, and a supply with `feeds: Total` feeds them all.
     - { entity: sensor.bridge_power, name: Bridge }
 ```
 
+## Refresh
+
+A chart over time is drawn again on a timer: about a pixel's worth of its
+`graph_span`, from 15 seconds to 5 minutes. A pie, donut or gauge is drawn
+again as soon as one of its entities changes, and every minute besides.
+`refresh` changes both:
+
+```yaml
+- type: chart
+  chart_type: line
+  graph_span: 2h
+  refresh: 10s            # drawn every 10 seconds
+  sources: [{ entity: sensor.demo_temperature }]
+- type: chart
+  chart_type: gauge
+  refresh: 30s            # a power meter that changes every second, drawn at most every 30
+  sources: [{ entity: sensor.demo_power }]
+```
+
+- **Over time:** the chart is drawn again every `refresh`.
+- **Pies, donuts and gauges:** a change draws the chart again once `refresh`
+  has passed since its last drawing, with the latest state.
+- Any time more than nothing is allowed. A short one costs the server a
+  drawing, and every console showing the chart a redraw, that often.
+- `refresh` may be a [template](templates.md), such as one that slows the
+  charts down when a console runs on battery: its new result takes effect
+  at the chart's next drawing.
+
+A slider's `refresh` works as a pie's: [Sliders](sliders.md).
+
 ## Settings
 
 <!-- generated: chart-section -->
@@ -353,6 +383,7 @@ by side under a Total box, and a supply with `feeds: Total` feeds them all.
 |---|---|---|
 | `chart_type` |  | What the chart draws: `line`, `area`, `column`, `bar`, `scatter`, `rangeArea`, `candlestick`, `boxPlot`, `rangeBar`, `heatmap`, `calendar`, `themeRiver`, `polarBar`, `pie`, `donut`, `polarArea`, `radialBar`, `gauge`, `radar`, `treemap`, `sunburst`, `sankey`, `barRace`; default `line`. |
 | `graph_span` |  | How much time it shows, up to now: `30min`, `6h`, `2d`, `1w`; default `24h`. |
+| `refresh` |  | How often the chart is drawn again: `30s`, `2min`, `0.5s`; any time more than nothing. A chart over time is drawn again this often (default about a pixel's worth of its `graph_span`, from 15 seconds to 5 minutes); a pie, donut or gauge, drawn again as its entities change, at most this often (default at once). A [template](templates.md#where-they-go) takes effect at its next drawing. A short one costs the server a drawing, and each console showing the chart a redraw, that often ([Refresh](charts.md#refresh)). |
 | `height` |  | The chart's height, axes and legend included: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `12rem`. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly. |
 | `yaxis` |  | The value axes, each `{ id, show, opposite, min, max, decimals }`; sources pick one with `yaxis_id`, or use the first. One axis needs no `id`. `opposite: true` puts an axis on the right ([Value axes](charts.md#value-axes)). `min` and `max` may be templates. |
 | `state_bands` |  | Shade an entity's states behind the series, each `{ entity, attribute, states, min_duration, color, opacity, label }`; default its active states at 0.2 ([State bands](charts.md#state-bands)). |

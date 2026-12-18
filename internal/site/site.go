@@ -4,7 +4,10 @@
 // swap in a new one while running.
 package site
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+)
 
 import (
 	"github.com/adejong5/dlcars/internal/chart"
@@ -189,7 +192,13 @@ type Section struct {
 	// picture's link written as templates (height, width,
 	// navigation_path), whose new results reload the pages showing it;
 	// the settings are then their defaults until they have results.
-	Layout  Fields
+	Layout Fields
+	// Refresh is how often a chart over time is drawn again, and the
+	// shortest gap between a pie's, donut's, gauge's or slider's redraws
+	// as its entities change; 0: the default. Timing is it written as a
+	// template (refresh), read at each drawing: Refresh is then 0.
+	Refresh time.Duration
+	Timing  Fields
 	Slider  *Slider  // slider sections
 	Picture *Picture // picture sections
 	Weather *Weather // weather sections

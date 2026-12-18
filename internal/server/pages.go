@@ -141,6 +141,7 @@ type index struct {
 	chartsByEnt   map[string][]string       // entity → the charts redrawn when it changes: pies, donuts and gauges showing its state or its template's result, and charts whose source's entity its template names (chartFields)
 	chartTpls     map[string]chartFields    // chart sections with templates
 	sliderByID    map[string]*site.Slider   // slider sections
+	timing        map[string]timing         // charts' and sliders' refresh, by id
 	weatherByID   map[string]*site.Weather  // weather sections
 	weathersByEnt map[string][]string       // entity → the weather sections showing it, its forecast or its alert
 	slidersByEnt  map[string][]string       // entity → the sliders it is drawn on (its own, or named in their settings)
@@ -226,6 +227,7 @@ func newIndex(st *site.Site) *index {
 		chartTpls:     map[string]chartFields{},
 		chartsByEnt:   map[string][]string{},
 		sliderByID:    map[string]*site.Slider{},
+		timing:        map[string]timing{},
 		weatherByID:   map[string]*site.Weather{},
 		weathersByEnt: map[string][]string{},
 		slidersByEnt:  map[string][]string{},
@@ -299,6 +301,7 @@ func newIndex(st *site.Site) *index {
 					id := fmt.Sprintf("%s-slider%d", p.Slug, ns)
 					ns++
 					ix.sliderByID[id] = sec.Slider
+					ix.timing[id] = timingOf(sec)
 					ix.pageOf[id] = p.Slug
 					for _, ent := range slices.Concat([]string{sec.Slider.Entity}, sec.Slider.States, sliderTpls(sec.Slider)) {
 						ix.slidersByEnt[ent] = append(ix.slidersByEnt[ent], id)
@@ -308,6 +311,7 @@ func newIndex(st *site.Site) *index {
 				if sec.Kind == site.KindChart {
 					id := fmt.Sprintf("%s-chart%d", p.Slug, nch)
 					ix.chartByID[id] = sec.Chart
+					ix.timing[id] = timingOf(sec)
 					ix.pageOf[id] = p.Slug
 					nch++
 					if chart.IsValue(sec.Chart.Type) {
@@ -1196,7 +1200,7 @@ func (s *Server) handleComponents(w http.ResponseWriter, r *http.Request) {
 			view.RenderMeter(60, 0, 100, 16, 3, view.EvenColors(site.LevelStops, 0, 100)),
 			view.RenderMeter(90, 0, 100, 12, 4, view.EvenColors(site.LevelStops, 0, 100)),
 		},
-		Chart:    chartView{ID: demoChartID, Every: 60},
+		Chart:    chartView{ID: demoChartID},
 		Cascade:  demoCascade(),
 		NavItems: s.demoNav(r),
 		Image:    pictureView{Title: "Forward Sensor", Src: "_/static/placeholder.svg", Alt: "placeholder", Frame: "picture"},

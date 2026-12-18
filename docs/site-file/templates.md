@@ -51,9 +51,9 @@ have none.
 | A control ([Controls](controls.md)), or a control in a place | `name`; `color` and `text_color`, one color or each of `active`, `inactive` and `unavailable`; `state_classification: { active: … }` | its buttons redrawn, wherever they show |
 | An entity button ([Entity buttons](pages.md#entity-buttons)) | `name`, each of `states`' words, `color` and `text_color` | the button redrawn |
 | A control's `perform-action` ([Controls](controls.md#templates-in-an-action)) | `perform_action`, each value in `data` at any depth, each id in `target` | nothing redrawn: read at each press |
-| A chart ([Charts](charts.md)) | each `yaxis`' `min` and `max`; each threshold's `value`, `label` and `color` | a chart over time: at its next redraw on its timer; a pie, donut or gauge: redrawn at once |
+| A chart ([Charts](charts.md)) | each `yaxis`' `min` and `max`; each threshold's `value`, `label` and `color`; `refresh` | a chart over time: at its next redraw on its timer; a pie, donut or gauge: redrawn at once; `refresh`: from the chart's next drawing |
 | A chart's source | `name`, `unit`, `float_precision`, `color` | as the chart's |
-| A slider ([Sliders](sliders.md)) | its `control`'s `min`, `max`, `step` and `locked`; Jinja2 anywhere in its `style` and `text` ([below](#templates-in-drawings)) | the slider redrawn |
+| A slider ([Sliders](sliders.md)) | its `control`'s `min`, `max`, `step` and `locked`; Jinja2 anywhere in its `style` and `text` ([below](#templates-in-drawings)); `refresh` | the slider redrawn; `refresh`: from its next redraw |
 | Items, chart sources, controls, entity buttons and sliders | `entity` ([below](#an-entity-written-as-a-template)) | what shows it redrawn; a chart drawn again with the new entity's history |
 | **Layout:** a page ([below](#layout-settings)) | `screen`; each column's `width` | ⚠️ **the whole page reloads** on every console showing it, at most once in 30 seconds |
 | **Layout:** a chart, slider or picture section | the chart's `height`; the slider's or picture's `height` and `width` | ⚠️ **every page showing it reloads** (a panel's: every page), at most once in 30 seconds |

@@ -39,7 +39,7 @@ func TestChartDrawnOnce(t *testing.T) {
 	for range n {
 		go func() {
 			<-start
-			svg, err := srv.drawChart(context.Background(), "ex", "history-chart0", sp, "", 640, 240, "", alertGreen)
+			svg, err := srv.drawChart(context.Background(), "ex", "history-chart0", sp, "", 640, 240, time.Minute, "", alertGreen)
 			if err != nil {
 				t.Error(err)
 			}

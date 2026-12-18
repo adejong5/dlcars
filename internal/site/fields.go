@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"go.yaml.in/yaml/v3"
 
@@ -43,11 +44,13 @@ const (
 	KindScreen
 	KindLength
 	KindPath
+	// KindDuration is a time, more than nothing: 30s, 2min.
+	KindDuration
 )
 
 func (k Kind) String() string {
 	return [...]string{"text", "a whole number", "a number", "a color", "true or false", "plain text",
-		"a screen", "a length", "a page's path"}[k]
+		"a screen", "a length", "a page's path", "a duration"}[k]
 }
 
 // Check reports whether a template's result s is a k, and says why not.
@@ -85,6 +88,10 @@ func Check(k Kind, s string) error {
 	case KindLength:
 		if _, ok := ParseLength(v); !ok {
 			return fmt.Errorf("%q is not a length: a number of pixels, or a length in px, rem, em or vh, up to %s", s, MaxLengths)
+		}
+	case KindDuration:
+		if _, err := ParseRefresh(v); err != nil {
+			return fmt.Errorf("%q is not a duration: %v", s, err)
 		}
 	case KindPath:
 		if _, ok := ParsePath(v); !ok {
@@ -248,6 +255,32 @@ func (b *builder) slot(fs *Fields, key, v string, line int) bool {
 		(*fs)[k] = t
 	}
 	return true
+}
+
+// ParseRefresh reads a refresh setting's value or result: a duration more
+// than nothing, like 30s or 2min.
+func ParseRefresh(v string) (time.Duration, error) {
+	d, err := chart.ParseDuration(v)
+	if err != nil {
+		return 0, err
+	}
+	if d <= 0 {
+		return 0, fmt.Errorf("%q: write more than nothing, like 30s or 2min", v)
+	}
+	return d, nil
+}
+
+// refresh reads a chart's or slider's refresh, v at line ("": not given),
+// into sec; one written as a template goes into sec.Timing.
+func (b *builder) refresh(sec *Section, v string, line int) {
+	if v == "" || b.slot(&sec.Timing, "refresh", v, line) {
+		return
+	}
+	d, err := ParseRefresh(v)
+	if err != nil {
+		b.add(line, "refresh: %v", err)
+	}
+	sec.Refresh = d
 }
 
 // length reads a size setting, l (nil: not given), as CSS; one written as
@@ -448,6 +481,7 @@ func (s *Site) Templates() []Template {
 				add(sec.Fields)
 				add(sec.Head)
 				add(sec.Layout)
+				add(sec.Timing)
 				if sl := sec.Slider; sl != nil {
 					entity(sl.EntityTpl)
 					add(sl.Fields)
