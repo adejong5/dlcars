@@ -1,6 +1,7 @@
 package site
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"reflect"
 
@@ -85,10 +86,14 @@ func printNode(n *yaml.Node) [32]byte {
 
 // same is reflect.DeepEqual, but any two funcs are the same: what a
 // setting kept as code (a control's state rule, a tile's formatter) was
-// built from is compared as written (buildSource).
+// built from is compared as written (buildSource). Images compare by
+// their content's hash, and bytes as bytes.
 func same(a, b any) bool {
 	return sameValue(reflect.ValueOf(a), reflect.ValueOf(b), map[[2]uintptr]bool{})
 }
+
+// imageType compares by its Name, its content's hash, not byte by byte.
+var imageType = reflect.TypeFor[*Image]()
 
 func sameValue(a, b reflect.Value, seen map[[2]uintptr]bool) bool {
 	if !a.IsValid() || !b.IsValid() {
@@ -106,6 +111,9 @@ func sameValue(a, b reflect.Value, seen map[[2]uintptr]bool) bool {
 		}
 		if a.Pointer() == b.Pointer() {
 			return true
+		}
+		if a.Type() == imageType {
+			return a.Elem().FieldByName("Name").String() == b.Elem().FieldByName("Name").String() // its content's hash
 		}
 		k := [2]uintptr{a.Pointer(), b.Pointer()}
 		if seen[k] {
@@ -131,6 +139,9 @@ func sameValue(a, b reflect.Value, seen map[[2]uintptr]bool) bool {
 		}
 		if a.Len() > 0 && a.Pointer() == b.Pointer() {
 			return true
+		}
+		if a.Type().Elem().Kind() == reflect.Uint8 {
+			return bytes.Equal(a.Bytes(), b.Bytes())
 		}
 		fallthrough
 	case reflect.Array:

@@ -1,6 +1,8 @@
 package site
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -56,5 +58,33 @@ pages:
 	less := mustParse(t, file[:strings.Index(file, "  - slug: c")])
 	if all, _ := ChangedPages(base, less); !all {
 		t.Error("a page gone: not every page")
+	}
+}
+
+// Two loads of a site read its image files again: a picture compares by
+// its file's content.
+func TestChangedPagesPictures(t *testing.T) {
+	path := pictureSite(t, map[string][]byte{"deck.svg": []byte(testSVG)}, `{ type: picture, image: deck.svg }`)
+	load := func() *Site {
+		t.Helper()
+		st, err := LoadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return st
+	}
+	first, again := load(), load()
+	if first.Pages[0].Cols[0][0].Picture.Image == again.Pages[0].Cols[0][0].Picture.Image {
+		t.Fatal("the same image read twice is one")
+	}
+	if all, changed := ChangedPages(first, again); all || changed != nil {
+		t.Errorf("the same file again: all %v, changed %v", all, changed)
+	}
+	bigger := strings.Replace(testSVG, `fill="orange"`, `fill="teal"`, 1)
+	if err := os.WriteFile(filepath.Join(filepath.Dir(path), ImageDir, "deck.svg"), []byte(bigger), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if all, changed := ChangedPages(first, load()); all || !slices.Equal(changed, []string{"plan"}) {
+		t.Errorf("a changed image: all %v, changed %v", all, changed)
 	}
 }
