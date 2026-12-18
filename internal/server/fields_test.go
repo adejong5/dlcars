@@ -4,11 +4,13 @@ import (
 	"context"
 	"fmt"
 	"net/http/httptest"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/adejong5/dlcars/internal/site"
 	"github.com/adejong5/dlcars/internal/tpl"
 )
 
@@ -400,5 +402,175 @@ pages:
 	srv.Handler().ServeHTTP(rr, htmxPost("/t/_/action/note?look=0"))
 	if rr.Code != 409 || stateOf(srv, "input_text.note") != "three!" {
 		t.Errorf("a bad perform_action: %d, note %q", rr.Code, stateOf(srv, "input_text.note"))
+	}
+}
+
+// A slider is drawn with its templates' results, its Jinja2 text's
+// rendered (here by the mock), and redrawn when they change.
+func TestSliderTemplates(t *testing.T) {
+	srv := themeServer(t, "", `
+pages:
+  - slug: a
+    title: A
+    columns:
+      - - type: slider
+          entity: light.bridge
+          control: { min: "{states.input_text.lo.state}", max: 100 }
+          text: { name: { content: "{{ states('input_text.lo') }}" } }
+`)
+	setText(srv, "input_text.lo", "20")
+	ix, _ := srv.siteIndex("t")
+	sl := ix.sliderByID["a-slider0"]
+	min := func() any {
+		cfg := srv.sliderConfig("a-slider0", sl)
+		if c, _ := cfg["text"].(map[string]any)["name"].(map[string]any)["content"].(string); c == "" || strings.Contains(c, "{{") {
+			t.Errorf("the Jinja2 text is drawn as %q", c)
+		}
+		return cfg["control"].(map[string]any)["min"]
+	}
+	if got := min(); got != 20.0 {
+		t.Errorf("min: %v", got)
+	}
+	for _, tid := range sliderTpls(sl) {
+		if !slices.Contains(ix.slidersByEnt[tid], "a-slider0") {
+			t.Errorf("a result %s doesn't redraw the slider", tid)
+		}
+	}
+	before := srv.sliderPrint("t", "a-slider0", sl)
+	setText(srv, "input_text.lo", "30")
+	if got := min(); got != 30.0 {
+		t.Errorf("min after the change: %v", got)
+	}
+	if srv.sliderPrint("t", "a-slider0", sl) == before {
+		t.Error("a new result leaves the slider's print as it was")
+	}
+	setText(srv, "input_text.lo", "100")
+	if got := min(); got != nil {
+		t.Errorf("min equal to max: %v", got)
+	}
+	waitWarning(t, srv, "min and max")
+}
+
+// A chart is drawn with its templates' results, its templated source's
+// entity the one its template names, and redrawn on its stream when they
+// change. A chart over time is redrawn at once only when its entity's
+// template names another; its other results show at its next timed redraw.
+func TestChartTemplates(t *testing.T) {
+	srv := themeServer(t, "", `
+pages:
+  - slug: a
+    title: A
+    columns:
+      - - type: chart
+          style: { thresholds: [{ value: "{states.input_text.limit.state}" }] }
+          sources: [{ entity: "sensor.{states.input_text.which.state}", name: "{states.input_text.label.state}" }, { entity: sensor.demo_temperature, name: OTHER }]
+`)
+	setText(srv, "input_text.which", "demo_temperature")
+	setText(srv, "input_text.label", "HULL")
+	setText(srv, "input_text.limit", "70")
+	ix, _ := srv.siteIndex("t")
+	cf, ok := ix.chartTpls["a-chart0"]
+	if !ok {
+		t.Fatal("the chart's templates aren't indexed")
+	}
+	for _, tid := range cf.Redraw {
+		if !slices.Contains(ix.chartsByEnt[tid], "a-chart0") {
+			t.Errorf("a result %s doesn't redraw the chart", tid)
+		}
+	}
+	mirror := ix.chartByID["a-chart0"].Series[0].Entity
+	if !site.IsMirror(mirror) || !slices.Contains(cf.IDs, mirror) {
+		t.Fatalf("source entity %q, ids %v", mirror, cf.IDs)
+	}
+	if slices.Contains(ix.chartsByEnt[mirror], "a-chart0") {
+		t.Error("the chart of history is redrawn on its mirror")
+	}
+	if len(cf.Redraw) != 1 || cf.Redraw[0] != tpl.ID(*ix.chartTpls["a-chart0"].Elems[0].EntityTpl.Of) {
+		t.Errorf("redrawn on %v, not only its entity's template", cf.Redraw)
+	}
+	sp, before := srv.resolveChart(context.Background(), "a-chart0", ix.chartByID["a-chart0"], cf)
+	if s := sp.Series[0]; s.Entity != "sensor.demo_temperature" || s.Label != "HULL" || sp.Thresholds[0].Value != 70 {
+		t.Errorf("resolved: %+v, %+v", s, sp.Thresholds)
+	}
+	setText(srv, "input_text.label", "WARP")
+	if sp, after := srv.resolveChart(context.Background(), "a-chart0", ix.chartByID["a-chart0"], cf); after == before || sp.Series[0].Label != "WARP" {
+		t.Errorf("a new result: label %q, results %q then %q", sp.Series[0].Label, before, after)
+	}
+	setText(srv, "input_text.label", "HULL")
+	if ix.chartByID["a-chart0"].Series[0].Entity == "sensor.demo_temperature" {
+		t.Error("resolving changed the site's chart")
+	}
+	body := serve(t, srv, httptest.NewRequest("GET", "/t/a", nil)).Body.String()
+	mustContain(t, body, "sse:a-chart0")
+	svg := serve(t, srv, httptest.NewRequest("GET", "/t/_/cells/a-chart0?w=400&h=200", nil)).Body.String()
+	mustContain(t, svg, "HULL")
+}
+
+// The alert overlay's settings take their templates' results when it is
+// drawn; one its setting can't take shows in the Core.
+func TestOverlayTemplates(t *testing.T) {
+	srv := themeServer(t, "", `
+alert_overlay:
+  display: "{states.input_text.display.state}"
+  band: { height: "{states.input_text.height.state}" }
+pages:
+  - slug: a
+    title: A
+    columns: [[{ type: cells, items: [{ entity: sensor.x }] }]]
+`)
+	setText(srv, "input_text.display", "band")
+	setText(srv, "input_text.height", "48px")
+	ix, _ := srv.siteIndex("t")
+	l := srv.resolveOverlay(ix.site.Overlay.For("red_alert"), "red_alert")
+	if l.Display != "band" || l.BandHeight != 48 {
+		t.Errorf("resolved: %+v", l)
+	}
+	setText(srv, "input_text.display", "sideways")
+	if l := srv.resolveOverlay(ix.site.Overlay.For("red_alert"), "red_alert"); l.Display != "overlay" {
+		t.Errorf("display %q from a result it can't take", l.Display)
+	}
+	waitWarning(t, srv, "use overlay or band")
+}
+
+// A Jinja2 template Home Assistant can't render shows its own text in a
+// setting of text, and dims what shows it; one it renders doesn't. The
+// Core says why.
+func TestJinjaWaiting(t *testing.T) {
+	srv := themeServer(t, "", `
+controls:
+  lamp: { name: "{{ states('input_text.room') | upper }}", entity: light.bridge }
+pages:
+  - slug: a
+    title: A
+    controls: [lamp]
+    columns:
+      - - type: cells
+          items:
+            - { entity: sensor.demo_temperature, name: "{{ states('input_text.room') | upper }}" }
+            - { entity: sensor.demo_temperature, name: "{{ states('input_text.room') }}" }
+        - type: cascade
+          items:
+            - { entity: sensor.demo_temperature, unit: "{{ states('input_text.room') | upper }}" }
+            - { entity: sensor.demo_humidity }
+`)
+	setText(srv, "input_text.room", "bridge")
+	body := serve(t, srv, httptest.NewRequest("GET", "/t/a", nil)).Body.String()
+	if n := strings.Count(body, `class="tpl-wait"`); n != 1 {
+		t.Errorf("%d cells dimmed, want the one Home Assistant can't render", n)
+	}
+	mustContain(t, body, "{{ states(&#39;input_text.room&#39;) | upper }}")
+	mustContain(t, body, ">bridge<")
+	if n := strings.Count(body, " tpl-waiting\""); n != 2 {
+		t.Errorf("%d buttons and cascade cells dimmed, want the control and one cell", n)
+	}
+	if !regexp.MustCompile(`class="cg-\d tpl-waiting"`).MatchString(body) {
+		t.Error("the cascade cell isn't dimmed")
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for !slices.ContainsFunc(warningsOf(srv), func(w string) bool { return strings.Contains(w, "the template's own text, dimmed") }) {
+		if time.Now().After(deadline) {
+			t.Fatalf("warnings %v", warningsOf(srv))
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }

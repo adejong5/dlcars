@@ -3,10 +3,13 @@ package server
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/adejong5/dlcars/internal/chart"
 	"github.com/adejong5/dlcars/internal/echarts"
+	"github.com/adejong5/dlcars/internal/ha"
 )
 
 // A source bringing more readings than maxChartRows is refused before the
@@ -36,7 +39,7 @@ func TestChartDrawnOnce(t *testing.T) {
 	for range n {
 		go func() {
 			<-start
-			svg, err := srv.drawChart(context.Background(), "ex", "history-chart0", sp, 640, 240, "", alertGreen)
+			svg, err := srv.drawChart(context.Background(), "ex", "history-chart0", sp, "", 640, 240, "", alertGreen)
 			if err != nil {
 				t.Error(err)
 			}
@@ -52,5 +55,61 @@ func TestChartDrawnOnce(t *testing.T) {
 	}
 	if d := srv.chartDrawings.draws.Load(); d != 1 {
 		t.Errorf("%d concurrent requests drew the chart %d times, want once", n, d)
+	}
+}
+
+// An entity a template named that no chart has read for unread leaves the
+// history cache; one still read stays, and so does one a site's chart
+// names by id, read or not.
+func TestHistoryCacheSweep(t *testing.T) {
+	c := newHistoryCache(ha.NewMock())
+	c.name("ex", []string{"sensor.demo_power"})
+	ctx := context.Background()
+	t0 := time.Now()
+	read := func(id string, now time.Time) {
+		if _, err := c.history(ctx, id, "", now.Add(-time.Hour), now); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.statistics(ctx, id, "hour", now.Add(-time.Hour), now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read("sensor.demo_temperature", t0)
+	read("sensor.demo_humidity", t0)
+	read("sensor.demo_power", t0)
+	read("sensor.demo_temperature", t0.Add(unread/2))
+	read("sensor.demo_temperature", t0.Add(unread))
+	_, temp := c.hist["sensor.demo_temperature"]
+	_, hum := c.hist["sensor.demo_humidity"]
+	_, humStats := c.stats["sensor.demo_humidity|hour"]
+	_, power := c.hist["sensor.demo_power"]
+	_, powerStats := c.stats["sensor.demo_power|hour"]
+	if !temp || hum || humStats || !power || !powerStats {
+		t.Errorf("kept: temperature %v, humidity %v and its statistics %v, power %v and its statistics %v", temp, hum, humStats, power, powerStats)
+	}
+	c.name("ex", nil) // the site is gone
+	read("sensor.demo_temperature", t0.Add(3*unread))
+	if _, ok := c.hist["sensor.demo_power"]; ok {
+		t.Error("a removed site's entity is kept")
+	}
+}
+
+// A site's charts name their sources' and bands' entities by id, not a
+// templated source's mirror.
+func TestChartEntities(t *testing.T) {
+	srv := themeServer(t, "", `
+pages:
+  - slug: a
+    title: A
+    columns:
+      - - type: chart
+          sources: [{ entity: "sensor.{states.input_text.which.state}" }, { entity: sensor.demo_temperature }]
+`)
+	ix, _ := srv.siteIndex("t")
+	if got := chartEntities(ix.site); !slices.Equal(got, []string{"sensor.demo_temperature"}) {
+		t.Errorf("named: %v", got)
+	}
+	if !srv.hist.isNamed("sensor.demo_temperature") {
+		t.Error("the history cache doesn't keep the site's entity")
 	}
 }

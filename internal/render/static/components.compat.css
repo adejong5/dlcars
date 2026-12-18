@@ -459,6 +459,28 @@
 }
 .dash-live .bar-chart { font-size: 0.75rem; }
 
+/* An element showing a Jinja2 template's own text, for want of a result
+   (Home Assistant offline, or not yet rendered), is dimmed: cells, bars,
+   readouts and meters by a layer over the whole slot, the swap target
+   keeping its shape; buttons by their opacity. A cascade cell stops: no
+   color cycle and no animation, its digits in the ink, dimmed. With
+   nothing animating under it, its opacity is drawn once, not on each
+   frame of the cycle. */
+.bar-row, .readout, .meter-block { position: relative; }
+.tpl-wait {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background-color: rgba(0, 0, 0, 0.5); /* not opacity: no layer of its own */
+  pointer-events: none;
+}
+.tpl-waiting { opacity: 0.5; }
+.cascade-col .tpl-waiting, .cascade-col .tpl-waiting span {
+  -webkit-animation: none;
+  animation: none;
+}
+.cascade-col .tpl-waiting { color: var(--cascade-ink); }
+
 /* Segmented meters: a row of labeled level-meters. */
 .meter-row { display: flex; justify-content: space-around; margin-top: 0.5rem; }
 .meter-block { display: flex; flex-direction: column; align-items: center; width: 4rem; }
@@ -532,6 +554,10 @@
 }
 .picture-none { height: 6rem; } /* an image not fetched yet */
 .picture-link { display: block; color: inherit; text-decoration: none; }
+/* A link written as a template lies over its picture, so the stream swaps
+   the link alone. */
+.picture-linked { position: relative; }
+.picture-over { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
 /* An inline picture: its drawing in the page, as wide as its box, its
    height from its viewBox or the picture's; currentColor is the theme's
    text on black. */

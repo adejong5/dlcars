@@ -197,14 +197,6 @@ pages:
 // Where a template can't go, or is wrong, the file doesn't load.
 func TestTemplateProblems(t *testing.T) {
 	for _, c := range []struct{ name, src, want string }{
-		{"chart source", `
-presets:
-  p: { name: "{entity.state}" }
-pages:
-  - slug: a
-    title: A
-    columns: [[{ type: chart, sources: [{ entity: sensor.x, preset: p }] }]]
-`, "name: a chart's sources take no templates"},
 		{"unknown variable", `
 pages:
   - slug: a
@@ -219,12 +211,12 @@ pages:
     title: A
     columns: [[{ type: cells, items: [{ entity: sensor.x }] }]]
 `, "a page link's or a label's colors take no templates"},
-		{"heading", `
+		{"heading entity", `
 pages:
   - slug: a
     title: A
-    columns: [[{ heading: "{{ states('sun.sun') }}", type: cells, items: [{ entity: sensor.x }] }]]
-`, "a section's heading takes no template yet"},
+    columns: [[{ heading: "{entity.state}", type: cells, items: [{ entity: sensor.x }] }]]
+`, "heading: {entity.state}: there is no entity here"},
 		{"active and inactive", `
 controls:
   c: { name: C, entity: light.c, state_classification: { active: "[[[ return true ]]]", inactive: ["off"] } }
@@ -340,13 +332,6 @@ pages:
 	}
 
 	for _, c := range []struct{ name, src, want string }{
-		{"chart source", `
-pages:
-  - slug: a
-    title: A
-    columns: [[{ type: chart, sources: [{ entity: "sensor.{variables.x}" }] }]]
-variables: { x: a }
-`, "a chart source's entity takes no template yet"},
 		{"entity in its own template", `
 controls:
   c: { name: C, entity: "light.{entity.state}" }
@@ -438,5 +423,318 @@ pages:
 	delete(vals, "data.note")
 	if _, err := c.Resolved(val(vals)); err == nil || !strings.Contains(err.Error(), "has no result") {
 		t.Errorf("no result: %v", err)
+	}
+}
+
+// A drawn setting may be a template: a slider's control and the Jinja2 in
+// its style and text, a chart's sources and its thresholds and axes, and
+// the alert overlay's settings. The site runs each.
+func TestDrawnTemplates(t *testing.T) {
+	st, err := Parse("t.yaml", []byte(`
+alert_overlay:
+  display: "{{ 'band' if is_state('sun.sun', 'below_horizon') else 'overlay' }}"
+  band: { height: "[[[ return '48px' ]]]" }
+  conditions:
+    red_alert: { dismiss_mode: "{states.input_select.dismiss.state}" }
+pages:
+  - slug: a
+    title: A
+    columns:
+      - - type: slider
+          entity: light.bridge
+          control: { min: "{states.input_number.lo.state}", max: 100, locked: "[[[ return false ]]]" }
+          text: { name: { content: "{{ states('sensor.demo_temperature') }}" }, state: { content: "[[[ return 'js' ]]]" } }
+        - type: chart
+          yaxis: [{ min: 0, max: "{states.input_number.top.state}" }]
+          style: { thresholds: [{ value: "{states.input_number.limit.state}", label: "[[[ return 'LIMIT' ]]]", color: red }] }
+          sources:
+            - { entity: "sensor.{states.input_text.which.state}", name: "{states.input_text.label.state}", unit: kW }
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sec []Section
+	for _, col := range st.Pages[0].Sections() {
+		sec = append(sec, col...)
+	}
+	sl := sec[0].Slider
+	if got := slices.Sorted(maps.Keys(sl.Fields)); !slices.Equal(got, []string{"control.locked", "control.min", "text.name.content"}) {
+		t.Errorf("slider fields: %v (LCARdS runs its own JavaScript)", got)
+	}
+	if _, ok := sl.Config["control"].(map[string]any)["min"]; ok {
+		t.Error("a templated min is in the config before it has a result")
+	}
+	ch := sec[1]
+	if got := slices.Sorted(maps.Keys(ch.Fields)); !slices.Equal(got, []string{"style.thresholds.0.label", "style.thresholds.0.value", "yaxis.0.max"}) {
+		t.Errorf("chart fields: %v", got)
+	}
+	src := ch.Elems[0]
+	if src.EntityTpl == nil || !IsMirror(src.Entity) || ch.Chart.Series[0].Entity != src.Entity {
+		t.Errorf("a source's templated entity: %q", src.Entity)
+	}
+	if got := slices.Sorted(maps.Keys(src.Fields)); !slices.Equal(got, []string{"name"}) {
+		t.Errorf("source fields: %v", got)
+	}
+	ov := st.Overlay
+	if got := slices.Sorted(maps.Keys(ov.Look.Fields)); !slices.Equal(got, []string{"band.height", "display"}) {
+		t.Errorf("overlay fields: %v", got)
+	}
+	if got := slices.Sorted(maps.Keys(ov.Conditions["red_alert"].Fields)); !slices.Equal(got, []string{"dismiss_mode"}) {
+		t.Errorf("condition fields: %v", got)
+	}
+	keys := map[string]bool{}
+	for _, t := range st.Templates() {
+		keys[t.Key()] = true
+	}
+	for _, fs := range []Fields{sl.Fields, ch.Fields, src.Fields, ov.Look.Fields, ov.Conditions["red_alert"].Fields} {
+		for k, tp := range fs {
+			if !keys[tp.Key()] {
+				t.Errorf("the site doesn't run %s", k)
+			}
+		}
+	}
+}
+
+// A slider is drawn with its templates' results in its config: a setting
+// without one is left out for LCARdS's default, and a result that isn't
+// plain text, or would make the control one the site file couldn't load,
+// is refused.
+func TestSliderResolved(t *testing.T) {
+	sl := &Slider{
+		Config: map[string]any{"entity": "light.x", "control": map[string]any{"max": 100.0},
+			"style": map[string]any{"track": map[string]any{"color": "{{ x }}"}}, "text": map[string]any{"name": map[string]any{"content": "{{ y }}"}}},
+		Fields: Fields{"control.min": {}, "control.step": {}, "control.locked": {}, "style.track.color": {}, "text.name.content": {}},
+	}
+	cfg, probs := sl.Resolved(result(map[string]string{"control.min": "20", "control.step": "0", "control.locked": "on",
+		"style.track.color": "var(--lcars-blue)"}))
+	ctl := cfg["control"].(map[string]any)
+	if ctl["min"] != 20.0 || ctl["max"] != 100.0 || ctl["locked"] != true || ctl["step"] != nil {
+		t.Errorf("control: %v", ctl)
+	}
+	if len(probs) != 1 || !strings.Contains(probs[0], "control.step") {
+		t.Errorf("problems: %v", probs)
+	}
+	if c := cfg["style"].(map[string]any)["track"].(map[string]any)["color"]; c != "var(--lcars-blue)" {
+		t.Errorf("style: %v", c)
+	}
+	if _, ok := cfg["text"].(map[string]any)["name"].(map[string]any)["content"]; ok {
+		t.Error("a text with no result is in the config")
+	}
+	if _, ok := sl.Config["control"].(map[string]any)["min"]; ok {
+		t.Error("resolving changed the site's config")
+	}
+	for _, v := range []string{"[[[ return 1 ]]]", "{states.sensor.x.state}", "{{ 1 }}", "a [[[ b"} {
+		if Check(KindPlain, v) == nil {
+			t.Errorf("%q passes as plain text", v)
+		}
+	}
+	if Check(KindPlain, "21 °C {not a token}") != nil {
+		t.Error("plain text with braces is refused")
+	}
+	_, probs = sl.Resolved(result(map[string]string{"control.min": "100"}))
+	if len(probs) != 1 || !strings.Contains(probs[0], "min and max") {
+		t.Errorf("min equal to max: %v", probs)
+	}
+}
+
+// A chart is drawn with its templates' results: its sources' entities and
+// settings, and its thresholds and axes. A threshold whose value has no
+// result isn't drawn, and an axis whose results don't make one is fitted
+// to the data.
+func TestResolveChart(t *testing.T) {
+	st, err := Parse("t.yaml", []byte(`
+pages:
+  - slug: a
+    title: A
+    columns:
+      - - type: chart
+          yaxis: [{ min: "{states.input_number.lo.state}", max: 10 }]
+          style: { thresholds: [{ value: "{states.input_number.a.state}", color: "{states.input_text.c.state}" }, { value: 5 }, { value: "{states.input_number.b.state}" }] }
+          sources:
+            - { entity: "sensor.{states.input_text.which.state}", name: "{states.input_text.label.state}", color: "{states.input_text.c.state}" }
+            - { entity: sensor.y }
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sec := st.Pages[0].Sections()[0][0]
+	vals := map[string]string{"yaxis.0.min": "2", "style.thresholds.0.value": "7", "style.thresholds.0.color": "blue",
+		"name": "POWER", "color": "red"}
+	sp, probs := ResolveChart(*sec.Chart, sec.Elems, sec.Fields, result(vals), func(e Elem) string { return "sensor.power" })
+	if len(probs) > 0 {
+		t.Errorf("problems: %v", probs)
+	}
+	if s := sp.Series[0]; s.Entity != "sensor.power" || s.Label != "POWER" || s.Color == "" || sp.Series[1].Entity != "sensor.y" {
+		t.Errorf("series: %+v", sp.Series)
+	}
+	if len(sp.Thresholds) != 2 || sp.Thresholds[0].Value != 7 || sp.Thresholds[0].Color == "" || sp.Thresholds[1].Value != 5 {
+		t.Errorf("thresholds: %+v", sp.Thresholds)
+	}
+	if a := sp.Axes[0]; *a.Min != 2 || *a.Max != 10 {
+		t.Errorf("axis: %v %v", *a.Min, *a.Max)
+	}
+	if len(sec.Chart.Thresholds) != 3 || sec.Chart.Axes[0].Min != nil || IsEntityID(sec.Chart.Series[0].Entity) && !IsMirror(sec.Chart.Series[0].Entity) {
+		t.Error("resolving changed the site's chart")
+	}
+	vals["yaxis.0.min"] = "12"
+	sp, probs = ResolveChart(*sec.Chart, sec.Elems, sec.Fields, result(vals), func(Elem) string { return "" })
+	if len(probs) != 1 || !strings.Contains(probs[0], "yaxis") || sp.Axes[0].Min != nil || sp.Axes[0].Max != nil {
+		t.Errorf("min above max: %v %+v", probs, sp.Axes[0])
+	}
+	if !IsMirror(sp.Series[0].Entity) {
+		t.Errorf("a source whose template names no entity yet: %q", sp.Series[0].Entity)
+	}
+}
+
+// The alert overlay's settings take their templates' results when an alert
+// shows it; a condition's setting, written or templated, replaces the
+// overlay's.
+func TestOverlayResolve(t *testing.T) {
+	st, err := Parse("t.yaml", []byte(`
+alert_overlay:
+  display: "{states.input_text.display.state}"
+  dismiss_mode: "{states.input_text.dismiss.state}"
+  band: { position: "{states.input_text.pos.state}", emblem: "{states.input_boolean.emblem.state}" }
+  conditions:
+    red_alert: { display: overlay }
+    yellow_alert: { auto_dismiss_seconds: "{states.input_number.secs.state}" }
+pages:
+  - slug: a
+    title: A
+    columns: [[{ type: cells, items: [{ entity: sensor.x }] }]]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ov := st.Overlay
+	if _, ok := ov.For("red_alert").Fields["display"]; ok {
+		t.Error("a condition's written display keeps the overlay's template")
+	}
+	if _, ok := ov.Look.Fields["display"]; !ok {
+		t.Error("a condition changed the overlay's own templates")
+	}
+	l, probs := ov.For("yellow_alert").Resolve(result(map[string]string{"display": "band", "dismiss_mode": "sideways",
+		"band.position": "25%", "band.emblem": "off", "auto_dismiss_seconds": "30"}))
+	if l.Display != "band" || l.DismissMode != "dismiss" || l.BandPosition != "25%" || !l.NoEmblem || l.AutoSeconds != 30 {
+		t.Errorf("resolved: %+v", l)
+	}
+	if len(probs) != 1 || !strings.HasPrefix(probs[0], "dismiss_mode:") {
+		t.Errorf("problems: %v", probs)
+	}
+}
+
+// Page-level texts and a section's color written as templates go into
+// Fields, with what shows until they have results.
+func TestSlotTemplates(t *testing.T) {
+	st, err := Parse("t.yaml", []byte(`
+site: "{states.input_text.ship.state}"
+sidebar:
+  - { name: "{states.input_text.link.state}", tap_action: { action: navigate, navigation_path: /a } }
+  - { name: Galley }
+pages:
+  - slug: a
+    title: "{{ states('input_text.title') }}"
+    columns:
+      - - type: readouts
+          heading: "[[[ return 'Helm' ]]]"
+          color: "{states.input_text.hue.state}"
+          items: [{ entity: sensor.x }]
+  - slug: b
+    title: B
+    banner: "{states.input_text.banner.state}"
+    columns: [[{ type: readouts, heading: Ops, color: red, items: [{ entity: sensor.x }] }]]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := st.Fields["site"]; !ok || st.Label != "LCARS" || !st.Named {
+		t.Errorf("site: %v %q %v", st.Fields, st.Label, st.Named)
+	}
+	a, b := st.Pages[0], st.Pages[1]
+	if _, ok := a.Fields["title"]; !ok || a.Title != "a" || !a.AutoBanner || a.Banner != "LCARS • A" {
+		t.Errorf("page a: %v title %q banner %q auto %v", a.Fields, a.Title, a.Banner, a.AutoBanner)
+	}
+	if _, ok := b.Fields["banner"]; !ok || b.Banner != "" || b.AutoBanner {
+		t.Errorf("page b: %v banner %q auto %v", b.Fields, b.Banner, b.AutoBanner)
+	}
+	sec := a.Cols[0][0]
+	if len(sec.Head) != 2 || sec.Heading != "" || sec.Color != "" {
+		t.Errorf("section a: head %v heading %q color %q", sec.Head, sec.Heading, sec.Color)
+	}
+	if sec := b.Cols[0][0]; len(sec.Head) != 0 || sec.Heading != "Ops" || sec.Color == "" {
+		t.Errorf("section b: head %v heading %q color %q", sec.Head, sec.Heading, sec.Color)
+	}
+	if bt := st.Sidebar[0]; bt.Fields["name"].Source != "{states.input_text.link.state}" || bt.Label != "" {
+		t.Errorf("link: %v %q", bt.Fields, bt.Label)
+	}
+	if bt := st.Sidebar[1]; len(bt.Fields) != 0 || bt.Label != "Galley" {
+		t.Errorf("label: %v %q", bt.Fields, bt.Label)
+	}
+	n := 0
+	for _, tp := range st.Templates() {
+		if tp.Syntax != SyntaxEntity {
+			n++
+		}
+	}
+	if n != 6 {
+		t.Errorf("%d templates to run, want 6", n)
+	}
+}
+
+// Layout settings written as templates go into Layout, or a page link's
+// Fields, and take their defaults until they have results; a templated
+// link counts as linking any page.
+func TestLayoutTemplates(t *testing.T) {
+	st, err := Parse("t.yaml", []byte(`
+sidebar:
+  - { name: Go, tap_action: { action: navigate, navigation_path: "/{states.input_text.target.state}" } }
+pages:
+  - slug: a
+    title: A
+    screen: "{states.input_text.screen.state}"
+    columns:
+      - width: "{states.input_text.width.state}"
+        sections:
+          - { type: chart, height: "[[[ return '12rem' ]]]", sources: [{ entity: sensor.x }] }
+          - { type: slider, entity: light.x, width: "{{ states('input_text.w') }}" }
+          - { type: picture, image_entity: camera.x, height: "{states.input_text.h.state}", tap_action: { action: navigate, navigation_path: "/{states.input_text.p.state}" } }
+  - slug: b
+    title: B
+    columns: [[{ type: cells, items: [{ entity: sensor.x }] }]]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range st.Warnings {
+		if strings.Contains(w.Msg, "no link") {
+			t.Errorf("warning %q", w.Msg)
+		}
+	}
+	a := st.Pages[0]
+	if len(a.Layout) != 2 || a.Screen != DefaultScreen || a.ColWidths[0] != "" {
+		t.Errorf("page: layout %v screen %v widths %v", a.Layout, a.Screen, a.ColWidths)
+	}
+	col := a.Cols[0]
+	if _, ok := col[0].Layout["height"]; !ok || col[0].Chart.Height != "" {
+		t.Errorf("chart: %v %q", col[0].Layout, col[0].Chart.Height)
+	}
+	if _, ok := col[1].Layout["width"]; !ok || col[1].Slider.Width != "" {
+		t.Errorf("slider: %v %q, want the column's width until a result", col[1].Layout, col[1].Slider.Width)
+	}
+	if len(col[2].Layout) != 2 || col[2].Picture.Page != "" || col[2].Picture.Height != "" {
+		t.Errorf("picture: %v %+v", col[2].Layout, col[2].Picture)
+	}
+	if bt := st.Sidebar[0]; !bt.Nav || bt.Page != "" || bt.Label != "Go" {
+		t.Errorf("link: %+v", bt)
+	}
+}
+
+// A size is at most four of the largest screen's width in each unit.
+func TestLengthLimits(t *testing.T) {
+	for v, want := range map[string]bool{"30720": true, "30721": false, "30720px": true, "99999999px": false, "1e9": false,
+		"1920rem": true, "1921em": false, "400vh": true, "100000vh": false, "12rem": true, "0": false} {
+		if _, ok := ParseLength(v); ok != want {
+			t.Errorf("%s: %v, want %v", v, ok, want)
+		}
 	}
 }

@@ -153,9 +153,9 @@ everything needed; then use sensible defaults and say what you chose.
     value: `text: { state: { show: true } }`. No `tap_action` or `rules`.
     Markers, bands and text can show other entities with LCARdS's
     `{states.sensor.demo_mean.state}` tokens, or `states['sensor.demo_mean']`
-    in a `[[[ … ]]]` template. Jinja2 (`{{ … }}`, `{% … %}`) isn't
-    supported: a slider is drawn on the server, where Jinja2 can't run, so
-    the site file won't load.
+    in a `[[[ … ]]]` template. Jinja2 (`{{ … }}`) in `style` and `text` is
+    rendered by Home Assistant before each drawing, and `control`'s `min`,
+    `max`, `step` and `locked` may be templates.
   - `picture` (`references/site-file/pictures.md`) shows an image file
     from the `images` folder beside the site files (`image: deck-plan.svg`)
     or Home Assistant's www folder (`image: /local/deck-plan.svg`; never a
@@ -187,13 +187,23 @@ everything needed; then use sensible defaults and say what you chose.
   control's `name`, colors and `state_classification: { active }`, and an
   entity button's `name`, words and colors may be `[[[ … ]]]` JavaScript,
   `{states.….state}` tokens or Jinja2, which Home Assistant renders. So
-  may the `entity` of an item, a control, an entity button or a slider
-  (`light.{variables.room}`: it follows the entity the template names),
-  and a control's `perform-action` `perform_action`, `data` values and
+  may the `entity` of an item, a chart source, a control, an entity
+  button or a slider (`light.{variables.room}`: it follows the entity the
+  template names), a chart source's `name`, `unit` and `color`, a chart's
+  thresholds and `yaxis` `min` and `max`, the alert overlay's settings,
+  a control's `perform-action` `perform_action`, `data` values and
   `target` ids, worked out at the press
-  (`temperature: "{{ state_attr('climate.bridge', 'temperature') | float + 1 }}"`).
-  Use one only when the value must follow something (a `max` at a
-  thermostat's setpoint); titles, banners, headings and charts take none.
+  (`temperature: "{{ state_attr('climate.bridge', 'temperature') | float + 1 }}"`),
+  and the site's name, a page's `title` and `banner`, a section's
+  `heading` and `color`, a sidebar link's or label's `name`, and a page
+  link's or picture's `navigation_path`, which change live without
+  reloading the page. Use one only when the value
+  must follow something (a `max` at a thermostat's setpoint, a heading
+  naming the watched deck). Layout settings (a page's `screen`, a
+  column's `width`, a chart's, slider's or picture's size) and `theme`
+  take templates too, but each new result
+  reloads every console showing the page: avoid them, and never point
+  one at a sensor's reading.
 - **Use presets** for repeated settings: the built-ins (`room_temp_f`,
   `room_temp_c`, `percent`, `battery`, `opened`, `motion`, `update`,
   `blink_on`), or the site's own under `presets:`.

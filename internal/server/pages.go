@@ -24,16 +24,22 @@ import (
 // the sidebar blocks (primary navigation), and the page's functional
 // controls (the button array top-right under the banner).
 type frameData struct {
-	Title   string
-	Banner  string
-	Site    string // installation name in the 01 panel (the site label)
-	Theme   string // color overlay stylesheet name ("" = the classic base)
-	Base    string // ingress path prefix ("" when standalone)
-	Live    bool   // open the SSE stream (dashboard pages)
-	Page    string // the dashboard page's slug: its stream carries this page's elements only
-	Watch   bool   // reload when the site or its problems change (the Core)
-	Refresh int    // load the page again every this many seconds (pairing); 0 = never
-	Home    bool   // the home block ("LCARS") links to HomeHref
+	// Layout is the print of the page's layout templates' results
+	// (layout.go), which its stream carries.
+	Layout string
+	Title  string
+	Banner string
+	Site   string // installation name in the 01 panel (the site label)
+	// SiteSlot and BannerSlot are the site's name's and the banner's live
+	// slots, when templates write them (slots.go).
+	SiteSlot, BannerSlot slotView
+	Theme                string // color overlay stylesheet name ("" = the classic base)
+	Base                 string // ingress path prefix ("" when standalone)
+	Live                 bool   // open the SSE stream (dashboard pages)
+	Page                 string // the dashboard page's slug: its stream carries this page's elements only
+	Watch                bool   // reload when the site or its problems change (the Core)
+	Refresh              int    // load the page again every this many seconds (pairing); 0 = never
+	Home                 bool   // the home block ("LCARS") links to HomeHref
 	// HomeHref is the Core's LCARS tab for the admin, or a console's
 	// status, relative to Base.
 	HomeHref string
@@ -86,7 +92,11 @@ type panelView struct {
 // (State), a page link (Href; numbered N in the frame's sidebar, 0 in a
 // panel), or a label. Color is the CSS color of a link or label.
 type buttonView struct {
+	// LinkSlot is the live slot of a link written as a template
+	// (slots.go): the stream swaps the whole button.
+	LinkSlot  string
 	Label     string
+	LabelSlot slotView // its name's live slot, or its page's title's
 	Color     string
 	TextColor string
 	Href      string
@@ -100,6 +110,7 @@ type buttonView struct {
 // color: N's to 9, and then 4 to 8 in turn, as a sidebar's buttons take
 // them. Filler blocks have no Href and render inert.
 type blockLink struct {
+	Slot  slotView // the title's live slot, if it has one
 	N     int
 	Color int
 	Code  string // block text, e.g. "04-THERMAL"
@@ -127,7 +138,8 @@ type index struct {
 	cascadeByID   map[string][]site.Elem    // cascade sections
 	cascadesByEnt map[string][]string       // entity → cascade ids
 	chartByID     map[string]*chart.Spec    // chart sections
-	chartsByEnt   map[string][]string       // entity → pie, donut and gauge charts showing its state
+	chartsByEnt   map[string][]string       // entity → the charts redrawn when it changes: pies, donuts and gauges showing its state or its template's result, and charts whose source's entity its template names (chartFields)
+	chartTpls     map[string]chartFields    // chart sections with templates
 	sliderByID    map[string]*site.Slider   // slider sections
 	weatherByID   map[string]*site.Weather  // weather sections
 	weathersByEnt map[string][]string       // entity → the weather sections showing it, its forecast or its alert
@@ -173,11 +185,21 @@ type index struct {
 	// live slot is drawn with, by slotKey.
 	pageTpls map[string][]string
 	slotTpls map[string][]string
+	// pageSlots are the page-level texts written as templates, live slots
+	// (slots.go), by id, and slotsByEnt their ids by the results they are
+	// drawn with.
+	pageSlots  map[string]pageSlot
+	slotsByEnt map[string][]string
+	// layoutRefs are each page's layout templates (layout.go), by slug,
+	// and layoutReads the pages each one's result lays out, by its id.
+	layoutRefs  map[string][]layoutRef
+	layoutReads map[string][]string
+	layout      *layoutState
 }
 
 // slotKey is a live slot's key in index.slotTpls and a stream's held
 // slots: kind is "e" (an item), "c" (a cascade), "k" (a control, all of
-// its looks) or "s" (an entity button).
+// its looks), "s" (an entity button) or "t" (a page-level text, slots.go).
 func slotKey(kind, id string) string { return kind + ":" + id }
 
 // stateButton is an entity button with its color while not lit: the
@@ -201,6 +223,7 @@ func newIndex(st *site.Site) *index {
 		cascadeByID:   map[string][]site.Elem{},
 		cascadesByEnt: map[string][]string{},
 		chartByID:     map[string]*chart.Spec{},
+		chartTpls:     map[string]chartFields{},
 		chartsByEnt:   map[string][]string{},
 		sliderByID:    map[string]*site.Slider{},
 		weatherByID:   map[string]*site.Weather{},
@@ -277,7 +300,7 @@ func newIndex(st *site.Site) *index {
 					ns++
 					ix.sliderByID[id] = sec.Slider
 					ix.pageOf[id] = p.Slug
-					for _, ent := range append([]string{sec.Slider.Entity}, sec.Slider.States...) {
+					for _, ent := range slices.Concat([]string{sec.Slider.Entity}, sec.Slider.States, sliderTpls(sec.Slider)) {
 						ix.slidersByEnt[ent] = append(ix.slidersByEnt[ent], id)
 					}
 					continue
@@ -291,6 +314,14 @@ func newIndex(st *site.Site) *index {
 						for _, se := range sec.Chart.Series {
 							if se.Stats == nil && se.Group == nil && !slices.Contains(ix.chartsByEnt[se.Entity], id) {
 								ix.chartsByEnt[se.Entity] = append(ix.chartsByEnt[se.Entity], id)
+							}
+						}
+					}
+					if cf := newChartFields(sec); len(cf.IDs) > 0 {
+						ix.chartTpls[id] = cf
+						for _, tid := range cf.Redraw {
+							if !slices.Contains(ix.chartsByEnt[tid], id) {
+								ix.chartsByEnt[tid] = append(ix.chartsByEnt[tid], id)
 							}
 						}
 					}
@@ -333,7 +364,9 @@ func newIndex(st *site.Site) *index {
 		ix.controlsByEnt[c.Entity] = append(ix.controlsByEnt[c.Entity], c)
 		ix.controlByID[c.ID] = c
 	}
+	ix.indexSlots(st)
 	ix.indexFields(st)
+	ix.indexLayout(st)
 	return ix
 }
 
@@ -343,7 +376,8 @@ func newIndex(st *site.Site) *index {
 func (ix *index) shows(id string) bool {
 	return len(ix.elemsByEntity[id]) > 0 || len(ix.cascadesByEnt[id]) > 0 || len(ix.chartsByEnt[id]) > 0 ||
 		len(ix.slidersByEnt[id]) > 0 || len(ix.stateSlots[id]) > 0 || len(ix.controlsByEnt[id]) > 0 ||
-		len(ix.picsByEnt[id]) > 0 || len(ix.weathersByEnt[id]) > 0 || len(ix.themeReads[id]) > 0 || ix.hasOverlayText(id)
+		len(ix.picsByEnt[id]) > 0 || len(ix.weathersByEnt[id]) > 0 || len(ix.themeReads[id]) > 0 || len(ix.slotsByEnt[id]) > 0 ||
+		len(ix.layoutReads[id]) > 0 || ix.hasOverlayText(id)
 }
 
 // sameLook reports whether two buttons look the same: what they show and
@@ -360,15 +394,17 @@ func (ix *index) look(id string, l site.ButtonLook) int {
 }
 
 // sidebarBlocks builds the sidebar: one block per dashboard page (from
-// 03) plus inert fillers up to 09, marking the current page.
-func (ix *index) sidebarBlocks(current string) []blockLink {
+// 03) plus inert fillers up to 09, marking the current page. A title
+// written as a template is its live slot.
+func (s *Server) sidebarBlocks(ix *index, current string) []blockLink {
 	var ps []blockLink
 	n := 3
 	for _, p := range ix.site.Pages {
 		ps = append(ps, blockLink{
+			Slot:  s.liveSlot(ix, titleSlot(p.Slug)),
 			N:     n,
 			Color: blockColor(n),
-			Code:  fmt.Sprintf("%02d-%s", n, strings.ToUpper(p.Title)),
+			Code:  fmt.Sprintf("%02d-%s", n, strings.ToUpper(s.pageTitle(p).Text)),
 			Href:  p.Slug,
 			Here:  p.Slug == current,
 		})
@@ -406,18 +442,23 @@ type elemView struct {
 }
 
 func (s *Server) renderElem(le liveElem) elemView {
-	le.Elem = s.resolveElem(le.ID, le.Elem)
+	var waiting bool
+	le.Elem, waiting = s.resolveElem(le.ID, le.Elem)
 	st, ok := s.src.State(le.Elem.Entity)
 	ev := elemView{ID: le.ID, Kind: le.Elem.Kind}
 	switch le.Elem.Kind {
 	case site.ElemBar:
 		ev.Bar = view.RenderBar(le.Elem.Bar, st.State, ok)
+		ev.Bar.Waiting = waiting
 	case site.ElemMeter:
 		ev.Meter = view.RenderMeterBlock(le.Elem.Meter, st.State, ok)
+		ev.Meter.Waiting = waiting
 	case site.ElemReadout:
 		ev.Readout = view.RenderReadout(le.Elem.Readout, st.State, ok)
+		ev.Readout.Waiting = waiting
 	default:
 		ev.Tile = view.RenderTile(le.Elem.Tile, st.State, ok)
+		ev.Tile.Waiting = waiting
 	}
 	return ev
 }
@@ -444,10 +485,14 @@ func (s *Server) renderCascade(id string, elems []site.Elem) [][]cascadeCell {
 	for i := 0; i < len(elems); i += cascadeRows {
 		var col []cascadeCell
 		for j := i; j < i+cascadeRows && j < len(elems); j++ {
-			e := s.resolveElem(fmt.Sprintf("%s.%d", id, j), elems[j])
+			e, waiting := s.resolveElem(fmt.Sprintf("%s.%d", id, j), elems[j])
 			st, ok := s.src.State(e.Entity)
 			t := view.RenderTile(e.Tile, st.State, ok)
-			col = append(col, cascadeCell{Row: (i/cascadeRows+j-i)%7 + 1, Text: t.Value, Anim: t.Anim, AnimStyle: t.AnimStyle, Delay: phase})
+			c := cascadeCell{Row: (i/cascadeRows+j-i)%7 + 1, Text: t.Value, Anim: t.Anim, AnimStyle: t.AnimStyle, Delay: phase}
+			if waiting {
+				c.Cls = "tpl-waiting"
+			}
+			col = append(col, c)
 		}
 		cols = append(cols, col)
 	}
@@ -512,14 +557,19 @@ type sectionView struct {
 	Kind     string
 	PillCols int
 	Color    string
-	ID       string // cascade and weather sections: the swap target id
-	Elems    []elemView
-	ValueW   string // readouts: the value slot's width, for the widest value (readoutValueW)
-	Chart    chartView
-	Slider   sliderView
-	Picture  pictureView
-	Cascade  [][]cascadeCell
-	Weather  weatherView
+	// HeadSlot and ColorSlot are its heading's and color's live slots,
+	// when templates write them (slots.go); SecID is its element id, which
+	// its color's rule names.
+	HeadSlot, ColorSlot slotView
+	SecID               string
+	ID                  string // cascade and weather sections: the swap target id
+	Elems               []elemView
+	ValueW              string // readouts: the value slot's width, for the widest value (readoutValueW)
+	Chart               chartView
+	Slider              sliderView
+	Picture             pictureView
+	Cascade             [][]cascadeCell
+	Weather             weatherView
 	// Control bezel: each group of toggles renders in one bezel piece. BotGroup
 	// is the last group (bottom/base piece); MidGroups are the earlier ones
 	// (middle pieces). A non-empty BotGroup marks the section as a bezel.
@@ -565,14 +615,17 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.awaitTemplates(r.Context(), ix.pageTpls[p.Slug])
+	screen := s.pageScreen(ix, p)
 	data := dashData{frameData: frameData{
-		Title: p.Title, Banner: p.Banner, Site: ix.site.Label, Theme: s.pageTheme(r.Context(), name, p.Slug), Base: BasePath(r) + "/" + name, Live: true, Page: p.Slug,
-		Home: true, HomeHref: homeHref(r, "../"), Blocks: ix.sidebarBlocks(p.Slug), Controls: s.pageControls(ix, p),
-		ScreenW: p.Screen.W, ScreenH: p.Screen.H, SideHeight: strconv.FormatFloat(site.SidebarHeight(p.Screen), 'f', 2, 64),
-	}, ColWidths: make([]string, len(p.Cols)), RowWidth: strconv.FormatFloat(site.ColumnsWidth(p.Screen, p.Panels), 'f', 2, 64)}
-	copy(data.ColWidths, p.ColWidths) // one per column, as the template indexes them
+		Title: s.pageTitle(p).Text, Banner: s.pageBanner(ix.site, p).Text, Site: s.siteName(ix.site).Text,
+		SiteSlot: s.liveSlot(ix, siteNameSlot()), BannerSlot: s.liveSlot(ix, bannerSlot(p.Slug)),
+		Theme: s.pageTheme(r.Context(), name, p.Slug), Base: BasePath(r) + "/" + name, Live: true, Page: p.Slug,
+		Home: true, HomeHref: homeHref(r, "../"), Blocks: s.sidebarBlocks(ix, p.Slug), Controls: s.pageControls(ix, p),
+		ScreenW: screen.W, ScreenH: screen.H, SideHeight: strconv.FormatFloat(site.SidebarHeight(screen), 'f', 2, 64),
+		Layout: s.layoutPrint(ix, p.Slug),
+	}, ColWidths: s.colWidths(ix, p), RowWidth: strconv.FormatFloat(site.ColumnsWidth(screen, p.Panels), 'f', 2, 64)}
 	if ix.site.Sidebar != nil {
-		data.SideButtons = s.sidebarButtons(ix, p, ix.site.Sidebar, true)
+		data.SideButtons = s.sidebarButtons(ix, p, ix.site.Sidebar, -1)
 	}
 	if ix.site.Follows() {
 		mode := s.openAlert(w, r, name)
@@ -580,11 +633,19 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 	}
 	// Element ids number the page's sections in Sections order, as the
 	// index does: the panels', then the columns'.
-	n, nc, nch, ns, npic, nw := 0, 0, 0, 0, 0, 0
+	n, nc, nch, ns, npic, nw, nsec := 0, 0, 0, 0, 0, 0, 0
 	for ci, col := range p.Sections() {
 		var cv []sectionView
 		for _, sec := range col {
-			sv := sectionView{Heading: sec.Heading, Kind: sec.Kind, PillCols: sec.PillCols, Color: sec.Color}
+			secID := sectionID(p.Slug, nsec)
+			nsec++
+			sv := sectionView{Heading: s.sectionHeading(secID, sec).Text, Kind: sec.Kind, PillCols: sec.PillCols, Color: sec.Color,
+				HeadSlot: s.liveSlot(ix, headSlot(secID)), ColorSlot: s.liveSlot(ix, colorSlot(secID))}
+			if sv.ColorSlot.ID != "" {
+				sv.SecID = secID
+			}
+			// Its sizes and link written as templates: their results.
+			pic, slider, chartHeight := s.sectionLayout(ix, "section "+secID, sec)
 			for gi, group := range sec.Groups {
 				var ts []serverToggle
 				var rounded []string
@@ -607,32 +668,24 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 				sv.ID = fmt.Sprintf("%s-wx%d", p.Slug, nw)
 				nw++
 				sv.Weather = s.renderWeather(sv.ID, w)
-			} else if pc := sec.Picture; pc != nil {
-				img := pc.Image
-				if pc.Local != "" {
-					img = s.localImage(pc.Local)
-				}
-				sv.Picture = newPictureView(sec.Heading, pc, img)
-				if pc.Entity != "" {
-					sv.Picture.ID = fmt.Sprintf("%s-pic%d", p.Slug, npic)
+			} else if pic != nil {
+				sv.Picture = s.pictureFor(ix, pic, sv.Heading, fmt.Sprintf("%s-pic%d", p.Slug, npic))
+				if pic.Entity != "" {
 					npic++
-					sv.Picture.Src = s.pictureSrc(pc.Entity, time.Now())
-					sv.Picture.Sized = entityDomain(pc.Entity) == "camera"
 				}
-				if pc.Page != "" {
-					sv.Picture.Href = pc.Page
-					if tp, ok := ix.pageBySlug[pc.Page]; ok {
-						sv.Picture.Link = tp.Title
-					}
-				}
+				sv.Picture.LinkSlot = s.liveSlot(ix, linkSlot(secID)).ID
 			} else if sec.Slider != nil {
 				sv.ID = fmt.Sprintf("%s-slider%d", p.Slug, ns)
 				ns++
-				sv.Slider = sliderView{ID: sv.ID, Height: sec.Slider.Height, Width: sec.Slider.Width}
+				sv.Slider = sliderView{ID: sv.ID, Height: slider.Height, Width: slider.Width}
 			} else if sec.Kind == site.KindChart {
 				sv.ID = fmt.Sprintf("%s-chart%d", p.Slug, nch)
 				nch++
 				sv.Chart = s.chartSlot(sv.ID, sec.Chart)
+				sv.Chart.Height = chartHeight
+				if cf, ok := ix.chartTpls[sv.ID]; ok && len(cf.Redraw) > 0 {
+					sv.Chart.Live = true // redrawn with its templates' results
+				}
 			} else if sec.Kind == site.KindCascade {
 				sv.ID = fmt.Sprintf("%s-casc%d", p.Slug, nc)
 				nc++
@@ -657,7 +710,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 			cv = append(cv, sv)
 		}
 		if ci < len(p.Panels) {
-			data.SitePanels = append(data.SitePanels, panelView{Sections: cv, Buttons: s.sidebarButtons(ix, p, p.Panels[ci].Buttons, false)})
+			data.SitePanels = append(data.SitePanels, panelView{Sections: cv, Buttons: s.sidebarButtons(ix, p, p.Panels[ci].Buttons, ci)})
 		} else {
 			data.Cols = append(data.Cols, cv)
 		}
@@ -668,15 +721,52 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// sidebarButtons builds a sidebar of buttons for page p: a panel's, or
-// the frame's (numbered: its page links are numbered from 03, as the page
-// blocks are). A link or label without a color takes the sidebar blocks'
-// colors in turn.
-func (s *Server) sidebarButtons(ix *index, p site.Page, buttons []site.Button, numbered bool) []buttonView {
+// pictureFor is picture pc's view, under heading; id is its slot when it
+// shows an entity's picture.
+func (s *Server) pictureFor(ix *index, pc *site.Picture, heading, id string) pictureView {
+	img := pc.Image
+	if pc.Local != "" {
+		img = s.localImage(pc.Local)
+	}
+	v := newPictureView(heading, pc, img)
+	if pc.Entity != "" {
+		v.ID = id
+		v.Src = s.pictureSrc(pc.Entity, time.Now())
+		v.Sized = entityDomain(pc.Entity) == "camera"
+	}
+	if pc.Page != "" {
+		v.Href = pc.Page
+		if tp, ok := ix.pageBySlug[pc.Page]; ok {
+			v.Link = s.pageTitle(tp).Text
+		}
+	}
+	return v
+}
+
+// sidebarButtons builds a sidebar of buttons for page p: panel's (its
+// number), or the frame's (-1; numbered: its page links are numbered from
+// 03, as the page blocks are). A link or label without a color takes the
+// sidebar blocks' colors in turn. A name written as a template, or the
+// title of a page link without one, is a live slot.
+func (s *Server) sidebarButtons(ix *index, p site.Page, buttons []site.Button, panel int) []buttonView {
 	var bs []buttonView
 	n := 3
+	numbered := panel < 0
 	for i, b := range buttons {
 		bv := buttonView{Label: b.Label, Color: b.Color, TextColor: b.TextColor}
+		id := fmt.Sprintf("%s-%d", buttonsSlot(panel), i)
+		b.Page = s.buttonPage(ix, id, b) // a link written as a template: its result
+		if b.Nav {
+			bv.LinkSlot = s.liveSlot(ix, linkSlot(p.Slug+"-"+id)).ID
+		}
+		if b.Entity == "" && b.Control == "" {
+			if _, ok := b.Fields["name"]; ok {
+				bv.LabelSlot = s.liveSlot(ix, id)
+				bv.Label = bv.LabelSlot.Text
+			} else if bv.Label == "" && b.Page != "" {
+				bv.LabelSlot = s.liveSlot(ix, titleSlot(b.Page))
+			}
+		}
 		if bv.Color == "" {
 			bv.Color = blockFill(i)
 		}
@@ -692,12 +782,14 @@ func (s *Server) sidebarButtons(ix *index, p site.Page, buttons []site.Button, n
 		case b.Page != "":
 			bv.Href, bv.Here = b.Page, b.Page == p.Slug
 			if bv.Label == "" {
-				bv.Label = ix.pageBySlug[b.Page].Title
+				bv.Label = s.pageTitle(ix.pageBySlug[b.Page]).Text
 			}
 			if numbered {
 				bv.N = n
 				n++
 			}
+		case b.Nav && numbered:
+			n++ // a link with no page yet keeps its number
 		}
 		bs = append(bs, bv)
 	}
@@ -724,7 +816,11 @@ func (s *Server) handleCell(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if sp, ok := ix.chartByID[id]; ok {
-		s.serveChart(w, r, name, id, sp)
+		var results string
+		if cf, ok := ix.chartTpls[id]; ok {
+			sp, results = s.resolveChart(r.Context(), id, sp, cf)
+		}
+		s.serveChart(w, r, name, id, sp, results)
 		return
 	}
 	if sl, ok := ix.sliderByID[id]; ok {
@@ -770,6 +866,7 @@ type serverToggle struct {
 	ShowName, ShowState bool
 	On                  bool
 	Unavailable         bool   // its entity is unavailable, unknown or missing
+	Waiting             bool   // a text shows a Jinja2 template's own text, for want of a result: dimmed
 	Colors              string // the look's colors, as the theme's variables: an inline style
 	Corners             string // in a controls section: the class names that round its slot's pill (pillCorners)
 	// Entity is a templated entity's: the one it was drawn with, which a
@@ -789,13 +886,14 @@ func (t serverToggle) Lit() string {
 }
 
 func (s *Server) toggleView(c site.Control, l site.ButtonLook, n int) serverToggle {
-	c, l = s.resolveControl(c, l, n)
+	c, l, waiting := s.resolveControl(c, l, n)
 	st, ok := s.src.State(c.Entity)
 	if !ok {
 		st.State = "unavailable"
 	}
 	t := newToggle(c, l, n, st, c.Active(st.State))
 	t.Entity = s.drew(c.Entity, st)
+	t.Waiting = waiting
 	return t
 }
 
@@ -817,7 +915,7 @@ func newToggle(c site.Control, l site.ButtonLook, n int, st ha.State, on bool) s
 // word, or as the state with spaces for its underscores. ID is its live
 // slot.
 func (s *Server) stateView(b stateButton) serverToggle {
-	b = s.resolveButton(b)
+	b, waiting := s.resolveButton(b)
 	st, ok := s.src.State(b.Entity)
 	if !ok {
 		st.State = "unavailable"
@@ -843,7 +941,7 @@ func (s *Server) stateView(b stateButton) serverToggle {
 		l.Color.Inactive = b.Off
 	}
 	return serverToggle{ID: b.StateID, Label: label, State: stateContent(l.StateContent, st, word),
-		ShowName: l.ShowName, ShowState: l.ShowState, On: on, Unavailable: gone, Colors: lookColors(l)}
+		ShowName: l.ShowName, ShowState: l.ShowState, On: on, Unavailable: gone, Waiting: waiting, Colors: lookColors(l)}
 }
 
 // unavailable reports whether a state is Home Assistant's unavailable or
@@ -941,7 +1039,7 @@ func (s *Server) handleAction(w http.ResponseWriter, r *http.Request) {
 	if v, err := strconv.Atoi(r.URL.Query().Get("look")); err == nil && v >= 0 && v < len(ix.looks[c.ID]) {
 		look, n = ix.looks[c.ID][v], v
 	}
-	c, look = s.resolveControl(c, look, n)
+	c, look, waiting := s.resolveControl(c, look, n)
 	st, _ := s.src.State(c.Entity)
 	mirror := c.Entity
 	pressed, err := s.pressed(r.Context(), c, st, r.URL.Query().Get("e"))
@@ -979,6 +1077,7 @@ func (s *Server) handleAction(w http.ResponseWriter, r *http.Request) {
 	}
 	tv := newToggle(c, look, n, st, on)
 	tv.Entity = s.drew(mirror, st)
+	tv.Waiting = waiting
 	if err := s.render.Fragment(w, frag, tv); err != nil {
 		s.log.Error("render toggle", "err", err)
 		http.Error(w, "render error", http.StatusInternalServerError)
@@ -994,7 +1093,7 @@ func (s *Server) handleDemoCell(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	s.serveChart(w, r, "", demoChartID, demoChart())
+	s.serveChart(w, r, "", demoChartID, demoChart(), "")
 }
 
 // handleDemoAction presses the component demo's toggle: it changes only
@@ -1127,7 +1226,7 @@ func (s *Server) demoNav(r *http.Request) []navItem {
 	}
 	var items []navItem
 	for _, p := range sites[0].ix.site.Pages {
-		items = append(items, navItem{Label: p.Title, Href: sites[0].name + "/" + p.Slug})
+		items = append(items, navItem{Label: s.pageTitle(p).Text, Href: sites[0].name + "/" + p.Slug})
 	}
 	return items
 }

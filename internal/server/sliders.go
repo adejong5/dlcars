@@ -60,14 +60,48 @@ func sliderPage(id string) string {
 func (s *Server) sliderRequest(r *http.Request, siteName, id string, sl *site.Slider) slider.Request {
 	width, _ := strconv.Atoi(r.FormValue("w"))
 	height, _ := strconv.Atoi(r.FormValue("h"))
-	req := slider.Request{Config: sl.Config, Width: fitSize(width, sliderWidth), Height: fitSize(height, sliderHeight),
+	s.awaitTemplates(r.Context(), sliderTpls(sl))
+	req := slider.Request{Config: s.sliderConfig(id, sl), Width: fitSize(width, sliderWidth), Height: fitSize(height, sliderHeight),
 		Vars: s.alertVarsFor(s.pageTheme(r.Context(), siteName, sliderPage(id)), s.shownAlert(r, siteName)), ID: id, Page: sliderPage(id)}
 	if e := s.sliderEntity(sl, r.FormValue("e")); e != sl.Entity {
-		req.Config = maps.Clone(sl.Config)
+		req.Config = maps.Clone(req.Config)
 		req.Config["entity"] = e
 	}
 	req.State, req.States = s.sliderStates(siteName, id, sl, r.FormValue("e"))
 	return req
+}
+
+// sliderTpls are the ids of a slider's templates' results (site.Slider's
+// Fields).
+func sliderTpls(sl *site.Slider) []string {
+	var ids []string
+	for _, t := range sl.Fields.Templates() {
+		ids = append(ids, tpl.ID(t))
+	}
+	return ids
+}
+
+// sliderConfig is a slider's config with its templates' results
+// (site.Slider's Resolved); results its settings can't take show in the
+// Core.
+func (s *Server) sliderConfig(id string, sl *site.Slider) map[string]any {
+	if len(sl.Fields) == 0 {
+		return sl.Config
+	}
+	d := s.drawing("slider " + id)
+	defer d.done()
+	cfg, probs := sl.Resolved(d.value)
+	for _, p := range probs {
+		// each problem against the settings it names: control.step, or
+		// control (its min and max)
+		at, _, _ := strings.Cut(p, ":")
+		for k, t := range sl.Fields {
+			if k == at || strings.HasPrefix(k, at+".") {
+				d.note(tpl.ID(t), "the templates' results don't make a slider: "+p)
+			}
+		}
+	}
+	return cfg
 }
 
 // sliderEntity is the entity a slider is drawn with and sets: its own, or
@@ -175,11 +209,11 @@ func (s *Server) learnedPart(siteName, id string, states map[string]slider.State
 }
 
 // sliderPrint is a digest of the states a site's slider is drawn with
-// (sliderStates): a change that leaves it as it was doesn't change the
-// drawing.
+// (sliderStates), and of its templates' results: a change that leaves them
+// as they were doesn't change the drawing.
 func (s *Server) sliderPrint(siteName, id string, sl *site.Slider) [32]byte {
 	own, others := s.sliderStates(siteName, id, sl, "")
-	b, _ := json.Marshal([]any{own, others})
+	b, _ := json.Marshal([]any{own, others, s.resultsPrint(sliderTpls(sl))})
 	return sha256.Sum256(b)
 }
 

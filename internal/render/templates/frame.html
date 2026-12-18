@@ -35,7 +35,7 @@
   <script src="{{staticdir}}htmx-ext-sse.js" defer></script>
   <script src="{{staticdir}}page.js" defer></script>
 </head>
-<body{{if .Live}} hx-ext="sse" sse-connect="_/sse?boot={{bootid}}{{if .Page}}&amp;page={{.Page}}&amp;theme={{.Theme}}{{end}}"{{else if .Watch}} hx-ext="sse" sse-connect="_/sse?watch=site&amp;boot={{bootid}}"{{end}}>
+<body{{if .Live}} hx-ext="sse" sse-connect="_/sse?boot={{bootid}}{{if .Page}}&amp;page={{.Page}}&amp;theme={{.Theme}}{{with .Layout}}&amp;layout={{.}}{{end}}{{end}}"{{else if .Watch}} hx-ext="sse" sse-connect="_/sse?watch=site&amp;boot={{bootid}}"{{end}}>
   {{- /* The site's panels, left of the frame: sections, or a sidebar of
        buttons. */}}
   {{range .SitePanels}}
@@ -61,10 +61,10 @@
     <div class="frame-head">
       <div class="sidebar-head">
         {{if .Home}}<a class="home{{if .AtHome}} here{{end}}" href="{{.HomeHref}}">LCARS</a>{{else}}<button class="home">LCARS</button>{{end}}
-        <div class="site-block">01<span class="block-code">-{{.Site}}</span></div>
+        <div class="site-block">01<span class="block-code">-{{if .SiteSlot.ID}}{{template "slot" .SiteSlot}}{{else}}{{.Site}}{{end}}</span></div>
       </div>
       <div class="head-main">
-        <div class="banner">{{.Banner}}</div>
+        <div class="banner">{{if .BannerSlot.ID}}{{template "slot" .BannerSlot}}{{else}}{{.Banner}}{{end}}</div>
         {{if .Controls}}<div class="head-ctl"><nav class="ctl-nav">
           {{range .Controls}}<span class="toggle-slot" sse-swap="ctl-{{.ID}}-{{.Look}}">{{template "toggle" .}}</span>{{end}}
         </nav></div>{{end}}
@@ -79,7 +79,7 @@
         {{if .SideButtons}}<div class="blocks site-sidebar side-blocks"{{with .SideHeight}} data-side="{{.}}"{{end}}>
           {{template "side-buttons" .SideButtons}}
         {{else}}<div class="blocks"{{with .SideHeight}} data-side="{{.}}"{{end}}>
-          {{range .Blocks}}{{if .Href}}<a class="block block-{{.Color}}{{if .Here}} here{{end}}" href="{{.Href}}">{{printf "%02d" .N}}<span class="block-code">{{slice .Code 2}}</span></a>{{else}}<div class="block block-{{.Color}}">&nbsp;</div>{{end}}{{end}}
+          {{range .Blocks}}{{if .Href}}<a class="block block-{{.Color}}{{if .Here}} here{{end}}" href="{{.Href}}">{{printf "%02d" .N}}<span class="block-code">{{if .Slot.ID}}-{{template "slot" .Slot}}{{else}}{{slice .Code 2}}{{end}}</span></a>{{else}}<div class="block block-{{.Color}}">&nbsp;</div>{{end}}{{end}}
         {{end}}</div>
         <div class="block block-10">{{.CloseN}}</div>
       </div>

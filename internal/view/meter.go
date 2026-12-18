@@ -41,6 +41,8 @@ type MeterBlock struct {
 	Label   string
 	Display string
 	OK      bool
+	// Waiting: a text shows a Jinja2 template's own text, for want of a result: dimmed.
+	Waiting bool
 }
 
 // RenderMeterBlock builds a MeterBlock from a raw state string. Pure.

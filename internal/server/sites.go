@@ -51,7 +51,7 @@ func (s *Server) SetSite(name, path string, st *site.Site) {
 		hintRanges(h, st)
 	}
 	ix := newIndex(st)
-	s.forgetCharts(name)
+	s.forgetCharts(name, st)
 	s.themes.forget(name, false)
 	s.tpl.SetSite(name, siteTemplates(st))
 	s.fc.SetSite(name, st.WeatherEntities())
@@ -95,7 +95,7 @@ func (s *Server) SetSiteWarnings(name string, w []string) {
 // RemoveSite stops serving a site whose file is gone. Its open pages reload
 // and find it gone.
 func (s *Server) RemoveSite(name string) {
-	s.forgetCharts(name)
+	s.forgetCharts(name, nil)
 	s.themes.forget(name, true)
 	s.tpl.SetSite(name, nil)
 	s.fc.SetSite(name, nil)
@@ -339,6 +339,8 @@ func (s *Server) showTemplateProblems(name string) {
 		switch {
 		case t.Syntax == site.SyntaxEntity && tpl.Error(st) != "":
 			ps = append(ps, site.Problem{Line: t.Line, Msg: fmt.Sprintf("entity: %s: it stays the entity it was, or shows unavailable until it names one", tpl.Error(st))})
+		case t.Syntax == site.SyntaxJinja && st.State == "" && tpl.Error(st) != "":
+			ps = append(ps, site.Problem{Line: t.Line, Msg: fmt.Sprintf("the template failed (%s): until it has a result, a text shows the template's own text, dimmed, and any other setting its default", tpl.Error(st))})
 		case tpl.Error(st) != "":
 			ps = append(ps, site.Problem{Line: t.Line, Msg: fmt.Sprintf("the template failed (%s): it shows its last value, or its default until it has one", tpl.Error(st))})
 		case s.fieldWhy(id) != "":

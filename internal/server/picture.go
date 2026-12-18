@@ -19,6 +19,7 @@ type pictureView struct {
 	ID              string // an entity's picture's slot, which the stream refreshes
 	Title, Src, Alt string
 	Href, Link      string        // the page a press goes to, and its title
+	LinkSlot        string        // the live slot of a link written as a template
 	SVG             template.HTML // an inline picture's drawing, in place of Src
 	Frame           string        // none, picture or bracket
 	Height, Width   string        // CSS lengths; "" for the image's own shape and the column's width

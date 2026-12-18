@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -30,7 +31,12 @@ type lookYAML struct {
 	AlertButton *alertButtonYAML `yaml:"alert_button"`
 	line        int
 	keys        map[string]int
+	tpls        map[string]rawTemplate
 }
+
+// lookTemplates are the settings of the overlay, and of each of its
+// conditions, that may be templates; band.… are its band's.
+var lookTemplates = []string{"dismiss_mode", "auto_dismiss_seconds", "display"}
 
 type alertBandYAML struct {
 	Position string `yaml:"position"`
@@ -38,6 +44,7 @@ type alertBandYAML struct {
 	Emblem   *bool  `yaml:"emblem"`
 	line     int
 	keys     map[string]int
+	tpls     map[string]rawTemplate
 }
 
 type alertButtonYAML struct {
@@ -85,12 +92,13 @@ func (o *overlayYAML) UnmarshalYAML(n *yaml.Node) error {
 		Conditions  map[string]lookYAML `yaml:"conditions"`
 	}
 	var p plain
+	tpls := takeTemplates(n, "", lookTemplates...)
 	keys, err := strictDecode(n, &p, "alert_overlay")
 	if err != nil {
 		return err
 	}
 	o.look = lookFields{p.DismissMode, p.AutoSeconds, p.Display, p.Band, p.AlertButton}.look()
-	o.look.line, o.look.keys = n.Line, keys
+	o.look.line, o.look.keys, o.look.tpls = n.Line, keys, tpls
 	o.Conditions, o.line, o.keys = p.Conditions, n.Line, keys
 	return nil
 }
@@ -113,12 +121,13 @@ func (l *lookYAML) UnmarshalYAML(n *yaml.Node) error {
 		return err
 	}
 	var f lookFields
+	tpls := takeTemplates(n, "", lookTemplates...)
 	keys, err := strictDecode(n, &f, "an alert condition")
 	if err != nil {
 		return err
 	}
 	*l = f.look()
-	l.line, l.keys = n.Line, keys
+	l.line, l.keys, l.tpls = n.Line, keys, tpls
 	return nil
 }
 
@@ -131,11 +140,12 @@ func (b *alertBandYAML) UnmarshalYAML(n *yaml.Node) error {
 	if err := hint(n, hints); err != nil {
 		return err
 	}
+	tpls := takeTemplates(n, "band.", "position", "height", "emblem")
 	keys, err := strictDecode(n, (*plain)(b), "band")
 	if err != nil {
 		return err
 	}
-	b.line, b.keys = n.Line, keys
+	b.line, b.keys, b.tpls = n.Line, keys, tpls
 	return nil
 }
 
@@ -222,22 +232,24 @@ func (b *builder) look(l lookYAML, where string) OverlayLook {
 	default:
 		b.add(at(l.keys, "display", l.line), "%s: display %q: use overlay or band", where, l.Display)
 	}
+	raw := l.tpls
 	if bd := l.Band; bd != nil {
-		switch p := bd.Position; {
-		case p == "", p == "top", p == "center", p == "bottom", bandPctRe.MatchString(p):
-			out.BandPosition = p
-		default:
-			b.add(at(bd.keys, "position", bd.line), "%s: band position %q: use top, center, bottom or a percentage of the screen's height (75%%)", where, p)
+		if msg := bandPosition(bd.Position); msg != "" {
+			b.add(at(bd.keys, "position", bd.line), "%s: %s", where, msg)
+		} else {
+			out.BandPosition = bd.Position
 		}
 		if bd.Height != "" {
-			if m := pxRe.FindStringSubmatch(bd.Height); m != nil {
-				out.BandHeight, _ = strconv.Atoi(m[1])
+			if h, msg := bandHeight(bd.Height); msg != "" {
+				b.add(at(bd.keys, "height", bd.line), "%s: %s", where, msg)
 			} else {
-				b.add(at(bd.keys, "height", bd.line), "%s: band height %q: give it in px (48px)", where, bd.Height)
+				out.BandHeight = h
 			}
 		}
 		out.NoEmblem = bd.Emblem != nil && !*bd.Emblem
+		raw = joinRaw(joinRaw(nil, raw), bd.tpls)
 	}
+	out.Fields = b.fields(raw, "", where+": ")
 	if a := l.AlertButton; a != nil {
 		if t := a.Text.AlertText; t != nil {
 			out.AlertText, out.AlertTextTpl = b.overlayText(t, where+": alert_text")
@@ -247,6 +259,87 @@ func (b *builder) look(l lookYAML, where string) OverlayLook {
 		}
 	}
 	return out
+}
+
+// bandPosition says what's wrong with a band's position, or "".
+func bandPosition(p string) string {
+	switch {
+	case p == "", p == "top", p == "center", p == "bottom", bandPctRe.MatchString(p):
+		return ""
+	}
+	return fmt.Sprintf("band position %q: use top, center, bottom or a percentage of the screen's height (75%%)", p)
+}
+
+// bandHeight is a band's height in px, or what's wrong with it.
+func bandHeight(h string) (int, string) {
+	m := pxRe.FindStringSubmatch(strings.TrimSpace(h))
+	if m == nil {
+		return 0, fmt.Sprintf("band height %q: give it in px (48px)", h)
+	}
+	n, _ := strconv.Atoi(m[1])
+	return n, ""
+}
+
+// Resolve is the overlay's settings with their templates' results (val),
+// as an alert finds them. A result a setting can't take leaves it as the
+// site file gives it, and is said.
+func (l OverlayLook) Resolve(val Value) (OverlayLook, []string) {
+	var probs []string
+	bad := func(k, v, want string) {
+		probs = append(probs, fmt.Sprintf("%s: the template gave %q; %s", k, v, want))
+	}
+	for _, k := range sortedKeys(l.Fields) {
+		kind := KindText
+		switch k {
+		case "auto_dismiss_seconds":
+			kind = KindInt
+		case "band.emblem":
+			kind = KindBool
+		}
+		v, ok := val(k, l.Fields[k], kind)
+		if !ok {
+			continue
+		}
+		v = strings.TrimSpace(v)
+		switch k {
+		case "dismiss_mode":
+			if !contains([]string{"dismiss", "reset", "auto-dismiss", "auto-reset"}, v) {
+				bad(k, v, "use dismiss, reset, auto-dismiss or auto-reset")
+				continue
+			}
+			l.DismissMode = v
+		case "display":
+			if v != "overlay" && v != "band" {
+				bad(k, v, "use overlay or band")
+				continue
+			}
+			l.Display = v
+		case "auto_dismiss_seconds":
+			f, _ := strconv.ParseFloat(v, 64)
+			if f < 1 || f > 86400 {
+				bad(k, v, "give a whole number of seconds, at least 1")
+				continue
+			}
+			l.AutoSeconds = int(f)
+		case "band.position":
+			if msg := bandPosition(v); msg != "" || v == "" {
+				bad(k, v, "use top, center, bottom or a percentage of the screen's height (75%)")
+				continue
+			}
+			l.BandPosition = v
+		case "band.height":
+			h, msg := bandHeight(v)
+			if msg != "" {
+				bad(k, v, "give it in px (48px)")
+				continue
+			}
+			l.BandHeight = h
+		case "band.emblem":
+			on, _ := Truthy(v)
+			l.NoEmblem = !on
+		}
+	}
+	return l, probs
 }
 
 // overlayText is a text of the alert symbol: its words, or a template

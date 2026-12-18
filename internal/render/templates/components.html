@@ -11,7 +11,7 @@
      with the toggle colors; it lives inside the fragment because live updates
      replace only the pill's contents. Alert classes go on the value.
      Single line — also used as SSE event data. */}}
-{{define "cell"}}{{if .Lit}}<span class="cell-lit lit-{{.Lit}}"></span>{{end}}<span>{{.Label}}</span><span class="val{{with .Anim}} {{.}}{{end}}"{{with .AnimStyle}} style="{{css .}}"{{end}}>{{.Value}}</span>{{end}}
+{{define "cell"}}{{if .Lit}}<span class="cell-lit lit-{{.Lit}}"></span>{{end}}<span>{{.Label}}</span><span class="val{{with .Anim}} {{.}}{{end}}"{{with .AnimStyle}} style="{{css .}}"{{end}}>{{.Value}}</span>{{if .Waiting}}<i class="tpl-wait" aria-hidden="true"></i>{{end}}{{end}}
 
 {{/* pill-gauge: a value against a range, gradient fill clipped to Frac.
      Data: view.Gauge {Label, Display, Frac, OK}. */}}
@@ -23,13 +23,13 @@
 
 {{/* bar-row: one bar's inner fragment (label + track + value). Data: view.Bar.
      Also used as SSE event data, swapped into its .bar-row wrapper. */}}
-{{define "bar-row"}}<span class="bar-label">{{.Label}}</span><div class="bar-track"><div class="bar-fill" style="{{widthpct .Frac}};background:{{css .Color}}"></div></div><span class="bar-value">{{.Display}}</span>{{end}}
+{{define "bar-row"}}<span class="bar-label">{{.Label}}</span><div class="bar-track"><div class="bar-fill" style="{{widthpct .Frac}};background:{{css .Color}}"></div></div><span class="bar-value">{{.Display}}</span>{{if .Waiting}}<i class="tpl-wait" aria-hidden="true"></i>{{end}}{{end}}
 
 {{/* readout: one instrument line's inner fragment — left cap, label, the state
      as large text on the black cutout (text-bar style), a color-coded chip,
      and a pill end cap with the unit. Data: view.Readout. Single line — also
      used as SSE event data, swapped into its .readout wrapper. */}}
-{{define "readout"}}<span class="ro-cap"></span><span class="ro-label">{{.Label}}</span><span class="ro-value"{{if .Color}} style="{{css (printf "color:%s" .Color)}}"{{end}}>{{.Value}}</span><span class="ro-chip"{{if .Color}} style="{{css (printf "background:%s" .Color)}}"{{end}}></span><span class="ro-unit">{{.Unit}}</span>{{end}}
+{{define "readout"}}<span class="ro-cap"></span><span class="ro-label">{{.Label}}</span><span class="ro-value"{{if .Color}} style="{{css (printf "color:%s" .Color)}}"{{end}}>{{.Value}}</span><span class="ro-chip"{{if .Color}} style="{{css (printf "background:%s" .Color)}}"{{end}}></span><span class="ro-unit">{{.Unit}}</span>{{if .Waiting}}<i class="tpl-wait" aria-hidden="true"></i>{{end}}{{end}}
 
 {{/* readout-stack: a vertical stack of readouts sharing section widths. The
      stack owns the layout: per-section widths come from --ro-label-w /
@@ -51,7 +51,7 @@
      may have replaced the button while its post was on its way. Data:
      serverToggle {ID, Look, Label, State, ShowName, ShowState, On}. */}}
 {{define "toggle"}}<form hx-post="_/action/{{.ID}}?look={{.Look}}{{if .Entity}}&amp;e={{.Entity}}{{end}}" hx-target="closest [sse-swap]" hx-swap="innerHTML" style="display:inline">
-  <button type="submit" class="btn toggle-{{.Lit}}"{{template "toggle-aria" .}}>{{template "toggle-text" .}}</button>
+  <button type="submit" class="btn toggle-{{.Lit}}{{if .Waiting}} tpl-waiting{{end}}"{{template "toggle-aria" .}}>{{template "toggle-text" .}}</button>
 </form>{{end}}
 
 {{/* toggle-text: a toggle's or side-toggle's text, NAME · STATE, either
@@ -65,30 +65,35 @@
      (light, lock) shown label-left / state-right, gold when on, dim when off.
      Posts with ?s=pill so the action handler returns this variant. Data:
      serverToggle. */}}
-{{define "pill-toggle"}}<button type="submit" class="pill pill-toggle pill-{{.Lit}}"{{template "toggle-aria" .}}
+{{define "pill-toggle"}}<button type="submit" class="pill pill-toggle pill-{{.Lit}}{{if .Waiting}} tpl-waiting{{end}}"{{template "toggle-aria" .}}
     hx-post="_/action/{{.ID}}?s=pill&amp;look={{.Look}}{{if .Entity}}&amp;e={{.Entity}}{{end}}" hx-target="closest [sse-swap]" hx-swap="innerHTML">{{if .ShowName}}{{.Label}}{{end}}{{if .ShowState}}<span class="val">{{.State}}</span>{{end}}{{if not (or .ShowName .ShowState)}}&nbsp;{{end}}</button>{{end}}
 
 {{/* side-toggle: the same control as a sidebar block, gold when on,
      dim when off. Posts with ?s=side so the action handler returns this
      variant. Data: serverToggle. */}}
-{{define "side-toggle"}}<button type="submit" class="side-button side-toggle toggle-{{.Lit}}"{{template "toggle-aria" .}}
+{{define "side-toggle"}}<button type="submit" class="side-button side-toggle toggle-{{.Lit}}{{if .Waiting}} tpl-waiting{{end}}"{{template "toggle-aria" .}}
     hx-post="_/action/{{.ID}}?s=side&amp;look={{.Look}}{{if .Entity}}&amp;e={{.Entity}}{{end}}" hx-target="closest [sse-swap]" hx-swap="innerHTML">{{template "toggle-text" .}}</button>{{end}}
 
 {{/* side-buttons: a sidebar's buttons, a panel's or the frame's as the
      site file writes it: controls, entities' states, page links (the
      frame's numbered) and labels. Data: []buttonView. */}}
 {{define "side-buttons"}}{{range .}}
-  {{- if .Toggle}}<span class="side-slot" sse-swap="side-{{.Toggle.ID}}-{{.Toggle.Look}}">{{template "side-toggle" .Toggle}}</span>
+  {{- if .LinkSlot}}<span class="side-slot" sse-swap="{{.LinkSlot}}">{{template "side-link" .}}</span>
+  {{- else if .Toggle}}<span class="side-slot" sse-swap="side-{{.Toggle.ID}}-{{.Toggle.Look}}">{{template "side-toggle" .Toggle}}</span>
   {{- else if .State}}<span class="side-slot" sse-swap="{{.State.ID}}">{{template "side-state" .State}}</span>
-  {{- else if .Href}}<a class="side-button{{if .Here}} here{{end}}" href="{{.Href}}" style="{{css (printf "background-color:%s" .Color)}}{{with .TextColor}}{{css (printf ";color:%s" .)}}{{end}}">{{if .N}}{{printf "%02d" .N}}<span class="block-code">-{{.Label}}</span>{{else}}{{.Label}}{{end}}</a>
-  {{- else}}<div class="side-button side-label" style="{{css (printf "background-color:%s" .Color)}}{{with .TextColor}}{{css (printf ";color:%s" .)}}{{end}}">{{.Label}}</div>{{end}}
+  {{- else}}{{template "side-link" .}}{{end}}
 {{end}}{{end}}
+
+{{- /* side-link: a sidebar's page link, or a label; a link written as a
+     template is a live slot (LinkSlot), swapped whole. Data: buttonView. */}}
+{{define "side-link"}}{{if .Href}}<a class="side-button{{if .Here}} here{{end}}" href="{{.Href}}" style="{{css (printf "background-color:%s" .Color)}}{{with .TextColor}}{{css (printf ";color:%s" .)}}{{end}}">{{if .N}}{{printf "%02d" .N}}<span class="block-code">-{{template "button-label" .}}</span>{{else}}{{template "button-label" .}}{{end}}</a>
+  {{- else}}<div class="side-button side-label" style="{{css (printf "background-color:%s" .Color)}}{{with .TextColor}}{{css (printf ";color:%s" .)}}{{end}}">{{template "button-label" .}}</div>{{end}}{{end}}
 
 {{/* side-state: an entity's state as a sidebar button, lit on, in its
      unavailable colors while unavailable, and off otherwise, as a
      side-toggle; pressing it does nothing. ID is its slot. Data:
      serverToggle. */}}
-{{define "side-state"}}<div class="side-button side-state toggle-{{.Lit}}"{{with .Colors}} style="{{css .}}"{{end}}{{if not .ShowName}} aria-label="{{.Label}}{{if .ShowState}} {{.State}}{{end}}" title="{{.Label}}"{{end}}>{{template "toggle-text" .}}</div>{{end}}
+{{define "side-state"}}<div class="side-button side-state toggle-{{.Lit}}{{if .Waiting}} tpl-waiting{{end}}"{{with .Colors}} style="{{css .}}"{{end}}{{if not .ShowName}} aria-label="{{.Label}}{{if .ShowState}} {{.State}}{{end}}" title="{{.Label}}"{{end}}>{{template "toggle-text" .}}</div>{{end}}
 
 {{/* level-meter: segmented vertical gauge (inline SVG, geometry precomputed).
      Lit segments use solid per-segment colors: a gradient's url(#id) breaks
@@ -100,7 +105,7 @@
 {{/* meter-block: a labeled segmented gauge's inner fragment (level-meter +
      value + label). Data: view.MeterBlock. Also used as SSE event data,
      swapped into its .meter-block wrapper. */}}
-{{define "meter-block"}}{{template "level-meter" .Meter}}<span class="meter-value">{{.Display}}</span><span class="meter-label">{{.Label}}</span>{{end}}
+{{define "meter-block"}}{{template "level-meter" .Meter}}<span class="meter-value">{{.Display}}</span><span class="meter-label">{{.Label}}</span>{{if .Waiting}}<i class="tpl-wait" aria-hidden="true"></i>{{end}}{{end}}
 
 {{/* cascade-cols: the columns of a data cascade (no wrapper — the caller owns
      it, so live cascades can swap just the body). Data: [][]cascadeCell. */}}
@@ -124,7 +129,12 @@
 {{/* picture: an image, bare or in a frame, and a link to a page when
      Href is set. Data: server.pictureView {ID, Title, Src, Alt, Href,
      Link, Frame, Height, Width, Fit}. */}}
-{{define "picture"}}{{if .Href}}<a class="picture-link" href="{{.Href}}"{{if not .Alt}} aria-label="{{.Link}}"{{end}}>{{end}}{{if eq .Frame "picture"}}{{template "image-frame" .}}{{else if eq .Frame "bracket"}}{{template "bracket-frame" .}}{{else}}{{template "picture-slot" .}}{{end}}{{if .Href}}</a>{{end}}{{end}}
+{{define "picture"}}{{if .LinkSlot}}<div class="picture-linked">{{template "picture-body" .}}<div sse-swap="{{.LinkSlot}}">{{template "picture-over" .}}</div></div>
+{{- else}}{{if .Href}}<a class="picture-link" href="{{.Href}}"{{if not .Alt}} aria-label="{{.Link}}"{{end}}>{{end}}{{template "picture-body" .}}{{if .Href}}</a>{{end}}{{end}}{{end}}
+{{define "picture-body"}}{{if eq .Frame "picture"}}{{template "image-frame" .}}{{else if eq .Frame "bracket"}}{{template "bracket-frame" .}}{{else}}{{template "picture-slot" .}}{{end}}{{end}}
+{{- /* picture-over: a link written as a template, laid over its picture,
+     so its live slot swaps the link alone and never the image. */}}
+{{define "picture-over"}}{{if .Href}}<a class="picture-link picture-over" href="{{.Href}}" aria-label="{{.Link}}"></a>{{end}}{{end}}
 
 {{/* picture-slot: the image, in a slot the stream refreshes when it is an
      entity's (ID); page.js loads a new image before it is swapped in. */}}
@@ -297,13 +307,25 @@
      Every live element is an SSE swap target (event = element id) with an
      infrequent hx-get fallback poll; the SSE connection is opened by the
      frame. */}}
+{{- /* Live slots (server/slots.go): a page-level text a template writes,
+     which the stream swaps (slot-text) when its result changes, dimmed
+     while it shows a Jinja2 template's own text; and a section's color,
+     a rule naming the section (slot-color). Data: slotView. */}}
+{{define "slot"}}<span sse-swap="{{.ID}}">{{template "slot-text" .}}</span>{{end}}
+{{define "slot-text"}}{{if .Waiting}}<span class="tpl-waiting">{{.Text}}</span>{{else}}{{.Text}}{{end}}{{end}}
+{{define "slot-color"}}{{.Rule}}{{end}}
+{{define "button-label"}}{{if .LabelSlot.ID}}{{template "slot" .LabelSlot}}{{else}}{{.Label}}{{end}}{{end}}
+{{define "section-heading"}}{{if .HeadSlot.ID}}{{template "slot" .HeadSlot}}{{else}}{{.Heading}}{{end}}{{end}}
+{{define "section-color"}}{{if .ColorSlot.ID}}<style sse-swap="{{.ColorSlot.ID}}">{{.ColorSlot.Rule}}</style>{{end}}{{end}}
+
 {{define "dash-section"}}
   {{if .BotGroup}}
     {{/* control cluster → boxed bezel: header (top) → content group per
          middle piece → last content group in the bottom (base) piece. */}}
     {{$s := .}}
-    <div class="dash-sec bezel-box"{{if .Color}} style="{{css (printf "--bezel-color:%s" .Color)}}"{{end}}>
-      <div class="bezel top-bezel bezel--left"><div class="bezel-content"><h1>{{.Heading}}</h1></div></div>
+    <div class="dash-sec bezel-box"{{with .SecID}} id="{{.}}"{{end}}{{if .Color}} style="{{css (printf "--bezel-color:%s" .Color)}}"{{end}}>
+      {{- template "section-color" .}}
+      <div class="bezel top-bezel bezel--left"><div class="bezel-content"><h1>{{template "section-heading" .}}</h1></div></div>
       {{range .MidGroups}}
         <div class="bezel bezel--left middle"><div class="bezel-content">
           <div class="pillbox{{if $s.PillCols}} pb-{{$s.PillCols}}{{end}}">
@@ -319,8 +341,9 @@
     </div>
   {{else}}
     {{/* read-only readout → bar heading, no frame */}}
-    <div class="dash-sec">
-      {{if and .Heading (ne .Picture.Frame "picture")}}<div class="text-bar the-end"><div class="tb-cap"></div><h4>{{.Heading}}</h4><div class="tb-bar"></div><div class="tb-cap tb-end"></div></div>{{end}}
+    <div class="dash-sec"{{with .SecID}} id="{{.}}"{{end}}>
+      {{- template "section-color" .}}
+      {{if and (or .Heading .HeadSlot.ID) (ne .Picture.Frame "picture")}}<div class="text-bar the-end"><div class="tb-cap"></div><h4>{{template "section-heading" .}}</h4><div class="tb-bar"></div><div class="tb-cap tb-end"></div></div>{{end}}
 
       {{if eq .Kind "cells"}}
         <div class="pillbox{{if .PillCols}} pb-{{.PillCols}}{{end}}">

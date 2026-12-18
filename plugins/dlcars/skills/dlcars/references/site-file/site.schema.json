@@ -7,18 +7,42 @@
       "additionalProperties": false,
       "properties": {
         "emblem": {
-          "description": "false leaves the symbol out: just the dashes, which only the timer or a change of mode clears.",
-          "type": "boolean"
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "false leaves the symbol out: just the dashes, which only the timer or a change of mode clears."
         },
         "height": {
-          "description": "The dashes' height in px (48px); 32px by default. The symbol is four times as tall.",
-          "pattern": "^[1-9][0-9]{0,2}(px)?$",
-          "type": "string"
+          "anyOf": [
+            {
+              "pattern": "^[1-9][0-9]{0,2}(px)?$",
+              "type": "string"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The dashes' height in px (48px); 32px by default. The symbol is four times as tall."
         },
         "position": {
-          "description": "Where the band's middle is: top, center (the default), bottom, or a percentage of the screen's height (75%). At the top or bottom, the symbol is kept 16px from the edge.",
-          "pattern": "^(top|center|bottom|(100|[1-9]?[0-9])%)$",
-          "type": "string"
+          "anyOf": [
+            {
+              "pattern": "^(top|center|bottom|(100|[1-9]?[0-9])%)$",
+              "type": "string"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "Where the band's middle is: top, center (the default), bottom, or a percentage of the screen's height (75%). At the top or bottom, the symbol is kept 16px from the edge."
         }
       },
       "type": "object"
@@ -58,29 +82,53 @@
           "type": "object"
         },
         "auto_dismiss_seconds": {
-          "description": "Seconds before an auto mode dismisses the alert, at least 1. Without it, an auto mode waits for a tap.",
-          "minimum": 1,
-          "type": "integer"
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "Seconds before an auto mode dismisses the alert, at least 1. Without it, an auto mode waits for a tap."
         },
         "band": {
           "$ref": "#/definitions/alert_band",
           "description": "The band's position, height and emblem (The band)."
         },
         "dismiss_mode": {
-          "description": "What a dismiss does: dismiss (the default) hides the alert on this screen until the mode changes; reset also clears it everywhere (back to green alert); auto-dismiss and auto-reset do the same after auto_dismiss_seconds, or at a tap.",
-          "enum": [
-            "dismiss",
-            "reset",
-            "auto-dismiss",
-            "auto-reset"
-          ]
+          "anyOf": [
+            {
+              "enum": [
+                "dismiss",
+                "reset",
+                "auto-dismiss",
+                "auto-reset"
+              ]
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "What a dismiss does: dismiss (the default) hides the alert on this screen until the mode changes; reset also clears it everywhere (back to green alert); auto-dismiss and auto-reset do the same after auto_dismiss_seconds, or at a tap."
         },
         "display": {
-          "description": "overlay (the default): the symbol over the page, dimmed, which a tap anywhere outside the symbol dismisses. band: a band of dashes across the page with the symbol in the middle, which leaves the page usable; a tap on the symbol dismisses it.",
-          "enum": [
-            "overlay",
-            "band"
-          ]
+          "anyOf": [
+            {
+              "enum": [
+                "overlay",
+                "band"
+              ]
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "overlay (the default): the symbol over the page, dimmed, which a tap anywhere outside the symbol dismisses. band: a band of dashes across the page with the symbol in the middle, which leaves the page usable; a tap on the symbol dismisses it."
         }
       },
       "type": "object"
@@ -120,9 +168,17 @@
           "type": "object"
         },
         "auto_dismiss_seconds": {
-          "description": "Seconds before an auto mode dismisses the alert, at least 1. Without it, an auto mode waits for a tap.",
-          "minimum": 1,
-          "type": "integer"
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "Seconds before an auto mode dismisses the alert, at least 1. Without it, an auto mode waits for a tap."
         },
         "band": {
           "$ref": "#/definitions/alert_band",
@@ -151,20 +207,36 @@
           "type": "object"
         },
         "dismiss_mode": {
-          "description": "What a dismiss does: dismiss (the default) hides the alert on this screen until the mode changes; reset also clears it everywhere (back to green alert); auto-dismiss and auto-reset do the same after auto_dismiss_seconds, or at a tap.",
-          "enum": [
-            "dismiss",
-            "reset",
-            "auto-dismiss",
-            "auto-reset"
-          ]
+          "anyOf": [
+            {
+              "enum": [
+                "dismiss",
+                "reset",
+                "auto-dismiss",
+                "auto-reset"
+              ]
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "What a dismiss does: dismiss (the default) hides the alert on this screen until the mode changes; reset also clears it everywhere (back to green alert); auto-dismiss and auto-reset do the same after auto_dismiss_seconds, or at a tap."
         },
         "display": {
-          "description": "overlay (the default): the symbol over the page, dimmed, which a tap anywhere outside the symbol dismisses. band: a band of dashes across the page with the symbol in the middle, which leaves the page usable; a tap on the symbol dismisses it.",
-          "enum": [
-            "overlay",
-            "band"
-          ]
+          "anyOf": [
+            {
+              "enum": [
+                "overlay",
+                "band"
+              ]
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "overlay (the default): the symbol over the page, dimmed, which a tap anywhere outside the symbol dismisses. band: a band of dashes across the page with the symbol in the middle, which leaves the page usable; a tap on the symbol dismisses it."
         }
       },
       "type": "object"
@@ -340,8 +412,16 @@
           "description": "An entity whose state the button shows, as a control button shows its own; pressing it does nothing (Entity buttons). Or a template that names one."
         },
         "name": {
-          "description": "The button's text; for a page link, default the page's title, and for an entity button the entity's friendly name. A button with no control, page link or entity shows only its name.",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The button's text; for a page link, default the page's title, and for an entity button the entity's friendly name. A button with no control, page link or entity shows only its name. A template shows its result, live."
         },
         "show_name": {
           "description": "A control or entity button: false hides its name here; default the control's (What a button shows), and an entity button's shown.",
@@ -377,7 +457,7 @@
         },
         "tap_action": {
           "additionalProperties": false,
-          "description": "A link to a page, as Home Assistant's and LCARdS's: { action: navigate, navigation_path: /climate }. The button is lit on that page.",
+          "description": "A link to a page, as Home Assistant's and LCARdS's: { action: navigate, navigation_path: /climate }. The button is lit on that page. A navigation_path template swaps the button, live.",
           "properties": {
             "action": {
               "enum": [
@@ -386,8 +466,16 @@
               ]
             },
             "navigation_path": {
-              "pattern": "^/[a-z0-9][a-z0-9-]*$",
-              "type": "string"
+              "anyOf": [
+                {
+                  "pattern": "^/[a-z0-9][a-z0-9-]*$",
+                  "type": "string"
+                },
+                {
+                  "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "required": [
@@ -515,21 +603,45 @@
           "type": "object"
         },
         "thresholds": {
-          "description": "Lines across the chart at values, each { value, label, color, dash }; default color the alert red.",
+          "description": "Lines across the chart at values, each { value, label, color, dash }; default color the alert red. value, label and color may be templates.",
           "items": {
             "additionalProperties": false,
             "properties": {
               "color": {
-                "$ref": "#/definitions/color"
+                "anyOf": [
+                  {
+                    "$ref": "#/definitions/color"
+                  },
+                  {
+                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                    "type": "string"
+                  }
+                ]
               },
               "dash": {
                 "type": "boolean"
               },
               "label": {
-                "type": "string"
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                    "type": "string"
+                  }
+                ]
               },
               "value": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                    "type": "string"
+                  }
+                ]
               }
             },
             "required": [
@@ -1442,8 +1554,16 @@
       "additionalProperties": false,
       "properties": {
         "banner": {
-          "description": "The large banner text. Default: the site name and title in capitals, EXAMPLE • CLIMATE.",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The large banner text. Default: the site name and title in capitals, EXAMPLE • CLIMATE. A template shows its result, live."
         },
         "columns": {
           "description": "Columns left to right; each is a list of sections top to bottom, or { width, sections } (Column widths).",
@@ -1468,17 +1588,26 @@
                     "type": "array"
                   },
                   "width": {
-                    "description": "The least the column takes on its row before it wraps below: a number of pixels, or a length in px, rem, em or vh; default 400.",
-                    "oneOf": [
+                    "anyOf": [
                       {
-                        "exclusiveMinimum": 0,
-                        "type": "number"
+                        "oneOf": [
+                          {
+                            "exclusiveMinimum": 0,
+                            "maximum": 30720,
+                            "type": "number"
+                          },
+                          {
+                            "pattern": "^\\d+(\\.\\d+)?(px|rem|em|vh)$",
+                            "type": "string"
+                          }
+                        ]
                       },
                       {
-                        "pattern": "^\\d+(\\.\\d+)?(px|rem|em|vh)$",
+                        "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
                         "type": "string"
                       }
-                    ]
+                    ],
+                    "description": "The least the column takes on its row before it wraps below: a number of pixels, or a length in px, rem, em or vh; default 400. A template reloads the page: use one sparingly."
                   }
                 },
                 "required": [
@@ -1507,9 +1636,17 @@
           "type": "array"
         },
         "screen": {
-          "description": "The console size the page is laid out for, in pixels: 1280x800, from 320x240 to 7680x4320. In a window of another size the page is scaled to fit. Default: 1920x1080.",
-          "pattern": "^([0-9]{3,4})x([0-9]{3,4})$",
-          "type": "string"
+          "anyOf": [
+            {
+              "pattern": "^([0-9]{3,4})x([0-9]{3,4})$",
+              "type": "string"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The console size the page is laid out for, in pixels: 1280x800, from 320x240 to 7680x4320. In a window of another size the page is scaled to fit. Default: 1920x1080. A template reloads the pages it lays out: use one sparingly."
         },
         "slug": {
           "description": "The page's URL path in its site (/home/climate in the site home). Lower-case letters, digits and -; not healthz.",
@@ -1583,8 +1720,16 @@
           "description": "The page's theme, in place of the site's: a theme's name, { entity } or a template (Themes)."
         },
         "title": {
-          "description": "Shown on the page's sidebar block and in its banner.",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "Shown on the page's sidebar block and in its banner. A template shows its result, live."
         },
         "variables": {
           "description": "The page's own variables, over its site's of the same names.",
@@ -2136,8 +2281,16 @@
           ]
         },
         "color": {
-          "$ref": "#/definitions/color",
-          "description": "controls: the bezel color; readouts: the readout shell color."
+          "anyOf": [
+            {
+              "$ref": "#/definitions/color"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "controls: the bezel color; readouts: the readout shell color. A template shows its result, live."
         },
         "component": {
           "description": "The drawing, when no preset sets it: default, picard, demo, shaped, ring; default default.",
@@ -2216,21 +2369,38 @@
           "type": "array"
         },
         "heading": {
-          "description": "The section's title: a text bar, or for controls the bezel's top piece, and for a picture in the image frame the frame's title.",
-          "type": "string"
-        },
-        "height": {
-          "description": "The chart's height, axes and legend included: a number of pixels, or a length in px, rem, em or vh; default 12rem.",
-          "oneOf": [
+          "anyOf": [
             {
-              "exclusiveMinimum": 0,
-              "type": "number"
+              "type": "string"
             },
             {
-              "pattern": "^\\d+(\\.\\d+)?(px|rem|em|vh)$",
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
               "type": "string"
             }
-          ]
+          ],
+          "description": "The section's title: a text bar, or for controls the bezel's top piece, and for a picture in the image frame the frame's title. A template shows its result, live (in a picture's frame, the result when the page loads)."
+        },
+        "height": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "maximum": 30720,
+                  "type": "number"
+                },
+                {
+                  "pattern": "^\\d+(\\.\\d+)?(px|rem|em|vh)$",
+                  "type": "string"
+                }
+              ]
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The chart's height, axes and legend included: a number of pixels, or a length in px, rem, em or vh; default 12rem. A template reloads the pages it lays out: use one sparingly."
         },
         "image": {
           "description": "The image: a file in the images folder beside the site file, like deck-plan.svg or plans/deck.svg, or in Home Assistant's www folder, like /local/deck-plan.svg. SVG, PNG, JPEG, GIF or WebP, up to 4 MB.",
@@ -2385,7 +2555,7 @@
         },
         "tap_action": {
           "additionalProperties": false,
-          "description": "A press opens a page, as Home Assistant's: { action: navigate, navigation_path: /engineering }; or { action: none }, the default.",
+          "description": "A press opens a page, as Home Assistant's: { action: navigate, navigation_path: /engineering }; or { action: none }, the default. A navigation_path template swaps the link, live.",
           "properties": {
             "action": {
               "enum": [
@@ -2394,8 +2564,16 @@
               ]
             },
             "navigation_path": {
-              "pattern": "^/[a-z0-9][a-z0-9-]*$",
-              "type": "string"
+              "anyOf": [
+                {
+                  "pattern": "^/[a-z0-9][a-z0-9-]*$",
+                  "type": "string"
+                },
+                {
+                  "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "required": [
@@ -2404,7 +2582,7 @@
           "type": "object"
         },
         "text": {
-          "description": "LCARdS's text fields: the name and value labels, where they go and how they look, and fields of your own.",
+          "description": "LCARdS's text fields: the name and value labels, where they go and how they look, and fields of your own. Its Jinja2 is rendered by Home Assistant (Templates).",
           "type": "object"
         },
         "type": {
@@ -2425,20 +2603,29 @@
           ]
         },
         "width": {
-          "description": "The slider's width, in the same units as height; default its column's, or 8rem for an upright slider. It never grows past its column.",
-          "oneOf": [
+          "anyOf": [
             {
-              "exclusiveMinimum": 0,
-              "type": "number"
+              "oneOf": [
+                {
+                  "exclusiveMinimum": 0,
+                  "maximum": 30720,
+                  "type": "number"
+                },
+                {
+                  "pattern": "^\\d+(\\.\\d+)?(px|rem|em|vh)$",
+                  "type": "string"
+                }
+              ]
             },
             {
-              "pattern": "^\\d+(\\.\\d+)?(px|rem|em|vh)$",
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
               "type": "string"
             }
-          ]
+          ],
+          "description": "The slider's width, in the same units as height; default its column's, or 8rem for an upright slider. It never grows past its column. A template reloads the pages it lays out: use one sparingly."
         },
         "yaxis": {
-          "description": "The value axes, each { id, show, opposite, min, max, decimals }; sources pick one with yaxis_id, or use the first. One axis needs no id. opposite: true puts an axis on the right (Value axes).",
+          "description": "The value axes, each { id, show, opposite, min, max, decimals }; sources pick one with yaxis_id, or use the first. One axis needs no id. opposite: true puts an axis on the right (Value axes). min and max may be templates.",
           "items": {
             "additionalProperties": false,
             "properties": {
@@ -2451,10 +2638,26 @@
                 "type": "string"
               },
               "max": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                    "type": "string"
+                  }
+                ]
               },
               "min": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+                    "type": "string"
+                  }
+                ]
               },
               "opposite": {
                 "type": "boolean"
@@ -2489,21 +2692,53 @@
           "type": "boolean"
         },
         "locked": {
-          "description": "true: it only shows the value. Default false when it can set its attribute.",
-          "type": "boolean"
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "true: it only shows the value. Default false when it can set its attribute. May be a template."
         },
         "max": {
-          "description": "The high end; default the attribute's (100 for a percentage).",
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The high end; default the attribute's (100 for a percentage). May be a template."
         },
         "min": {
-          "description": "The low end; default the attribute's (0 for a percentage).",
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The low end; default the attribute's (0 for a percentage). May be a template."
         },
         "step": {
-          "description": "The step between values; default the attribute's.",
-          "exclusiveMinimum": 0,
-          "type": "number"
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The step between values; default the attribute's. May be a template."
         }
       },
       "type": "object"
@@ -2512,7 +2747,15 @@
       "additionalProperties": false,
       "properties": {
         "color": {
-          "$ref": "#/definitions/color",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/color"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
           "description": "Its color; default the next chart color; on a rangeBar, every active state's."
         },
         "curve": {
@@ -2525,19 +2768,35 @@
           ]
         },
         "entity": {
-          "description": "The Home Assistant entity id, like sensor.outside_temp.",
-          "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
-          "type": "string"
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The Home Assistant entity id, like sensor.outside_temp, or a template that names one."
         },
         "feeds": {
           "description": "sankey: the box it supplies, like House (a supply, drawn on the left).",
           "type": "string"
         },
         "float_precision": {
-          "description": "Decimal places, 0–6.",
-          "maximum": 6,
-          "minimum": 0,
-          "type": "integer"
+          "anyOf": [
+            {
+              "maximum": 6,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "Decimal places, 0–6."
         },
         "group_by": {
           "additionalProperties": false,
@@ -2582,8 +2841,16 @@
           "type": "string"
         },
         "name": {
-          "description": "Its name in the legend and labels; default the entity's friendly name.",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "Its name in the legend and labels; default the entity's friendly name."
         },
         "opacity": {
           "description": "Fill opacity, 0–1; default 0.7.",
@@ -2685,8 +2952,16 @@
           ]
         },
         "unit": {
-          "description": "Its unit; default the entity's.",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "Its unit; default the entity's."
         },
         "yaxis_id": {
           "description": "Plot it on the yaxis with this id; default the first.",
@@ -2901,8 +3176,16 @@
       "type": "array"
     },
     "site": {
-      "description": "The installation's name, shown in the frame and in default banners.",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+          "type": "string"
+        }
+      ],
+      "description": "The installation's name, shown in the frame and in default banners. A template shows its result, live."
     },
     "theme": {
       "anyOf": [

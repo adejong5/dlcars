@@ -83,11 +83,11 @@ LCARdS's presets hide the entity's name and value: show them with
 | `entity` | yes | The entity it shows and sets: a light's brightness, a cover's position, a fan's speed, a climate's or water heater's temperature, a media player's volume, a humidifier's humidity, a valve's position, an `input_number` or a `number`. Any other number, a sensor's say, it only shows. Or a [template](templates.md#an-entity-written-as-a-template) that names one. |
 | `preset` |  | LCARdS's look for it: `pills-basic`, `pills-left-border`, `pills-left-border-rounded`, `gauge-basic`, `gauge-left-border`, `gauge-left-border-rounded`, `shaped-horizontal`, `shaped-vertical`, `ring`, `picard-ring`, `picard-gauge-vertical`, `picard-gauge-column` ([Presets](sliders.md#presets)). |
 | `component` |  | The drawing, when no preset sets it: `default`, `picard`, `demo`, `shaped`, `ring`; default `default`. |
-| `height` |  | The slider's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `5rem`, `3rem` for a row of pills, `14rem` for a ring and `18rem` for an upright slider. |
-| `width` |  | The slider's width, in the same units as `height`; default its column's, or `8rem` for an upright slider. It never grows past its column. |
+| `height` |  | The slider's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `5rem`, `3rem` for a row of pills, `14rem` for a ring and `18rem` for an upright slider. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly. |
+| `width` |  | The slider's width, in the same units as `height`; default its column's, or `8rem` for an upright slider. It never grows past its column. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly. |
 | `control` |  | What it sets and how: [below](#control). |
-| `style` |  | LCARdS's slider style, as its card takes it: the track, pills, gauge, ring, borders, colors, ranges and markers. Duotronic LCARS passes it to LCARdS, which checks it. A marker or band can follow another entity: [Markers that follow other entities](sliders.md#markers-that-follow-other-entities). |
-| `text` |  | LCARdS's text fields: the name and value labels, where they go and how they look, and fields of your own. |
+| `style` |  | LCARdS's slider style, as its card takes it: the track, pills, gauge, ring, borders, colors, ranges and markers. Duotronic LCARS passes it to LCARdS, which checks it. A marker or band can follow another entity: [Markers that follow other entities](sliders.md#markers-that-follow-other-entities). Its Jinja2 is rendered by Home Assistant ([Templates](templates.md#templates-in-drawings)). |
+| `text` |  | LCARdS's text fields: the name and value labels, where they go and how they look, and fields of your own. Its Jinja2 is rendered by Home Assistant ([Templates](templates.md#templates-in-drawings)). |
 | `ranges_attribute` |  | The attribute LCARdS compares with a style's `above`, `below` and `between` ranges; default the state. `brightness_pct` is a light's brightness, 0–100. |
 | `state_attribute` |  | The attribute whose value picks a style's state color, before the state. |
 <!-- end generated -->
@@ -97,11 +97,11 @@ LCARdS's presets hide the entity's name and value: show them with
 <!-- generated: slider-control -->
 | Setting | Required | Meaning |
 |---|---|---|
-| `min` |  | The low end; default the attribute's (0 for a percentage). |
-| `max` |  | The high end; default the attribute's (100 for a percentage). |
-| `step` |  | The step between values; default the attribute's. |
+| `min` |  | The low end; default the attribute's (0 for a percentage). May be a template. |
+| `max` |  | The high end; default the attribute's (100 for a percentage). May be a template. |
+| `step` |  | The step between values; default the attribute's. May be a template. |
 | `attribute` |  | The attribute it shows and sets; default the domain's: a light's `brightness`, a cover's `current_position` … Also settable: a light's `color_temp_kelvin`, a cover's `current_tilt_position`, a climate's `target_temp_low`, `target_temp_high` and `humidity`. Any other attribute is shown, not set. |
-| `locked` |  | `true`: it only shows the value. Default `false` when it can set its attribute. |
+| `locked` |  | `true`: it only shows the value. Default `false` when it can set its attribute. May be a template. |
 | `live_update` |  | The entity follows the slider while it is dragged, at most five times a second, not only when it is let go. Default `true` for a light, `false` for anything else. |
 | `invert_value` |  | `true` swaps the ends: the slider's low end sets the high value. |
 <!-- end generated -->
@@ -161,10 +161,10 @@ the LCARdS slider card that suits a wall console:
 - **Templates run on the server.** A `[[[ … ]]]` template or a token in
   `text` or `style` sees the slider's own entity and the entities it names
   ([Markers that follow other entities](#markers-that-follow-other-entities)),
-  not every entity in Home Assistant. A Jinja2 template needs Home
-  Assistant to run it, so a slider's settings can't have one: the site file
-  doesn't load until it is a token or a `[[[ … ]]]` template.
-  It has 10 seconds and 64 MB: a template that runs away shows nothing, and
+  not every entity in Home Assistant. Jinja2 is rendered by Home
+  Assistant, and its result put in its place before the slider is drawn
+  ([Templates in drawings](templates.md#templates-in-drawings)).
+  A template has 10 seconds and 64 MB: a template that runs away shows nothing, and
   doesn't slow the server.
 - **Colors are the theme's.** The color names LCARdS reads are the theme's
   ([Themes](../design/themes.md#writing-a-theme)).

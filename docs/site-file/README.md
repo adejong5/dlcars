@@ -108,7 +108,7 @@ so on).
 <!-- generated: top -->
 | Setting | Required | Meaning |
 |---|---|---|
-| `site` |  | The installation's name, shown in the frame and in default banners. |
+| `site` |  | The installation's name, shown in the frame and in default banners. A [template](templates.md#page-level-texts) shows its result, live. |
 | `alert` |  | Whether the pages follow LCARdS's alert mode (`input_select.lcards_alert_mode`): `follow` (the default) recolors them for a red, yellow, blue, gray or black alert; `ignore` keeps the theme's colors ([Alerts](alerts.md)). |
 | `alert_overlay` |  | How the pages show an alert, with LCARdS's alert overlay card's settings: the alert symbol over the page, or in a band across it ([The overlay](alerts.md#the-overlay)). `false` turns it off. |
 | `theme` |  | The pages' theme ([Themes](pages.md#themes)): a theme's name, `{ entity }` for an entity whose state is one, or a template that returns one: `[[[ … ]]]`, Jinja2 (`{{ … }}`), or text with tokens such as `{states.input_select.lcars_theme.state}`. Default: the server's default theme (`THEME`, the app's **Default theme**). |

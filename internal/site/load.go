@@ -127,6 +127,15 @@ func sortProblems(ps []Problem) {
 
 const defaultLabel = "LCARS"
 
+// DefaultBanner is the banner of a page whose site file gives none: its
+// title, after the site's name when the site file gives one.
+func DefaultBanner(site, title string) string {
+	if site == "" {
+		return strings.ToUpper(title)
+	}
+	return strings.ToUpper(site) + " • " + strings.ToUpper(title)
+}
+
 // ── file schema ─────────────────────────────────────────────
 
 type fileYAML struct {
@@ -216,6 +225,7 @@ type controlYAML struct {
 	InvertValue *bool    `yaml:"invert_value"`
 	line        int
 	keys        map[string]int
+	tpls        map[string]rawTemplate
 }
 
 // sliderKeys are LCARdS slider card settings a slider drawn on the server
@@ -298,11 +308,12 @@ func (sl *sliderYAML) UnmarshalYAML(n *yaml.Node) error {
 
 func (c *controlYAML) UnmarshalYAML(n *yaml.Node) error {
 	type plain controlYAML
+	tpls := takeTemplates(n, "control.", "min", "max", "step", "locked")
 	keys, err := strictDecode(n, (*plain)(c), "a slider's control")
 	if err != nil {
 		return err
 	}
-	c.line, c.keys = n.Line, keys
+	c.line, c.keys, c.tpls = n.Line, keys, tpls
 	return nil
 }
 
@@ -380,7 +391,12 @@ type sourceYAML struct {
 	PartOf         *string      `yaml:"part_of"`
 	line           int
 	keys           map[string]int
+	tpls           map[string]rawTemplate
 }
+
+// sourceTemplates are the settings of a chart's source that may be
+// templates.
+var sourceTemplates = []string{"name", "unit", "float_precision", "color"}
 
 // sourceStates are a rangeBar source's states: LCARdS's list of the states
 // to draw, or a mapping of them to the words on their bars.
@@ -406,13 +422,14 @@ func (sy sourceYAML) item() itemYAML {
 	return itemYAML{Entity: sy.Entity, Preset: sy.Preset, Name: sy.Name, Unit: sy.Unit, FloatPrecision: sy.FloatPrecision,
 		Color: sy.Color, States: sy.States.words, Type: sy.Type, Curve: sy.Curve, StrokeWidth: sy.StrokeWidth, StrokeDash: sy.StrokeDash,
 		Opacity: sy.Opacity, Statistics: sy.Statistics, GroupBy: sy.GroupBy, MinDuration: sy.MinDuration, YAxisID: sy.YAxisID,
-		Path: sy.Path, Feeds: sy.Feeds, PartOf: sy.PartOf, line: sy.line, keys: sy.keys}
+		Path: sy.Path, Feeds: sy.Feeds, PartOf: sy.PartOf, line: sy.line, keys: sy.keys, tpls: sy.tpls}
 }
 
 // lengthYAML is a size: a number of pixels, as LCARdS reads one, or a CSS
 // length written out.
 type lengthYAML struct {
 	css  string
+	raw  string // as the file writes it, for a template
 	ok   bool
 	line int
 }
@@ -424,15 +441,8 @@ func (l *lengthYAML) UnmarshalYAML(n *yaml.Node) error {
 	if n.Kind != yaml.ScalarNode {
 		return nil
 	}
-	v := strings.TrimSpace(n.Value)
-	if f, err := strconv.ParseFloat(v, 64); err == nil {
-		l.css, l.ok = strconv.FormatFloat(f, 'f', -1, 64)+"px", f > 0
-		return nil
-	}
-	if m := lengthRe.FindStringSubmatch(v); m != nil {
-		f, _ := strconv.ParseFloat(m[1], 64)
-		l.css, l.ok = v, f > 0
-	}
+	l.raw = n.Value
+	l.css, l.ok = ParseLength(n.Value)
 	return nil
 }
 
@@ -445,6 +455,7 @@ type axisYAML struct {
 	Decimals *int     `yaml:"decimals"`
 	line     int
 	keys     map[string]int
+	tpls     map[string]rawTemplate
 }
 
 type bandYAML struct {
@@ -484,6 +495,7 @@ type thresholdYAML struct {
 	Color string   `yaml:"color"`
 	Dash  bool     `yaml:"dash"`
 	line  int
+	tpls  map[string]rawTemplate
 }
 
 type statsYAML struct {
@@ -994,20 +1006,22 @@ var AnimationPresets = []string{"blink", "strobe", "pulse"}
 
 func (t *thresholdYAML) UnmarshalYAML(n *yaml.Node) error {
 	type plain thresholdYAML
+	tpls := takeTemplates(n, "", "value", "label", "color")
 	if _, err := strictDecode(n, (*plain)(t), "a threshold"); err != nil {
 		return err
 	}
-	t.line = n.Line
+	t.line, t.tpls = n.Line, tpls
 	return nil
 }
 
 func (a *axisYAML) UnmarshalYAML(n *yaml.Node) error {
 	type plain axisYAML
+	tpls := takeTemplates(n, "", "min", "max")
 	keys, err := strictDecode(n, (*plain)(a), "an axis")
 	if err != nil {
 		return err
 	}
-	a.line, a.keys = n.Line, keys
+	a.line, a.keys, a.tpls = n.Line, keys, tpls
 	return nil
 }
 
@@ -1042,11 +1056,12 @@ func (sy *sourceYAML) UnmarshalYAML(n *yaml.Node) error {
 	if err := hint(n, sourceKeys); err != nil {
 		return err
 	}
+	tpls := takeTemplates(n, "", sourceTemplates...)
 	keys, err := strictDecode(n, (*plain)(sy), "a source")
 	if err != nil {
 		return err
 	}
-	sy.line, sy.keys = n.Line, keys
+	sy.line, sy.keys, sy.tpls = n.Line, keys, tpls
 	return nil
 }
 
@@ -1424,14 +1439,6 @@ type builder struct {
 	ctlEntity map[string]string // each control's entity, by id
 }
 
-// noTemplate refuses a template in a setting that takes none, which
-// would otherwise show as written.
-func (b *builder) noTemplate(line int, what, v string) {
-	if _, ok, _ := ParseTemplate(v, "sensor.x", 0); ok {
-		b.add(line, "%s takes no template yet; write its text (an item's, a control's and an entity button's settings take them)", what)
-	}
-}
-
 func (b *builder) add(line int, format string, a ...any) {
 	b.errs.Problems = append(b.errs.Problems, Problem{line, fmt.Sprintf(format, a...)})
 }
@@ -1459,8 +1466,7 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 		b.presets[k] = p
 	}
 
-	s := &Site{Label: f.Site, Alert: AlertFollow}
-	b.noTemplate(at(f.keys, "site", f.line), "the site's name", f.Site)
+	s := &Site{Label: f.Site, Named: f.Site != "", Alert: AlertFollow}
 	if s.Label == "" {
 		s.Label = defaultLabel
 	}
@@ -1473,6 +1479,10 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 	}
 	s.Variables = b.variables(f.Variables, nil, "")
 	b.vars = s.Variables
+	siteTpl := b.slot(&s.Fields, "site", f.Site, at(f.keys, "site", f.line))
+	if siteTpl {
+		s.Label = defaultLabel
+	}
 	s.Overlay = b.overlay(f.Overlay)
 	s.Theme = b.theme(f.Theme, s.Variables, "")
 
@@ -1513,7 +1523,7 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 		if py.Theme.set {
 			p.Theme = b.theme(py.Theme, p.Variables, fmt.Sprintf("page %q", py.Slug))
 		}
-		if py.Screen != "" {
+		if py.Screen != "" && !b.slot(&p.Layout, "screen", py.Screen, at(py.keys, "screen", py.line)) {
 			if sc, ok := parseScreen(py.Screen); ok {
 				p.Screen = sc
 			} else {
@@ -1532,15 +1542,19 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 			b.add(py.line, "page slug %q is used twice (first at line %d)", py.Slug, slugs[py.Slug])
 		}
 		slugs[py.Slug] = py.line
-		b.noTemplate(at(py.keys, "title", py.line), "a page's title", py.Title)
-		b.noTemplate(at(py.keys, "banner", py.line), "a page's banner", py.Banner)
 		if py.Title == "" {
 			b.add(py.line, "page %q needs a title", py.Slug)
 		}
-		if p.Banner == "" {
-			p.Banner = strings.ToUpper(py.Title)
-			if f.Site != "" {
-				p.Banner = strings.ToUpper(f.Site) + " • " + p.Banner
+		if b.slot(&p.Fields, "title", py.Title, at(py.keys, "title", py.line)) {
+			p.Title = py.Slug
+		}
+		if b.slot(&p.Fields, "banner", py.Banner, at(py.keys, "banner", py.line)) {
+			p.Banner = ""
+		}
+		if py.Banner == "" {
+			p.Banner, p.AutoBanner = DefaultBanner(f.Site, p.Title), true
+			if siteTpl {
+				p.Banner = DefaultBanner(s.Label, p.Title)
 			}
 		}
 		for _, pl := range py.Controls {
@@ -1565,13 +1579,7 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 				cs = append(cs, b.section(sy, ctlIDs))
 			}
 			p.Cols = append(p.Cols, cs)
-			width := ""
-			if w := col.Width; w != nil {
-				if !w.ok {
-					b.add(w.line, "width: write a number of pixels, or a length in px, rem, em or vh, like 200 or 12rem")
-				}
-				width = w.css
-			}
+			width, _ := b.length(&p.Layout, fmt.Sprintf("columns.%d.width", len(p.ColWidths)), col.Width, "200 or 12rem")
 			p.ColWidths = append(p.ColWidths, width)
 		}
 		if wraps, row := ColumnsWrap(p); wraps {
@@ -1595,14 +1603,15 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 		for _, by := range f.Sidebar {
 			s.Sidebar = append(s.Sidebar, b.button(by, ctlIDs))
 		}
-		linked := map[string]bool{}
+		linked, any := map[string]bool{}, false
 		for _, bs := range append(panelButtons(panels), s.Sidebar) {
 			for _, bt := range bs {
 				linked[bt.Page] = true
+				any = any || bt.Nav // a template may link any page
 			}
 		}
 		for _, p := range s.Pages {
-			if !linked[p.Slug] {
+			if !linked[p.Slug] && !any {
 				b.warn(line, "page %q has no link in the sidebar or a sidebar panel, so a console can reach it only by its address: add { tap_action: { action: navigate, navigation_path: /%s } }", p.Slug, p.Slug)
 			}
 		}
@@ -1700,18 +1709,12 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 	bt := Button{Line: by.line, Control: by.Control, Entity: by.Entity, EntityTpl: etpl, States: by.States}
 	if by.Name != nil {
 		bt.Label = *by.Name
-		if by.Entity == "" {
-			b.noTemplate(at(by.keys, "name", by.line), "a page link's or a label's name", *by.Name)
-		}
 	}
 	if a := by.TapAction; a != nil {
 		switch a.Action {
 		case "navigate":
-			path, ok := strings.CutPrefix(a.NavigationPath, "/")
-			if !ok || !slugRe.MatchString(path) {
-				b.add(at(a.keys, "navigation_path", a.line), "navigation_path %q: a page's slug after a /, like /climate", a.NavigationPath)
-			}
-			bt.Page = path
+			bt.Page = b.navigate(&bt.Fields, a, "")
+			bt.Nav = bt.Fields["navigation_path"].Source != ""
 		case "none":
 		case "":
 			b.add(a.line, "tap_action needs an action: navigate, with navigation_path, for a page link")
@@ -1748,6 +1751,12 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 			if line, ok := by.keys[k]; ok {
 				b.add(line, "%s is for a control or an entity button: a page link or a label shows its name", k)
 			}
+		}
+		for k, t := range b.fields(by.tpls, "", "") { // its name: a live slot
+			if bt.Fields == nil {
+				bt.Fields = Fields{}
+			}
+			bt.Fields[k] = t
 		}
 	}
 	if by.Control != "" && !ctlIDs[by.Control] {
@@ -1995,7 +2004,9 @@ var itemFields = map[string][]string{
 
 func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 	sec := Section{Heading: sy.Heading, Kind: sy.Type, PillCols: sy.PillCols}
-	b.noTemplate(at(sy.keys, "heading", sy.line), "a section's heading", sy.Heading)
+	if b.slot(&sec.Head, "heading", sy.Heading, at(sy.keys, "heading", sy.line)) {
+		sec.Heading = ""
+	}
 	allowed, ok := sectionFields[sy.Type]
 	switch {
 	case ok:
@@ -2010,7 +2021,7 @@ func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 		return sec
 	}
 	if sy.Slider != nil {
-		sec.Slider = b.slider(sy.Slider)
+		sec.Slider = b.slider(sy.Slider, &sec.Layout)
 		return sec
 	}
 	if sy.Weather != nil {
@@ -2027,12 +2038,12 @@ func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 	if line, ok := sy.keys["pill_cols"]; ok && sy.PillCols != 1 && sy.PillCols != 3 {
 		b.add(line, "pill_cols must be 1 or 3 (leave it out for the default)")
 	}
-	if line, ok := sy.keys["color"]; ok {
+	if line, ok := sy.keys["color"]; ok && !b.slot(&sec.Head, "color", sy.Color, line) {
 		sec.Color = b.color(line, sy.Color)
 	}
 
 	if sy.Type == KindPicture {
-		sec.Picture = b.picture(sy)
+		sec.Picture = b.picture(sy, &sec.Layout)
 		return sec
 	}
 	if sy.Type == KindControls {
@@ -2067,7 +2078,7 @@ func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 			e.Series.Draw = src.States.draw
 			sec.Elems = append(sec.Elems, e)
 		}
-		sec.Chart = b.chart(sy, sec.Elems)
+		sec.Chart, sec.Fields = b.chart(sy, sec.Elems, &sec.Layout)
 		return sec
 	}
 	if len(sy.Items) == 0 {
@@ -2087,9 +2098,6 @@ func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 var (
 	statesToken = regexp.MustCompile(`\{\s*states\.(?:([a-z_]+\.[a-z0-9_]+)\.(?:(state)\b|attributes\.(\w+))?)?`)
 	statesIndex = regexp.MustCompile(`states\[\s*['"]([a-z_]+\.[a-z0-9_]+)['"]\s*\]`)
-	// jinjaTemplate is the start of a Jinja2 template, as LCARdS recognizes
-	// one: an expression, a statement or a comment.
-	jinjaTemplate = regexp.MustCompile(`\{\{|\{%|\{#`)
 )
 
 // eachString calls f with each string in v, a value decoded from YAML.
@@ -2108,8 +2116,6 @@ func eachString(v any, f func(string)) {
 	}
 }
 
-// slider builds a slider section: LCARdS's card config, checked as far as
-// the site file goes (LCARdS checks the rest as it draws).
 // weather builds a weather section: its entity a weather entity, its
 // parts WeatherParts in their order, all of them by default (the alert
 // when it has one).
@@ -2118,7 +2124,6 @@ func (b *builder) weather(wy *weatherYAML) *Weather {
 	if wy.Animate != nil {
 		w.Animate = *wy.Animate
 	}
-	b.noTemplate(at(wy.keys, "heading", wy.line), "a section's heading", wy.Heading)
 	if line, ok := wy.keys["entity"]; !ok {
 		b.add(wy.line, "a weather section needs an entity, like weather.home")
 	} else if !entityRe.MatchString(wy.Entity) || domain(wy.Entity) != "weather" {
@@ -2186,7 +2191,9 @@ func (b *builder) weather(wy *weatherYAML) *Weather {
 	return w
 }
 
-func (b *builder) slider(sy *sliderYAML) *Slider {
+// slider builds a slider section: LCARdS's card config, checked as far as
+// the site file goes (LCARdS checks the rest as it draws).
+func (b *builder) slider(sy *sliderYAML, layout *Fields) *Slider {
 	var etpl *Template
 	if _, ok := sy.keys["entity"]; !ok {
 		b.add(sy.line, "a slider section needs an entity, like light.bridge")
@@ -2198,6 +2205,7 @@ func (b *builder) slider(sy *sliderYAML) *Slider {
 		}
 	}
 	sl := &Slider{Entity: sy.Entity, EntityTpl: etpl, Line: sy.line, Config: map[string]any{"entity": sy.Entity}}
+	var raw map[string]rawTemplate
 	if line, ok := sy.keys["preset"]; ok {
 		if !contains(SliderPresets, sy.Preset) {
 			b.add(line, "slider preset %q: use one of %s%s", sy.Preset, strings.Join(SliderPresets, ", "), suggest(sy.Preset, toSet(SliderPresets)))
@@ -2210,19 +2218,14 @@ func (b *builder) slider(sy *sliderYAML) *Slider {
 		}
 		sl.Config["component"] = sy.Component
 	}
-	if h := sy.Height; h != nil {
-		if !h.ok {
-			b.add(h.line, "height: write a number of pixels, or a length in px, rem, em or vh, like 60 or 4rem")
-		}
-		sl.Height = h.css
+	// A size written as a template takes the default until its result.
+	if h, t := b.length(layout, "height", sy.Height, "60 or 4rem"); sy.Height != nil && !t {
+		sl.Height = h
 	} else {
 		sl.Height = sliderHeight(sy.Preset, sy.Component)
 	}
-	if w := sy.Width; w != nil {
-		if !w.ok {
-			b.add(w.line, "width: write a number of pixels, or a length in px, rem, em or vh, like 120 or 8rem")
-		}
-		sl.Width = w.css
+	if w, t := b.length(layout, "width", sy.Width, "120 or 8rem"); sy.Width != nil && !t {
+		sl.Width = w
 	} else {
 		sl.Width = sliderWidth(sy.Preset)
 	}
@@ -2243,6 +2246,7 @@ func (b *builder) slider(sy *sliderYAML) *Slider {
 			b.add(c.keys["max"], "control min and max are the same")
 		}
 		sl.Config["control"] = ctl
+		raw = c.tpls
 	}
 	named := map[string]*SliderRead{}
 	read := func(id string) *SliderRead {
@@ -2258,11 +2262,19 @@ func (b *builder) slider(sy *sliderYAML) *Slider {
 		}
 		v := map[string]map[string]any{"style": sy.Style, "text": sy.Text}[k]
 		sl.Config[k] = jsonable(v)
-		jinja := false
+		// Jinja2 is Home Assistant's to render: the server puts its result
+		// in the config before each drawing. LCARdS runs the rest itself.
+		eachTemplate(sl.Config[k], k, func(path, src string) {
+			if isJinja(src) {
+				if raw == nil {
+					raw = map[string]rawTemplate{}
+				}
+				raw[path] = rawTemplate{src, line}
+			}
+		})
 		eachString(sl.Config[k], func(s string) {
-			if !jinja && jinjaTemplate.MatchString(s) {
-				jinja = true
-				b.add(line, "%s: %q is a Jinja2 template, which needs Home Assistant to run it, and a slider is drawn on the server: write a {states.…} token or a [[[ … ]]] template, like {states.sensor.demo_temperature.state} or [[[ return states['sensor.demo_temperature'].state ]]]", k, s)
+			if isJinja(s) {
+				return
 			}
 			for _, m := range statesToken.FindAllStringSubmatch(s, -1) {
 				if m[1] == "" {
@@ -2299,6 +2311,7 @@ func (b *builder) slider(sy *sliderYAML) *Slider {
 			sl.Config[k] = v
 		}
 	}
+	sl.Fields = b.fields(raw, sy.Entity, "")
 	return sl
 }
 
@@ -2357,7 +2370,7 @@ func jsonable(v any) any {
 }
 
 // chart builds a chart section's spec, its series from the built sources.
-func (b *builder) chart(sy sectionYAML, elems []Elem) *chart.Spec {
+func (b *builder) chart(sy sectionYAML, elems []Elem, layout *Fields) (*chart.Spec, Fields) {
 	sp := &chart.Spec{Type: chart.Line, Span: chart.DefaultSpan}
 	if line, ok := sy.keys["chart_type"]; ok {
 		switch {
@@ -2379,12 +2392,7 @@ func (b *builder) chart(sy sectionYAML, elems []Elem) *chart.Spec {
 		}
 		sp.Span = d
 	}
-	if h := sy.Height; h != nil {
-		if !h.ok {
-			b.add(h.line, "height: write a number of pixels, or a length in px, rem, em or vh, like 200 or 12rem")
-		}
-		sp.Height = h.css
-	}
+	sp.Height, _ = b.length(layout, "height", sy.Height, "200 or 12rem")
 	value := chart.IsValue(sp.Type)
 	// The settings (the section's and its style's) that don't apply to the type.
 	style := sy.Style
@@ -2410,11 +2418,22 @@ func (b *builder) chart(sy sectionYAML, elems []Elem) *chart.Spec {
 	applies(style.keys, "style.")
 
 	sp.Axes = b.axes(sy)
+	raw := map[string]rawTemplate{}
+	for i, y := range sy.YAxis {
+		for k, r := range y.tpls {
+			raw[fmt.Sprintf("yaxis.%d.%s", i, k)] = r
+		}
+	}
 	if chart.Applies(chart.SettingTypes, "thresholds", sp.Type) {
 		sp.ZeroLine = style.ZeroLine
-		for _, t := range style.Thresholds {
+		for i, t := range style.Thresholds {
+			for k, r := range t.tpls {
+				raw[fmt.Sprintf("style.thresholds.%d.%s", i, k)] = r
+			}
 			th := chart.Threshold{Label: t.Label, Dash: t.Dash}
-			if t.Value == nil {
+			if _, ok := t.tpls["value"]; ok {
+				// its template's result, when it has one
+			} else if t.Value == nil {
 				b.add(t.line, "a threshold needs a value")
 			} else {
 				th.Value = *t.Value
@@ -2512,7 +2531,7 @@ func (b *builder) chart(sy sectionYAML, elems []Elem) *chart.Spec {
 		}
 		sp.Series = append(sp.Series, s)
 	}
-	return sp
+	return sp, b.fields(raw, "", "")
 }
 
 // gaugeStyle reads style.gauge for a gauge or a radial bar: the arc and the
@@ -2637,10 +2656,6 @@ func (b *builder) elem(kind string, it itemYAML) Elem {
 		if !ok {
 			b.add(it.line, "item needs an entity id like sensor.outside_temp (got %q)", it.Entity)
 		}
-		if etpl != nil && kind == KindChart {
-			b.add(it.line, "a chart source's entity takes no template yet; write its id")
-			etpl = nil
-		}
 	}
 	allowed := toSet(itemFields[kind])
 	for k, line := range it.keys {
@@ -2738,12 +2753,6 @@ func (b *builder) elem(kind string, it itemYAML) Elem {
 	case KindChart:
 		e.Kind = ElemSeries
 		e.Series = b.series(it.Entity, it.line, m)
-		for _, k := range sortedKeys(m.tpls) {
-			b.add(m.tpls[k].line, "%s: a chart's sources take no templates; write the value", k)
-		}
-		m.tpls = nil
-		b.noTemplate(at(it.keys, "name", it.line), "a chart source's name", str(m.Name))
-		b.noTemplate(at(it.keys, "unit", it.line), "a chart source's unit", str(m.Unit))
 	default: // cells, cascade
 		e.Kind = ElemTile
 		e.Tile = view.TileSpec{Label: str(m.Name), Unit: str(m.Unit), Format: formatter(m), Animations: b.animations(it.Entity, m)}

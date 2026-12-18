@@ -451,6 +451,10 @@ var (
 
 // resolveColor turns a color as the site file writes it into CSS an old
 // browser reads, or says why it can't.
+// ResolveColor is a color setting as CSS, or why it isn't a color: the
+// check every color written out or given by a template passes.
+func ResolveColor(c string) (string, error) { return resolveColor(c) }
+
 func resolveColor(c string) (string, error) {
 	c = strings.TrimSpace(c)
 	lc := strings.ToLower(c)

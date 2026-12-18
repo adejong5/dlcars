@@ -9,11 +9,17 @@ import "fmt"
 import (
 	"github.com/adejong5/dlcars/internal/chart"
 	"github.com/adejong5/dlcars/internal/view"
+	"maps"
 )
 
 // Site is one installation's dashboards.
 type Site struct {
-	Label   string        // installation name in the frame's 01 panel
+	Label string // installation name in the frame's 01 panel
+	// Fields are its name written as a template (site), a live slot on
+	// every page; Label is then the name until it has a result. Named:
+	// the site file gives a name, which default banners begin with.
+	Fields  Fields
+	Named   bool
 	Alert   Alert         // whether its pages follow LCARdS's alert mode
 	Overlay *AlertOverlay // how they show an alert; nil: LCARdS's defaults
 	Theme   Theme         // its pages' theme; zero: the server's default
@@ -36,7 +42,17 @@ type Site struct {
 // Panels are the site's panels, the same on every page, left of the sidebar.
 type Page struct {
 	Slug, Title, Banner string
-	Screen              Screen
+	// Fields are its title and banner written as templates (title,
+	// banner), live slots; Title and Banner are then what shows until
+	// they have results. AutoBanner: the site file gives no banner, so it
+	// is the site's name and the title, following their templates.
+	Fields     Fields
+	AutoBanner bool
+	// Layout are its screen and its columns' widths written as templates
+	// (screen, columns.0.width), whose new results reload it; Screen and
+	// ColWidths are then the defaults until they have results.
+	Layout Fields
+	Screen Screen
 	// Theme is the page's theme: its own, else its site's; zero: the
 	// server's default.
 	Theme Theme
@@ -88,9 +104,13 @@ type Button struct {
 	// EntityTpl is its entity written as a template: Entity is then the
 	// template's mirror (Template.ID), which shows the entity it names.
 	EntityTpl *Template
-	// Fields are an entity button's settings written as templates: name
-	// and its states' words (states.on).
+	// Fields are a button's settings written as templates: an entity
+	// button's name and its states' words (states.on), a page link's or
+	// a label's name (a live slot), a page link's navigation_path (a
+	// layout template, whose new result reloads every page; Page is then
+	// "" until it has one, and Nav is set).
 	Fields Fields
+	Nav    bool
 }
 
 // Buttons is every sidebar's buttons: each sidebar panel's (every page has
@@ -154,9 +174,20 @@ type Section struct {
 	Elems    []Elem
 	Groups   [][]Placed
 	Chart    *chart.Spec // chart sections: the chart, its series one per elem
-	Slider   *Slider     // slider sections
-	Picture  *Picture    // picture sections
-	Weather  *Weather    // weather sections
+	// Fields are a chart's own settings' templates (its sources' are their
+	// elems'): style.thresholds.0.value, yaxis.0.min.
+	Fields Fields
+	// Head are its heading and color written as templates (heading,
+	// color), live slots; Heading and Color are then empty.
+	Head Fields
+	// Layout are its chart's, slider's or picture's sizes and its
+	// picture's link written as templates (height, width,
+	// navigation_path), whose new results reload the pages showing it;
+	// the settings are then their defaults until they have results.
+	Layout  Fields
+	Slider  *Slider  // slider sections
+	Picture *Picture // picture sections
+	Weather *Weather // weather sections
 }
 
 // Weather is a weather section: a weather entity's conditions drawn over a
@@ -285,6 +316,11 @@ type Slider struct {
 	// redrawn when that changes.
 	States []string
 	Reads  map[string]SliderRead // by entity, for each of States
+	// Fields are its settings' templates the server runs: its control's
+	// (control.min, control.locked) and the Jinja2 in its style and text
+	// (style.track.color), whose results go in its config for each drawing
+	// (Resolved). LCARdS runs its JavaScript and tokens itself.
+	Fields Fields
 }
 
 // SliderRead is what a slider's settings read of another entity: its
@@ -494,6 +530,10 @@ type OverlayLook struct {
 	// such as LCARdS's alert message helper's,
 	// {{ states('input_text.lcards_alert_message') }}.
 	AlertTextTpl, SubTextTpl Template
+	// Fields are its settings' templates (Resolve): dismiss_mode,
+	// auto_dismiss_seconds, display, band.position, band.height and
+	// band.emblem.
+	Fields Fields
 }
 
 // For is the overlay's settings for mode: its condition's over its own,
@@ -525,6 +565,21 @@ func (o *AlertOverlay) For(mode string) OverlayLook {
 		}
 		if x.SubText != "" || !x.SubTextTpl.IsZero() {
 			l.SubText, l.SubTextTpl = x.SubText, x.SubTextTpl
+		}
+		// A setting the condition writes out replaces the overlay's
+		// template for it, and its template the overlay's setting.
+		for k, set := range map[string]bool{"dismiss_mode": x.DismissMode != "", "auto_dismiss_seconds": x.AutoSeconds != 0,
+			"display": x.Display != "", "band.position": x.BandPosition != "", "band.height": x.BandHeight != 0, "band.emblem": x.NoEmblem} {
+			if set {
+				delete(l.Fields, k)
+			}
+		}
+		if len(x.Fields) > 0 {
+			l.Fields = maps.Clone(l.Fields)
+			if l.Fields == nil {
+				l.Fields = Fields{}
+			}
+			maps.Copy(l.Fields, x.Fields)
 		}
 	}
 	return l

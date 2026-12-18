@@ -61,7 +61,7 @@ var (
 	tBool = map[string]any{"type": "boolean"}
 	tDur  = map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?\s*[a-zA-Z]+$`}
 	// tLength is a box's height or width: pixels, or a CSS length.
-	tLength       = map[string]any{"oneOf": []any{map[string]any{"type": "number", "exclusiveMinimum": 0}, map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?(px|rem|em|vh)$`}}}
+	tLength       = map[string]any{"oneOf": []any{map[string]any{"type": "number", "exclusiveMinimum": 0, "maximum": 30720}, map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?(px|rem|em|vh)$`}}}
 	tStateContent = map[string]any{"oneOf": []any{
 		map[string]any{"type": "string", "pattern": idRe.String()},
 		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"type": "string", "pattern": idRe.String()}}}}
@@ -81,7 +81,7 @@ func without(settings []setting, names ...string) []setting {
 }
 
 var topSettings = []setting{
-	{"site", false, "The installation's name, shown in the frame and in default banners.", tStr},
+	{"site", false, "The installation's name, shown in the frame and in default banners. A [template](templates.md#page-level-texts) shows its result, live.", orTemplate(tStr)},
 	{"alert", false, "Whether the pages follow LCARdS's alert mode (`input_select.lcards_alert_mode`): `follow` (the default) recolors them for a red, yellow, blue, gray or black alert; `ignore` keeps the theme's colors ([Alerts](alerts.md)).",
 		map[string]any{"type": "string", "enum": []string{string(AlertFollow), string(AlertIgnore)}}},
 	{"alert_overlay", false, "How the pages show an alert, with LCARdS's alert overlay card's settings: the alert symbol over the page, or in a band across it ([The overlay](alerts.md#the-overlay)). `false` turns it off.",
@@ -105,11 +105,11 @@ var topSettings = []setting{
 var pageSettings = []setting{
 	{"slug", true, "The page's URL path in its site (`/home/climate` in the site `home`). Lower-case letters, digits and `-`; not " + reservedList() + ".",
 		map[string]any{"type": "string", "pattern": slugRe.String(), "not": map[string]any{"enum": reservedSlugs()}}},
-	{"title", true, "Shown on the page's sidebar block and in its banner.", tStr},
-	{"banner", false, "The large banner text. Default: the site name and title in capitals, `EXAMPLE • CLIMATE`.", tStr},
+	{"title", true, "Shown on the page's sidebar block and in its banner. A [template](templates.md#page-level-texts) shows its result, live.", orTemplate(tStr)},
+	{"banner", false, "The large banner text. Default: the site name and title in capitals, `EXAMPLE • CLIMATE`. A [template](templates.md#page-level-texts) shows its result, live.", orTemplate(tStr)},
 	{"screen", false, fmt.Sprintf("The console size the page is laid out for, in pixels: `1280x800`, from `%v` to `%v`. "+
-		"In a window of another size the page is scaled to fit. Default: `%v`.", MinScreen, MaxScreen, DefaultScreen),
-		map[string]any{"type": "string", "pattern": screenRe.String()}},
+		"In a window of another size the page is scaled to fit. Default: `%v`. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly.", MinScreen, MaxScreen, DefaultScreen),
+		orTemplate(map[string]any{"type": "string", "pattern": screenRe.String()})},
 	{"theme", false, "The page's theme, in place of the site's: a theme's name, `{ entity }` or a template ([Themes](pages.md#themes)).", tTheme},
 	{"variables", false, "The page's own [variables](pages.md#variables), over its site's of the same names.", tVariables},
 	{"controls", false, "Control ids for the quick-action buttons under the banner ([Controls](controls.md)), or `{ control, show_name, show_state, state_content }` ([What a button shows](controls.md#what-a-button-shows)). Keep it to one or two.",
@@ -118,8 +118,8 @@ var pageSettings = []setting{
 		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"oneOf": []any{
 			map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"$ref": "#/definitions/section"}},
 			map[string]any{"type": "object", "required": []string{"sections"}, "additionalProperties": false, "properties": map[string]any{
-				"width": map[string]any{"description": "The least the column takes on its row before it wraps below: a number of pixels, or a length in px, rem, em or vh; default 400.",
-					"oneOf": []any{map[string]any{"type": "number", "exclusiveMinimum": 0}, map[string]any{"type": "string", "pattern": `^\d+(\.\d+)?(px|rem|em|vh)$`}}},
+				"width": map[string]any{"description": "The least the column takes on its row before it wraps below: a number of pixels, or a length in px, rem, em or vh; default 400. A template reloads the page: use one sparingly.",
+					"anyOf": []any{tLength, tTemplate}},
 				"sections": map[string]any{"description": "Its sections, top to bottom.", "type": "array", "minItems": 1, "items": map[string]any{"$ref": "#/definitions/section"}}}},
 		}}}},
 }
@@ -135,16 +135,16 @@ func orTemplate(t map[string]any) map[string]any {
 // picture's.
 var tNavigate = map[string]any{"type": "object", "additionalProperties": false, "required": []string{"action"}, "properties": map[string]any{
 	"action":          tEnum([]string{"navigate", "none"}),
-	"navigation_path": map[string]any{"type": "string", "pattern": `^/[a-z0-9][a-z0-9-]*$`}}}
+	"navigation_path": orTemplate(map[string]any{"type": "string", "pattern": `^/[a-z0-9][a-z0-9-]*$`})}}
 
 var buttonSettings = []setting{
 	{"control", false, "A [control](controls.md) id: the button presses it and shows its name, and its state if the control says so.", tCtlRef},
-	{"tap_action", false, "A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page.", tNavigate},
+	{"tap_action", false, "A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page. A `navigation_path` [template](templates.md#layout-settings) swaps the button, live.", tNavigate},
 	{"entity", false, "An entity whose state the button shows, as a control button shows its own; pressing it does nothing ([Entity buttons](pages.md#entity-buttons)). Or a [template](templates.md#an-entity-written-as-a-template) that names one.",
 		orTemplate(map[string]any{"type": "string", "pattern": entityRe.String()})},
 	{"states", false, "An entity button: words for its states, as an item's: `{ on: MOTION, off: CLEAR }`; default the state, its `_` as spaces.",
 		map[string]any{"type": "object", "additionalProperties": tStr}},
-	{"name", false, "The button's text; for a page link, default the page's title, and for an entity button the entity's friendly name. A button with no control, page link or entity shows only its name.", tStr},
+	{"name", false, "The button's text; for a page link, default the page's title, and for an entity button the entity's friendly name. A button with no control, page link or entity shows only its name. A [template](templates.md) shows its result, live.", orTemplate(tStr)},
 	{"color", false, "A page link or label's [color](colors.md); default the sidebar blocks' colors in turn. A control button: its colors here, as the control's `color`; default the control's. An entity button: its colors, as a control's `color`; off, default the sidebar blocks' colors in turn.", tCtlColor},
 	{"text_color", false, "A page link or label's text [color](colors.md); default the theme's. A control or entity button: its text colors, as a control's `text_color`; default the control's.", tCtlColor},
 	{"show_name", false, "A control or entity button: `false` hides its name here; default the control's ([What a button shows](controls.md#what-a-button-shows)), and an entity button's shown.", tBool},
@@ -169,14 +169,14 @@ var sectionKindDocs = map[string]string{
 var sectionSettings = []setting{
 	{"type", true, "What the section shows: " + strings.Join(quoteAll(SectionKinds), ", ") + ". A card copied from LCARdS may keep its own: `custom:lcards-chart` is `chart`, `custom:lcards-slider` is `slider`.",
 		map[string]any{"enum": append(append([]string{}, SectionKinds...), "custom:lcards-chart", "custom:lcards-slider")}},
-	{"heading", false, "The section's title: a text bar, or for `controls` the bezel's top piece, and for a `picture` in the image frame the frame's title.", tStr},
+	{"heading", false, "The section's title: a text bar, or for `controls` the bezel's top piece, and for a `picture` in the image frame the frame's title. A [template](templates.md#page-level-texts) shows its result, live (in a picture's frame, the result when the page loads).", orTemplate(tStr)},
 	{"items", false, "Every type but `controls`, `chart`, `slider` and `picture`: the readouts, each naming an entity ([Items](items.md)).",
 		map[string]any{"type": "array", "minItems": 1}},
 	{"groups", false, "`controls`: lists of control ids, one list per bezel piece (below); an id may be `{ control, show_name, show_state, state_content }` ([What a button shows](controls.md#what-a-button-shows)).",
 		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"type": "array", "minItems": 1, "items": tCtlPlace}}},
 	{"pill_cols", false, "`cells` and `controls`: the pill grid, `1` for wide rows or `3` for a dense array; default 2 across. Which ends of each pill are rounded: [Pill corners](sections.md#pill-corners).",
 		map[string]any{"enum": []int{1, 3}}},
-	{"color", false, "`controls`: the bezel [color](colors.md); `readouts`: the readout shell color.", tColor},
+	{"color", false, "`controls`: the bezel [color](colors.md); `readouts`: the readout shell color. A [template](templates.md#page-level-texts) shows its result, live.", tColorT},
 }
 
 // chartSettings are a chart section's own settings ([Charts](charts.md)),
@@ -184,10 +184,10 @@ var sectionSettings = []setting{
 var chartSettings = []setting{
 	{"chart_type", false, "What the chart draws: " + strings.Join(quoteAll(chart.Types), ", ") + "; default `line`.", tEnum(chart.Types)},
 	{"graph_span", false, "How much time it shows, up to now: `30min`, `6h`, `2d`, `1w`; default `24h`.", tDur},
-	{"height", false, "The chart's height, axes and legend included: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `12rem`.", tLength},
-	{"yaxis", false, "The value axes, each `{ id, show, opposite, min, max, decimals }`; sources pick one with `yaxis_id`, or use the first. One axis needs no `id`. `opposite: true` puts an axis on the right ([Value axes](charts.md#value-axes)).",
+	{"height", false, "The chart's height, axes and legend included: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `12rem`. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly.", orTemplate(tLength)},
+	{"yaxis", false, "The value axes, each `{ id, show, opposite, min, max, decimals }`; sources pick one with `yaxis_id`, or use the first. One axis needs no `id`. `opposite: true` puts an axis on the right ([Value axes](charts.md#value-axes)). `min` and `max` may be templates.",
 		map[string]any{"type": "array", "items": map[string]any{"type": "object", "additionalProperties": false,
-			"properties": map[string]any{"id": tStr, "show": tBool, "opposite": tBool, "min": tNumber, "max": tNumber,
+			"properties": map[string]any{"id": tStr, "show": tBool, "opposite": tBool, "min": orTemplate(tNumber), "max": orTemplate(tNumber),
 				"decimals": map[string]any{"type": "integer", "minimum": 0, "maximum": 6}}}}},
 	{"state_bands", false, "Shade an entity's states behind the series, each `{ entity, attribute, states, min_duration, color, opacity, label }`; default its active states at 0.2 ([State bands](charts.md#state-bands)).",
 		map[string]any{"type": "array", "items": map[string]any{"type": "object", "additionalProperties": false, "required": []string{"entity"},
@@ -208,11 +208,11 @@ var sliderSettings = []setting{
 		orTemplate(map[string]any{"type": "string", "pattern": entityRe.String()})},
 	{"preset", false, "LCARdS's look for it: " + strings.Join(quoteAll(SliderPresets), ", ") + " ([Presets](sliders.md#presets)).", tEnum(SliderPresets)},
 	{"component", false, "The drawing, when no preset sets it: " + strings.Join(quoteAll(SliderComponents), ", ") + "; default `default`.", tEnum(SliderComponents)},
-	{"height", false, "The slider's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `5rem`, `3rem` for a row of pills, `14rem` for a ring and `18rem` for an upright slider.", tLength},
-	{"width", false, "The slider's width, in the same units as `height`; default its column's, or `8rem` for an upright slider. It never grows past its column.", tLength},
+	{"height", false, "The slider's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `5rem`, `3rem` for a row of pills, `14rem` for a ring and `18rem` for an upright slider. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly.", orTemplate(tLength)},
+	{"width", false, "The slider's width, in the same units as `height`; default its column's, or `8rem` for an upright slider. It never grows past its column. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly.", orTemplate(tLength)},
 	{"control", false, "What it sets and how: [below](#control).", map[string]any{"$ref": "#/definitions/slider_control"}},
-	{"style", false, "LCARdS's slider style, as its card takes it: the track, pills, gauge, ring, borders, colors, ranges and markers. Duotronic LCARS passes it to LCARdS, which checks it. A marker or band can follow another entity: [Markers that follow other entities](sliders.md#markers-that-follow-other-entities).", map[string]any{"type": "object"}},
-	{"text", false, "LCARdS's text fields: the name and value labels, where they go and how they look, and fields of your own.", map[string]any{"type": "object"}},
+	{"style", false, "LCARdS's slider style, as its card takes it: the track, pills, gauge, ring, borders, colors, ranges and markers. Duotronic LCARS passes it to LCARdS, which checks it. A marker or band can follow another entity: [Markers that follow other entities](sliders.md#markers-that-follow-other-entities). Its Jinja2 is rendered by Home Assistant ([Templates](templates.md#templates-in-drawings)).", map[string]any{"type": "object"}},
+	{"text", false, "LCARdS's text fields: the name and value labels, where they go and how they look, and fields of your own. Its Jinja2 is rendered by Home Assistant ([Templates](templates.md#templates-in-drawings)).", map[string]any{"type": "object"}},
 	{"ranges_attribute", false, "The attribute LCARdS compares with a style's `above`, `below` and `between` ranges; default the state. `brightness_pct` is a light's brightness, 0–100.", tStr},
 	{"state_attribute", false, "The attribute whose value picks a style's state color, before the state.", tStr},
 }
@@ -224,11 +224,11 @@ var pictureSettings = []setting{
 	{"image_entity", false, "Instead of `image`, an `image`, `camera` or `person` entity whose picture it shows, as Home Assistant does: an image entity's and a person's when it changes, a camera's every 10 seconds.", map[string]any{"type": "string", "pattern": `^(image|camera|person)\.[a-z0-9_]+$`}},
 	{"alt_text", false, "What the image shows, for a screen reader; without it the picture is decoration.", tStr},
 	{"frame", false, "What is drawn round it: `none` (the default), `picture` (the image frame, the `heading` its title) or `bracket` (a bracket on each side).", tEnum(PictureFrames)},
-	{"height", false, "The picture's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; the image fits it as `fit` says. Default the image's own shape at the picture's width.", tLength},
-	{"width", false, "The picture's width, in the same units as `height`; default its column's. It never grows past its column.", tLength},
+	{"height", false, "The picture's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; the image fits it as `fit` says. Default the image's own shape at the picture's width. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly.", orTemplate(tLength)},
+	{"width", false, "The picture's width, in the same units as `height`; default its column's. It never grows past its column. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly.", orTemplate(tLength)},
 	{"fit", false, "With a `height`: `contain` shows the whole image (the default), `cover` fills the box and crops the image, `fill` stretches the image to the box.", tEnum(PictureFits)},
 	{"inline", false, "`true` draws an SVG from the `" + ImageDir + "` folder in the page, where it takes the theme's colors: `currentColor` and `var(--…)` in its styles ([Theme colors](#theme-colors)). Up to 256 KB.", tBool},
-	{"tap_action", false, "A press opens a page, as Home Assistant's: `{ action: navigate, navigation_path: /engineering }`; or `{ action: none }`, the default.", tNavigate},
+	{"tap_action", false, "A press opens a page, as Home Assistant's: `{ action: navigate, navigation_path: /engineering }`; or `{ action: none }`, the default. A `navigation_path` [template](templates.md#layout-settings) swaps the link, live.", tNavigate},
 }
 
 // weatherSettings are a weather section's own settings ([Weather](weather.md)).
@@ -255,20 +255,20 @@ var weatherAlertSettings = []setting{
 
 // sliderControlSettings are a slider's control settings, LCARdS's.
 var sliderControlSettings = []setting{
-	{"min", false, "The low end; default the attribute's (0 for a percentage).", tNumber},
-	{"max", false, "The high end; default the attribute's (100 for a percentage).", tNumber},
-	{"step", false, "The step between values; default the attribute's.", map[string]any{"type": "number", "exclusiveMinimum": 0}},
+	{"min", false, "The low end; default the attribute's (0 for a percentage). May be a template.", orTemplate(tNumber)},
+	{"max", false, "The high end; default the attribute's (100 for a percentage). May be a template.", orTemplate(tNumber)},
+	{"step", false, "The step between values; default the attribute's. May be a template.", orTemplate(map[string]any{"type": "number", "exclusiveMinimum": 0})},
 	{"attribute", false, "The attribute it shows and sets; default the domain's: a light's `brightness`, a cover's `current_position` … Also settable: a light's `color_temp_kelvin`, a cover's `current_tilt_position`, a climate's `target_temp_low`, `target_temp_high` and `humidity`. Any other attribute is shown, not set.", tStr},
-	{"locked", false, "`true`: it only shows the value. Default `false` when it can set its attribute.", tBool},
+	{"locked", false, "`true`: it only shows the value. Default `false` when it can set its attribute. May be a template.", orTemplate(tBool)},
 	{"live_update", false, "The entity follows the slider while it is dragged, at most five times a second, not only when it is let go. Default `true` for a light, `false` for anything else.", tBool},
 	{"invert_value", false, "`true` swaps the ends: the slider's low end sets the high value.", tBool},
 }
 
 // styleSettings are the part of LCARdS's chart style Duotronic LCARS takes.
 var styleSettings = []setting{
-	{"thresholds", false, "Lines across the chart at values, each `{ value, label, color, dash }`; default color the alert red.",
+	{"thresholds", false, "Lines across the chart at values, each `{ value, label, color, dash }`; default color the alert red. `value`, `label` and `color` may be templates.",
 		map[string]any{"type": "array", "items": map[string]any{"type": "object", "required": []string{"value"}, "additionalProperties": false,
-			"properties": map[string]any{"value": tNumber, "label": tStr, "color": tColor, "dash": tBool}}}},
+			"properties": map[string]any{"value": orTemplate(tNumber), "label": orTemplate(tStr), "color": tColorT, "dash": tBool}}}},
 	{"zero_line", false, "`true` draws a dashed line at 0.", tBool},
 	{"legend", false, "`{ show }`: each series' name, color and latest value; default shown when there are two or more, and on a pie, donut or polar area.",
 		map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{"show": tBool}}},
@@ -285,14 +285,14 @@ var styleSettings = []setting{
 
 // sourceSettings are a chart source's settings, LCARdS's.
 var sourceSettings = []setting{
-	{"entity", true, "The Home Assistant entity id, like `sensor.outside_temp`.",
-		map[string]any{"type": "string", "pattern": entityRe.String()}},
+	{"entity", true, "The Home Assistant entity id, like `sensor.outside_temp`, or a [template](templates.md#an-entity-written-as-a-template) that names one.",
+		orTemplate(map[string]any{"type": "string", "pattern": entityRe.String()})},
 	{"preset", false, "One [preset](presets.md) name, or a list applied in order; a preset's `name`, `unit`, `float_precision`, `color` and `states` apply.",
 		map[string]any{"oneOf": []any{tStr, tStrList}}},
-	{"name", false, "Its name in the legend and labels; default the entity's friendly name.", tStr},
-	{"unit", false, "Its unit; default the entity's.", tStr},
-	{"float_precision", false, "Decimal places, 0–6.", map[string]any{"type": "integer", "minimum": 0, "maximum": 6}},
-	{"color", false, "Its [color](colors.md); default the next chart color; on a `rangeBar`, every active state's.", tColor},
+	{"name", false, "Its name in the legend and labels; default the entity's friendly name.", orTemplate(tStr)},
+	{"unit", false, "Its unit; default the entity's.", orTemplate(tStr)},
+	{"float_precision", false, "Decimal places, 0–6.", orTemplate(map[string]any{"type": "integer", "minimum": 0, "maximum": 6})},
+	{"color", false, "Its [color](colors.md); default the next chart color; on a `rangeBar`, every active state's.", tColorT},
 	{"type", false, "Draw it as " + strings.Join(quoteAll(chart.SeriesTypes), ", ") + "; default the chart's `chart_type`.", tEnum(chart.SeriesTypes)},
 	{"curve", false, "The line: " + strings.Join(quoteAll(chart.Curves), ", ") + "; default `smooth`.", tEnum(chart.Curves)},
 	{"stroke_width", false, "Line width, 0–20; default 2.", map[string]any{"type": "number", "minimum": 0, "maximum": 20}},
@@ -371,11 +371,11 @@ var whileSettings = []setting{
 // take, for every condition or for one.
 var overlaySettings = []setting{
 	{"dismiss_mode", false, "What a dismiss does: `dismiss` (the default) hides the alert on this screen until the mode changes; `reset` also clears it everywhere (back to green alert); `auto-dismiss` and `auto-reset` do the same after `auto_dismiss_seconds`, or at a tap.",
-		tEnum([]string{"dismiss", "reset", "auto-dismiss", "auto-reset"})},
+		orTemplate(tEnum([]string{"dismiss", "reset", "auto-dismiss", "auto-reset"}))},
 	{"auto_dismiss_seconds", false, "Seconds before an auto mode dismisses the alert, at least 1. Without it, an auto mode waits for a tap.",
-		map[string]any{"type": "integer", "minimum": 1}},
+		orTemplate(map[string]any{"type": "integer", "minimum": 1})},
 	{"display", false, "`overlay` (the default): the symbol over the page, dimmed, which a tap anywhere outside the symbol dismisses. `band`: a band of dashes across the page with the symbol in the middle, which leaves the page usable; a tap on the symbol dismisses it.",
-		tEnum([]string{"overlay", "band"})},
+		orTemplate(tEnum([]string{"overlay", "band"}))},
 	{"band", false, "The band's `position`, `height` and `emblem` ([The band](alerts.md#the-band)).", map[string]any{"$ref": "#/definitions/alert_band"}},
 	{"alert_button", false, "The symbol's text: `text: { alert_text: { content: … }, sub_text: { content: … } }`. Their defaults are `ALERT` and `CONDITION: RED` (and so on); either may be a template, such as `{{ states('input_text.lcards_alert_message') }}`, LCARdS's alert message helper.",
 		map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{
@@ -399,10 +399,10 @@ var overlayCardSettings = append(append([]setting{}, overlaySettings...),
 
 var alertBandSettings = []setting{
 	{"position", false, "Where the band's middle is: `top`, `center` (the default), `bottom`, or a percentage of the screen's height (`75%`). At the top or bottom, the symbol is kept 16px from the edge.",
-		map[string]any{"type": "string", "pattern": `^(top|center|bottom|(100|[1-9]?[0-9])%)$`}},
+		orTemplate(map[string]any{"type": "string", "pattern": `^(top|center|bottom|(100|[1-9]?[0-9])%)$`})},
 	{"height", false, "The dashes' height in px (`48px`); 32px by default. The symbol is four times as tall.",
-		map[string]any{"type": "string", "pattern": `^[1-9][0-9]{0,2}(px)?$`}},
-	{"emblem", false, "`false` leaves the symbol out: just the dashes, which only the timer or a change of mode clears.", tBool},
+		orTemplate(map[string]any{"type": "string", "pattern": `^[1-9][0-9]{0,2}(px)?$`})},
+	{"emblem", false, "`false` leaves the symbol out: just the dashes, which only the timer or a change of mode clears.", orTemplate(tBool)},
 }
 
 var controlSettings = []setting{

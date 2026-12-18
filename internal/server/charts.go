@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -16,27 +17,38 @@ import (
 	"github.com/adejong5/dlcars/internal/chart"
 	"github.com/adejong5/dlcars/internal/echarts"
 	"github.com/adejong5/dlcars/internal/ha"
+	"github.com/adejong5/dlcars/internal/site"
+	"github.com/adejong5/dlcars/internal/tpl"
 )
 
 // historyCache keeps what charts have read from Home Assistant's recorder, so
 // a refresh asks only for what changed since, and charts on several consoles
-// share one read.
+// share one read. An entity no site's chart names by its id, which a
+// template named, is dropped once no chart has read it for unread: such a
+// template may name any entity over time.
 type historyCache struct {
 	h     ha.Historian
 	mu    sync.Mutex
-	hist  map[string]*histEntry // entity, or entity@attribute
-	stats map[string]*statEntry // entity|period
+	hist  map[string]*histEntry      // entity, or entity@attribute
+	stats map[string]*statEntry      // entity|period
+	named map[string]map[string]bool // site → the entities its charts name by id
+	swept time.Time                  // when unread entries were last dropped
 }
 
 // Re-read history at most this often, and statistics (which Home Assistant
-// writes every 5 minutes, or hourly) as LCARdS does.
+// writes every 5 minutes, or hourly) as LCARdS does. Drop an entry no chart
+// has read for unread, a while longer than the slowest chart's timer
+// (chart.RefreshSeconds), looking at most every sweepEvery.
 const (
+	unread         = time.Hour
+	sweepEvery     = time.Minute
 	histFresh      = 10 * time.Second
 	statsFresh     = 5 * time.Minute
 	statsFreshLong = time.Hour // day, week and month periods
 )
 
 type histEntry struct {
+	used   time.Time // when a chart last asked for it; under historyCache.mu
 	mu     sync.Mutex
 	span   time.Duration // the longest window asked for: older points are dropped
 	to     time.Time     // read up to here
@@ -44,6 +56,7 @@ type histEntry struct {
 }
 
 type statEntry struct {
+	used  time.Time // when a chart last asked for it; under historyCache.mu
 	mu    sync.Mutex
 	from  time.Time
 	read  time.Time
@@ -51,7 +64,61 @@ type statEntry struct {
 }
 
 func newHistoryCache(h ha.Historian) *historyCache {
-	return &historyCache{h: h, hist: map[string]*histEntry{}, stats: map[string]*statEntry{}}
+	return &historyCache{h: h, hist: map[string]*histEntry{}, stats: map[string]*statEntry{}, named: map[string]map[string]bool{}}
+}
+
+// name records the entities a site's charts name by id (chartEntities),
+// which are kept however long no chart reads them; nil forgets the site.
+func (c *historyCache) name(site string, ids []string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if ids == nil {
+		delete(c.named, site)
+		return
+	}
+	set := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		set[id] = true
+	}
+	c.named[site] = set
+}
+
+// isNamed reports whether a site's chart names the entity by id. c.mu is
+// held.
+func (c *historyCache) isNamed(id string) bool {
+	for _, set := range c.named {
+		if set[id] {
+			return true
+		}
+	}
+	return false
+}
+
+// chartEntities are the entities a site's charts name by id: their
+// sources' and bands', not those a template names.
+func chartEntities(st *site.Site) []string {
+	ids := []string{}
+	add := func(id string) {
+		if id != "" && !tpl.IsID(id) && !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	for _, p := range st.Pages {
+		for _, col := range p.Sections() {
+			for _, sec := range col {
+				if sec.Chart == nil {
+					continue
+				}
+				for _, se := range sec.Chart.Series {
+					add(se.Entity)
+				}
+				for _, b := range sec.Chart.Bands {
+					add(b.Entity)
+				}
+			}
+		}
+	}
+	return ids
 }
 
 // history returns an entity's states (or an attribute's values) from start
@@ -63,11 +130,13 @@ func (c *historyCache) history(ctx context.Context, id, attribute string, start,
 		key += "@" + attribute
 	}
 	c.mu.Lock()
+	c.sweep(now)
 	e := c.hist[key]
 	if e == nil {
 		e = &histEntry{}
 		c.hist[key] = e
 	}
+	e.used = now
 	c.mu.Unlock()
 
 	e.mu.Lock()
@@ -96,6 +165,28 @@ func (c *historyCache) history(ctx context.Context, id, attribute string, start,
 	return e.points, nil
 }
 
+// sweep drops the entries of entities no site's chart names by id that no
+// chart has read for unread, once every sweepEvery. A request still using
+// one keeps its own copy. c.mu is held.
+func (c *historyCache) sweep(now time.Time) {
+	if now.Sub(c.swept) < sweepEvery {
+		return
+	}
+	c.swept = now
+	for k, e := range c.hist {
+		id, _, _ := strings.Cut(k, "@")
+		if now.Sub(e.used) >= unread && !c.isNamed(id) {
+			delete(c.hist, k)
+		}
+	}
+	for k, e := range c.stats {
+		id, _, _ := strings.Cut(k, "|")
+		if now.Sub(e.used) >= unread && !c.isNamed(id) {
+			delete(c.stats, k)
+		}
+	}
+}
+
 // trimPoints drops points before from, keeping the last of them: the state
 // the window starts in.
 func trimPoints(ps []ha.Point, from time.Time) []ha.Point {
@@ -114,11 +205,13 @@ func trimPoints(ps []ha.Point, from time.Time) []ha.Point {
 func (c *historyCache) statistics(ctx context.Context, id, period string, start, now time.Time) ([]ha.Stat, error) {
 	key := id + "|" + period
 	c.mu.Lock()
+	c.sweep(now)
 	e := c.stats[key]
 	if e == nil {
 		e = &statEntry{}
 		c.stats[key] = e
 	}
+	e.used = now
 	c.mu.Unlock()
 
 	fresh := statsFresh
@@ -209,11 +302,12 @@ func (s *Server) chartSource(id string) chartSource {
 
 // serveChart answers a chart's request with its drawing at the size the
 // browser gives (w and h), or a note when it can't be drawn. site is the
-// chart's site ("" for the component demo's).
-func (s *Server) serveChart(w http.ResponseWriter, r *http.Request, site, id string, sp *chart.Spec) {
+// chart's site ("" for the component demo's); results are its templates'
+// (resultsPrint), "" for a chart without.
+func (s *Server) serveChart(w http.ResponseWriter, r *http.Request, site, id string, sp *chart.Spec, results string) {
 	width, _ := strconv.Atoi(r.FormValue("w"))
 	height, _ := strconv.Atoi(r.FormValue("h"))
-	svg, err := s.drawChart(r.Context(), site, id, sp, width, height, s.pageTheme(r.Context(), site, chartPage(id)), s.shownAlert(r, site))
+	svg, err := s.drawChart(r.Context(), site, id, sp, results, width, height, s.pageTheme(r.Context(), site, chartPage(id)), s.shownAlert(r, site))
 	var many tooManyReadings
 	switch {
 	case errors.As(err, &many):
@@ -229,9 +323,10 @@ func (s *Server) serveChart(w http.ResponseWriter, r *http.Request, site, id str
 }
 
 // drawChart draws a chart section w by h pixels in theme's colors, or
-// returns the drawing made a moment ago for the same size and states.
-// Requests that come while the same drawing is being made share it.
-func (s *Server) drawChart(ctx context.Context, site, id string, sp *chart.Spec, w, h int, theme, alert string) (template.HTML, error) {
+// returns the drawing made a moment ago for the same size, states and
+// template results. Requests that come while the same drawing is being
+// made share it.
+func (s *Server) drawChart(ctx context.Context, site, id string, sp *chart.Spec, results string, w, h int, theme, alert string) (template.HTML, error) {
 	w, h = fitSize(w, chartWidth), fitSize(h, chartHeight)
 	key := fmt.Sprintf("%s|%s|%d|%d|%s|%s", site, id, w, h, alert, theme)
 	cs := s.chartSource(id)
@@ -239,7 +334,7 @@ func (s *Server) drawChart(ctx context.Context, site, id string, sp *chart.Spec,
 	if chart.IsValue(sp.Type) {
 		fresh = valueEvery * time.Second
 	}
-	return s.chartDrawings.get(ctx, key, cs.stamp(sp), func() (template.HTML, time.Duration, error) {
+	return s.chartDrawings.get(ctx, key, cs.stamp(sp)+results, func() (template.HTML, time.Duration, error) {
 		svg, err := s.renderChart(ctx, cs, sp, id, w, h, theme, alert)
 		return svg, fresh, err
 	})
@@ -297,9 +392,19 @@ func checkReadings(sp *chart.Spec, req echarts.Request) error {
 	return nil
 }
 
-// forgetCharts drops the drawings kept of a site's charts, on its reload.
-func (s *Server) forgetCharts(site string) {
-	s.chartDrawings.forget(func(key string) bool { return strings.HasPrefix(key, site+"|") })
+// forgetCharts drops the drawings kept of a site's charts, on its reload,
+// and tells the history cache which entities they name now (st), or none
+// (nil, when the site is gone).
+func (s *Server) forgetCharts(name string, st *site.Site) {
+	s.chartDrawings.forget(func(key string) bool { return strings.HasPrefix(key, name+"|") })
+	if s.hist == nil {
+		return
+	}
+	var ids []string
+	if st != nil {
+		ids = chartEntities(st)
+	}
+	s.hist.name(name, ids)
 }
 
 func fitSize(n, def int) int {
@@ -514,4 +619,98 @@ func zoneName(loc *time.Location) string {
 		}
 	}
 	return "UTC"
+}
+
+// chartFields are a chart section's templates: its sources' (with their
+// templated entities) and its own. IDs are their results' ids, mirrors
+// included. Redraw are the results that redraw the chart at once: a pie's,
+// donut's or gauge's results, and a templated entity's own template (which
+// names it) in place of its mirror, which its source follows. A chart over
+// time is redrawn at once only when such a template names another entity;
+// its other results show at its next timed redraw, as its entities' new
+// states do.
+type chartFields struct {
+	Elems  []site.Elem
+	Fields site.Fields
+	IDs    []string
+	Redraw []string
+}
+
+func newChartFields(sec site.Section) chartFields {
+	cf := chartFields{Elems: sec.Elems, Fields: sec.Fields}
+	add := func(ids *[]string, id string) {
+		if !slices.Contains(*ids, id) {
+			*ids = append(*ids, id)
+		}
+	}
+	value := sec.Chart != nil && chart.IsValue(sec.Chart.Type)
+	both := func(id string) {
+		add(&cf.IDs, id)
+		if value {
+			add(&cf.Redraw, id)
+		}
+	}
+	for _, e := range sec.Elems {
+		if e.EntityTpl != nil {
+			add(&cf.IDs, e.EntityTpl.ID())
+			add(&cf.Redraw, tpl.ID(*e.EntityTpl.Of))
+		}
+		for _, t := range e.Fields.Templates() {
+			both(tpl.ID(t))
+		}
+	}
+	for _, t := range sec.Fields.Templates() {
+		both(tpl.ID(t))
+	}
+	return cf
+}
+
+// resolveChart is a chart with its templates' results, once they have
+// their first (up to firstResults), and its mirrors have caught up with
+// their entities' templates (up to holdLimit): its sources' entities and
+// settings, and its own. Results its settings can't take show in the
+// Core. results is what of them makes another drawing (resultsPrint).
+func (s *Server) resolveChart(ctx context.Context, id string, sp *chart.Spec, cf chartFields) (out *chart.Spec, results string) {
+	s.awaitTemplates(ctx, cf.IDs)
+	var mirrors []string
+	for _, tid := range cf.IDs {
+		if site.IsMirror(tid) {
+			mirrors = append(mirrors, tid)
+		}
+	}
+	if len(mirrors) > 0 {
+		s.awaitPending(ctx, mirrors)
+	}
+	results = s.resultsPrint(cf.IDs)
+	d := s.drawing("chart " + id)
+	defer d.done()
+	resolved, probs := site.ResolveChart(*sp, cf.Elems, cf.Fields, d.value, func(e site.Elem) string {
+		st, _ := s.src.State(e.Entity)
+		return tpl.Mirrored(st)
+	})
+	if len(probs) > 0 {
+		for _, tid := range cf.IDs {
+			if !site.IsMirror(tid) {
+				d.note(tid, "the templates' results don't make a chart: "+probs[0])
+			}
+		}
+	}
+	return &resolved, results
+}
+
+// resultsPrint is what of templates' results changes a drawing: each
+// result's value, and for a mirror the entity it names, not that entity's
+// state, which a drawing reads as its own.
+func (s *Server) resultsPrint(ids []string) string {
+	var b strings.Builder
+	for _, id := range ids {
+		st, _ := s.src.State(id)
+		if site.IsMirror(id) {
+			b.WriteString(tpl.Mirrored(st))
+		} else {
+			b.WriteString(st.State)
+		}
+		b.WriteByte(0)
+	}
+	return b.String()
 }

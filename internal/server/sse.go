@@ -42,6 +42,9 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 	// theme is the theme the page was drawn with: when its theme follows
 	// an entity and comes to be another, the page loads again in it.
 	theme := r.URL.Query().Get("theme")
+	// layout is the print of the layout templates' results the page was
+	// drawn with (layout.go): when they change, it reloads too.
+	layout := r.URL.Query().Get("layout")
 	if r.PathValue("site") != "" {
 		name, ix, ok := s.requestSite(w, r)
 		if !ok {
@@ -127,9 +130,9 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 		}
 		return true
 	}
-	// followTheme reloads the page when its theme has come to be another,
-	// or, when the page reloaded into another theme too lately
-	// (nextTheme), looks again once it may; false when the stream ended.
+	// followTheme reloads the page when its theme or its layout has come
+	// to be another, or, when the page reloaded too lately (nextPage),
+	// looks again once it may; false when the stream ended.
 	var themeTimer *time.Timer
 	var themeWake <-chan time.Time
 	defer func() {
@@ -138,7 +141,7 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 	followTheme := func() bool {
-		next, wait := s.nextTheme(ctx, siteName, page, theme)
+		next, nextLayout, wait := s.nextPage(ctx, siteName, page, theme, layout)
 		if wait > 0 {
 			if themeTimer == nil {
 				themeTimer = time.NewTimer(wait)
@@ -148,10 +151,10 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 			}
 			return true
 		}
-		if next == theme {
+		if next == theme && nextLayout == layout {
 			return true
 		}
-		theme = next // once: the page is on its way
+		theme, layout = next, nextLayout // once: the page is on its way
 		return emit(evReload, evReload)
 	}
 
@@ -222,7 +225,7 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 				if !ok {
 					continue
 				}
-				if slices.Contains(ix.themeReads[id], page) && !followTheme() {
+				if (slices.Contains(ix.themeReads[id], page) || slices.Contains(ix.layoutReads[id], page)) && !followTheme() {
 					return
 				}
 				// mine: the element is on this stream's page, or the stream is
@@ -294,6 +297,20 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 				for _, sid := range slices.Concat(ix.slidersByEnt[id], s.sliderReads.sliders(siteName, id)) {
 					if mine(sid) {
 						redraw(sid)
+					}
+				}
+				// A page-level text or color drawn with a template's result
+				// (slots.go): a site-wide one on every page's stream.
+				for _, sid := range ix.slotsByEnt[id] {
+					ps := ix.pageSlots[sid]
+					if ps.Page != "" && !mine(sid) {
+						continue
+					}
+					if !send(ix, slotKey("t", sid), func(version uint64) bool {
+						frag, err := s.frags.get(ix, sid, version, func() (string, error) { return s.slotFrag(ps) })
+						return err != nil || emit(sid, frag)
+					}, version, tpl.IsID(id)) {
+						return
 					}
 				}
 				// Entity buttons show the state.

@@ -355,8 +355,8 @@ by side under a Total box, and a supply with `feeds: Total` feeds them all.
 |---|---|---|
 | `chart_type` |  | What the chart draws: `line`, `area`, `column`, `bar`, `scatter`, `rangeArea`, `candlestick`, `boxPlot`, `rangeBar`, `heatmap`, `calendar`, `themeRiver`, `polarBar`, `pie`, `donut`, `polarArea`, `radialBar`, `gauge`, `radar`, `treemap`, `sunburst`, `sankey`, `barRace`; default `line`. |
 | `graph_span` |  | How much time it shows, up to now: `30min`, `6h`, `2d`, `1w`; default `24h`. |
-| `height` |  | The chart's height, axes and legend included: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `12rem`. |
-| `yaxis` |  | The value axes, each `{ id, show, opposite, min, max, decimals }`; sources pick one with `yaxis_id`, or use the first. One axis needs no `id`. `opposite: true` puts an axis on the right ([Value axes](charts.md#value-axes)). |
+| `height` |  | The chart's height, axes and legend included: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default `12rem`. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly. |
+| `yaxis` |  | The value axes, each `{ id, show, opposite, min, max, decimals }`; sources pick one with `yaxis_id`, or use the first. One axis needs no `id`. `opposite: true` puts an axis on the right ([Value axes](charts.md#value-axes)). `min` and `max` may be templates. |
 | `state_bands` |  | Shade an entity's states behind the series, each `{ entity, attribute, states, min_duration, color, opacity, label }`; default its active states at 0.2 ([State bands](charts.md#state-bands)). |
 | `style` |  | How it looks: [below](#style). |
 | `sources` | yes | What it shows: [below](#sources). |
@@ -367,7 +367,7 @@ by side under a Total box, and a supply with `feeds: Total` feeds them all.
 <!-- generated: chart-style -->
 | Setting | Required | Meaning |
 |---|---|---|
-| `thresholds` |  | Lines across the chart at values, each `{ value, label, color, dash }`; default color the alert red. |
+| `thresholds` |  | Lines across the chart at values, each `{ value, label, color, dash }`; default color the alert red. `value`, `label` and `color` may be templates. |
 | `zero_line` |  | `true` draws a dashed line at 0. |
 | `legend` |  | `{ show }`: each series' name, color and latest value; default shown when there are two or more, and on a pie, donut or polar area. |
 | `gauge` |  | `gauge` and `radialBar`: `{ start_angle, end_angle, min, max }`, and for `radialBar` `{ hollow, total, percent }`. The arc runs clockwise from `start_angle` to `end_angle`, degrees from the top, -360–360; default `-135` to `135` on a gauge, `-90` to `90` on a radial bar. The range runs `min` to `max`; default 0 to 100. `hollow` is a radial bar's empty middle, percent of the radius, 0–95; default `65`. `total: true` shows the sum of the rings in the middle; `percent: true` shows each value as a percentage of the range, rounded ([Gauges](charts.md#gauges)). |
@@ -381,7 +381,7 @@ Each source is one series:
 <!-- generated: chart-sources -->
 | Setting | Required | Meaning |
 |---|---|---|
-| `entity` | yes | The Home Assistant entity id, like `sensor.outside_temp`. |
+| `entity` | yes | The Home Assistant entity id, like `sensor.outside_temp`, or a [template](templates.md#an-entity-written-as-a-template) that names one. |
 | `preset` |  | One [preset](presets.md) name, or a list applied in order; a preset's `name`, `unit`, `float_precision`, `color` and `states` apply. |
 | `name` |  | Its name in the legend and labels; default the entity's friendly name. |
 | `unit` |  | Its unit; default the entity's. |
