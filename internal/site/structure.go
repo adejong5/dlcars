@@ -53,7 +53,7 @@ func (x *Structure) Build(results []string) (*Site, error) {
 // a mapping, written as YAML or JSON, when it begins with [ or {, or runs
 // over lines; otherwise a scalar, typed as YAML types it (3 a number).
 func put(n *yaml.Node, v string) error {
-	if _, ok, _ := ParseTemplate(v, "sensor.x", 0); ok || strings.Contains(v, "[[[") {
+	if writtenAsTemplate(v) {
 		return fmt.Errorf("the template gave %q, which is written as a template: a result is never run as one", v)
 	}
 	t := strings.TrimSpace(v)
@@ -61,6 +61,9 @@ func put(n *yaml.Node, v string) error {
 		var doc yaml.Node
 		if err := yaml.Unmarshal([]byte(t), &doc); err == nil && len(doc.Content) == 1 {
 			if c := doc.Content[0]; c.Kind == yaml.SequenceNode || c.Kind == yaml.MappingNode {
+				if err := safeResult(c); err != nil {
+					return fmt.Errorf("the template gave %q, %v", v, err)
+				}
 				setLines(c, n.Line)
 				*n = *c
 				return nil
@@ -70,6 +73,44 @@ func put(n *yaml.Node, v string) error {
 		}
 	}
 	*n = yaml.Node{Kind: yaml.ScalarNode, Value: t, Line: n.Line, Column: n.Column}
+	return nil
+}
+
+// writtenAsTemplate reports whether v is written as a template.
+func writtenAsTemplate(v string) bool {
+	_, ok, _ := ParseTemplate(v, "sensor.x", 0)
+	return ok || strings.Contains(v, "[[[")
+}
+
+// resultActionKeys are the settings that make a press act: a list or mapping
+// result can't hold them, so a state can't put a press that calls an
+// action on a console.
+var resultActionKeys = map[string]bool{"tap_action": true, "hold_action": true, "double_tap_action": true,
+	"perform_action": true, "service": true, "data": true, "service_data": true, "target": true}
+
+// safeResult checks a list or mapping result as YAML read it: none of its
+// values, its escapes decoded, may be written as a template, and none of
+// its keys may make a press act (resultActionKeys).
+func safeResult(n *yaml.Node) error {
+	switch n.Kind {
+	case yaml.ScalarNode:
+		if writtenAsTemplate(n.Value) {
+			return fmt.Errorf("which holds %q, written as a template: a result is never run as one", n.Value)
+		}
+	case yaml.AliasNode:
+		return fmt.Errorf("which holds an alias (*%s): a result has none", n.Value)
+	case yaml.MappingNode:
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			if k := n.Content[i].Value; resultActionKeys[k] {
+				return fmt.Errorf("which holds %s: a result can't make a press act; write actions in the site file", k)
+			}
+		}
+	}
+	for _, c := range n.Content {
+		if err := safeResult(c); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -175,14 +216,17 @@ func remove(parent, n *yaml.Node) {
 // templates that the site, built as the file is written, doesn't run. A
 // template where the file can't be read as written (a number, a list, a
 // mapping) is one; it is set aside, and the file read again without it.
-// nil when there are none; an error when one of them can't be read.
-func structure(name string, root *yaml.Node, warns []Problem, img *imageFiles) (*Structure, error) {
+// When there are none, the site is the one built (nil when the file can't
+// be read, for finish to say why); an error when one of them can't be
+// read, or the site has problems.
+func structure(name string, root *yaml.Node, warns []Problem, img *imageFiles) (*Structure, *Site, error) {
 	cands := candidates(root)
 	if len(cands) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	aside := map[*yaml.Node]bool{}
 	var built *Site
+	buildErrs := &Errors{File: name}
 	for {
 		c, copies := cloneNode(root)
 		for _, cd := range cands {
@@ -193,7 +237,8 @@ func structure(name string, root *yaml.Node, warns []Problem, img *imageFiles) (
 		var f fileYAML
 		err := c.Decode(&f)
 		if err == nil {
-			built = build(&f, &Errors{File: name}, img)
+			buildErrs = &Errors{File: name}
+			built = build(&f, buildErrs, img)
 			break
 		}
 		// A template where the file wants a number, a list or a mapping
@@ -242,10 +287,20 @@ func structure(name string, root *yaml.Node, warns []Problem, img *imageFiles) (
 	}
 	if len(errs.Problems) > 0 {
 		sortProblems(errs.Problems)
-		return nil, errs
+		return nil, nil, errs
 	}
-	if len(x.Templates) == 0 {
-		return nil, nil
+	if len(x.Templates) > 0 {
+		return x, nil, nil
 	}
-	return x, nil
+	if built == nil {
+		return nil, nil, nil // the file can't be read: finish says why
+	}
+	// None: the site built here, from the file as written, is the site.
+	if len(buildErrs.Problems) > 0 {
+		sortProblems(buildErrs.Problems)
+		return nil, nil, buildErrs
+	}
+	built.Warnings = append(warns, built.Warnings...)
+	sortProblems(built.Warnings)
+	return nil, built, nil
 }

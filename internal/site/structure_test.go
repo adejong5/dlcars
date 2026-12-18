@@ -78,4 +78,36 @@ func TestStructureBadResults(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "test.yaml:12:") {
 		t.Errorf("a list that isn't one: %v", err)
 	}
+	// YAML's escapes are decoded before a list's values are checked.
+	for _, list := range []string{
+		`[{ entity: sensor.a, name: "\x5b[[ return 1 ]]]" }]`,
+		`[{ entity: sensor.a, name: "\x7b{ states('lock.front') }}" }]`,
+		`[{ entity: sensor.a, name: "{states.lock.front.state}" }]`,
+	} {
+		_, err = x.Build([]string{"bridge", "cells", "3", list})
+		if err == nil || !strings.Contains(err.Error(), "written as a template") {
+			t.Errorf("a template in a list, %s: %v", list, err)
+		}
+	}
+	// A result can't make a press act.
+	for _, key := range []string{"tap_action", "hold_action", "perform_action", "target", "data"} {
+		_, err = x.Build([]string{"bridge", "cells", "3", `[{ entity: sensor.a, ` + key + `: { action: perform-action } }]`})
+		if err == nil || !strings.Contains(err.Error(), "holds "+key) {
+			t.Errorf("%s in a list: %v", key, err)
+		}
+	}
+}
+
+// A site whose templates are all where the file takes them is built
+// once, with them, and has no structure.
+func TestNoStructure(t *testing.T) {
+	st := mustParse(t, `
+pages:
+  - slug: a
+    title: "{states.sensor.x.state}"
+    columns: [[{ type: cells, items: [{ entity: sensor.x, name: "{{ states('sensor.y') }}" }] }]]
+`)
+	if st.Structure != nil || len(st.Pages) != 1 || st.Pages[0].Slug != "a" {
+		t.Fatalf("structure %v, pages %d", st.Structure, len(st.Pages))
+	}
 }

@@ -197,7 +197,9 @@ everything needed; then use sensible defaults and say what you chose.
   one at a sensor's reading. A template anywhere else (a slug, a
   section's `type`, a whole `items` list) is structural: the site is
   built from its result and rebuilt, every page reloading, when it
-  changes. Use one only when nothing else will do.
+  changes. Use one only when nothing else will do, and build a list
+  result only from states the user controls: it is read as part of
+  the site file.
 - **Use presets** for repeated settings: the built-ins (`room_temp_f`,
   `room_temp_c`, `percent`, `battery`, `opened`, `motion`, `update`,
   `blink_on`), or the site's own under `presets:`.

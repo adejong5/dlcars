@@ -58,7 +58,13 @@ func (s *Server) setStructure(name, path string, x *site.Structure) {
 	for _, t := range x.Templates {
 		lines = append(lines, fmt.Sprint(t.Line))
 	}
-	s.tpl.SetSite(name, x.Templates)
+	// The site last built (from the file before) keeps serving meanwhile,
+	// with its templates.
+	run := x.Templates
+	if ix, ok := s.siteIndex(name); ok {
+		run = append(siteTemplates(ix.site), run...)
+	}
+	s.tpl.SetSite(name, run)
 	s.mu.Lock()
 	sl := s.slot(name, path)
 	sl.status.Path = path

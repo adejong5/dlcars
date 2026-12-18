@@ -174,6 +174,13 @@ pages:
   when it begins with `[` or `{`, or runs over several lines:
   `[{ "entity": "sensor.a" }, { "entity": "sensor.b" }]`. Any other
   result is a value, typed as YAML types it: `3` is a number.
+- ⚠️ **A list or mapping result is read as part of the site file.** It
+  can't hold an action (`tap_action`, `hold_action`, `perform_action`,
+  `service`, `data`, `target`) or a template, but the controls of the
+  entities it names act as they would in the file. Build one only from
+  states you control, never from one a person or device outside your
+  home can set (a text helper anyone may edit, an MQTT topic, a calendar
+  or a media title).
 - **A result that makes a site the file couldn't be** (an unknown type, a
   slug used twice) keeps the last good site, and the Core shows its
   problems at the template's line. A result written as a template is

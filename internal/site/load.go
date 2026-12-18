@@ -107,12 +107,14 @@ func parseWith(name string, data []byte, img *imageFiles) (*Site, error) {
 		return nil, errs
 	}
 	// Structural templates: the site is built once they have results.
-	x, err := structure(name, &root, warns, img)
-	if err != nil {
+	x, built, err := structure(name, &root, warns, img)
+	switch {
+	case err != nil:
 		return nil, err
-	}
-	if x != nil {
+	case x != nil:
 		return &Site{Label: defaultLabel, Structure: x}, nil
+	case built != nil:
+		return built, nil
 	}
 	return finish(&root, warns, errs, img)
 }

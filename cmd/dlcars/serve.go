@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -122,9 +123,13 @@ func serve(cfg config.Config) {
 	}
 	srv.OnBuild = func(name, file string, st *site.Site) {
 		currentMu.Lock()
+		last, built := current[name]
 		current[name] = loadedSite{file: file, site: st}
 		currentMu.Unlock()
-		checkEntities(name, true)
+		// A build's warnings are logged when they differ from the last
+		// build's: a site built again every 30 seconds doesn't fill the log.
+		changed := !built || !slices.Equal(site.Format(file, "", last.site.Warnings), site.Format(file, "", st.Warnings))
+		checkEntities(name, changed)
 	}
 	if live != nil {
 		live.OnSeed = func() {

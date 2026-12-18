@@ -8,6 +8,7 @@ import (
 
 	"github.com/adejong5/dlcars/internal/config"
 	"github.com/adejong5/dlcars/internal/site"
+	"github.com/adejong5/dlcars/internal/tpl"
 )
 
 // structureServer serves site t from yaml, with structural templates, its
@@ -121,5 +122,32 @@ pages:
 	elems := ix.pageBySlug["deck"].Cols[0][0].Elems
 	if len(elems) != 2 || elems[0].Entity != "input_text.deck_a" || elems[1].Entity != "input_text.deck_b" {
 		t.Fatalf("items %+v", elems)
+	}
+}
+
+// While a structural site's file loads again, the site last built keeps
+// its templates running, and their results.
+func TestStructuralReloadKeepsTemplates(t *testing.T) {
+	yaml := strings.Replace(structureYAML, "title: Deck", "title: \"{states.input_text.title.state}\"", 1)
+	srv := structureServer(t, yaml, time.Second, map[string]string{"slug": "bridge", "kind": "cells", "title": "Main"})
+	waitSite(t, srv, "bridge", "")
+	ix, _ := srv.siteIndex("t")
+	ts := siteTemplates(ix.site)
+	if len(ts) == 0 {
+		t.Fatal("the built site has no templates")
+	}
+	id := tpl.ID(ts[0])
+	srv.tpl.Settle()
+	if _, ok := srv.src.State(id); !ok {
+		t.Fatal("the title template has no result")
+	}
+	st, err := site.Parse("t.yaml", []byte(yaml))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.SetSite("t", "t.yaml", st)
+	srv.tpl.Settle()
+	if _, ok := srv.src.State(id); !ok {
+		t.Error("loading the file again dropped the built site's template")
 	}
 }
