@@ -126,6 +126,7 @@ func (s *Server) Close() {
 // console's status), and its console's moves.
 type stream struct {
 	site    string // "": watches every site's status
+	page    string // the site's page it is open on; "": every page
 	console string // the paired console's hash; "": none
 }
 
@@ -140,6 +141,16 @@ const (
 func (s *Server) signalSite(name string) {
 	for ch, st := range s.streams {
 		if st.site == name || st.site == "" {
+			send(ch, evReload)
+		}
+	}
+}
+
+// signalPages tells the pages of a site that a new build of it changed
+// (rebuild) to reload, and the status watchers. Call with mu held.
+func (s *Server) signalPages(name string, re rebuild) {
+	for ch, st := range s.streams {
+		if st.site == "" || st.site == name && (st.page == "" || re.changed(st.page)) {
 			send(ch, evReload)
 		}
 	}

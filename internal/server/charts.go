@@ -396,10 +396,17 @@ func checkReadings(sp *chart.Spec, req echarts.Request) error {
 }
 
 // forgetCharts drops the drawings kept of a site's charts, on its reload,
-// and tells the history cache which entities they name now (st), or none
-// (nil, when the site is gone).
-func (s *Server) forgetCharts(name string, st *site.Site) {
-	s.chartDrawings.forget(func(key string) bool { return strings.HasPrefix(key, name+"|") })
+// those of the charts gone says (nil: all), and tells the history cache
+// which entities they name now (st), or none (nil, when the site is gone).
+func (s *Server) forgetCharts(name string, st *site.Site, gone func(id string) bool) {
+	s.chartDrawings.forget(func(key string) bool {
+		rest, ok := strings.CutPrefix(key, name+"|")
+		if !ok {
+			return false
+		}
+		id, _, _ := strings.Cut(rest, "|")
+		return gone == nil || gone(id)
+	})
 	if s.hist == nil {
 		return
 	}

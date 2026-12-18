@@ -63,11 +63,14 @@ func (s *Server) serveSite(name, path string, st *site.Site, structural []site.T
 		hintRanges(h, st)
 	}
 	ix := newIndex(st)
-	s.forgetCharts(name, st)
-	s.themes.forget(name, false)
+	// Only the pages the new build changed reload, and forget what was
+	// kept of them; the others carry on as they are.
+	re := s.rebuilt(name, st)
+	s.forgetCharts(name, st, re.gone)
+	s.themes.forgetPages(name, re)
 	s.tpl.SetSite(name, append(siteTemplates(st), structural...))
 	s.fc.SetSite(name, st.WeatherEntities())
-	s.sliderReads.forget(name)
+	s.sliderReads.forget(name, re.gone)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	sl := s.slot(name, path)
@@ -75,8 +78,8 @@ func (s *Server) serveSite(name, path string, st *site.Site, structural []site.T
 	sl.status.Path, sl.status.Pages, sl.status.Errors = path, len(st.Pages), nil
 	sl.themeWarnings = nil // their lines may have moved: the pages find them again
 	sl.joinWarnings()
-	s.signalSite(name)
-	s.fields.forget(ix.fieldIDs) // their owners may have moved: the pages find them again
+	s.signalPages(name, re)
+	s.fields.forget(ix.fieldIDs, re) // their owners may have moved: the pages find them again
 	go s.showTemplateProblems(name)
 	if len(ix.locals) > 0 {
 		s.wantLocal()
@@ -108,11 +111,11 @@ func (s *Server) SetSiteWarnings(name string, w []string) {
 // and find it gone.
 func (s *Server) RemoveSite(name string) {
 	s.stopStructure(name)
-	s.forgetCharts(name, nil)
+	s.forgetCharts(name, nil, nil)
 	s.themes.forget(name, true)
 	s.tpl.SetSite(name, nil)
 	s.fc.SetSite(name, nil)
-	s.sliderReads.forget(name)
+	s.sliderReads.forget(name, nil)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.sites[name]; ok {

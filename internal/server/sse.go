@@ -64,7 +64,7 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 		defer cancel()
 		changed = changes.C
 	}
-	st := stream{site: siteName}
+	st := stream{site: siteName, page: page}
 	if d, ok := pairedDevice(r); ok {
 		st.console = d.Hash
 		s.heartbeat(d.Hash) // its LCARdS record's last_seen

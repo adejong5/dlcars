@@ -59,7 +59,7 @@ have none.
 | Items, chart sources, controls, entity buttons and sliders | `entity` ([below](#an-entity-written-as-a-template)) | what shows it redrawn; a chart drawn again with the new entity's history |
 | **Layout:** a page ([below](#layout-settings)) | `screen`; each column's `width` | ⚠️ **the whole page reloads** on every console showing it, at most once in 30 seconds |
 | **Layout:** a chart, slider or picture section | the chart's `height`; the slider's or picture's `height` and `width` | ⚠️ **every page showing it reloads** (a panel's: every page), at most once in 30 seconds |
-| **Structure:** anywhere else ([below](#structural-templates)) | any other setting, such as a page's `slug` or a section's `type`; a whole list, such as `items` | ⚠️ **the site is built again, and every page of it reloads**, at most once in 30 seconds |
+| **Structure:** anywhere else ([below](#structural-templates)) | any other setting, such as a page's `slug` or a section's `type`; a whole list, such as `items` | ⚠️ **the site is built again, and every page it changes reloads** (a slug, a title or a site setting: every page), at most once in 30 seconds |
 
 Each template runs once per change on the server, however many consoles
 show it ([When they run again](#when-they-run-again)); the last column is
@@ -155,7 +155,8 @@ A template in any setting the table above doesn't name, such as a page's
 is a **structural template**. The site file is then a template of
 itself: the site is built from the file with each structural template's
 result in its place, and **built again when a result changes**, as when
-the file is edited: every page of the site reloads on every console.
+the file is edited: the pages the new build changed reload on every
+console.
 
 ```yaml
 pages:

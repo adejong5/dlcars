@@ -70,7 +70,12 @@ func TestSliderReads(t *testing.T) {
 		t.Errorf("read %+v, want its state and unit", rd)
 	}
 
-	r.forget("a")
+	r.learn("a", "s2", []string{"sensor.x", "sensor.y"}, nil)
+	r.forget("a", func(slider string) bool { return slider == "s1" })
+	if r.of("a", "s1") != nil || !slices.Equal(r.sliders("a", "sensor.x"), []string{"s2"}) || len(r.of("a", "s2")) != 2 {
+		t.Errorf("after forgetting a's s1: s1 %v, s2 %v, sensor.x's %v", r.of("a", "s1"), r.of("a", "s2"), r.sliders("a", "sensor.x"))
+	}
+	r.forget("a", nil)
 	if r.of("a", "s1") != nil || r.sliders("a", "sensor.x") != nil || len(r.of("b", "s1")) != 1 {
 		t.Errorf("after forgetting a: a %v, b %v", r.of("a", "s1"), r.of("b", "s1"))
 	}
@@ -78,9 +83,10 @@ func TestSliderReads(t *testing.T) {
 
 // A slider whose template builds an entity's id is drawn with that entity
 // the first time (in mock mode, with a value on its track), reads it from
-// then on, and is redrawn when it changes; the site's reload forgets it.
+// then on, and is redrawn when it changes; a reload that changes its page
+// forgets it.
 func TestSliderBuiltID(t *testing.T) {
-	st, err := site.Parse("site.yaml", []byte(`
+	const file = `
 pages:
   - slug: bridge
     title: Bridge
@@ -92,7 +98,8 @@ pages:
           style:
             ranges:
               - { value: "[[[ const room = 'demo'; return states['input_number.' + room + '_target'].state ]]]", color: "#00ff00" }
-`))
+`
+	st, err := site.Parse("site.yaml", []byte(file))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,9 +152,22 @@ pages:
 		}
 	}
 
-	srv.SetSite("ex", "site.yaml", st)
+	// The same page again keeps what it learned; a changed one forgets it.
+	same, err := site.Parse("site.yaml", []byte(file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.SetSite("ex", "site.yaml", same)
+	if got := srv.sliderReads.of("ex", "bridge-slider0"); len(got) != 1 {
+		t.Errorf("after the same site again: %v", got)
+	}
+	changed, err := site.Parse("site.yaml", []byte(strings.Replace(file, "max: 90", "max: 95", 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.SetSite("ex", "site.yaml", changed)
 	if got := srv.sliderReads.of("ex", "bridge-slider0"); got != nil {
-		t.Errorf("after the site's reload: %v", got)
+		t.Errorf("after the page changed: %v", got)
 	}
 }
 

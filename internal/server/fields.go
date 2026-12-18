@@ -126,12 +126,20 @@ func (s *Server) fieldBad(id, owner, why string) {
 	}
 }
 
-// forget drops what was found wrong with the results ids.
-func (f *fieldState) forget(ids []string) {
+// forget drops what was found wrong with the results ids, for the owners
+// on the pages a new build changed (re).
+func (f *fieldState) forget(ids []string, re rebuild) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, id := range ids {
-		delete(f.bad, id)
+		if re.all {
+			delete(f.bad, id)
+			continue
+		}
+		maps.DeleteFunc(f.bad[id], func(owner, _ string) bool { return re.gone(ownerID(owner)) })
+		if len(f.bad[id]) == 0 {
+			delete(f.bad, id)
+		}
 	}
 }
 
