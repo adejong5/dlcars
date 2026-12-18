@@ -151,3 +151,23 @@ func TestStructuralReloadKeepsTemplates(t *testing.T) {
 		t.Error("loading the file again dropped the built site's template")
 	}
 }
+
+// While its file's structural templates give no good build, a site keeps
+// serving its last build without making its pages wait.
+func TestStructuralNoWaitWhenServing(t *testing.T) {
+	srv := structureServer(t, structureYAML, time.Second, map[string]string{"slug": "bridge", "kind": "cells"})
+	waitSite(t, srv, "bridge", "")
+	setText(srv, "input_text.kind", "dials")
+	st, err := site.Parse("t.yaml", []byte(structureYAML))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.SetSite("t", "t.yaml", st)
+	waitSite(t, srv, "", `section type "dials"`)
+	start := time.Now()
+	body := serve(t, srv, httptest.NewRequest("GET", "/t/bridge", nil)).Body.String()
+	mustContain(t, body, `class="dash-sec"`)
+	if d := time.Since(start); d > firstResults/2 {
+		t.Errorf("the last good build answered after %v", d)
+	}
+}

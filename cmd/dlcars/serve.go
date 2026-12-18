@@ -94,7 +94,11 @@ func serve(cfg config.Config) {
 	// or a (re)connect filling the store).
 	var currentMu sync.Mutex
 	current := map[string]loadedSite{} // by site name
-	checkEntities := func(name string, loaded bool) {
+	logged := map[string][]string{}    // the warnings last logged, by site name and kind
+	// checkEntities checks site name's entities; rebuilt, a site built from
+	// its structural templates logs its warnings only when they change: a
+	// site built again every 30 seconds doesn't fill the log.
+	checkEntities := func(name string, loaded, rebuilt bool) {
 		currentMu.Lock()
 		ls, ok := current[name]
 		currentMu.Unlock()
@@ -111,25 +115,29 @@ func serve(cfg config.Config) {
 		} else if !loaded {
 			return
 		}
-		if loaded {
-			for _, w := range site.Format(ls.file, "", ls.site.Warnings) {
-				log.Warn("site file", "at", w)
+		logNew := func(kind string, lines []string) {
+			currentMu.Lock()
+			same := slices.Equal(lines, logged[kind+" "+name])
+			logged[kind+" "+name] = lines
+			currentMu.Unlock()
+			if !rebuilt || !same {
+				for _, w := range lines {
+					log.Warn(kind, "at", w)
+				}
 			}
 		}
-		for _, w := range site.Format(ls.file, "", entities) {
-			log.Warn("site entity", "at", w)
+		if loaded {
+			logNew("site file", site.Format(ls.file, "", ls.site.Warnings))
 		}
+		logNew("site entity", site.Format(ls.file, "", entities))
 		srv.SetSiteWarnings(name, site.Format(ls.file, "", append(append([]site.Problem(nil), ls.site.Warnings...), entities...)))
 	}
 	srv.OnBuild = func(name, file string, st *site.Site) {
 		currentMu.Lock()
-		last, built := current[name]
+		_, built := current[name]
 		current[name] = loadedSite{file: file, site: st}
 		currentMu.Unlock()
-		// A build's warnings are logged when they differ from the last
-		// build's: a site built again every 30 seconds doesn't fill the log.
-		changed := !built || !slices.Equal(site.Format(file, "", last.site.Warnings), site.Format(file, "", st.Warnings))
-		checkEntities(name, changed)
+		checkEntities(name, true, built)
 	}
 	if live != nil {
 		live.OnSeed = func() {
@@ -140,7 +148,7 @@ func serve(cfg config.Config) {
 			}
 			currentMu.Unlock()
 			for _, n := range names {
-				checkEntities(n, false)
+				checkEntities(n, false, false)
 			}
 			srv.SyncLCARdS() // (re)register the consoles with LCARdS
 		}
@@ -249,7 +257,7 @@ func serve(cfg config.Config) {
 			currentMu.Lock()
 			current[ev.Name] = loadedSite{file: ev.File, site: ev.Site}
 			currentMu.Unlock()
-			checkEntities(ev.Name, true)
+			checkEntities(ev.Name, true, false)
 		}
 	}, func() { close(loaded) })
 	<-loaded

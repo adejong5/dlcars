@@ -166,10 +166,14 @@ func (s *Server) buildStructure(name string, ss *structSite, results []string) {
 }
 
 // awaitStructure waits a moment (firstResults) for site name's first build
-// from its structural templates, if it has them and has none yet.
+// from its structural templates, if it has them and no build serves yet.
+// A build from the file before keeps serving without a wait.
 func (s *Server) awaitStructure(name string) {
 	ss, ok := s.structure(name)
 	if !ok {
+		return
+	}
+	if ix, ok := s.siteIndex(name); ok && ix.site != emptySite {
 		return
 	}
 	select {
