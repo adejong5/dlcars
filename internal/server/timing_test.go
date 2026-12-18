@@ -111,3 +111,50 @@ func TestRefreshGap(t *testing.T) {
 		t.Errorf("told again: %q", ev)
 	}
 }
+
+// TestRefreshGapOnClock: a change that comes once the refresh has passed,
+// but before the multiple a held change waits for, waits for it too, and
+// the console is told once.
+func TestRefreshGapOnClock(t *testing.T) {
+	srv := themeServer(t, "", timingYAML)
+	setNumber := func(id string, v float64) {
+		srv.src.CallService("input_number", "set_value", map[string]any{"value": v}, map[string]any{"entity_id": id})
+	}
+	setNumber("input_number.level", 1)
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	events := themeStream(t, ts, "a", srv.pageTheme(context.Background(), "t", "a"), 10*time.Second)
+	time.Sleep(50 * time.Millisecond) // the stream subscribes
+	next := func(within time.Duration) string {
+		select {
+		case ev := <-events:
+			return ev
+		case <-time.After(within):
+			return ""
+		}
+	}
+	// The first change a tenth past a second: its refresh passes a tenth
+	// past the next, and the held change waits for the one after.
+	now := time.Now()
+	time.Sleep(now.Truncate(time.Second).Add(1100 * time.Millisecond).Sub(now))
+	setNumber("input_number.level", 2)
+	if ev := next(time.Second); ev != "a-chart1" {
+		t.Fatalf("the first change: %q", ev)
+	}
+	told := time.Now()
+	setNumber("input_number.level", 3) // held
+	time.Sleep(time.Until(told.Add(1250 * time.Millisecond)))
+	setNumber("input_number.level", 4) // past the refresh, before the multiple
+	if ev := next(400 * time.Millisecond); ev != "" {
+		t.Fatalf("told %q before the multiple", ev)
+	}
+	if ev := next(time.Second); ev != "a-chart1" {
+		t.Fatalf("the held change: %q", ev)
+	}
+	if at := time.Now(); at.Sub(at.Truncate(time.Second)) > 300*time.Millisecond {
+		t.Errorf("the held change told at %v, not on the refresh's multiple", at.Format("15:04:05.000"))
+	}
+	if ev := next(1500 * time.Millisecond); ev != "" {
+		t.Errorf("told again: %q", ev)
+	}
+}

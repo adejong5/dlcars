@@ -91,8 +91,9 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 	sentSliders := map[string][32]byte{}
 	// redrawn is when each pie, donut, gauge and slider was last told to
 	// redraw; held are those a change came for within their refresh
-	// (redrawGap), told once gapTimer says it has passed.
-	redrawn, held := map[string]time.Time{}, map[string]bool{}
+	// (redrawGap), with the multiple of it on the clock they are told at,
+	// once gapTimer rings.
+	redrawn, held := map[string]time.Time{}, map[string]time.Time{}
 	var gapAt time.Time // when gapTimer rings; zero: it is stopped
 	gapTimer := time.NewTimer(time.Hour)
 	gapTimer.Stop()
@@ -115,19 +116,24 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 		var next time.Duration
 		for _, id := range ids {
 			if gap := s.redrawGap(ix, id); gap > 0 {
-				if due := redrawn[id].Add(gap); now.Before(due) {
-					at := due.Truncate(gap)
+				at, ok := held[id]
+				if due := redrawn[id].Add(gap); !ok && now.Before(due) {
+					at = due.Truncate(gap)
 					if at.Before(due) {
 						at = at.Add(gap)
 					}
-					wait := at.Sub(now)
-					held[id] = true
+					held[id], ok = at, true
+				}
+				// A held one stays held until its multiple, even once its
+				// refresh has passed, so it stays on the clock.
+				if wait := at.Sub(now); ok && wait > 0 {
 					if next == 0 || wait < next {
 						next = wait
 					}
 					continue
 				}
 			}
+			delete(held, id)
 			if sl, ok := ix.sliderByID[id]; ok {
 				p := s.sliderPrint(siteName, id, sl)
 				if sent, ok := sentSliders[id]; ok && sent == p {
@@ -141,7 +147,7 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		// The timer rings for the soonest held one; when it does, the
-		// later ones are held again for what remains of theirs.
+		// later ones stay held for what remains of theirs.
 		if at := now.Add(next); next > 0 && (gapAt.IsZero() || at.Before(gapAt)) {
 			gapAt = at
 			gapTimer.Reset(next)
@@ -420,7 +426,6 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 		case <-gapTimer.C:
 			gapAt = time.Time{}
 			ids := slices.Sorted(maps.Keys(held))
-			clear(held)
 			if ix, ok := s.siteIndex(siteName); ok && !tellRedraws(ix, ids) {
 				return
 			}
