@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync/atomic"
 
 	"github.com/adejong5/dlcars/internal/devices"
 	"github.com/adejong5/dlcars/internal/ha"
@@ -20,8 +21,11 @@ import (
 // siteSlot is one of the served sites: its current index, swapped whole on
 // a reload, and its file's state (guarded by Server.mu).
 type siteSlot struct {
-	name   string
-	ix     *index
+	name string
+	ix   *index
+	// live is ix, for what reads it without mu: a stream's filter, which
+	// outlives the builds that don't change its page.
+	live   atomic.Pointer[index]
 	status siteStatus
 	// status.Warnings are these together (joinWarnings): the site file's
 	// and its entities' (SetSiteWarnings), its /local/ images' (local.go),
@@ -75,6 +79,7 @@ func (s *Server) serveSite(name, path string, st *site.Site, structural []site.T
 	defer s.mu.Unlock()
 	sl := s.slot(name, path)
 	sl.ix = ix
+	sl.live.Store(ix)
 	sl.status.Path, sl.status.Pages, sl.status.Errors = path, len(st.Pages), nil
 	sl.themeWarnings = nil // their lines may have moved: the pages find them again
 	sl.joinWarnings()
@@ -129,6 +134,7 @@ func (s *Server) slot(name, path string) *siteSlot {
 	sl, ok := s.sites[name]
 	if !ok {
 		sl = &siteSlot{name: name, ix: newIndex(emptySite), status: siteStatus{Name: name, Path: path}}
+		sl.live.Store(sl.ix)
 		s.sites[name] = sl
 	}
 	return sl
@@ -143,6 +149,17 @@ func (s *Server) siteIndex(name string) (*index, bool) {
 		return nil, false
 	}
 	return sl.ix, true
+}
+
+// liveIndex is site name's index as it is served at each moment, read
+// without a lock; nil if there is no such site.
+func (s *Server) liveIndex(name string) *atomic.Pointer[index] {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if sl, ok := s.sites[name]; ok {
+		return &sl.live
+	}
+	return nil
 }
 
 // Sites are the names of the sites served, by name.

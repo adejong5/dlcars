@@ -11,13 +11,16 @@ import (
 )
 
 const rebuildYAML = `
+controls:
+  lamp: { name: Lamp, entity: light.bridge }
 pages:
   - slug: a
     title: A
+    controls: [lamp]
     columns: [[{ type: chart, sources: [{ entity: sensor.demo_temperature }] }]]
   - slug: b
     title: B
-    columns: [[{ type: cells, items: [{ entity: light.bridge }] }]]
+    columns: [[{ type: cells, items: [{ entity: light.bridge, states: { "on": LIT, "off": DARK } }] }]]
 `
 
 // A new build of a site reloads only the pages it changed, and keeps the
@@ -71,7 +74,7 @@ func TestRebuildChangedPages(t *testing.T) {
 		srv.SetSite("t", "t.yaml", st)
 	}
 
-	build(strings.Replace(rebuildYAML, "light.bridge", "light.galley", 1))
+	build(strings.Replace(rebuildYAML, "DARK", "UNLIT", 1))
 	reloads("b", b, true)
 	reloads("a", a, false)
 	if drawings() != 1 {

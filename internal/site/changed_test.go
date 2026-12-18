@@ -8,18 +8,28 @@ import (
 
 // ChangedPages finds the pages a new build changed, or that every page did.
 func TestChangedPages(t *testing.T) {
+	// Controls, tiles' states and float_precision, and animations' while
+	// are kept as code, which compares only as written.
 	const file = `
 site: Demo
+controls:
+  lamp: { name: Lamp, entity: light.bridge }
 pages:
   - slug: a
     title: A
-    columns: [[{ type: readouts, items: [{ entity: sensor.demo_temperature }] }]]
+    controls: [lamp]
+    columns: [[{ type: readouts, items: [{ entity: sensor.demo_temperature, float_precision: 1 }] }]]
   - slug: b
     title: B
     columns: [[{ type: chart, sources: [{ entity: sensor.demo_power }] }]]
   - slug: c
     title: C
-    columns: [[{ type: readouts, items: [{ entity: light.bridge }] }]]
+    columns:
+      - - type: cells
+          items:
+            - entity: binary_sensor.door
+              states: { "on": OPEN, "off": SHUT }
+              animations: [{ trigger: on_entity_change, preset: blink, while: { state: "on" } }]
 `
 	base := mustParse(t, file)
 	for _, tc := range []struct {
@@ -29,6 +39,10 @@ pages:
 	}{
 		{"the same file", "", "", false, nil},
 		{"one page's section", "sensor.demo_power", "sensor.demo_humidity", false, []string{"b"}},
+		{"a tile's states", "SHUT", "CLOSED", false, []string{"c"}},
+		{"an animation's while", `while: { state: "on" }`, `while: { state: "off" }`, false, []string{"c"}},
+		{"a float_precision", "float_precision: 1", "float_precision: 2", false, []string{"a"}},
+		{"a control", "entity: light.bridge }", "entity: light.galley }", true, nil},
 		{"a title, in every sidebar", "title: C", "title: Cargo", true, nil},
 		{"a slug", "slug: c", "slug: cargo", true, nil},
 		{"the site's name", "site: Demo", "site: Deck", true, nil},

@@ -134,6 +134,7 @@ func finish(root *yaml.Node, warns []Problem, errs *Errors, img *imageFiles) (*S
 	}
 	s.Warnings = append(warns, s.Warnings...)
 	sortProblems(s.Warnings)
+	s.src = sourceOf(root)
 	return s, nil
 }
 

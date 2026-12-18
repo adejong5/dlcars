@@ -54,12 +54,17 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 		siteName = name
 		// Only the changes of entities the site shows, its alerts follow,
 		// or its sliders' drawings asked for (sliderReads) wake the
-		// stream. The site is the one the stream opened with: when it
-		// changes, the page reloads and opens another. The filter takes no
-		// lock, as it runs wherever a state is set.
+		// stream. The site is the one served now: a new build that leaves
+		// the page as it is doesn't reload it, and the stream carries on.
+		// The filter takes no lock, as it runs wherever a state is set.
+		live := s.liveIndex(name)
 		var cancel func()
 		changes, cancel = s.src.Subscribe(func(id string) bool {
-			return isAlertEntity(id) || ix.shows(id) || len(s.sliderReads.sliders(name, id)) > 0
+			cur := ix
+			if live != nil {
+				cur = live.Load()
+			}
+			return isAlertEntity(id) || cur.shows(id) || len(s.sliderReads.sliders(name, id)) > 0
 		})
 		defer cancel()
 		changed = changes.C

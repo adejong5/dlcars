@@ -312,5 +312,6 @@ func structure(name string, root *yaml.Node, warns []Problem, img *imageFiles) (
 	}
 	built.Warnings = append(warns, built.Warnings...)
 	sortProblems(built.Warnings)
+	built.src = sourceOf(root)
 	return nil, built, nil
 }

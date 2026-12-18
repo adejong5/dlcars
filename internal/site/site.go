@@ -33,6 +33,7 @@ type Site struct {
 	// until then it has no pages.
 	Structure *Structure
 	seen      map[string]bool // the templates its build looked at (builder.seen)
+	src       *buildSource    // the YAML it was built from (ChangedPages)
 	Pages     []Page
 	Controls  []Control // in file order
 	// Sidebar is the frame's sidebar as the site file writes it, top to
