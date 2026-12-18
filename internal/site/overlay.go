@@ -347,6 +347,9 @@ func (l OverlayLook) Resolve(val Value) (OverlayLook, []string) {
 // {{ states('input_text.lcards_alert_message') }}.
 func (b *builder) overlayText(t *textYAML, where string) (string, Template) {
 	tp, ok, err := ParseTemplate(t.Content, "", t.line)
+	if ok {
+		b.saw(t.Content)
+	}
 	if err == nil && ok {
 		err = tp.bind(b.vars)
 	}

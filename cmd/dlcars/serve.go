@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -93,7 +94,11 @@ func serve(cfg config.Config) {
 	// or a (re)connect filling the store).
 	var currentMu sync.Mutex
 	current := map[string]loadedSite{} // by site name
-	checkEntities := func(name string, loaded bool) {
+	logged := map[string][]string{}    // the warnings last logged, by site name and kind
+	// checkEntities checks site name's entities; rebuilt, a site built from
+	// its structural templates logs its warnings only when they change: a
+	// site built again every 30 seconds doesn't fill the log.
+	checkEntities := func(name string, loaded, rebuilt bool) {
 		currentMu.Lock()
 		ls, ok := current[name]
 		currentMu.Unlock()
@@ -110,15 +115,29 @@ func serve(cfg config.Config) {
 		} else if !loaded {
 			return
 		}
-		if loaded {
-			for _, w := range site.Format(ls.file, "", ls.site.Warnings) {
-				log.Warn("site file", "at", w)
+		logNew := func(kind string, lines []string) {
+			currentMu.Lock()
+			same := slices.Equal(lines, logged[kind+" "+name])
+			logged[kind+" "+name] = lines
+			currentMu.Unlock()
+			if !rebuilt || !same {
+				for _, w := range lines {
+					log.Warn(kind, "at", w)
+				}
 			}
 		}
-		for _, w := range site.Format(ls.file, "", entities) {
-			log.Warn("site entity", "at", w)
+		if loaded {
+			logNew("site file", site.Format(ls.file, "", ls.site.Warnings))
 		}
+		logNew("site entity", site.Format(ls.file, "", entities))
 		srv.SetSiteWarnings(name, site.Format(ls.file, "", append(append([]site.Problem(nil), ls.site.Warnings...), entities...)))
+	}
+	srv.OnBuild = func(name, file string, st *site.Site) {
+		currentMu.Lock()
+		_, built := current[name]
+		current[name] = loadedSite{file: file, site: st}
+		currentMu.Unlock()
+		checkEntities(name, true, built)
 	}
 	if live != nil {
 		live.OnSeed = func() {
@@ -129,7 +148,7 @@ func serve(cfg config.Config) {
 			}
 			currentMu.Unlock()
 			for _, n := range names {
-				checkEntities(n, false)
+				checkEntities(n, false, false)
 			}
 			srv.SyncLCARdS() // (re)register the consoles with LCARdS
 		}
@@ -226,13 +245,19 @@ func serve(cfg config.Config) {
 				log.Error("site problem", "at", line)
 			}
 			srv.SetSiteError(ev.Name, ev.File, ev.Err)
+		case ev.Site.Structure != nil:
+			log.Info("site loaded; it is built from its structural templates' results", "site", ev.Name, "file", ev.File, "templates", len(ev.Site.Structure.Templates))
+			currentMu.Lock()
+			delete(current, ev.Name) // until it is built
+			currentMu.Unlock()
+			srv.SetSite(ev.Name, ev.File, ev.Site)
 		default:
 			log.Info("site loaded", "site", ev.Name, "file", ev.File, "pages", len(ev.Site.Pages), "controls", len(ev.Site.Controls))
 			srv.SetSite(ev.Name, ev.File, ev.Site)
 			currentMu.Lock()
 			current[ev.Name] = loadedSite{file: ev.File, site: ev.Site}
 			currentMu.Unlock()
-			checkEntities(ev.Name, true)
+			checkEntities(ev.Name, true, false)
 		}
 	}, func() { close(loaded) })
 	<-loaded

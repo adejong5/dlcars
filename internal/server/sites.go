@@ -45,15 +45,27 @@ type siteStatus struct {
 }
 
 // SetSite serves st as the site name, read from path, and tells its open
-// pages to reload, since their elements may have changed.
+// pages to reload, since their elements may have changed. A site with
+// structural templates is built from their results (structure.go).
 func (s *Server) SetSite(name, path string, st *site.Site) {
+	if st.Structure != nil {
+		s.setStructure(name, path, st.Structure)
+		return
+	}
+	s.stopStructure(name)
+	s.serveSite(name, path, st, nil)
+}
+
+// serveSite serves st as the site name, with structural, the structural
+// templates it was built from, run with its own.
+func (s *Server) serveSite(name, path string, st *site.Site, structural []site.Template) {
 	if h, ok := s.ha.(ha.RangeHinter); ok {
 		hintRanges(h, st)
 	}
 	ix := newIndex(st)
 	s.forgetCharts(name, st)
 	s.themes.forget(name, false)
-	s.tpl.SetSite(name, siteTemplates(st))
+	s.tpl.SetSite(name, append(siteTemplates(st), structural...))
 	s.fc.SetSite(name, st.WeatherEntities())
 	s.sliderReads.forget(name)
 	s.mu.Lock()
@@ -95,6 +107,7 @@ func (s *Server) SetSiteWarnings(name string, w []string) {
 // RemoveSite stops serving a site whose file is gone. Its open pages reload
 // and find it gone.
 func (s *Server) RemoveSite(name string) {
+	s.stopStructure(name)
 	s.forgetCharts(name, nil)
 	s.themes.forget(name, true)
 	s.tpl.SetSite(name, nil)
@@ -182,6 +195,7 @@ func (s *Server) console(r *http.Request) (devices.Device, bool) {
 // console asks for another site than its own.
 func (s *Server) requestSite(w http.ResponseWriter, r *http.Request) (string, *index, bool) {
 	name := r.PathValue("site")
+	s.awaitStructure(name)
 	ix, ok := s.siteIndex(name)
 	if !ok {
 		http.NotFound(w, r)

@@ -220,6 +220,7 @@ func (b *builder) fields(raw map[string]rawTemplate, entity, where string) Field
 	}
 	out := Fields{}
 	for k, r := range raw {
+		b.saw(r.src)
 		t, _, err := ParseTemplate(r.src, entity, r.line)
 		if err == nil {
 			err = t.bind(b.vars)
@@ -287,6 +288,9 @@ func (b *builder) navigate(fs *Fields, a *actionYAML, what string) string {
 // for the caller to say.
 func (b *builder) entity(v string, line int) (id string, tp *Template, ok bool) {
 	t, isTpl, err := ParseTemplate(v, "", line)
+	if isTpl {
+		b.saw(v)
+	}
 	if !isTpl {
 		return v, nil, entityRe.MatchString(v)
 	}

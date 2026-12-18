@@ -57,6 +57,7 @@ have none.
 | Items, chart sources, controls, entity buttons and sliders | `entity` ([below](#an-entity-written-as-a-template)) | what shows it redrawn; a chart drawn again with the new entity's history |
 | **Layout:** a page ([below](#layout-settings)) | `screen`; each column's `width` | ⚠️ **the whole page reloads** on every console showing it, at most once in 30 seconds |
 | **Layout:** a chart, slider or picture section | the chart's `height`; the slider's or picture's `height` and `width` | ⚠️ **every page showing it reloads** (a panel's: every page), at most once in 30 seconds |
+| **Structure:** anywhere else ([below](#structural-templates)) | any other setting, such as a page's `slug` or a section's `type`; a whole list, such as `items` | ⚠️ **the site is built again, and every page of it reloads**, at most once in 30 seconds |
 
 Each template runs once per change on the server, however many consoles
 show it ([When they run again](#when-they-run-again)); the last column is
@@ -64,8 +65,8 @@ what each console then does. A swapped text or rule is the least work, a
 page loaded again the most.
 
 > [!WARNING]
-> A theme or layout template can load the whole page again on every
-> console showing it. Carefully consider how frequently the template
+> A theme, layout or structural template can load the whole page again
+> on every console showing it. Carefully consider how frequently the template
 > result will change and if the server and console hardware can support
 > it.
 
@@ -73,9 +74,8 @@ A preset's template is the item's that takes it, unless the item writes
 the setting itself. A place's own colors replace the control's, templates
 included.
 
-Other settings take no templates: a template in one, such as a page's
-`slug` or a section's `type`, is an error when the file loads, with the
-line.
+A template in any other setting is a
+[structural template](#structural-templates).
 
 ## Page-level texts
 
@@ -143,8 +143,59 @@ pages:
   no page, so it shows as a label, and `dlcars check` counts it as linking
   any page. A result must be `/` and one of the site's pages; one that
   isn't keeps the last good page.
-- Structure stays as written: slugs, ids, a section's `type`, the lists
-  of pages, sections, items and buttons, and presets take no templates.
+- Any other setting written as a template is a
+  [structural template](#structural-templates).
+
+## Structural templates
+
+A template in any setting the table above doesn't name, such as a page's
+`slug`, a section's `type` or `pill_cols`, or in place of a whole list,
+is a **structural template**. The site file is then a template of
+itself: the site is built from the file with each structural template's
+result in its place, and **built again when a result changes**, as when
+the file is edited: every page of the site reloads on every console.
+
+```yaml
+pages:
+  - slug: deck
+    title: Deck
+    columns:
+      - - type: "{states.input_select.deck_view.state}"   # cells or readouts
+          # an item for each of the bridge's sensors, as JSON
+          items: "[[[ return JSON.stringify(Object.keys(states).filter(id => id.startsWith('sensor.bridge_')).map(id => ({ entity: id }))) ]]]"
+```
+
+- **Until every structural template has a result**, the site has no
+  pages: a console asking for one waits a moment, then the Core shows
+  what the site waits for. A structural template that fails keeps the
+  last good site (or none), and the Core shows its error at its line.
+- **A result in place of a list or a mapping** is read as YAML or JSON
+  when it begins with `[` or `{`, or runs over several lines:
+  `[{ "entity": "sensor.a" }, { "entity": "sensor.b" }]`. Any other
+  result is a value, typed as YAML types it: `3` is a number.
+- ⚠️ **A list or mapping result is read as part of the site file.** It
+  can't hold an action (`tap_action`, `hold_action`, `perform_action`,
+  `service`, `data`, `target`) or a template, but the controls of the
+  entities it names act as they would in the file. Build one only from
+  states you control, never from one a person or device outside your
+  home can set (a text helper anyone may edit, an MQTT topic, a calendar
+  or a media title).
+- **A result that makes a site the file couldn't be** (an unknown type, a
+  slug used twice) keeps the last good site, and the Core shows its
+  problems at the template's line. A result written as a template is
+  refused: a result is never run as one.
+- **At most once in 30 seconds** the site is built again: a result that
+  changes again within them builds it once when they end.
+- **Variables:** a structural template on a page reads the page's
+  variables, and anywhere else the site's. It has no entity.
+- **A changed slug:** consoles on the old page go to the site's first
+  page, as when a page is taken out of the file.
+- **Not structural:** templates in `variables` and `presets`, which are
+  read where they are used, and in a slider's `style` and `text`, which
+  LCARdS's slider runs.
+- `dlcars check` lists a file's structural templates and checks the rest
+  when the server builds the site; the Core shows the problems of each
+  build.
 
 ## An entity written as a template
 
