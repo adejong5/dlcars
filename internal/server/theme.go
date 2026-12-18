@@ -60,6 +60,24 @@ func (e *themeEngine) forget(siteName string, gone bool) {
 	}
 }
 
+// forgetPages drops what the engine keeps of the pages of a site that a
+// new build changed (re): their reloads, and their themes' problems, at
+// their lines in the build before.
+func (e *themeEngine) forgetPages(siteName string, re rebuild) {
+	if re.all {
+		e.forget(siteName, false)
+		return
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, p := range re.old.Pages {
+		if re.changed(p.Slug) {
+			delete(e.reloads, siteName+"|"+p.Slug)
+			delete(e.bad, fmt.Sprintf("%s|%d", siteName, p.Theme.Line))
+		}
+	}
+}
+
 // baseTheme gives the base theme its one name, "", as THEME has it, so
 // classic and "" are the same theme to compare and to key drawings by.
 func baseTheme(name string) string {

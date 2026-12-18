@@ -51,6 +51,25 @@ type imageFiles struct {
 	read   map[string]imageRead // by the name the site file gives
 	byName map[string]*Image    // what was read, by Image.Name
 	stamps map[string]fileStamp // every file looked for, by path
+	// prior are an earlier build's reads, by name: one whose file hasn't
+	// changed is taken as it is, not read again.
+	prior map[string]keptRead
+}
+
+// keptRead is an image file's read, with the file's stamp when it was read.
+type keptRead struct {
+	r     imageRead
+	stamp fileStamp
+}
+
+// kept are the reads, for a later build of the same site (prior).
+func (f *imageFiles) kept() map[string]keptRead {
+	out := make(map[string]keptRead, len(f.read))
+	for name, r := range f.read {
+		file := filepath.Join(f.dir, filepath.FromSlash(name))
+		out[name] = keptRead{r, f.stamps[file]}
+	}
+	return out
 }
 
 type imageRead struct {
@@ -132,6 +151,16 @@ func imageName(name string) string {
 // load reads one image file and checks it is what its extension says.
 func (f *imageFiles) load(name string) imageRead {
 	file := filepath.Join(f.dir, filepath.FromSlash(name))
+	if k, ok := f.prior[name]; ok && stampOf(os.Stat(file)) == k.stamp {
+		f.stamps[file] = k.stamp
+		if k.r.img != nil {
+			if have, ok := f.byName[k.r.img.Name]; ok {
+				k.r.img = have // the same file under two names
+			}
+			f.byName[k.r.img.Name] = k.r.img
+		}
+		return k.r
+	}
 	if !f.opened {
 		f.opened = true
 		root, err := os.OpenRoot(f.dir)

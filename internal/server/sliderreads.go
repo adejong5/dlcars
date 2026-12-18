@@ -204,9 +204,10 @@ func (r *sliderReads) keep(siteName, slider string, asked []string) bool {
 	return true
 }
 
-// forget drops what a site's sliders learned, on its reload: its sliders
-// may have changed, and learn again as they are drawn.
-func (r *sliderReads) forget(siteName string) {
+// forget drops what a site's sliders learned, on its reload, those gone
+// says (nil: all): they may have changed, and learn again as they are
+// drawn.
+func (r *sliderReads) forget(siteName string, gone func(slider string) bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	old := r.snap.Load()
@@ -214,9 +215,35 @@ func (r *sliderReads) forget(siteName string) {
 		return
 	}
 	next := old.clone()
-	delete(next.bySlider, siteName)
-	delete(next.byEntity, siteName)
-	delete(next.reads, siteName)
+	if gone == nil {
+		delete(next.bySlider, siteName)
+		delete(next.byEntity, siteName)
+		delete(next.reads, siteName)
+		r.snap.Store(next)
+		return
+	}
+	bySlider := maps.Clone(next.bySlider[siteName])
+	reads := maps.Clone(next.reads[siteName])
+	byEntity := map[string][]string{}
+	for slider, ids := range next.bySlider[siteName] {
+		if gone(slider) {
+			delete(bySlider, slider)
+			delete(reads, slider)
+			continue
+		}
+		for _, id := range ids {
+			byEntity[id] = append(byEntity[id], slider)
+		}
+	}
+	for slider := range next.reads[siteName] {
+		if gone(slider) {
+			delete(reads, slider)
+		}
+	}
+	for _, sliders := range byEntity {
+		slices.Sort(sliders)
+	}
+	next.bySlider[siteName], next.byEntity[siteName], next.reads[siteName] = bySlider, byEntity, reads
 	r.snap.Store(next)
 }
 

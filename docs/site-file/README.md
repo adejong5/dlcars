@@ -42,8 +42,10 @@ covers serving several.
 ## Live reload
 
 The server checks each file every two seconds, and the folder for files
-added or removed. **Save a change and every open page of that site
-refreshes itself.** A change with mistakes is rejected: every problem is
+added or removed. **Save a change and every open page it changed
+refreshes itself**: all of the site's pages when the change is to what
+every page shows (the site's settings, its controls, a page's slug or
+title), else only those pages. A change with mistakes is rejected: every problem is
 listed with its line number in the Core (`/`), in the log and under
 its site's `errors` in `/healthz`, and the site's last good version keeps
 serving; other sites aren't affected. Fix the file and it loads on the next

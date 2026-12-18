@@ -62,7 +62,8 @@ How Duotronic LCARS is built. The reasons behind each choice are in the
 4. The Core's tabs (`/`, `/_/pages`) open `/_/sse?watch=site`, which
    carries no entity updates, only a `reload` event whenever a site, its
    problems or its warnings change. Dashboard pages reload only when their
-   own site changes. Every page opens its stream with this run of the
+   own site changes, and then only the pages the new build changed
+   (`site.ChangedPages`): a stream knows its page. Every page opens its stream with this run of the
    server's boot id (`render.BootID`), and a stream opened with another's,
    from a page drawn before an update or a restart, gets `reload` at once,
    so no console keeps an old page's CSS and scripts. A page on a paired

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -25,6 +26,10 @@ type Structure struct {
 	root      *yaml.Node   // the file, as read and migrated
 	nodes     []*yaml.Node // in root, one per template
 	warns     []Problem    // the migration's
+	// images are the image files the last build read (the load's, at
+	// first): a build reads again only those whose file has changed.
+	mu     sync.Mutex
+	images map[string]keptRead
 }
 
 // Build builds the site with results, one per template in Templates, in
@@ -44,9 +49,14 @@ func (x *Structure) Build(results []string) (*Site, error) {
 	if len(errs.Problems) > 0 {
 		return nil, errs
 	}
+	x.mu.Lock()
+	defer x.mu.Unlock()
 	img := newImageFiles(x.name)
+	img.prior = x.images
 	defer img.close()
-	return finish(root, append([]Problem(nil), x.warns...), errs, img)
+	st, err := finish(root, append([]Problem(nil), x.warns...), errs, img)
+	x.images = img.kept()
+	return st, err
 }
 
 // put puts a structural template's result v in node n's place: a list or
@@ -264,7 +274,7 @@ func structure(name string, root *yaml.Node, warns []Problem, img *imageFiles) (
 			break // a problem of its own: the site's build says it
 		}
 	}
-	x := &Structure{name: name, root: root, warns: warns}
+	x := &Structure{name: name, root: root, warns: warns, images: img.kept()}
 	errs := &Errors{File: name}
 	for _, cd := range cands {
 		if !aside[cd.node] && (built == nil || built.seen[cd.node.Value]) {
@@ -302,5 +312,6 @@ func structure(name string, root *yaml.Node, warns []Problem, img *imageFiles) (
 	}
 	built.Warnings = append(warns, built.Warnings...)
 	sortProblems(built.Warnings)
+	built.src = sourceOf(root)
 	return nil, built, nil
 }

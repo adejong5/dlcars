@@ -1,6 +1,8 @@
 package site
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -109,5 +111,51 @@ pages:
 `)
 	if st.Structure != nil || len(st.Pages) != 1 || st.Pages[0].Slug != "a" {
 		t.Fatalf("structure %v, pages %d", st.Structure, len(st.Pages))
+	}
+}
+
+// A build reads again only the image files that changed since the last.
+func TestStructureImages(t *testing.T) {
+	hull := strings.Replace(testSVG, "orange", "teal", 1)
+	path := pictureSite(t, map[string][]byte{"deck.svg": []byte(testSVG), "hull.svg": []byte(hull)},
+		`{ type: picture, image: deck.svg }`,
+		`{ type: picture, image: "{states.input_text.plan.state}" }`)
+	st, err := LoadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	x := st.Structure
+	if x == nil {
+		t.Fatal("no structure")
+	}
+	images := func(s *Site) (deck, other *Image) {
+		secs := s.Pages[0].Cols[0]
+		return secs[0].Picture.Image, secs[1].Picture.Image
+	}
+	first, err := x.Build([]string{"hull.svg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deck1, hull1 := images(first)
+	again, err := x.Build([]string{"hull.svg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if deck2, hull2 := images(again); deck2 != deck1 || hull2 != hull1 {
+		t.Error("an image file that didn't change was read again")
+	}
+	bigger := strings.Replace(testSVG, `fill="orange"`, `fill="orange" stroke="red"`, 1)
+	if err := os.WriteFile(filepath.Join(filepath.Dir(path), ImageDir, "deck.svg"), []byte(bigger), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	changed, err := x.Build([]string{"hull.svg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if deck3, hull3 := images(changed); deck3 == deck1 || deck3.Name == deck1.Name || hull3 != hull1 {
+		t.Errorf("after deck.svg changed: deck %v (was %v), hull kept %v", deck3.Name, deck1.Name, hull3 == hull1)
+	}
+	if _, ok := changed.Images[deck1.Name]; ok {
+		t.Error("the site still has the old deck.svg")
 	}
 }
