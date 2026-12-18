@@ -32,17 +32,17 @@ type structSite struct {
 	x    *site.Structure
 	ids  []string // its templates' results, in x.Templates' order
 	stop chan struct{}
-	// built is closed once the site is first built: a page asked for
-	// waits for it.
-	built     chan struct{}
-	builtOnce sync.Once
+	// tried is closed once the site is first built, or a build fails, or
+	// a template fails: a page asked for waits for it, and no longer.
+	tried     chan struct{}
+	triedOnce sync.Once
 }
 
 // setStructure serves a site from its structural templates: it runs them,
 // with the templates of the site last built from them (none yet), and
 // builds the site once they have results.
 func (s *Server) setStructure(name, path string, x *site.Structure) {
-	ss := &structSite{path: path, x: x, stop: make(chan struct{}), built: make(chan struct{})}
+	ss := &structSite{path: path, x: x, stop: make(chan struct{}), tried: make(chan struct{})}
 	for _, t := range x.Templates {
 		ss.ids = append(ss.ids, tpl.ID(t))
 	}
@@ -109,7 +109,13 @@ func (s *Server) followStructure(name string, ss *structSite) {
 	defer timer.Stop()
 	for {
 		changes.Take()
-		results, ok := s.structureResults(ss)
+		results, ok, failed := s.structureResults(ss)
+		if failed != nil {
+			// The last good build keeps serving; the Core says why the
+			// site isn't built again.
+			s.SetSiteError(name, ss.path, failed)
+			ss.settle()
+		}
 		switch {
 		case !ok, slices.Equal(results, last):
 		case time.Since(at) < s.themes.gap:
@@ -128,17 +134,36 @@ func (s *Server) followStructure(name string, ss *structSite) {
 }
 
 // structureResults are the results of a site's structural templates, or
-// false while one has none.
-func (s *Server) structureResults(ss *structSite) ([]string, bool) {
-	out := make([]string, len(ss.ids))
+// false while one has none; failed are the errors of those that failed.
+func (s *Server) structureResults(ss *structSite) (out []string, ok bool, failed error) {
+	out, ok = make([]string, len(ss.ids)), true
+	errs := &site.Errors{File: ss.path}
 	for i, id := range ss.ids {
-		st, ok := s.src.State(id)
-		if !ok || tpl.Error(st) != "" {
-			return nil, false
+		st, has := s.src.State(id)
+		switch {
+		case !has:
+			ok = false
+		case tpl.Error(st) != "":
+			ok = false
+			errs.Problems = append(errs.Problems, site.Problem{Line: ss.x.Templates[i].Line,
+				Msg: "the structural template failed, so the site isn't built from it: " + tpl.Error(st)})
+		default:
+			out[i] = st.State
 		}
-		out[i] = st.State
 	}
-	return out, true
+	if len(errs.Problems) > 0 {
+		return nil, false, errs
+	}
+	if !ok {
+		return nil, false, nil
+	}
+	return out, true, nil
+}
+
+// settle ends the wait of the pages asked for (awaitStructure): the site
+// is built, or the Core says why it isn't.
+func (ss *structSite) settle() {
+	ss.triedOnce.Do(func() { close(ss.tried) })
 }
 
 // buildStructure builds site name from its structural templates' results
@@ -153,6 +178,7 @@ func (s *Server) buildStructure(name string, ss *structSite, results []string) {
 	if err != nil {
 		s.log.Warn("site not built from its structural templates' results; its last good build keeps serving", "site", name, "err", err)
 		s.SetSiteError(name, ss.path, err)
+		ss.settle()
 		return
 	}
 	s.log.Info("site built from its structural templates' results", "site", name, "pages", len(st.Pages))
@@ -162,12 +188,13 @@ func (s *Server) buildStructure(name string, ss *structSite, results []string) {
 	} else {
 		s.SetSiteWarnings(name, site.Format(ss.path, "", st.Warnings))
 	}
-	ss.builtOnce.Do(func() { close(ss.built) })
+	ss.settle()
 }
 
 // awaitStructure waits a moment (firstResults) for site name's first build
 // from its structural templates, if it has them and no build serves yet.
-// A build from the file before keeps serving without a wait.
+// A build from the file before keeps serving without a wait, and once a
+// build or a template has failed, nothing waits.
 func (s *Server) awaitStructure(name string) {
 	ss, ok := s.structure(name)
 	if !ok {
@@ -177,7 +204,7 @@ func (s *Server) awaitStructure(name string) {
 		return
 	}
 	select {
-	case <-ss.built:
+	case <-ss.tried:
 	case <-time.After(firstResults):
 	}
 }

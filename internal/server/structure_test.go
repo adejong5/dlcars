@@ -92,7 +92,13 @@ func TestStructuralSite(t *testing.T) {
 // page asked for waits a moment, and the Core says what the site waits
 // for.
 func TestStructuralWaits(t *testing.T) {
-	srv := structureServer(t, strings.Replace(structureYAML, "{states.input_text.kind.state}", "{{ states('input_text.kind') | lower }}", 1), time.Second, map[string]string{"slug": "bridge"})
+	srv := structureServer(t, structureYAML, time.Second, nil)
+	// The mock gives every template a result at once: the site's watcher
+	// is held back, so none comes.
+	srv.stopStructure("t")
+	srv.structs.mu.Lock()
+	srv.structs.sites["t"] = &structSite{stop: make(chan struct{}), tried: make(chan struct{})}
+	srv.structs.mu.Unlock()
 	start := time.Now()
 	rec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/t/bridge", nil))
@@ -103,6 +109,18 @@ func TestStructuralWaits(t *testing.T) {
 		t.Errorf("answered after %v, want it to wait %v", d, firstResults)
 	}
 	waitSite(t, srv, "", "waiting for the results of its structural templates (line 3, 6)")
+}
+
+// A structural template that fails ends the wait, and the Core says why.
+func TestStructuralTemplateFails(t *testing.T) {
+	srv := structureServer(t, strings.Replace(structureYAML, `"{states.input_text.kind.state}"`, `"[[[ throw new Error('broken') ]]]"`, 1), time.Second, map[string]string{"slug": "bridge"})
+	waitSite(t, srv, "", "t.yaml:6: the structural template failed")
+	start := time.Now()
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/t/bridge", nil))
+	if d := time.Since(start); rec.Code != 404 || d > firstResults/2 {
+		t.Errorf("answered %d after %v", rec.Code, d)
+	}
 }
 
 // A JavaScript template may give a whole list of items, as JSON. (The
@@ -169,5 +187,20 @@ func TestStructuralNoWaitWhenServing(t *testing.T) {
 	mustContain(t, body, `class="dash-sec"`)
 	if d := time.Since(start); d > firstResults/2 {
 		t.Errorf("the last good build answered after %v", d)
+	}
+}
+
+// A site whose first build fails makes no page wait for it.
+func TestStructuralNoWaitWhenFailed(t *testing.T) {
+	srv := structureServer(t, structureYAML, time.Second, map[string]string{"slug": "bridge", "kind": "dials"})
+	waitSite(t, srv, "", `section type "dials"`)
+	start := time.Now()
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/t/bridge", nil))
+	if rec.Code != 404 {
+		t.Errorf("a page of a site not built: %d", rec.Code)
+	}
+	if d := time.Since(start); d > firstResults/2 {
+		t.Errorf("answered after %v", d)
 	}
 }

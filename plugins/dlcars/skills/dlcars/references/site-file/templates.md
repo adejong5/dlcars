@@ -169,7 +169,8 @@ pages:
 
 - **Until every structural template has a result**, the site has no
   pages: a console asking for one waits a moment, then the Core shows
-  what the site waits for.
+  what the site waits for. A structural template that fails keeps the
+  last good site (or none), and the Core shows its error at its line.
 - **A result in place of a list or a mapping** is read as YAML or JSON
   when it begins with `[` or `{`, or runs over several lines:
   `[{ "entity": "sensor.a" }, { "entity": "sensor.b" }]`. Any other
