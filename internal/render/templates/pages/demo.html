@@ -235,6 +235,26 @@ view.RenderMeter(72, 55, 85, 16, 3,
 // {Src, Alt, Frame: "bracket", Height: "10rem", Fit: "contain", Width}`}}</pre>
   </div>
 
+  {{template "lcars-bar" "Weather"}}
+  <p>A weather section: the Earth from orbit over the place, drawn by the
+     server, with the condition in its clouds and the readouts round it.
+     Its <span class="code">layout</span> is <span class="code">scan</span>,
+     <span class="code">compact</span>, <span class="code">profile</span> or
+     <span class="code">frame</span>, shown here in that order with made-up
+     weather. The clouds slide across the planet and a storm's lightning
+     flashes (<span class="code">animate: false</span> keeps it still).</p>
+  <div class="demo">
+    <div class="demo-render demo-weather">
+      {{- range .Weather}}
+      <div class="weather demo-wx-{{.Layout}}" id="{{.ID}}">{{template "weather-body" .}}</div>
+      {{- end}}
+    </div>
+    <pre class="demo-code">{{`{{template "weather-body" $weather}}
+
+// s.renderWeather(id, *site.Weather) — its planet at _/globe/<id>.jpg,
+// moving clouds at _/globe/<id>-c0.png and -c1.png`}}</pre>
+  </div>
+
   {{template "lcars-bar" "Gallery"}}
   <p>A simple image grid. Add
      <span class="code">thumbs</span> for fixed-size thumbnails; each item can

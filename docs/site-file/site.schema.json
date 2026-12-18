@@ -3267,9 +3267,63 @@
               "width": true
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "weather"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "additionalProperties": false,
+            "properties": {
+              "alert": true,
+              "condition": true,
+              "entity": {
+                "anyOf": [
+                  {
+                    "description": "The weather entity whose conditions it shows, like weather.home.",
+                    "pattern": "^weather\\.[a-z0-9_]+$",
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/definitions/template"
+                  }
+                ],
+                "description": "The weather entity whose conditions it shows, like weather.home."
+              },
+              "heading": true,
+              "latitude": true,
+              "longitude": true,
+              "show": true,
+              "type": true
+            },
+            "required": [
+              "entity"
+            ]
+          }
         }
       ],
       "properties": {
+        "alert": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/weather_alert",
+              "description": "The entity its alert follows, and how to read it: below."
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "The entity its alert follows, and how to read it: below."
+        },
         "alt_text": {
           "anyOf": [
             {
@@ -3281,6 +3335,18 @@
             }
           ],
           "description": "What the image shows, for a screen reader; without it the picture is decoration."
+        },
+        "animate": {
+          "anyOf": [
+            {
+              "description": "Whether the clouds move over the planet, and a storm's lightning flashes (Animation); default true. false keeps the planet still, for the slowest consoles.",
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Whether the clouds move over the planet, and a storm's lightning flashes (Animation); default true. false keeps the planet still, for the slowest consoles."
         },
         "chart_type": {
           "anyOf": [
@@ -3347,6 +3413,22 @@
             }
           ],
           "description": "The drawing, when no preset sets it: default, picard, demo, shaped, ring; default default."
+        },
+        "condition": {
+          "anyOf": [
+            {
+              "description": "How the condition shows: icon draws it on the planet (clouds, rain, snow, lightning …), word writes it under the planet, both (the default) does both.",
+              "enum": [
+                "both",
+                "icon",
+                "word"
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "How the condition shows: icon draws it on the planet (clouds, rain, snow, lightning …), word writes it under the planet, both (the default) does both."
         },
         "control": {
           "anyOf": [
@@ -3544,6 +3626,51 @@
           ],
           "description": "Every type but controls, chart, slider and picture: the readouts, each naming an entity (Items)."
         },
+        "latitude": {
+          "anyOf": [
+            {
+              "description": "With longitude, the place at the planet's middle, in degrees, north positive; default Home Assistant's home.",
+              "maximum": 90,
+              "minimum": -90,
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "With longitude, the place at the planet's middle, in degrees, north positive; default Home Assistant's home."
+        },
+        "layout": {
+          "anyOf": [
+            {
+              "description": "How it is laid out (Layouts): scan (the default) the planet with its readouts beside it, or below it in a narrow column; compact a small planet with the temperature and condition beside it, for a narrow column; profile the planet's edge seen from low orbit, with the temperature and humidity as gauges beside it; frame the planet between two LCARS brackets, the humidity on the left one's scale and the temperature on the right one's, between today's low and high.",
+              "enum": [
+                "scan",
+                "compact",
+                "profile",
+                "frame"
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "How it is laid out (Layouts): scan (the default) the planet with its readouts beside it, or below it in a narrow column; compact a small planet with the temperature and condition beside it, for a narrow column; profile the planet's edge seen from low orbit, with the temperature and humidity as gauges beside it; frame the planet between two LCARS brackets, the humidity on the left one's scale and the temperature on the right one's, between today's low and high."
+        },
+        "longitude": {
+          "anyOf": [
+            {
+              "description": "With latitude, east positive.",
+              "maximum": 180,
+              "minimum": -180,
+              "type": "number"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "With latitude, east positive."
+        },
         "pill_cols": {
           "anyOf": [
             {
@@ -3595,6 +3722,36 @@
             }
           ],
           "description": "The attribute LCARdS compares with a style's above, below and between ranges; default the state. brightness_pct is a light's brightness, 0–100."
+        },
+        "show": {
+          "anyOf": [
+            {
+              "description": "The parts it shows, of temperature, humidity, high_low, condition, alert; default all of them, alert when it has one. They show in that order, whatever order they are written in.",
+              "items": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "temperature",
+                      "humidity",
+                      "high_low",
+                      "condition",
+                      "alert"
+                    ]
+                  },
+                  {
+                    "$ref": "#/definitions/template"
+                  }
+                ]
+              },
+              "minItems": 1,
+              "type": "array",
+              "uniqueItems": true
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "The parts it shows, of temperature, humidity, high_low, condition, alert; default all of them, alert when it has one. They show in that order, whatever order they are written in."
         },
         "sources": {
           "anyOf": [
@@ -3817,7 +3974,7 @@
         "type": {
           "anyOf": [
             {
-              "description": "What the section shows: cells, bars, meters, readouts, cascade, controls, chart, slider, picture. A card copied from LCARdS may keep its own: custom:lcards-chart is chart, custom:lcards-slider is slider.",
+              "description": "What the section shows: cells, bars, meters, readouts, cascade, controls, chart, slider, picture, weather. A card copied from LCARdS may keep its own: custom:lcards-chart is chart, custom:lcards-slider is slider.",
               "enum": [
                 "cells",
                 "bars",
@@ -3828,6 +3985,7 @@
                 "chart",
                 "slider",
                 "picture",
+                "weather",
                 "custom:lcards-chart",
                 "custom:lcards-slider"
               ]
@@ -3836,7 +3994,7 @@
               "$ref": "#/definitions/template"
             }
           ],
-          "description": "What the section shows: cells, bars, meters, readouts, cascade, controls, chart, slider, picture. A card copied from LCARdS may keep its own: custom:lcards-chart is chart, custom:lcards-slider is slider."
+          "description": "What the section shows: cells, bars, meters, readouts, cascade, controls, chart, slider, picture, weather. A card copied from LCARdS may keep its own: custom:lcards-chart is chart, custom:lcards-slider is slider."
         },
         "width": {
           "anyOf": [
@@ -4671,6 +4829,52 @@
     "template": {
       "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
       "type": "string"
+    },
+    "weather_alert": {
+      "additionalProperties": false,
+      "properties": {
+        "entity": {
+          "anyOf": [
+            {
+              "description": "A sensor or binary sensor that says whether there is an alert: its state off, none, 0, unknown or unavailable is none, any other an alert.",
+              "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "A sensor or binary sensor that says whether there is an alert: its state off, none, 0, unknown or unavailable is none, any other an alert."
+        },
+        "severity_attribute": {
+          "anyOf": [
+            {
+              "description": "The attribute that gives the alert's severity; default its state. minor, moderate, severe or extreme, or Meteoalarm's green, yellow, orange or red, anywhere in it set the level; an alert whose severity names none is moderate.",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "The attribute that gives the alert's severity; default its state. minor, moderate, severe or extreme, or Meteoalarm's green, yellow, orange or red, anywhere in it set the level; an alert whose severity names none is moderate."
+        },
+        "title_attribute": {
+          "anyOf": [
+            {
+              "description": "The attribute whose text names the alert, like Wind Advisory, shown beside its level; default none.",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "The attribute whose text names the alert, like Wind Advisory, shown beside its level; default none."
+        }
+      },
+      "required": [
+        "entity"
+      ],
+      "type": "object"
     }
   },
   "properties": {

@@ -165,6 +165,7 @@ const (
 	KindChart    = "chart"    // a history chart
 	KindSlider   = "slider"   // an LCARdS slider
 	KindPicture  = "picture"  // an image file
+	KindWeather  = "weather"  // a weather entity over a planet
 )
 
 // Section is one group on a page. Readout sections list Elems; a controls
@@ -191,7 +192,71 @@ type Section struct {
 	Layout  Fields
 	Slider  *Slider  // slider sections
 	Picture *Picture // picture sections
+	Weather *Weather // weather sections
 }
+
+// Weather is a weather section: a weather entity's conditions drawn over a
+// planet as a sensor scan shows them, with readouts of its temperature and
+// humidity, today's high and low from its forecast, and an alert's
+// severity.
+type Weather struct {
+	Line   int
+	Entity string // a weather entity
+	// Show are the parts it shows, of WeatherParts, in their order there.
+	Show []string
+	// Condition is how the condition shows, one of WeatherConditions:
+	// drawn on the planet (icon), in words, or both.
+	Condition string
+	// Layout is how it is laid out, one of WeatherLayouts: the planet
+	// with its readouts beside it (scan), small for a narrow column
+	// (compact), the planet's edge from low orbit with gauges (profile),
+	// or the planet between brackets with meters on them (frame).
+	Layout string
+	// Animate moves the clouds over the planet, and a storm's lightning.
+	Animate bool
+	Alert   *WeatherAlert // nil: no alert
+	// Lat and Lon are the place at the planet's middle, in degrees, when
+	// Where is set; else Home Assistant's home.
+	Lat, Lon float64
+	Where    bool
+}
+
+// WeatherEntities are the weather entities the site's weather sections
+// show, each once.
+func (s *Site) WeatherEntities() []string {
+	var ws []string
+	for _, p := range s.Pages {
+		for _, col := range p.Sections() {
+			for _, sec := range col {
+				if w := sec.Weather; w != nil && w.Entity != "" && !contains(ws, w.Entity) {
+					ws = append(ws, w.Entity)
+				}
+			}
+		}
+	}
+	return ws
+}
+
+// Shows reports whether the section shows a part.
+func (w *Weather) Shows(part string) bool { return contains(w.Show, part) }
+
+// WeatherAlert is the entity a weather section's alert follows: an alert
+// while its state isn't off, none, 0, unknown or unavailable, of the
+// severity its state gives, or its severity attribute.
+type WeatherAlert struct {
+	Entity    string
+	Severity  string // the attribute that gives its severity; "": its state
+	TitleAttr string // the attribute that names it; "": none
+}
+
+// WeatherParts are the parts a weather section can show,
+// WeatherConditions the ways its condition shows, and WeatherLayouts its
+// layouts.
+var (
+	WeatherParts      = []string{"temperature", "humidity", "high_low", "condition", "alert"}
+	WeatherConditions = []string{"both", "icon", "word"}
+	WeatherLayouts    = []string{"scan", "compact", "profile", "frame"}
+)
 
 // Picture is a picture section: an image file from the images folder beside
 // the site file or from Home Assistant's www folder, or an entity's

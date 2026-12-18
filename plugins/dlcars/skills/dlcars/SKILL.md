@@ -168,6 +168,15 @@ everything needed; then use sensible defaults and say what you chose.
     `image`, `image_entity` shows an `image.`, `camera.` (a still every
     10 seconds) or `person.` entity's picture. `tap_action` is
     `{ action: navigate, navigation_path: /page }` or `none`, nothing else.
+  - `weather` (`references/site-file/weather.md`) shows a `weather.`
+    entity over a planet, as a sensor scan: the condition on the planet
+    and in words, temperature and humidity readouts, today's low and high
+    from its forecast, and with `alert: { entity, severity_attribute,
+    title_attribute }` an alert beacon by severity. `show` picks the parts
+    (`temperature`, `humidity`, `high_low`, `condition`, `alert`);
+    `condition` is `icon`, `word` or `both`; `layout` is `scan`,
+    `compact`, `profile` or `frame`. The clouds move and storms flash;
+    `animate: false` keeps the planet still for the slowest consoles.
 - **Settings depend on the type.** `references/site-file/items.md` has the
   table (a chart's sources are in `charts.md`): `segment_count` only on
   meters, `segments` (colors) on meters and readouts, `color` on bar items,

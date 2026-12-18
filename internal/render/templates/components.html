@@ -386,6 +386,11 @@
         {{template "picture" .Picture}}
       {{end}}
 
+      {{if eq .Kind "weather"}}
+        <div class="weather" id="{{.ID}}" sse-swap="{{.ID}}"
+             hx-get="_/cells/{{.ID}}" hx-trigger="every 60s">{{template "weather-body" .Weather}}</div>
+      {{end}}
+
       {{if eq .Kind "cascade"}}
         <div class="cascade dash-cascade" id="{{.ID}}" sse-swap="{{.ID}}"
              hx-get="_/cells/{{.ID}}" hx-trigger="every 60s">{{template "cascade-cols" .Cascade}}</div>
@@ -393,6 +398,230 @@
     </div>
   {{end}}
 {{end}}
+
+{{/* weather-body: a weather section's inside (internal/server/weather.go),
+     in its layout, swapped whole when its entity, forecast or alert
+     changes (the planet's picture kept while it is the same). Data:
+     weatherView. */}}
+{{define "weather-body"}}
+{{- if eq .Layout "compact"}}{{template "weather-compact" .}}
+{{- else if eq .Layout "profile"}}{{template "weather-profile" .}}
+{{- else if eq .Layout "frame"}}{{template "weather-frame" .}}
+{{- else}}{{template "weather-scan" .}}{{end}}
+{{- end}}
+
+{{/* weather-scan: the Earth from orbit over the place, a reticle on it and
+     the condition's symbol beside, the condition in words; the readouts,
+     today's low and high, and the alert beside it. */}}
+{{define "weather-scan"}}<div class="wx-scan">
+  <div class="wx-planet">
+    <img class="wx-globe" id="{{.GlobeID}}" hx-preserve src="{{.Globe}}" alt="">
+    {{template "wx-anim" .}}
+    <svg class="wx-hud" viewBox="0 0 200 200" aria-hidden="true">
+      <circle class="wx-ticks" cx="100" cy="100" r="97"/>
+      <path class="wx-orbit" d="M3 131 A100 24 -16 0 0 197 69"/>
+      <rect class="wx-craft" x="181" y="66" width="11" height="6" rx="2" transform="rotate(-16 186 69)"/>
+      <circle class="wx-reticle" cx="100" cy="100" r="6"/>
+      <path class="wx-reticle" d="M100 86 V93 M100 107 V114 M86 100 H93 M107 100 H114"/>
+      {{- if and .ShowIcon .Sky.Glyph}}
+      <path class="wx-callout" d="M106 94 L136 64 H146"/>
+      <g transform="translate(146 40)">
+        <rect class="wx-glyph-box" width="48" height="48" rx="24"/>
+        <g transform="translate(4 4) scale(0.909)">{{template "wx-glyph" .Sky.Glyph}}</g>
+      </g>
+      {{- end}}
+    </svg>
+  </div>
+  {{if .ShowWord}}<div class="wx-word">{{.Word}}</div>{{end}}
+</div>
+{{- if or .Readouts .ShowRange .ShowAlert}}
+<div class="wx-data">
+  {{if .Readouts}}<div class="readout-stack" style="{{css (printf "--ro-value-w:%s" .ValueW)}}">
+    {{range .Readouts}}<div class="readout">{{template "readout" .}}</div>{{end}}
+  </div>{{end}}
+  {{if .ShowRange}}<div class="wx-range">
+    <div class="wx-range-labels"><span>Low</span><span>Today</span><span>High</span></div>
+    <div class="wx-range-row"><span class="wx-lo">{{.Low}}</span><span class="wx-track">{{if .HasMark}}<span class="wx-fill" style="{{css (printf "width:%s" .MarkPct)}}"></span><span class="wx-mark" style="{{css (printf "left:%s" .MarkPct)}}"></span>{{end}}</span><span class="wx-hi">{{.High}}</span></div>
+  </div>{{end}}
+  {{if .ShowAlert}}{{template "wx-alert" .}}{{end}}
+</div>
+{{- end}}{{end}}
+
+{{/* weather-compact: a small planet with the temperature and condition
+     beside it, the humidity and today's range in pills under them. */}}
+{{define "weather-compact"}}<div class="wx-compact">
+  <div class="wx-c-top">
+    <div class="wx-c-scan"><div class="wx-planet">
+      <img class="wx-globe" id="{{.GlobeID}}" hx-preserve src="{{.Globe}}" alt="">
+    {{template "wx-anim" .}}
+      <svg class="wx-hud" viewBox="0 0 200 200" aria-hidden="true">
+        <circle class="wx-ticks" cx="100" cy="100" r="97"/>
+        <path class="wx-orbit" d="M3 131 A100 24 -16 0 0 197 69"/>
+        <circle class="wx-reticle" cx="100" cy="100" r="8"/>
+      </svg>
+    </div></div>
+    {{- if or .ShowTemp .ShowWord .ShowIcon}}
+    <div class="wx-c-now">
+      {{if .ShowTemp}}<div class="wx-c-temp">{{.Temp.Value}}{{if .Temp.OK}}<span class="wx-c-unit">{{.Temp.Unit}}</span>{{end}}</div>{{end}}
+      {{- if or .ShowWord (and .ShowIcon .Sky.Glyph)}}
+      <div class="wx-c-cond">
+        {{- if and .ShowIcon .Sky.Glyph}}<svg class="wx-c-glyph" viewBox="0 0 44 44" aria-hidden="true">{{template "wx-glyph" .Sky.Glyph}}</svg>{{end}}
+        {{- if .ShowWord}}<span class="wx-word">{{.Word}}</span>{{end}}</div>
+      {{- end}}
+    </div>
+    {{- end}}
+  </div>
+  {{- if or .ShowHumidity .ShowRange}}
+  <div class="wx-pills">
+    {{- if .ShowHumidity}}<span class="wx-pill wx-p-hum"><span>Hum</span><span>{{.Humidity.Value}}{{if .Humidity.OK}}%{{end}}</span></span>{{end}}
+    {{- if .ShowRange}}<span class="wx-pill wx-p-lo"><span>Lo</span><span>{{.Low}}</span></span><span class="wx-pill wx-p-hi"><span>Hi</span><span>{{.High}}</span></span>{{end}}
+  </div>
+  {{- end}}
+  {{if .ShowAlert}}{{template "wx-alert" .}}{{end}}
+</div>{{end}}
+
+{{/* weather-profile: the planet's edge from low orbit (server/weather.go's
+     limbView: 640×240, its middle at 320,580, 520 in radius, the place at
+     320,182) with the atmosphere's layers over it, the alert in its sky,
+     and the temperature and humidity as gauges beside it. */}}
+{{define "weather-profile"}}<div class="wx-profile">
+  <div class="wx-limb">
+    <img class="wx-globe" id="{{.GlobeID}}" hx-preserve src="{{.Globe}}" alt="">
+    {{template "wx-anim" .}}
+    <svg class="wx-hud" viewBox="0 0 640 240" aria-hidden="true">
+      <path class="wx-layer" d="M0 147.5 A538 538 0 0 1 640 147.5"/>
+      <path class="wx-layer" d="M0 122.9 A558 558 0 0 1 640 122.9"/>
+      <path class="wx-layer" d="M0 96.3 A580 580 0 0 1 640 96.3"/>
+      <text class="wx-layer-name" transform="translate(470 60) rotate(16.2)">Troposphere</text>
+      <text class="wx-layer-name" transform="translate(470 39.5) rotate(15.6)">Stratosphere</text>
+      <text class="wx-layer-name" transform="translate(470 16.7) rotate(15)">Mesosphere</text>
+      <circle class="wx-reticle" cx="320" cy="182" r="7"/>
+      <path class="wx-reticle" d="M320 166 V174 M320 190 V198 M304 182 H312 M328 182 H336"/>
+      {{- if and .ShowIcon .Sky.Glyph}}
+      <path class="wx-callout" d="M326 176 L356 146 H368"/>
+      <g transform="translate(368 122)">
+        <rect class="wx-glyph-box" width="48" height="48" rx="24"/>
+        <g transform="translate(4 4) scale(0.909)">{{template "wx-glyph" .Sky.Glyph}}</g>
+      </g>
+      {{- end}}
+    </svg>
+    {{if .ShowWord}}<div class="wx-limb-word">Local · {{.Word}}</div>{{end}}
+    {{- if .ShowAlert}}
+    <div class="wx-sky-alert wx-lv{{.Weather.Alert.Level}}" role="status">
+      <svg class="wx-beacon" viewBox="0 0 52 52" aria-hidden="true"><polygon points="26,4 49,46 3,46"/><rect x="23.5" y="17" width="5" height="16" rx="2"/><circle cx="26" cy="39" r="3"/></svg>
+      <span class="wx-sky-text"><span class="wx-alert-word">{{.Weather.Alert.Word}}</span>{{with .Weather.Alert.Title}}<span class="wx-alert-title">{{.}}</span>{{end}}</span>
+    </div>
+    {{- end}}
+  </div>
+  {{- if or .ShowTemp .ShowHumidity}}
+  <div class="wx-gauges">
+    {{- if .ShowTemp}}
+    <div class="wx-gauge wx-g-temp">
+      <div class="wx-g-label">Temp</div>
+      <div class="wx-g-body">
+        {{- if .ShowRange}}
+        <span class="wx-g-hi">{{.High}}</span>
+        <span class="wx-g-track">{{if .HasMark}}<span class="wx-g-fill" style="{{css (printf "height:%s" .MarkPct)}}"></span><span class="wx-g-mark" style="{{css (printf "bottom:%s" .MarkPct)}}"></span>{{end}}</span>
+        <span class="wx-g-lo">{{.Low}}</span>
+        {{- end}}
+        <span class="wx-g-value">{{.Temp.Value}}{{if .Temp.OK}}<small>{{.Temp.Unit}}</small>{{end}}</span>
+      </div>
+    </div>
+    {{- end}}
+    {{- if .ShowHumidity}}
+    <div class="wx-gauge wx-g-hum">
+      <div class="wx-g-label">Humidity</div>
+      <div class="wx-g-body">
+        <span class="wx-segs">{{range .HumSegs}}<span{{if .}} class="wx-lit"{{end}}></span>{{end}}</span>
+        <span class="wx-g-value">{{.Humidity.Value}}{{if .Humidity.OK}}<small>%</small>{{end}}</span>
+      </div>
+    </div>
+    {{- end}}
+  </div>
+  {{- end}}
+</div>{{end}}
+
+{{/* weather-frame: the planet, its reticle and the condition's symbol,
+     between two brackets as the picture section's bracket frame draws
+     them (bf-side, bf-cap), each with a meter on its column: the humidity
+     on the left, the temperature between today's low and high on the
+     right, scales outside and markers inside. The condition in words and
+     the alert under it. */}}
+{{define "weather-frame"}}<div class="wx-framed">
+  <div class="wx-frame">
+    {{template "wxf-side" .FrameL}}
+    <div class="wxf-body"><div class="wx-planet">
+      <img class="wx-globe" id="{{.GlobeID}}" hx-preserve src="{{.Globe}}" alt="">
+    {{template "wx-anim" .}}
+      <svg class="wx-hud" viewBox="0 0 200 200" aria-hidden="true">
+        <circle class="wx-ticks" cx="100" cy="100" r="97"/>
+        <path class="wx-orbit" d="M3 131 A100 24 -16 0 0 197 69"/>
+        <rect class="wx-craft" x="181" y="66" width="11" height="6" rx="2" transform="rotate(-16 186 69)"/>
+        <circle class="wx-reticle" cx="100" cy="100" r="6"/>
+        <path class="wx-reticle" d="M100 86 V93 M100 107 V114 M86 100 H93 M107 100 H114"/>
+        {{- if and .ShowIcon .Sky.Glyph}}
+        <path class="wx-callout" d="M106 94 L136 64 H146"/>
+        <g transform="translate(146 40)">
+          <rect class="wx-glyph-box" width="48" height="48" rx="24"/>
+          <g transform="translate(4 4) scale(0.909)">{{template "wx-glyph" .Sky.Glyph}}</g>
+        </g>
+        {{- end}}
+      </svg>
+    </div></div>
+    {{template "wxf-side" .FrameR}}
+  </div>
+  {{if .ShowWord}}<div class="wx-word">{{.Word}}</div>{{end}}
+  {{if .ShowAlert}}{{template "wx-alert" .}}{{end}}
+</div>{{end}}
+
+{{/* wxf-side: a frame's bracket, and its meter: the scale's numbers
+     outside; the column split in two, the outer in pieces cut by the
+     scale's ticks, the inner the scale's colors, its band lit; the marker
+     inside. Without a meter, the bracket frame's blocks. Data: wxSide. */}}
+{{define "wxf-side"}}<div class="wxf-side wxf-{{.Side}}">
+  {{- with .Meter}}
+  <div class="wxf-scale" aria-hidden="true">{{range .Ticks}}{{if .Label}}<b class="wxf-num{{if .In}} wxf-in{{end}}" style="{{css (printf "top:%s" .Top)}}">{{.Label}}</b>{{end}}{{end}}</div>
+  {{- end}}
+  <div class="bf-side bf-{{.Side}}"><div class="bf-cap bf-top"></div>
+  {{- with .Meter}}
+    <div class="wxf-cols" role="img" aria-label="{{.Label}} {{.Value}}">
+      <div class="wxf-outer">
+        {{- range .Pieces}}<i class="wxf-piece{{if .Alt}} wxf-alt{{end}}" style="{{css (printf "top:%s;height:%s" .Top .Height)}}"></i>{{end}}
+        {{- range .Ticks}}<span class="wxf-tick{{if not .Label}} wxf-minor{{end}}" style="{{css (printf "top:%s" .Top)}}"></span>{{end}}
+      </div>
+      <div class="wxf-meter">
+        <i class="wxf-band" style="{{css (printf "top:%s;height:%s" .BandTop .BandH)}}"></i>
+        {{- with .Mark}}<span class="wxf-mark" style="{{css (printf "top:%s" .)}}"></span>{{end}}
+      </div>
+    </div>
+  {{- else}}
+    <div class="bf-bars"><div class="bf-col"><i class="bf-e" style="flex-grow:3"></i><i class="bf-1" style="flex-grow:5"></i><i class="bf-e" style="flex-grow:2"></i></div></div>
+  {{- end}}
+  <div class="bf-cap bf-bottom"></div></div>
+</div>{{end}}
+
+{{/* wx-alert: a weather section's alert, its beacon and its bar. */}}
+{{define "wx-alert"}}<div class="wx-alert wx-lv{{.Weather.Alert.Level}}" role="status">
+    <svg class="wx-beacon" viewBox="0 0 52 52" aria-hidden="true"><polygon points="26,4 49,46 3,46"/><rect x="23.5" y="17" width="5" height="16" rx="2"/><circle cx="26" cy="39" r="3"/></svg>
+    <span class="wx-alert-bar"><span class="wx-alert-word">{{.Weather.Alert.Word}}</span>{{with .Weather.Alert.Title}}<span class="wx-alert-title">{{.}}</span>{{end}}</span>
+  </div>{{end}}
+
+{{/* wx-glyph: a weather condition's symbol, in a 44-unit box
+     (view.WeatherGlyphs). */}}
+{{define "wx-glyph"}}<g class="wx-glyph">
+{{- if eq . "sun"}}<circle class="g-sun" cx="22" cy="22" r="8"/><path class="g-sun" d="M22 4v4M22 36v4M4 22h4M36 22h4M9 9l3 3M32 32l3 3M9 35l3-3M32 12l3-3"/>
+{{- else if eq . "moon"}}<path class="g-moon" d="M28 8a14 14 0 1 0 8 22a11 11 0 0 1-8-22z"/>
+{{- else if eq . "partly"}}<circle class="g-sun" cx="16" cy="16" r="7"/><path class="g-cloud g-fill" d="M14 34h20a6 6 0 0 0-2-12a8 8 0 0 0-14 2a5 5 0 0 0-4 10z"/>
+{{- else if eq . "fog"}}<path class="g-fog" d="M8 14h28M12 22h20M8 30h28"/>
+{{- else if eq . "wind"}}<path class="g-wind" d="M6 16h22a5 5 0 1 0-5-5M6 24h28a5 5 0 1 1-5 5M6 32h14"/>
+{{- else if eq . "alert"}}<polygon class="g-alert" points="22,6 39,36 5,36"/><path class="g-alert" d="M22 16v10M22 31v1"/>
+{{- else}}<path class="g-cloud" d="M10 {{if eq . "cloud"}}32{{else}}26{{end}}h24a7 7 0 0 0-2-14a10 10 0 0 0-18 2a6 6 0 0 0-4 12z"/>
+  {{- if or (eq . "rain") (eq . "sleet") (eq . "storm")}}<path class="g-rain" d="M16 31l-2 6M24 31l-2 6{{if ne . "sleet"}}M32 31l-2 6{{end}}"/>{{end}}
+  {{- if eq . "pour"}}<path class="g-rain" d="M14 31l-3 8M20 31l-3 8M26 31l-3 8M32 31l-3 8"/>{{end}}
+  {{- if or (eq . "snow") (eq . "sleet")}}<circle class="g-snow" cx="{{if eq . "sleet"}}32{{else}}15{{end}}" cy="34" r="2.2"/>{{if eq . "snow"}}<circle class="g-snow" cx="23" cy="38" r="2.2"/><circle class="g-snow" cx="31" cy="34" r="2.2"/>{{end}}{{end}}
+  {{- if eq . "hail"}}<circle class="g-hail" cx="16" cy="34" r="3"/><circle class="g-hail" cx="28" cy="36" r="3"/>{{end}}
+  {{- if or (eq . "bolt") (eq . "storm")}}<path class="g-bolt" d="M24 27l-5 8h6l-5 8"/>{{end}}
+{{- end}}</g>{{end}}
 
 {{- /* The alert colors (server/alert.go): the theme's variables a page in an
      LCARdS alert mode recolors; swapped whole when the mode changes. */}}
@@ -428,3 +657,21 @@
   <text class="alert-text" x="50" y="37" text-anchor="middle" font-size="13" textLength="65.67" lengthAdjust="spacingAndGlyphs">{{.AlertText}}</text>
   <text class="alert-text" x="50" y="47" text-anchor="middle" font-size="7.5" textLength="65.67" lengthAdjust="spacingAndGlyphs">{{.SubText}}</text>
 </svg>{{end}}
+
+{{/* wx-anim: the clouds over the planet, sliding east: two pictures of
+     them, each sliding across and fading in and out, half a cycle apart,
+     so the clouds are always moving and never jump back; and a storm's
+     lightning. CSS animations only: a browser without them, or asked for
+     less motion, shows the first picture, still. Not preserved across
+     swaps (moving it restarts its animations anyway): each render starts
+     them where the server's clock has them. */}}
+{{define "wx-anim"}}{{if index .Clouds 0}}<div class="wx-anim" aria-hidden="true">
+  <div class="wx-sky"><div class="wx-drift">
+    {{- range $i, $src := .Clouds}}{{$at := index $.Phases $i}}
+    <img class="wx-cl{{if $i}} wx-cl1{{end}}" src="{{$src}}" alt="" style="-webkit-animation-delay:{{$at}};animation-delay:{{$at}}">
+    {{- end}}
+  </div></div>
+  {{- range .Bolts}}
+  <i class="wx-bolt" style="left:{{.X}};top:{{.Y}};width:{{.Size}};padding-bottom:{{.Size}};-webkit-animation-delay:{{.Delay}};animation-delay:{{.Delay}};-webkit-animation-duration:{{.Dur}};animation-duration:{{.Dur}}"></i>
+  {{- end}}
+</div>{{end}}{{end}}

@@ -99,6 +99,21 @@
 	--bracket-1: var(--lcars-card-mid-color);
 	--bracket-2: var(--lcars-ui-secondary);
 	--bracket-3: var(--lcars-ui-quaternary);
+	/* Weather sections: the marks over the planet, the values and the
+	   range's ends, the humidity, and a frame's meters. The condition
+	   symbols and the alert levels keep their own colors. */
+	--wx-mark: var(--lcars-ui-tertiary);
+	--wx-grid: var(--lcars-ui-secondary);
+	--wx-orbit: var(--lcars-card-mid-color);
+	--wx-word: var(--lcars-ui-text-heading);
+	--wx-value: var(--lcars-card-mid-color);
+	--wx-lo: var(--lcars-ui-secondary);
+	--wx-hi: var(--lcars-ui-tertiary);
+	--wx-hum: var(--lcars-card-mid-color);
+	--wx-scale: var(--lcars-ui-secondary);
+	--wx-scale-in: var(--lcars-ui-tertiary);
+	--wx-meter: var(--lcars-ui-quaternary);
+	--wx-band: var(--lcars-card-mid-color);
 
 	/* History charts: as LCARdS draws them over HA-LCARS, whose palette
 	   (--lcars-orange, --lcars-blue, --lcars-gray, --lcars-text-gray,

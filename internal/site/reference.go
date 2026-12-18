@@ -164,6 +164,7 @@ var sectionKindDocs = map[string]string{
 	KindChart:    "a [chart](charts.md) of its sources",
 	KindSlider:   "an LCARdS [slider](sliders.md) that shows and sets an entity's value",
 	KindPicture:  "an image file, bare or in a frame ([Pictures](pictures.md))",
+	KindWeather:  "a weather entity's conditions over a planet, as a sensor scan ([Weather](weather.md))",
 }
 
 var sectionSettings = []setting{
@@ -229,6 +230,28 @@ var pictureSettings = []setting{
 	{"fit", false, "With a `height`: `contain` shows the whole image (the default), `cover` fills the box and crops the image, `fill` stretches the image to the box.", tEnum(PictureFits)},
 	{"inline", false, "`true` draws an SVG from the `" + ImageDir + "` folder in the page, where it takes the theme's colors: `currentColor` and `var(--…)` in its styles ([Theme colors](#theme-colors)). Up to 256 KB.", tBool},
 	{"tap_action", false, "A press opens a page, as Home Assistant's: `{ action: navigate, navigation_path: /engineering }`; or `{ action: none }`, the default. A `navigation_path` [template](templates.md#layout-settings) swaps the link, live.", tNavigate},
+}
+
+// weatherSettings are a weather section's own settings ([Weather](weather.md)).
+var weatherSettings = []setting{
+	{"entity", true, "The `weather` entity whose conditions it shows, like `weather.home`.",
+		map[string]any{"type": "string", "pattern": `^weather\.[a-z0-9_]+$`}},
+	{"show", false, "The parts it shows, of " + strings.Join(quoteAll(WeatherParts), ", ") + "; default all of them, `alert` when it has one. They show in that order, whatever order they are written in.",
+		map[string]any{"type": "array", "minItems": 1, "uniqueItems": true, "items": tEnum(WeatherParts)}},
+	{"condition", false, "How the condition shows: `icon` draws it on the planet (clouds, rain, snow, lightning …), `word` writes it under the planet, `both` (the default) does both.", tEnum(WeatherConditions)},
+	{"layout", false, "How it is laid out ([Layouts](#layouts)): `scan` (the default) the planet with its readouts beside it, or below it in a narrow column; `compact` a small planet with the temperature and condition beside it, for a narrow column; `profile` the planet's edge seen from low orbit, with the temperature and humidity as gauges beside it; `frame` the planet between two LCARS brackets, the humidity on the left one's scale and the temperature on the right one's, between today's low and high.", tEnum(WeatherLayouts)},
+	{"animate", false, "Whether the clouds move over the planet, and a storm's lightning flashes ([Animation](#animation)); default `true`. `false` keeps the planet still, for the slowest consoles.", tBool},
+	{"alert", false, "The entity its alert follows, and how to read it: [below](#the-alert).", map[string]any{"$ref": "#/definitions/weather_alert"}},
+	{"latitude", false, "With `longitude`, the place at the planet's middle, in degrees, north positive; default Home Assistant's home.", map[string]any{"type": "number", "minimum": -90, "maximum": 90}},
+	{"longitude", false, "With `latitude`, east positive.", map[string]any{"type": "number", "minimum": -180, "maximum": 180}},
+}
+
+// weatherAlertSettings are a weather section's alert's settings.
+var weatherAlertSettings = []setting{
+	{"entity", true, "A sensor or binary sensor that says whether there is an alert: its state `off`, `none`, `0`, `unknown` or `unavailable` is none, any other an alert.",
+		map[string]any{"type": "string", "pattern": entityRe.String()}},
+	{"severity_attribute", false, "The attribute that gives the alert's severity; default its state. `minor`, `moderate`, `severe` or `extreme`, or Meteoalarm's `green`, `yellow`, `orange` or `red`, anywhere in it set the level; an alert whose severity names none is `moderate`.", tStr},
+	{"title_attribute", false, "The attribute whose text names the alert, like `Wind Advisory`, shown beside its level; default none.", tStr},
 }
 
 // sliderControlSettings are a slider's control settings, LCARdS's.
@@ -472,11 +495,15 @@ func SchemaJSON() []byte {
 	// width
 	section := object(append(append(append(append([]setting{}, sectionSettings...), without(chartSettings, "style")...),
 		without(sliderSettings, "style", "height")...), without(pictureSettings, "height", "width")...))
+	for k, v := range props(without(weatherSettings, "entity")) {
+		section["properties"].(map[string]any)[k] = v
+	}
 	section["additionalProperties"] = true                    // narrowed per kind below
 	section["required"] = object(sectionSettings)["required"] // a chart's are in the per-kind part
 	defs["source"] = object(sourceSettings)
 	defs["chart_style"] = object(styleSettings)
 	defs["slider_control"] = object(sliderControlSettings)
+	defs["weather_alert"] = object(weatherAlertSettings)
 	defs["alert_overlay"] = object(overlayCardSettings)
 	defs["alert_condition"] = object(overlaySettings)
 	defs["alert_band"] = object(alertBandSettings)
@@ -500,6 +527,9 @@ func SchemaJSON() []byte {
 			allowed["style"] = map[string]any{"type": "object"}
 		case KindPicture:
 			then["oneOf"] = []any{map[string]any{"required": []string{"image"}}, map[string]any{"required": []string{"image_entity"}}}
+		case KindWeather:
+			then["required"] = []string{"entity"}
+			allowed["entity"] = props(weatherSettings)["entity"]
 		default:
 			defs["item_"+k] = itemDef(itemFields[k])
 			allowed["items"] = map[string]any{"items": map[string]any{"$ref": "#/definitions/item_" + k}}
@@ -710,6 +740,8 @@ func Reference() map[string]string {
 	ref["slider-section"] = settingsTable(sliderSettings)
 	ref["slider-control"] = settingsTable(sliderControlSettings)
 	ref["picture-section"] = settingsTable(pictureSettings)
+	ref["weather-section"] = settingsTable(weatherSettings)
+	ref["weather-alert"] = settingsTable(weatherAlertSettings)
 	ref["alert-overlay"] = settingsTable(overlayCardSettings)
 	ref["alert-band"] = settingsTable(alertBandSettings)
 	ref["animation"] = settingsTable(animationSettings)
@@ -863,6 +895,7 @@ const SchemaPath = "docs/site-file/site.schema.json"
 var referenceDocs = []string{
 	"docs/site-file/README.md", "docs/site-file/pages.md", "docs/site-file/sections.md", "docs/site-file/items.md",
 	"docs/site-file/controls.md", "docs/site-file/presets.md", "docs/site-file/colors.md", "docs/site-file/charts.md", "docs/site-file/sliders.md", "docs/site-file/pictures.md", "docs/site-file/alerts.md",
+	"docs/site-file/weather.md",
 }
 
 // WriteReference regenerates the schema and the docs' generated regions under

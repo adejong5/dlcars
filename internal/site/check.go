@@ -42,6 +42,17 @@ func CheckEntities(s *Site, states map[string]string) []Problem {
 						missing(pc.Line, "picture entity", pc.Entity)
 					}
 				}
+				if w := sec.Weather; w != nil && !seen[fmt.Sprint(w.Line, w.Entity)] {
+					seen[fmt.Sprint(w.Line, w.Entity)] = true
+					if _, ok := states[w.Entity]; !ok {
+						missing(w.Line, "weather entity", w.Entity)
+					}
+					if a := w.Alert; a != nil {
+						if _, ok := states[a.Entity]; !ok {
+							missing(w.Line, "weather alert entity", a.Entity)
+						}
+					}
+				}
 				if sl := sec.Slider; sl != nil && !seen[fmt.Sprint(sl.Line, sl.Entity)] {
 					seen[fmt.Sprint(sl.Line, sl.Entity)] = true
 					if _, ok := states[sl.Entity]; !ok {
