@@ -257,15 +257,19 @@ func (b *builder) slot(fs *Fields, key, v string, line int) bool {
 	return true
 }
 
+// MaxRefresh is the longest refresh: a browser's timer can't run much
+// longer (about 24 days), and one past it rings at once.
+const MaxRefresh = 24 * time.Hour
+
 // ParseRefresh reads a refresh setting's value or result: a duration more
-// than nothing, like 30s or 2min.
+// than nothing and at most MaxRefresh, like 30s or 2min.
 func ParseRefresh(v string) (time.Duration, error) {
 	d, err := chart.ParseDuration(v)
 	if err != nil {
 		return 0, err
 	}
-	if d <= 0 {
-		return 0, fmt.Errorf("%q: write more than nothing, like 30s or 2min", v)
+	if d <= 0 || d > MaxRefresh {
+		return 0, fmt.Errorf("%q: write more than nothing and at most 1d, like 30s or 2min", v)
 	}
 	return d, nil
 }

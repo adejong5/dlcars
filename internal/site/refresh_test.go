@@ -28,7 +28,7 @@ pages:
 	if st.Structure != nil {
 		t.Error("a refresh template is structural")
 	}
-	for _, bad := range []string{"0s", "soon", "-5s"} {
+	for _, bad := range []string{"0s", "soon", "-5s", "2d", "1mo"} {
 		_, err := Parse("test.yaml", []byte(`
 pages:
   - slug: a
@@ -39,7 +39,7 @@ pages:
 			t.Errorf("refresh %q: %v", bad, err)
 		}
 	}
-	if Check(KindDuration, "30s") != nil || Check(KindDuration, "0s") == nil || Check(KindDuration, "fast") == nil {
+	if Check(KindDuration, "30s") != nil || Check(KindDuration, "1d") != nil || Check(KindDuration, "0s") == nil || Check(KindDuration, "fast") == nil {
 		t.Error("KindDuration's check")
 	}
 }

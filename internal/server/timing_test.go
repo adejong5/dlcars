@@ -66,7 +66,8 @@ func TestRefreshTimer(t *testing.T) {
 }
 
 // A gauge told to redraw is told again no sooner than its refresh: a
-// change within it is held, and told once it has passed.
+// change within it is held, and told once it has passed, on a multiple of
+// the refresh on the clock.
 func TestRefreshGap(t *testing.T) {
 	srv := themeServer(t, "", timingYAML)
 	setNumber := func(id string, v float64) {
@@ -98,6 +99,10 @@ func TestRefreshGap(t *testing.T) {
 	}
 	if ev, _ := next(2 * time.Second); ev != "a-chart1" {
 		t.Fatalf("the held change: %q", ev)
+	}
+	// Told on a whole second of the clock, with every other console.
+	if at := time.Now(); at.Sub(at.Truncate(time.Second)) > 300*time.Millisecond {
+		t.Errorf("the held change told at %v, not on the refresh's multiple", at.Format("15:04:05.000"))
 	}
 	if d := time.Since(told); d < 900*time.Millisecond {
 		t.Errorf("told again after %v, within the refresh", d)

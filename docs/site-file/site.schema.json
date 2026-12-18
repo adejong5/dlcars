@@ -3736,7 +3736,7 @@
               "type": "string"
             }
           ],
-          "description": "The shortest gap between the slider's redraws as its entity, or one its settings read, changes: 1s, 30s; any time more than nothing; default none, a redraw for each change. The latest change shows once the gap ends; dragging the slider draws it as often as before. A template takes effect at the next redraw."
+          "description": "The shortest gap between the slider's redraws as its entity, or one its settings read, changes: 1s, 30s; any time more than nothing, up to 1d; default none, a redraw for each change. The latest change shows once the gap ends; dragging the slider draws it as often as before. A template takes effect at the next redraw."
         },
         "show": {
           "anyOf": [

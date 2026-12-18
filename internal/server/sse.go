@@ -105,14 +105,22 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 	}
 	// tellRedraws tells the console to ask for each of ids again, at most once
 	// its refresh (redrawGap): one changed again sooner is held, and told
-	// when the refresh has passed, with the state it has then. A slider is
-	// told only when what it is drawn with changed (sliderPrint).
+	// when the refresh has passed, with the state it has then, at the next
+	// whole multiple of the refresh on the clock: every console is told
+	// together and asks for the same drawing, which the server draws once.
+	// A slider is told only when what it is drawn with changed
+	// (sliderPrint).
 	tellRedraws := func(ix *index, ids []string) bool {
-		now := time.Now()
+		now := time.Now().Round(0) // the clock's time, as the multiples are
 		var next time.Duration
 		for _, id := range ids {
 			if gap := s.redrawGap(ix, id); gap > 0 {
-				if wait := gap - now.Sub(redrawn[id]); wait > 0 {
+				if due := redrawn[id].Add(gap); now.Before(due) {
+					at := due.Truncate(gap)
+					if at.Before(due) {
+						at = at.Add(gap)
+					}
+					wait := at.Sub(now)
 					held[id] = true
 					if next == 0 || wait < next {
 						next = wait
