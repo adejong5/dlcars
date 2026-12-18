@@ -325,13 +325,15 @@ func (s *Server) serveChart(w http.ResponseWriter, r *http.Request, site, id str
 
 // drawChart draws a chart section w by h pixels in theme's colors, or
 // returns the drawing made a moment ago for the same size, states and
-// template results: within half of every, how often it is drawn again.
-// Requests that come while the same drawing is being made share it.
+// template results: within half of every, how often it is drawn again, and
+// never less than histFresh, so a short refresh with no new states reuses
+// the drawing. Requests that come while the same drawing is being made
+// share it.
 func (s *Server) drawChart(ctx context.Context, site, id string, sp *chart.Spec, results string, w, h int, every time.Duration, theme, alert string) (template.HTML, error) {
 	w, h = fitSize(w, chartWidth), fitSize(h, chartHeight)
 	key := fmt.Sprintf("%s|%s|%d|%d|%s|%s", site, id, w, h, alert, theme)
 	cs := s.chartSource(id)
-	fresh := every / 2
+	fresh := max(every/2, histFresh)
 	if chart.IsValue(sp.Type) {
 		fresh = valueEvery * time.Second
 	}

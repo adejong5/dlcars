@@ -367,7 +367,9 @@ again as soon as one of its entities changes, and every minute besides.
   sources: [{ entity: sensor.demo_power }]
 ```
 
-- **Over time:** the chart is drawn again every `refresh`.
+- **Over time:** the chart is drawn again every `refresh`. Under 10
+  seconds, the server makes a new drawing only when a state has changed, or
+  every 10 seconds as time moves along.
 - **Pies, donuts and gauges:** a change draws the chart again once `refresh`
   has passed since its last drawing, with the latest state, at the next
   multiple of `refresh` on the clock, so every console draws it together.
