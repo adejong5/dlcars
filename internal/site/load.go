@@ -191,6 +191,7 @@ type sectionYAML struct {
 	Groups     [][]placeYAML `yaml:"groups"`
 	ChartType  string        `yaml:"chart_type"`
 	GraphSpan  string        `yaml:"graph_span"`
+	Refresh    string        `yaml:"refresh"`
 	Height     *lengthYAML   `yaml:"height"`
 	Width      *lengthYAML   `yaml:"width"`
 	Image      string        `yaml:"image"`
@@ -226,6 +227,7 @@ type sliderYAML struct {
 	Text            map[string]any `yaml:"text"`
 	RangesAttribute string         `yaml:"ranges_attribute"`
 	StateAttribute  string         `yaml:"state_attribute"`
+	Refresh         string         `yaml:"refresh"`
 	line            int
 	keys            map[string]int
 }
@@ -2016,8 +2018,8 @@ var sectionFields = map[string][]string{
 	KindReadouts: {"heading", "items", "color"},
 	KindCascade:  {"heading", "items"},
 	KindControls: {"heading", "groups", "pill_cols", "color"},
-	KindChart:    {"heading", "chart_type", "graph_span", "height", "yaxis", "state_bands", "style", "sources"},
-	KindSlider:   {"heading", "height", "width", "entity", "preset", "component", "control", "style", "text", "ranges_attribute", "state_attribute"},
+	KindChart:    {"heading", "chart_type", "graph_span", "refresh", "height", "yaxis", "state_bands", "style", "sources"},
+	KindSlider:   {"heading", "height", "width", "refresh", "entity", "preset", "component", "control", "style", "text", "ranges_attribute", "state_attribute"},
 	KindPicture:  {"heading", "image", "image_entity", "alt_text", "frame", "height", "width", "fit", "inline", "tap_action"},
 	KindWeather:  {"heading", "entity", "show", "condition", "alert", "latitude", "longitude"},
 }
@@ -2054,6 +2056,7 @@ func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 	}
 	if sy.Slider != nil {
 		sec.Slider = b.slider(sy.Slider, &sec.Layout)
+		b.refresh(&sec, sy.Slider.Refresh, at(sy.Slider.keys, "refresh", sy.Slider.line))
 		return sec
 	}
 	if sy.Weather != nil {
@@ -2111,6 +2114,7 @@ func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 			sec.Elems = append(sec.Elems, e)
 		}
 		sec.Chart, sec.Fields = b.chart(sy, sec.Elems, &sec.Layout)
+		b.refresh(&sec, sy.Refresh, at(sy.keys, "refresh", sy.line))
 		return sec
 	}
 	if len(sy.Items) == 0 {

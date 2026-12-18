@@ -37,8 +37,9 @@ type historyCache struct {
 
 // Re-read history at most this often, and statistics (which Home Assistant
 // writes every 5 minutes, or hourly) as LCARdS does. Drop an entry no chart
-// has read for unread, a while longer than the slowest chart's timer
-// (chart.RefreshSeconds), looking at most every sweepEvery.
+// has read for unread, a while longer than the slowest chart's default
+// timer (chart.RefreshSeconds; a chart with a longer refresh reads its
+// history again), looking at most every sweepEvery.
 const (
 	unread         = time.Hour
 	sweepEvery     = time.Minute
@@ -234,7 +235,6 @@ func (c *historyCache) statistics(ctx context.Context, id, period string, start,
 // fills by asking for the chart at its size (frame.html adds the size).
 type chartView struct {
 	ID     string
-	Every  int    // refresh, seconds
 	Height string // CSS length; "" = the stylesheet's
 	Live   bool   // redrawn with each state change of its entities (the SSE stream)
 }
@@ -244,11 +244,7 @@ type chartView struct {
 const valueEvery = 60
 
 func (s *Server) chartSlot(id string, sp *chart.Spec) chartView {
-	cv := chartView{ID: id, Every: chart.RefreshSeconds(sp.Span), Height: sp.Height}
-	if chart.IsValue(sp.Type) {
-		cv.Every, cv.Live = valueEvery, true
-	}
-	return cv
+	return chartView{ID: id, Height: sp.Height, Live: chart.IsValue(sp.Type)}
 }
 
 // The chart size when the browser doesn't say, and the sizes accepted.
@@ -307,7 +303,9 @@ func (s *Server) chartSource(id string) chartSource {
 func (s *Server) serveChart(w http.ResponseWriter, r *http.Request, site, id string, sp *chart.Spec, results string) {
 	width, _ := strconv.Atoi(r.FormValue("w"))
 	height, _ := strconv.Atoi(r.FormValue("h"))
-	svg, err := s.drawChart(r.Context(), site, id, sp, results, width, height, s.pageTheme(r.Context(), site, chartPage(id)), s.shownAlert(r, site))
+	ix, _ := s.siteIndex(site)
+	every := s.chartEvery(ix, id, sp)
+	svg, err := s.drawChart(r.Context(), site, id, sp, results, width, height, every, s.pageTheme(r.Context(), site, chartPage(id)), s.shownAlert(r, site))
 	var many tooManyReadings
 	switch {
 	case errors.As(err, &many):
@@ -319,18 +317,23 @@ func (s *Server) serveChart(w http.ResponseWriter, r *http.Request, site, id str
 		svg = `<span class="chart-empty">NO DATA</span>`
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	// The browser asks for the chart again this long after it arrives
+	// (page.js): a template's new refresh applies from the next drawing.
+	w.Header().Set("X-Redraw-After", strconv.FormatFloat(every.Seconds(), 'f', -1, 64))
 	io.WriteString(w, string(svg))
 }
 
 // drawChart draws a chart section w by h pixels in theme's colors, or
 // returns the drawing made a moment ago for the same size, states and
-// template results. Requests that come while the same drawing is being
-// made share it.
-func (s *Server) drawChart(ctx context.Context, site, id string, sp *chart.Spec, results string, w, h int, theme, alert string) (template.HTML, error) {
+// template results: within half of every, how often it is drawn again, and
+// never less than histFresh, so a short refresh with no new states reuses
+// the drawing. Requests that come while the same drawing is being made
+// share it.
+func (s *Server) drawChart(ctx context.Context, site, id string, sp *chart.Spec, results string, w, h int, every time.Duration, theme, alert string) (template.HTML, error) {
 	w, h = fitSize(w, chartWidth), fitSize(h, chartHeight)
 	key := fmt.Sprintf("%s|%s|%d|%d|%s|%s", site, id, w, h, alert, theme)
 	cs := s.chartSource(id)
-	fresh := time.Duration(chart.RefreshSeconds(sp.Span)) * time.Second / 2
+	fresh := max(every/2, histFresh)
 	if chart.IsValue(sp.Type) {
 		fresh = valueEvery * time.Second
 	}

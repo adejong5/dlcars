@@ -50,6 +50,25 @@
     }
   });
 
+  // A chart asks for itself again the time its last drawing says
+  // (X-Redraw-After, server/timing.go) after it arrives, at most a day; a
+  // request that fails tries again after the time it had, and no sooner
+  // than 15 seconds. Each drawing, whatever asked for it, starts the time
+  // again.
+  document.addEventListener('htmx:afterRequest', function (e) {
+    var box = e.detail.elt;
+    if (!has(box, 'chart')) return;
+    var xhr = e.detail.xhr, ok = e.detail.successful;
+    var after = ok && xhr && parseFloat(xhr.getResponseHeader('X-Redraw-After'));
+    if (after > 0) box.redrawAfter = Math.min(after, 86400);
+    var wait = box.redrawAfter || 60;
+    if (!ok) wait = Math.max(wait, 15);
+    clearTimeout(box.redrawTimer);
+    box.redrawTimer = setTimeout(function () {
+      if (document.body.contains(box)) htmx.trigger(box, 'redraw');
+    }, wait * 1000);
+  });
+
   // A box that changes size once drawn (the page settling as its fonts
   // arrive, say) is drawn again at its new size. A dashboard is laid out at
   // its screen's size and scaled to the window, so its boxes change only

@@ -534,17 +534,21 @@ func TestCascadeCellsJoinTheCycle(t *testing.T) {
 }
 
 // A page holds each chart's box, which asks for its drawing at its size
-// when it loads and then on its refresh; pies, donuts and gauges also with
-// each state change. The drawing is ECharts' SVG, with the chart's ids and
+// when it loads and then on its refresh, which each drawing says
+// (X-Redraw-After); pies, donuts and gauges also with each state change. The drawing is ECharts' SVG, with the chart's ids and
 // references to them its own (the page's <base href> would break url(#id)).
 func TestSiteCharts(t *testing.T) {
 	srv := exampleServer(t)
 	h := srv.Handler()
 	page := get(t, h, "/ex/history", nil)
 	mustContain(t, page,
-		`<div class="chart" id="history-chart0" hx-get="_/cells/history-chart0" hx-trigger="load, resized, every 288s">`,
+		`<div class="chart" id="history-chart0" hx-get="_/cells/history-chart0" hx-trigger="load, resized, redraw">`,
 		`id="history-chart3"`, `style="height:10rem"`)
-	svg := get(t, h, "/ex/_/cells/history-chart0?w=640&h=240", nil)
+	rec := serve(t, srv, httptest.NewRequest("GET", "/ex/_/cells/history-chart0?w=640&h=240", nil))
+	if got := rec.Header().Get("X-Redraw-After"); got != "288" {
+		t.Errorf("a chart over 24h: drawn again after %q seconds, want 288", got)
+	}
+	svg := rec.Body.String()
 	mustContain(t, svg, `<svg width="640" height="240"`, ">Deck 1<", ">Warm<", "url(history#history-chart0-")
 	if strings.Contains(svg, "url(#") || strings.Contains(svg, `id="zr`) {
 		t.Error("a chart's ids must be its own, and its references go through its page")
@@ -559,7 +563,10 @@ func TestSiteCharts(t *testing.T) {
 
 	// A gauge and a donut show current states, and redraw with them.
 	page = get(t, h, "/ex/systems", nil)
-	mustContain(t, page, `hx-trigger="load, resized, every 60s, sse:systems-chart0 delay:200ms, dlcars-alert from:body"`)
+	mustContain(t, page, `hx-trigger="load, resized, redraw, sse:systems-chart0 delay:200ms, dlcars-alert from:body"`)
+	if got := serve(t, srv, httptest.NewRequest("GET", "/ex/_/cells/systems-chart0", nil)).Header().Get("X-Redraw-After"); got != "60" {
+		t.Errorf("a gauge: drawn again after %q seconds, want 60", got)
+	}
 	mustContain(t, get(t, h, "/ex/_/cells/systems-chart0?w=400&h=240", nil), "Core 1: ", "Core 2: ")
 	mustContain(t, get(t, h, "/ex/_/cells/systems-chart1", nil), `<svg width="600" height="200"`, ">Life support<")
 	if ids := exIndex(srv).chartsByEnt["sensor.shield_power"]; len(ids) != 1 || ids[0] != "systems-chart1" {

@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"sync"
@@ -88,11 +89,70 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 	// (sliderPrint): a change to something it doesn't read, or that leaves
 	// what it reads as it was, doesn't redraw it.
 	sentSliders := map[string][32]byte{}
+	// redrawn is when each pie, donut, gauge and slider was last told to
+	// redraw; held are those a change came for within their refresh
+	// (redrawGap), with the multiple of it on the clock they are told at,
+	// once gapTimer rings.
+	redrawn, held := map[string]time.Time{}, map[string]time.Time{}
+	var gapAt time.Time // when gapTimer rings; zero: it is stopped
+	gapTimer := time.NewTimer(time.Hour)
+	gapTimer.Stop()
+	defer gapTimer.Stop()
 	ctx := r.Context()
 
 	emit := func(event, frag string) bool {
 		fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, frag)
 		return rc.Flush() == nil
+	}
+	// tellRedraws tells the console to ask for each of ids again, at most once
+	// its refresh (redrawGap): one changed again sooner is held, and told
+	// when the refresh has passed, with the state it has then, at the next
+	// whole multiple of the refresh on the clock: every console is told
+	// together and asks for the same drawing, which the server draws once.
+	// A slider is told only when what it is drawn with changed
+	// (sliderPrint).
+	tellRedraws := func(ix *index, ids []string) bool {
+		now := time.Now().Round(0) // the clock's time, as the multiples are
+		var next time.Duration
+		for _, id := range ids {
+			if gap := s.redrawGap(ix, id); gap > 0 {
+				at, ok := held[id]
+				if due := redrawn[id].Add(gap); !ok && now.Before(due) {
+					at = due.Truncate(gap)
+					if at.Before(due) {
+						at = at.Add(gap)
+					}
+					held[id], ok = at, true
+				}
+				// A held one stays held until its multiple, even once its
+				// refresh has passed, so it stays on the clock.
+				if wait := at.Sub(now); ok && wait > 0 {
+					if next == 0 || wait < next {
+						next = wait
+					}
+					continue
+				}
+			}
+			delete(held, id)
+			if sl, ok := ix.sliderByID[id]; ok {
+				p := s.sliderPrint(siteName, id, sl)
+				if sent, ok := sentSliders[id]; ok && sent == p {
+					continue
+				}
+				sentSliders[id] = p
+			}
+			redrawn[id] = now
+			if !emit(id, "redraw") {
+				return false
+			}
+		}
+		// The timer rings for the soonest held one; when it does, the
+		// later ones stay held for what remains of theirs.
+		if at := now.Add(next); next > 0 && (gapAt.IsZero() || at.Before(gapAt)) {
+			gapAt = at
+			gapTimer.Reset(next)
+		}
+		return true
 	}
 	// slots are the stream's slots drawn with templates (streamSlots);
 	// ran is ready after a template runs, when the held ones are asked
@@ -348,19 +408,8 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 			}
-			if ix, ok := s.siteIndex(siteName); ok {
-				for _, id := range redraws {
-					if sl, ok := ix.sliderByID[id]; ok {
-						p := s.sliderPrint(siteName, id, sl)
-						if sent, ok := sentSliders[id]; ok && sent == p {
-							continue
-						}
-						sentSliders[id] = p
-					}
-					if !emit(id, "redraw") {
-						return
-					}
-				}
+			if ix, ok := s.siteIndex(siteName); ok && !tellRedraws(ix, redraws) {
+				return
 			}
 			if !awaitRan() {
 				return
@@ -374,6 +423,12 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			ran = nil
+		case <-gapTimer.C:
+			gapAt = time.Time{}
+			ids := slices.Sorted(maps.Keys(held))
+			if ix, ok := s.siteIndex(siteName); ok && !tellRedraws(ix, ids) {
+				return
+			}
 		}
 	}
 }

@@ -3162,6 +3162,7 @@
               "graph_span": true,
               "heading": true,
               "height": true,
+              "refresh": true,
               "sources": true,
               "state_bands": true,
               "style": {
@@ -3206,6 +3207,7 @@
               "height": true,
               "preset": true,
               "ranges_attribute": true,
+              "refresh": true,
               "state_attribute": true,
               "style": {
                 "anyOf": [
@@ -3722,6 +3724,19 @@
             }
           ],
           "description": "The attribute LCARdS compares with a style's above, below and between ranges; default the state. brightness_pct is a light's brightness, 0–100."
+        },
+        "refresh": {
+          "anyOf": [
+            {
+              "pattern": "^\\d+(\\.\\d+)?\\s*[a-zA-Z]+$",
+              "type": "string"
+            },
+            {
+              "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+              "type": "string"
+            }
+          ],
+          "description": "The shortest gap between the slider's redraws as its entity, or one its settings read, changes: 1s, 30s; any time more than nothing, up to 1d; default none, a redraw for each change. The latest change shows once the gap ends; dragging the slider draws it as often as before. A template takes effect at the next redraw."
         },
         "show": {
           "anyOf": [
