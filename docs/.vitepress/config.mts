@@ -133,6 +133,7 @@ export default defineConfig({
           { text: 'Charts', link: '/site-file/charts' },
           { text: 'Sliders', link: '/site-file/sliders' },
           { text: 'Pictures', link: '/site-file/pictures' },
+          { text: 'Weather', link: '/site-file/weather' },
           { text: 'Controls', link: '/site-file/controls' },
           { text: 'Presets', link: '/site-file/presets' },
           { text: 'Templates', link: '/site-file/templates' },

@@ -18,6 +18,7 @@ component demo at `/_/components` shows every component live, with its template 
 | Gauge and donut | ![Gauge and donut](../img/value-charts.png) | a [`chart`](../site-file/charts.md) section with `chart_type: gauge`, `pie` or `donut` |
 | Sliders | ![Sliders](../img/sliders.png) | a [`slider`](../site-file/sliders.md) section |
 | Pictures | ![A picture in the bracket frame, and one in the image frame](../img/pictures.png) | a [`picture`](../site-file/pictures.md) section: the image alone, or with `frame: bracket` or `frame: picture` |
+| Weather | ![A weather section](../img/weather.png) | a [`weather`](../site-file/weather.md) section |
 | Quick controls | ![Quick controls](../img/quick-controls.png) | a page's `controls` |
 | Text bar | ![Text bar](../img/lcarsbar.png) | a section's `heading` |
 | Side panels | ![Side panels](../img/side-panels.png) | the site's pages, one panel each |

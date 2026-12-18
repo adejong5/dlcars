@@ -210,3 +210,18 @@ pages:
             - { entity: climate.main_deck, name: Environment, min_duration: 30min }
             - { entity: light.bridge, name: Bridge }
             - { entity: binary_sensor.airlock_2, name: Airlock 2, states: { on: OPEN, off: SEALED } }
+
+  - slug: atmosphere
+    title: Atmosphere
+    columns:
+      # The Earth from orbit over Home Assistant's home, with the weather
+      # there, and the readouts of a weather entity.
+      - - heading: Atmosphere
+          type: weather
+          entity: weather.home
+          alert: { entity: binary_sensor.weather_alert, severity_attribute: severity, title_attribute: event }
+      - - heading: Station
+          type: readouts
+          items:
+            - { entity: sensor.outside_pressure, name: Pressure, min: 950, max: 1050, unit: " hPa", float_precision: 0 }
+            - { entity: sensor.outside_wind, name: Wind, min: 0, max: 60, unit: " mph", float_precision: 0 }

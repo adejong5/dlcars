@@ -294,6 +294,15 @@
 .demo-render > * + * { margin-top: 0.5rem; }
 .demo-render > .picture-frame { -ms-flex-item-align: center; align-self: center; }
 .demo-bracket { max-width: 28rem; }
+/* The weather layouts side by side, as wide as the page, the code under them. */
+.demo-weather { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
+.demo-render.demo-weather > * + * { margin-top: 0; }
+.demo-weather .weather { margin: 0 1.5rem 1.5rem 0; }
+.demo-weather .demo-wx-scan { width: 34rem; }
+.demo-weather .demo-wx-compact { width: 18rem; }
+.demo-weather .demo-wx-profile,
+.demo-weather .demo-wx-frame { width: 40rem; }
+.demo-weather + .demo-code { grid-column: 1 / -1; }
 .demo-code { margin: 0; padding: 0.75rem 1rem; background: #11131c; border-radius: 0.4rem; color: var(--highlight-color, #f5f6fa); font-size: 0.8rem; line-height: 1.4; overflow-x: auto; white-space: pre; }
 .demo-code .k { color: var(--gold); }
 
@@ -629,6 +638,391 @@
   min-width: 0;
   padding: 28px 12px;
 }
+
+/* ── Weather ────────────────────────────────────────────── */
+/* A weather section (weather.md): the Earth from orbit over the place, a
+   picture the server draws (internal/globe), with the sensor's marks over
+   it in an SVG of the same box; the readouts beside it, below it in a
+   narrow column. The planet's box is square by its padding. */
+.weather {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  margin-top: var(--gap-wide);
+}
+.wx-scan {
+  flex: 0 0 13rem;
+  width: 13rem;
+  margin-right: var(--gap-wide);
+  text-align: center;
+}
+.wx-planet {
+  position: relative;
+  height: 0;
+  padding-bottom: 100%;
+}
+.wx-globe,
+.wx-hud {
+  position: absolute;
+  left: 0; top: 0;
+  width: 100%;
+  height: 100%;
+}
+.wx-hud { overflow: visible; }
+.wx-hud * { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.wx-ticks { stroke: var(--wx-grid, var(--bluey)); stroke-width: 1.5; stroke-dasharray: 1 5.1; opacity: 0.8; }
+.wx-orbit { stroke: var(--wx-orbit, var(--moonlit-violet)); stroke-width: 2; }
+.wx-hud .wx-craft { fill: var(--wx-value, var(--sunflower)); stroke: none; }
+.wx-reticle { stroke: var(--wx-mark, var(--gold)); stroke-width: 2.5; }
+.wx-callout { stroke: var(--wx-mark, var(--gold)); stroke-width: 1.5; }
+.wx-hud .wx-glyph-box { fill: #000; stroke: var(--wx-mark, var(--gold)); stroke-width: 2; }
+.wx-glyph * { stroke-width: 3; }
+.wx-glyph .g-sun { stroke: var(--sunflower); }
+.wx-glyph .g-moon { stroke: var(--sky); }
+.wx-glyph .g-cloud { stroke: var(--wx-cloud, var(--space-white)); }
+.wx-glyph .g-fill { fill: #000; }
+.wx-glyph .g-rain,
+.wx-glyph .g-hail { stroke: var(--wx-rain, var(--ice)); }
+.wx-glyph .g-hail { stroke-width: 2; }
+.wx-glyph .g-snow { fill: var(--wx-cloud, var(--space-white)); stroke: none; }
+.wx-glyph .g-bolt { stroke: var(--gold); }
+.wx-glyph .g-fog { stroke: var(--gray); }
+.wx-glyph .g-wind { stroke: var(--african-violet); }
+.wx-glyph .g-alert { stroke: var(--wx-extreme, var(--red)); }
+.wx-word {
+  margin-top: var(--gap-narrow);
+  color: var(--wx-word, var(--ice));
+  font-size: 1.3rem;
+  font-weight: bold;
+  line-height: 1.2;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.wx-data {
+  flex: 1 1 12rem;
+  min-width: 12rem;
+}
+.wx-range { margin-top: var(--gap-wide); }
+.wx-range-labels {
+  display: flex;
+  justify-content: space-between;
+  color: var(--body-ink);
+  font-size: 0.8rem;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+.wx-range-row {
+  display: flex;
+  align-items: center;
+  height: 1.3rem;
+  margin-top: var(--gap-narrow);
+}
+.wx-lo,
+.wx-hi {
+  flex: none;
+  min-width: 2.75rem;
+  height: 100%;
+  padding-left: 0.4rem; padding-right: 0.4rem;
+  color: black;
+  font-weight: bold;
+  line-height: 1.3rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.wx-lo { background: var(--wx-lo, var(--bluey)); border-radius: 100vmax 0 0 100vmax; margin-right: var(--gap-narrow); }
+.wx-hi { background: var(--wx-hi, var(--red)); border-radius: 0 100vmax 100vmax 0; margin-left: var(--gap-narrow); }
+.wx-track {
+  position: relative;
+  flex: 1 1 auto;
+  height: 0.4rem;
+  background: var(--gray);
+}
+.wx-fill {
+  position: absolute;
+  left: 0; top: 0;
+  height: 100%;
+  background: var(--active-color, var(--gold));
+}
+.wx-mark {
+  position: absolute;
+  top: -0.45rem;
+  width: 0.4rem;
+  height: 1.3rem;
+  margin-left: -0.2rem;
+  background: var(--wx-value, var(--sunflower));
+}
+.wx-alert {
+  display: flex;
+  align-items: center;
+  height: 1.6rem;
+  margin-top: var(--gap-wide);
+  --wx-level: var(--gray);
+}
+.wx-lv1 { --wx-level: var(--wx-minor, var(--bluey)); }
+.wx-lv2 { --wx-level: var(--wx-moderate, var(--gold)); }
+.wx-lv3 { --wx-level: var(--wx-severe, var(--orange)); }
+.wx-lv4 { --wx-level: var(--wx-extreme, var(--red)); }
+.wx-beacon {
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  margin-right: var(--gap-narrow);
+  fill: var(--wx-level);
+  stroke: var(--wx-level);
+}
+.wx-beacon polygon { fill: none; stroke-width: 4; stroke-linejoin: round; }
+.wx-lv3 .wx-beacon polygon,
+.wx-lv4 .wx-beacon polygon { fill: var(--wx-level); }
+.wx-lv3 .wx-beacon rect, .wx-lv3 .wx-beacon circle,
+.wx-lv4 .wx-beacon rect, .wx-lv4 .wx-beacon circle { fill: #000; stroke: none; }
+.wx-alert-bar {
+  display: flex;
+  justify-content: space-between;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 1.3rem;
+  padding-left: 0.6rem; padding-right: 0.8rem;
+  border-radius: 0 100vmax 100vmax 0;
+  background: var(--wx-level);
+  color: black;
+  font-weight: bold;
+  line-height: 1.3rem;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.wx-alert-title { margin-left: var(--gap-wide); overflow: hidden; text-overflow: ellipsis; }
+.wx-lv4 .wx-beacon { animation: wx-blink 1.2s ease-in-out infinite alternate; }
+@keyframes wx-blink { from { opacity: 1; } to { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) {
+  .wx-lv4 .wx-beacon { animation: none; }
+}
+
+/* A compact weather section: a small planet with the temperature and
+   condition beside it, pills under them, for a narrow column. */
+.wx-compact { flex: 1 1 100%; min-width: 0; }
+.wx-c-top { display: flex; align-items: center; }
+.wx-c-scan { flex: 0 0 7rem; width: 7rem; margin-right: var(--gap-wide); }
+.wx-compact .wx-reticle { stroke-width: 3.5; }
+.wx-c-now { flex: 1 1 auto; min-width: 0; }
+.wx-c-temp {
+  color: var(--wx-value, var(--sunflower));
+  font-size: 3.2rem;
+  font-weight: bold;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.wx-c-unit { font-size: 1.4rem; margin-left: 0.1rem; vertical-align: top; }
+.wx-c-cond { display: flex; align-items: center; margin-top: var(--gap-narrow); }
+.wx-c-glyph { flex: none; width: 1.8rem; height: 1.8rem; margin-right: var(--gap-narrow); overflow: visible; }
+.wx-c-glyph * { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.wx-c-glyph .g-fill { fill: #000; }
+.wx-c-glyph .g-snow { fill: var(--wx-cloud, var(--space-white)); }
+.wx-c-cond .wx-word { margin-top: 0; font-size: 1.1rem; }
+.wx-pills { display: flex; margin-top: var(--gap-wide); }
+.wx-pill {
+  display: flex;
+  justify-content: space-between;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 1.6rem;
+  margin-left: var(--gap-narrow);
+  padding-left: 0.5rem; padding-right: 0.5rem;
+  color: black;
+  font-weight: bold;
+  line-height: 1.6rem;
+  text-transform: uppercase;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.wx-pill:first-child { margin-left: 0; border-radius: 100vmax 0 0 100vmax; padding-left: 0.8rem; }
+.wx-pill:last-child { border-radius: 0 100vmax 100vmax 0; padding-right: 0.8rem; }
+.wx-pill:first-child:last-child { border-radius: 100vmax; }
+.wx-pill span + span { margin-left: 0.4rem; }
+.wx-p-hum { background: var(--wx-hum, var(--african-violet)); }
+.wx-p-lo { background: var(--wx-lo, var(--bluey)); }
+.wx-p-hi { background: var(--wx-hi, var(--red)); }
+
+/* A profile weather section: the planet's edge from low orbit, a picture
+   640×240 the SVG's marks are drawn to, the atmosphere's layers over it
+   and the alert in its sky; gauges for the temperature and humidity
+   beside it, below it in a narrow column. */
+.wx-profile { display: flex; flex-wrap: wrap; align-items: flex-end; flex: 1 1 100%; min-width: 0; }
+.wx-limb {
+  position: relative;
+  flex: 1 1 18rem;
+  min-width: 14rem;
+  height: 0;
+  padding-bottom: 37.5%;
+}
+.wx-layer { stroke: var(--wx-grid, var(--bluey)); stroke-width: 1.5; stroke-dasharray: 3 6; opacity: 0.7; }
+.wx-hud .wx-layer-name {
+  fill: var(--wx-grid, var(--bluey));
+  stroke: none;
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  text-anchor: middle;
+  text-transform: uppercase;
+}
+.wx-limb-word {
+  position: absolute;
+  left: 0; right: 0; bottom: 0.2rem;
+  color: var(--wx-mark, var(--gold));
+  font-size: 1.1rem;
+  font-weight: bold;
+  line-height: 1.2;
+  text-align: center;
+  text-transform: uppercase;
+  text-shadow: 0 0 4px #000, 0 0 2px #000;
+}
+.wx-sky-alert {
+  position: absolute;
+  left: 0; top: 0;
+  display: flex;
+  align-items: flex-start;
+}
+.wx-sky-alert.wx-lv0 { --wx-level: var(--gray); }
+.wx-sky-text {
+  display: flex;
+  flex-direction: column;
+  color: var(--wx-level);
+  font-weight: bold;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+.wx-sky-text .wx-alert-title { margin-left: 0; color: var(--body-ink); font-weight: normal; font-size: 0.9rem; }
+.wx-gauges { display: flex; flex: none; margin-left: var(--gap-wide); }
+.wx-gauge { margin-left: var(--gap-wide); }
+.wx-gauge:first-child { margin-left: 0; }
+.wx-g-label { color: var(--body-ink); font-size: 0.9rem; letter-spacing: 0.05em; text-transform: uppercase; }
+.wx-g-body { position: relative; width: 6.2rem; height: 10rem; margin-top: var(--gap-narrow); }
+.wx-g-hi,
+.wx-g-lo {
+  position: absolute;
+  left: 0;
+  width: 2.6rem;
+  height: 1.3rem;
+  color: black;
+  font-weight: bold;
+  line-height: 1.3rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.wx-g-hi { top: 0; background: var(--wx-hi, var(--red)); border-radius: 0.65rem 0.65rem 0 0; }
+.wx-g-lo { bottom: 0; background: var(--wx-lo, var(--bluey)); border-radius: 0 0 0.65rem 0.65rem; }
+.wx-g-track {
+  position: absolute;
+  left: 1.05rem; top: 1.6rem; bottom: 1.6rem;
+  width: 0.5rem;
+  background: var(--gray);
+}
+.wx-g-fill { position: absolute; left: 0; bottom: 0; width: 100%; background: var(--active-color, var(--gold)); }
+.wx-g-mark { position: absolute; left: -0.45rem; width: 1.4rem; height: 0.4rem; margin-bottom: -0.2rem; background: var(--wx-value, var(--sunflower)); }
+.wx-g-value {
+  position: absolute;
+  left: 3rem; top: 50%;
+  margin-top: -1.2rem;
+  color: var(--wx-value, var(--sunflower));
+  font-size: 2rem;
+  font-weight: bold;
+  line-height: 2.4rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.wx-g-value small { font-size: 1rem; margin-left: 0.1rem; }
+.wx-g-hum .wx-g-body { width: 6rem; }
+.wx-g-hum .wx-g-value { left: 2.4rem; color: var(--wx-hum, var(--african-violet)); }
+.wx-segs { position: absolute; left: 0; top: 0; bottom: 0; width: 1.9rem; display: flex; flex-direction: column; }
+.wx-segs span { flex: 1 1 0; margin-top: 3px; background: var(--wx-seg-off, #2a2238); }
+.wx-segs span:first-child { margin-top: 0; }
+.wx-segs .wx-lit { background: var(--wx-hum, var(--african-violet)); }
+
+/* A frame weather section: the planet between two brackets drawn as the
+   picture section's bracket frame draws them (.bf-side, .bf-cap), each
+   with a meter on its column: a band on it, a scale outside, a marker
+   inside, over the planet's box. The scale stands as far from the top and
+   bottom as the meter, past the elbows (44px) and a gap. */
+.wx-framed { flex: 1 1 100%; min-width: 0; text-align: center; }
+.wx-frame { display: flex; justify-content: center; text-align: left; }
+.wxf-side { display: flex; flex: none; }
+.wxf-right { flex-direction: row-reverse; }
+.wxf-scale {
+  position: relative;
+  flex: none;
+  width: 2.6rem;
+  margin-top: calc(44px + var(--gap-narrow));
+  margin-bottom: calc(44px + var(--gap-narrow));
+}
+.wxf-left .wxf-scale { margin-right: 3px; }
+.wxf-right .wxf-scale { margin-left: 3px; }
+.wxf-num {
+  position: absolute;
+  margin-top: -0.6rem;
+  color: var(--wx-scale, var(--bluey));
+  font-size: 0.95rem;
+  font-weight: normal;
+  line-height: 1.2rem;
+  font-variant-numeric: tabular-nums;
+}
+.wxf-in { color: var(--wx-scale-in, var(--gold)); }
+.wxf-left .wxf-num { right: 0; }
+.wxf-right .wxf-num { left: 0; }
+/* the column between the elbows: two, side by side, the outer in pieces
+   with the ticks cut into them from outside, the inner the meter */
+.wxf-cols { display: flex; flex: 1 1 auto; min-height: 24px; margin: var(--gap-narrow) 0; }
+.bf-right .wxf-cols { flex-direction: row-reverse; }
+.wxf-outer, .wxf-meter { position: relative; flex: 2 1 0px; }
+.wxf-outer { flex-grow: 3; }
+/* a bracket wider than the picture frame's, its elbows to match */
+.wxf-side .bf-side { width: 46px; }
+.wxf-side .bf-cap { width: 86px; }
+.wxf-left .bf-cap:after { left: 46px; }
+.wxf-left .wxf-outer { margin-right: 4px; }
+.wxf-right .wxf-outer { margin-left: 4px; }
+.wxf-piece {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  border-bottom: 4px solid #000; /* the gap to the next piece */
+  -moz-box-sizing: border-box; box-sizing: border-box;
+  background-clip: padding-box;
+  background-color: var(--bracket-elbow);
+}
+.wxf-alt { background-color: var(--bracket-3); }
+.wxf-piece:last-of-type { border-bottom: 0; }
+.wxf-tick {
+  position: absolute;
+  width: 12px;
+  height: 3px;
+  margin-top: -1px;
+  background: #000;
+}
+.wxf-minor { width: 7px; height: 2px; }
+.wxf-left .wxf-tick { left: 0; }
+.wxf-right .wxf-tick { right: 0; }
+.wxf-meter { background: var(--wx-meter, var(--red)); }
+.wxf-band { position: absolute; left: 0; width: 100%; background: var(--wx-band, var(--bracket-elbow)); }
+.wxf-mark {
+  position: absolute;
+  z-index: 2; /* over the planet's box */
+  width: 2.2rem;
+  height: 1.1rem;
+  margin-top: -0.55rem;
+  border-radius: 50%;
+  background: var(--wx-marker, var(--space-white));
+}
+.wxf-left .wxf-mark { left: 100%; margin-left: 0.4rem; }
+.wxf-right .wxf-mark { right: 100%; margin-right: 0.4rem; }
+.wxf-body {
+  position: relative;
+  z-index: 1; /* above the elbows, as .bf-body */
+  flex: 0 1 24rem;
+  min-width: 10rem;
+  padding: 28px 3.4rem;
+}
+.wx-framed .wx-word { margin-top: var(--gap-narrow); }
+.wx-framed .wx-alert { text-align: left; }
 
 /* ── Kiosk sizing ──────────────────────────────────────────── */
 /* A dashboard fills exactly its page's screen, with no scrolling: it is laid
@@ -987,4 +1381,54 @@
 
 @media (prefers-reduced-motion: reduce) {
   .alert-bar { -webkit-animation: none; animation: none; }
+}
+
+/* The planet's clouds, moving, and a storm's lightning (wx-anim):
+   opacity and transform only, which even old tablets leave to the GPU. */
+.wx-anim,
+.wx-sky,
+.wx-drift,
+.wx-cl {
+  position: absolute;
+  left: 0; top: 0;
+  width: 100%;
+  height: 100%;
+}
+.wx-sky {
+  overflow: hidden;
+  -webkit-transform: translateZ(0); /* old WebKit: clip the moving clouds to its rounding */
+}
+/* the planet's disc (globe.Radius), its clouds drawn 1.15 times as big */
+.wx-planet .wx-sky { left: 4%; top: 4%; width: 92%; height: 92%; border-radius: 50%; }
+.wx-planet .wx-drift { left: -4.35%; top: -4.35%; width: 108.7%; height: 108.7%; }
+.wx-limb .wx-drift { left: -5%; width: 110%; }
+.wx-cl {
+  -webkit-animation: wx-flow 20s linear infinite;
+  animation: wx-flow 20s linear infinite;
+}
+.wx-cl1 { opacity: 0; } /* still, the first picture alone */
+.wx-limb .wx-cl {
+  -webkit-animation-name: wx-flow-limb;
+  animation-name: wx-flow-limb;
+}
+.wx-bolt {
+  position: absolute;
+  height: 0;
+  margin: -7% 0 0 -7%;
+  border-radius: 50%;
+  background: -webkit-radial-gradient(center, circle, #fff 0, rgba(235, 240, 255, 0.9) 10%, rgba(190, 210, 255, 0.45) 32%, rgba(170, 195, 255, 0) 68%);
+  background: radial-gradient(circle, #fff 0, rgba(235, 240, 255, 0.9) 10%, rgba(190, 210, 255, 0.45) 32%, rgba(170, 195, 255, 0) 68%);
+  opacity: 0;
+  -webkit-animation: wx-flash 8s linear infinite;
+  animation: wx-flash 8s linear infinite;
+}
+.wx-limb .wx-bolt { margin: -3.5% 0 0 -3.5%; }
+@-webkit-keyframes wx-flow { 0% { opacity: 0; -webkit-transform: translate(-6%, 0); } 30% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; -webkit-transform: translate(6%, 0); } }
+@keyframes wx-flow { 0% { opacity: 0; -webkit-transform: translate(-6%, 0); transform: translate(-6%, 0); } 30% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; -webkit-transform: translate(6%, 0); transform: translate(6%, 0); } }
+@-webkit-keyframes wx-flow-limb { 0% { opacity: 0; -webkit-transform: translate(-3%, 0); } 30% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; -webkit-transform: translate(3%, 0); } }
+@keyframes wx-flow-limb { 0% { opacity: 0; -webkit-transform: translate(-3%, 0); transform: translate(-3%, 0); } 30% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; -webkit-transform: translate(3%, 0); transform: translate(3%, 0); } }
+@-webkit-keyframes wx-flash { 0% { opacity: 0; } 1% { opacity: 1; } 2% { opacity: 0.15; } 3.5% { opacity: 0.85; } 6% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes wx-flash { 0% { opacity: 0; } 1% { opacity: 1; } 2% { opacity: 0.15; } 3.5% { opacity: 0.85; } 6% { opacity: 0; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .wx-cl, .wx-bolt { -webkit-animation: none; animation: none; }
 }

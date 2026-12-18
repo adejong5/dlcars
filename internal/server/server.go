@@ -19,6 +19,7 @@ import (
 	"github.com/adejong5/dlcars/internal/config"
 	"github.com/adejong5/dlcars/internal/devices"
 	"github.com/adejong5/dlcars/internal/echarts"
+	"github.com/adejong5/dlcars/internal/forecast"
 	"github.com/adejong5/dlcars/internal/ha"
 	"github.com/adejong5/dlcars/internal/render"
 	"github.com/adejong5/dlcars/internal/site"
@@ -38,17 +39,21 @@ type Server struct {
 
 	cfg config.Config
 	log *slog.Logger
-	// src is Home Assistant's states with the templates' results among
-	// them (tpl.<hash>), which the pages follow as they follow entities;
+	// src is Home Assistant's states with the templates' results and the
+	// weather entities' forecasts among them (tpl.<hash>,
+	// forecast.<object_id>), which the pages follow as they follow
+	// entities;
 	// ha is Home Assistant's alone, for what else the source does
 	// (history, files, LCARdS's events).
 	src     ha.Source
 	ha      ha.Source
 	tpl     *tpl.Resolver
-	hist    *historyCache // nil when the source keeps no history
+	fc      *forecast.Follower // the weather sections' entities' forecasts
+	hist    *historyCache      // nil when the source keeps no history
 	render  *render.Renderer
 	charts  *echarts.Engine
 	sliders *slider.Engine
+	globes  globeCache // weather sections' planets (weather.go)
 
 	themes themeEngine // pages' themes from entities and templates (theme.go)
 	fields fieldState  // templated settings' results (fields.go)
@@ -86,7 +91,8 @@ type Server struct {
 // Core and component demo) until SetSite is called.
 func New(cfg config.Config, log *slog.Logger, src ha.Source, rnd *render.Renderer) *Server {
 	resolver := tpl.New(src, log)
-	s := &Server{cfg: cfg, log: log, src: resolver.Source(), ha: src, tpl: resolver, render: rnd, mux: http.NewServeMux(),
+	fc := forecast.New(resolver.Source(), src, log)
+	s := &Server{cfg: cfg, log: log, src: fc.Source(), ha: src, tpl: resolver, fc: fc, render: rnd, mux: http.NewServeMux(),
 		sites: map[string]*siteSlot{}, streams: map[chan string]stream{},
 		charts: echarts.New(chartEngines), sliders: slider.New(sliderEngines)}
 	s.chartDrawings.max, s.sliderDrawings.max = chartsKept, slidersKept
@@ -104,6 +110,7 @@ func New(cfg config.Config, log *slog.Logger, src ha.Source, rnd *render.Rendere
 // Call it once the handlers have stopped.
 func (s *Server) Close() {
 	s.tpl.Close()
+	s.fc.Close()
 	s.charts.Close()
 	s.sliders.Close()
 }
@@ -254,9 +261,10 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /{$}", s.handleRoot) // the Core's LCARS tab, or a console's page
 	s.mux.HandleFunc("GET /healthz", s.handleHealth)
 	s.mux.Handle("GET /_/static/", static)
-	s.mux.HandleFunc("GET /_/status", s.handleStatus)         // a console's status
-	s.mux.HandleFunc("GET /_/pages", s.handlePages)           // the sites' pages and their addresses
-	s.mux.HandleFunc("GET /_/components", s.handleComponents) // component demo
+	s.mux.HandleFunc("GET /_/status", s.handleStatus)          // a console's status
+	s.mux.HandleFunc("GET /_/pages", s.handlePages)            // the sites' pages and their addresses
+	s.mux.HandleFunc("GET /_/components", s.handleComponents)  // component demo
+	s.mux.HandleFunc("GET /_/globe/{file}", s.handleDemoGlobe) // its weather sections' planets
 	s.mux.HandleFunc("GET /_/sse", s.handleSSE)
 	s.mux.HandleFunc("GET /_/reload", s.handleReload)
 	s.mux.HandleFunc("GET /_/goto", s.handleGoto)
@@ -281,6 +289,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /{site}/_/sound/{path...}", s.handleSound)
 	s.mux.HandleFunc("GET /{site}/_/image/{name}", s.handleImage)
 	s.mux.HandleFunc("GET /{site}/_/picture/{entity}", s.handleEntityPicture)
+	s.mux.HandleFunc("GET /{site}/_/globe/{file}", s.handleGlobe)
 	s.mux.HandleFunc("POST /{site}/_/sound-status", s.handleSoundStatus)
 	s.mux.HandleFunc("GET /{site}/_/cells/{id}", s.handleCell)
 	s.mux.HandleFunc("POST /{site}/_/action/{id}", s.handleAction)

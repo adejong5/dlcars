@@ -475,7 +475,7 @@ func TestHealthzReportsSiteErrors(t *testing.T) {
 	rr := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/healthz", nil))
 	body := rr.Body.String()
-	if !strings.Contains(body, `"pages":4`) || !strings.Contains(body, `site.yaml:9: bad`) {
+	if !strings.Contains(body, `"pages":5`) || !strings.Contains(body, `site.yaml:9: bad`) {
 		t.Fatalf("healthz: %s", body)
 	}
 }
