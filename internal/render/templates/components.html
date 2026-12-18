@@ -662,10 +662,14 @@
      them, each sliding across and fading in and out, half a cycle apart,
      so the clouds are always moving and never jump back; and a storm's
      lightning. CSS animations only: a browser without them, or asked for
-     less motion, shows the first picture, still. */}}
-{{define "wx-anim"}}{{if index .Clouds 0}}<div class="wx-anim" id="{{.GlobeID}}-a" hx-preserve aria-hidden="true">
+     less motion, shows the first picture, still. Not preserved across
+     swaps (moving it restarts its animations anyway): each render starts
+     them where the server's clock has them. */}}
+{{define "wx-anim"}}{{if index .Clouds 0}}<div class="wx-anim" aria-hidden="true">
   <div class="wx-sky"><div class="wx-drift">
-    <img class="wx-cl" src="{{index .Clouds 0}}" alt=""><img class="wx-cl wx-cl1" src="{{index .Clouds 1}}" alt="">
+    {{- range $i, $src := .Clouds}}{{$at := index $.Phases $i}}
+    <img class="wx-cl{{if $i}} wx-cl1{{end}}" src="{{$src}}" alt="" style="-webkit-animation-delay:{{$at}};animation-delay:{{$at}}">
+    {{- end}}
   </div></div>
   {{- range .Bolts}}
   <i class="wx-bolt" style="left:{{.X}};top:{{.Y}};width:{{.Size}};padding-bottom:{{.Size}};-webkit-animation-delay:{{.Delay}};animation-delay:{{.Delay}};-webkit-animation-duration:{{.Dur}};animation-duration:{{.Dur}}"></i>

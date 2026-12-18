@@ -254,7 +254,7 @@ func TestFrameSides(t *testing.T) {
 func TestWeatherAnimation(t *testing.T) {
 	srv := weatherServer(t)
 	page := get(t, srv.Handler(), "/t/w", nil)
-	mustContain(t, page, `<div class="wx-anim" id="w-wx0-g`, `<img class="wx-cl" src="_/globe/w-wx0-c0.png?v=`, `<img class="wx-cl wx-cl1" src="_/globe/w-wx0-c1.png?v=`)
+	mustContain(t, page, `<div class="wx-anim"`, `<img class="wx-cl" src="_/globe/w-wx0-c0.png?v=`, `<img class="wx-cl wx-cl1" src="_/globe/w-wx0-c1.png?v=`, `animation-delay:-`)
 	if strings.Contains(page, "w-wx1-c0") {
 		t.Error("animate: false, but clouds to move")
 	}
@@ -277,10 +277,10 @@ func TestWeatherAnimation(t *testing.T) {
 	}
 
 	p := globe.Params{Lat: 40, Lon: -100, Size: globeSize}
-	if b := bolts(p, "sun"); b != nil {
+	if b := bolts(p, "sun", 0); b != nil {
 		t.Errorf("lightning when sunny: %v", b)
 	}
-	b := bolts(p, "storm")
+	b := bolts(p, "storm", 0)
 	if len(b) != 5 {
 		t.Fatalf("storm: %v", b)
 	}
@@ -304,5 +304,29 @@ func TestDemoWeather(t *testing.T) {
 		if rr.Code != http.StatusOK {
 			t.Errorf("%s: %d", path, rr.Code)
 		}
+	}
+}
+
+// Home Assistant's temperatures can't make a frame's scale without end.
+func TestFrameScaleBounded(t *testing.T) {
+	v := weatherView{ShowTemp: true, ShowRange: true}
+	v.Weather.Temp.Value, v.Weather.Low, v.Weather.High = "100000000000000000000", "-1000000000", "1000000000"
+	_, r := frameSides(v)
+	if n := len(r.Meter.Ticks); n == 0 || n > 2*maxScaleSteps+2 {
+		t.Errorf("%d ticks", n)
+	}
+}
+
+// The planet without its clouds is the same picture whatever the weather.
+func TestEarthKeyIgnoresSky(t *testing.T) {
+	p := globe.Params{Lat: 1, Lon: 2, Size: globeSize, Layer: globe.LayerEarth, Sky: globe.Sky{Cover: 0.2}}
+	q := p
+	q.Sky = globe.Sky{Cover: 0.9, Dark: 0.7}
+	if globeKey(p) != globeKey(q) {
+		t.Error("the bare planet's key changes with the weather")
+	}
+	p.Layer, q.Layer = globe.LayerClouds, globe.LayerClouds
+	if globeKey(p) == globeKey(q) {
+		t.Error("the clouds' key doesn't change with the weather")
 	}
 }

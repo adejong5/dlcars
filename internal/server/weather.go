@@ -55,8 +55,11 @@ type weatherView struct {
 	view.Weather
 	ID string
 	// the animation, when the section has one (wx-anim): two pictures of
-	// the clouds, to slide over the planet, and a storm's flashes
+	// the clouds, to slide over the planet, where each is in its slide by
+	// the server's clock (a negative animation-delay), and a storm's
+	// flashes
 	Clouds [2]string
+	Phases [2]string
 	Bolts  []wxBolt
 	// the parts it shows: the temperature, humidity, today's range, the
 	// condition in words and on the planet, and the alert
@@ -146,15 +149,26 @@ func (s *Server) renderWeather(id string, w *site.Weather) weatherView {
 	v.Globe = "_/globe/" + id + ".jpg?v=" + key
 	v.GlobeID = id + "-g" + key
 	if w.Animate {
+		// Every swap of the section starts its animations again; begun
+		// where the clock has them, they carry on where they were.
+		now := float64(time.Now().UnixMilli()) / 1000
 		for i := range v.Clouds {
 			v.Clouds[i] = "_/globe/" + id + "-c" + strconv.Itoa(i) + ".png?v=" + globeKey(cloudParams(p, i))
+			v.Phases[i] = secs(-math.Mod(now+float64(i)*cloudSlide/2, cloudSlide))
 		}
 		if w.Shows("condition") && w.Condition != "word" {
-			v.Bolts = bolts(p, v.Weather.Sky.Glyph)
+			v.Bolts = bolts(p, v.Weather.Sky.Glyph, now)
 		}
 	}
 	return v
 }
+
+// cloudSlide is how long a cloud picture takes to slide across the planet,
+// in seconds: components.compat.css's wx-flow.
+const cloudSlide = 20.0
+
+// secs is a CSS time.
+func secs(f float64) string { return strconv.FormatFloat(f, 'f', 1, 64) + "s" }
 
 // cloudDrift is how far the second picture of the clouds has moved on
 // from the first: the page slides each across in turn.
@@ -188,7 +202,7 @@ type wxBolt struct {
 
 // bolts are a storm's lightning flashes, near the place, each on its own
 // beat so they never fall into a rhythm.
-func bolts(p globe.Params, glyph string) []wxBolt {
+func bolts(p globe.Params, glyph string, now float64) []wxBolt {
 	if glyph != "bolt" && glyph != "storm" {
 		return nil
 	}
@@ -206,8 +220,7 @@ func bolts(p globe.Params, glyph string) []wxBolt {
 			continue
 		}
 		pct := func(f float64) string { return strconv.FormatFloat(f*100, 'f', 2, 64) + "%" }
-		sec := func(f float64) string { return strconv.FormatFloat(f, 'f', 1, 64) + "s" }
-		out = append(out, wxBolt{X: pct(fx), Y: pct(fy), Size: pct(size / 100), Delay: sec(delays[i]), Dur: sec(durs[i])})
+		out = append(out, wxBolt{X: pct(fx), Y: pct(fy), Size: pct(size / 100), Delay: secs(-math.Mod(now+delays[i], durs[i])), Dur: secs(durs[i])})
 	}
 	return out
 }
@@ -257,9 +270,9 @@ func frameSides(v weatherView) (left, right wxSide) {
 		left.Meter = m
 	}
 	if v.ShowTemp {
-		t, err := strconv.Atoi(v.Weather.Temp.Value)
-		lo, e1 := strconv.Atoi(v.Weather.Low)
-		hi, e2 := strconv.Atoi(v.Weather.High)
+		t, err := scaleTemp(v.Weather.Temp.Value)
+		lo, e1 := scaleTemp(v.Weather.Low)
+		hi, e2 := scaleTemp(v.Weather.High)
 		ranged := v.ShowRange && e1 == nil && e2 == nil && hi >= lo
 		if !ranged {
 			if err != nil {
@@ -301,7 +314,9 @@ func frameSides(v weatherView) (left, right wxSide) {
 func meterOn(min, max, step, lo, hi, v float64, known bool, label string) *wxMeter {
 	at := func(x float64) float64 { return math.Max(0, math.Min(1, (max-x)/(max-min))) }
 	m := &wxMeter{Label: label}
-	for x := max; x >= min-step/4; x -= step {
+	steps := minInt(int(math.Round((max-min)/step)), maxScaleSteps)
+	for i := 0; i <= steps; i++ {
+		x := max - float64(i)*step
 		m.Ticks = append(m.Ticks, wxTick{Top: pct(at(x)), Label: scaleLabel(x), In: known && x >= lo-step/4 && x <= hi+step/4})
 		if x-step/2 > min-step/4 && step >= 2 {
 			m.Ticks = append(m.Ticks, wxTick{Top: pct(at(x - step/2))})
@@ -309,7 +324,8 @@ func meterOn(min, max, step, lo, hi, v float64, known bool, label string) *wxMet
 	}
 	// the outer column in pieces of two steps, from the head; the last
 	// may be shorter
-	for x, alt := max, false; x > min+step/4; x, alt = x-2*step, !alt {
+	for i, alt := 0, false; i < steps; i, alt = i+2, !alt {
+		x := max - float64(i)*step
 		top, foot := at(x), at(math.Max(min, x-2*step))
 		m.Pieces = append(m.Pieces, wxPiece{Top: pct(top), Height: pct(foot - top), Alt: alt})
 	}
@@ -319,6 +335,20 @@ func meterOn(min, max, step, lo, hi, v float64, known bool, label string) *wxMet
 	}
 	return m
 }
+
+// maxScaleSteps bounds a meter's scale, whatever Home Assistant says.
+const maxScaleSteps = 40
+
+// scaleTemp is a temperature for a frame's scale: a whole number, held
+// to ±200, as no weather is hotter or colder and a bad value from Home
+// Assistant mustn't make a scale without end.
+func scaleTemp(s string) (int, error) {
+	n, err := strconv.Atoi(s)
+	return max(-200, min(200, n)), err
+}
+
+// minInt is the lesser: meterOn's min and max are its scale's.
+func minInt(a, b int) int { return min(a, b) }
 
 // scaleLabel is a scale's number, three digits as LCARS scales have them.
 func scaleLabel(x float64) string {
@@ -381,7 +411,11 @@ func (s *Server) globeParams(w *site.Weather, v view.Weather, now time.Time) glo
 // away the place, finer than the picture does, to anyone who has it.
 func globeKey(p globe.Params) string {
 	h := hmac.New(sha256.New, globeSecret[:])
-	fmt.Fprintf(h, "%.3f|%.3f|%d|%d|%.2f|%.2f|%.2f|%d|%g", p.Lat, p.Lon, p.Size, p.Time.Unix(), p.Sky.Cover, p.Sky.Dark, p.Sky.Haze, p.Layer, p.Drift)
+	sky := p.Sky
+	if p.Layer == globe.LayerEarth {
+		sky = globe.Sky{} // drawn without it: the same for any weather
+	}
+	fmt.Fprintf(h, "%.3f|%.3f|%d|%d|%.2f|%.2f|%.2f|%d|%g", p.Lat, p.Lon, p.Size, p.Time.Unix(), sky.Cover, sky.Dark, sky.Haze, p.Layer, p.Drift)
 	if v := p.View; v != nil {
 		fmt.Fprintf(h, "|%d|%d|%g|%g|%g", v.W, v.H, v.R, v.CY, v.Tilt)
 	}

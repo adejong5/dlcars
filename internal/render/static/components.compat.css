@@ -1406,11 +1406,7 @@
   -webkit-animation: wx-flow 20s linear infinite;
   animation: wx-flow 20s linear infinite;
 }
-.wx-cl1 {
-  opacity: 0; /* still, the first picture alone */
-  -webkit-animation-delay: -10s;
-  animation-delay: -10s;
-}
+.wx-cl1 { opacity: 0; } /* still, the first picture alone */
 .wx-limb .wx-cl {
   -webkit-animation-name: wx-flow-limb;
   animation-name: wx-flow-limb;
