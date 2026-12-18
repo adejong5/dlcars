@@ -97,8 +97,10 @@ func TestStructuralWaits(t *testing.T) {
 	// is held back, so none comes.
 	srv.stopStructure("t")
 	srv.structs.mu.Lock()
-	srv.structs.sites["t"] = &structSite{stop: make(chan struct{}), tried: make(chan struct{})}
+	ss := &structSite{stop: make(chan struct{}), tried: make(chan struct{})}
+	srv.structs.sites["t"] = ss
 	srv.structs.mu.Unlock()
+	time.AfterFunc(firstResults, ss.settle)
 	start := time.Now()
 	rec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/t/bridge", nil))
@@ -109,6 +111,12 @@ func TestStructuralWaits(t *testing.T) {
 		t.Errorf("answered after %v, want it to wait %v", d, firstResults)
 	}
 	waitSite(t, srv, "", "waiting for the results of its structural templates (line 3, 6)")
+	// A moment after the load, nothing waits.
+	start = time.Now()
+	srv.Handler().ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/t/bridge", nil))
+	if d := time.Since(start); d > firstResults/2 {
+		t.Errorf("a later page answered after %v", d)
+	}
 }
 
 // A structural template that fails ends the wait, and the Core says why.

@@ -33,7 +33,8 @@ type structSite struct {
 	ids  []string // its templates' results, in x.Templates' order
 	stop chan struct{}
 	// tried is closed once the site is first built, or a build fails, or
-	// a template fails: a page asked for waits for it, and no longer.
+	// a template fails, or a moment (firstResults) after the load: a page
+	// asked for waits for it, and no longer.
 	tried     chan struct{}
 	triedOnce sync.Once
 }
@@ -72,6 +73,9 @@ func (s *Server) setStructure(name, path string, x *site.Structure) {
 	s.signalStatus()
 	s.mu.Unlock()
 	go s.followStructure(name, ss)
+	// Pages wait for the first results a moment after the load, and no
+	// longer: without Home Assistant, they are answered at once.
+	time.AfterFunc(firstResults, ss.settle)
 }
 
 // stopStructure stops building site name from structural templates: its
@@ -191,10 +195,11 @@ func (s *Server) buildStructure(name string, ss *structSite, results []string) {
 	ss.settle()
 }
 
-// awaitStructure waits a moment (firstResults) for site name's first build
-// from its structural templates, if it has them and no build serves yet.
-// A build from the file before keeps serving without a wait, and once a
-// build or a template has failed, nothing waits.
+// awaitStructure waits for site name's first build from its structural
+// templates, if it has them and no build serves yet, until a moment
+// (firstResults) after the load. A build from the file before keeps
+// serving without a wait, and once a build or a template has failed,
+// nothing waits.
 func (s *Server) awaitStructure(name string) {
 	ss, ok := s.structure(name)
 	if !ok {
@@ -203,8 +208,5 @@ func (s *Server) awaitStructure(name string) {
 	if ix, ok := s.siteIndex(name); ok && ix.site != emptySite {
 		return
 	}
-	select {
-	case <-ss.tried:
-	case <-time.After(firstResults):
-	}
+	<-ss.tried
 }
