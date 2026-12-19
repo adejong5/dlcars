@@ -152,7 +152,8 @@ page's.
 ## Column widths
 
 Columns sit side by side, each at least 400px wide, and share any width
-left over. Columns that don't fit wrap below the others, and as a page
+left over. The page keeps one gap, 10px, between all its parts: panels,
+the sidebar, columns (across and down) and the sections stacked in them. Columns that don't fit wrap below the others, and as a page
 doesn't scroll, a wrapped column may be cut off at the bottom. A column
 that needs less, or more, says so with a mapping in place of its list of
 sections:

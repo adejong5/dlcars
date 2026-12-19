@@ -115,6 +115,9 @@
      bar segments); the wide one parts rows and pieces of a component. */
   --gap-narrow: 0.25rem;
   --gap-wide: 0.5rem;
+  /* A dashboard's one gap between its parts: panels, the frame's sidebar,
+     columns (across and down) and the sections stacked in them. */
+  --gap-layout: 10px;
   --gap-line: var(--gap-narrow) solid #000;   /* a black gap drawn as a border */
 
   /* The frame's dimensions (inherited by .frame; components.compat.css
@@ -843,10 +846,10 @@ main > :first-child { margin-top: 0; }
 .gallery.thumbs img { width: 332px; height: auto; }
 
 /* ── Small helpers ─────────────────────────────────────────── */
-/* Columns side by side, 2vw apart both ways, that wrap below about 400px
-   each. */
-.flexbox { display: flex; flex-wrap: wrap; margin-right: -2vw; }
-.col { flex: 1 1 400px; margin: 0 2vw 2vw 0; }
+/* Columns side by side, --gap-layout apart both ways, that wrap below
+   about 400px each. */
+.flexbox { display: flex; flex-wrap: wrap; margin-right: calc(-1 * var(--gap-layout)); }
+.col { flex: 1 1 400px; margin: 0 var(--gap-layout) var(--gap-layout) 0; }
 .buttons { display: flex; flex-wrap: wrap; }
 
 /* ── Utilities: one per palette name ───────────────────────── */

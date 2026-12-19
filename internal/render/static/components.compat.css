@@ -359,8 +359,16 @@
 /* Columns of sections, sized for a 1080p console. Read-only readout groups are
    bar-headed; control clusters (switches) are boxed in a full bezel. */
 .dash-cols { align-items: flex-start; }
-.dash-sec { margin-bottom: 1.1rem; }
+.dash-sec { margin-bottom: var(--gap-layout); }
+.dash-sec:last-child { margin-bottom: 0; }
 .dash-sec .text-bar { margin-top: 0.75rem; margin-bottom: 0.75rem; }
+/* Sections stack --gap-layout apart: in a bar-headed section only the
+   heading spaces what is under it, and nothing inside puts space above or
+   below the section. */
+.dash-live .dash-sec:not(.bezel-box) > * { margin-top: 0; margin-bottom: 0; }
+.dash-live .dash-sec:not(.bezel-box) > .text-bar { margin-bottom: 0.75rem; }
+/* The content beside the frame's sidebar, --gap-layout from it. */
+.dash-frame main { padding-left: var(--gap-layout); }
 
 /* Control-cluster bezel: a segmented top+middle*+bottom elbow frame. The top
    piece holds the h1 header; each middle and the bottom piece holds a content
@@ -1055,15 +1063,16 @@
   flex: none;
   width: 350px;
   height: calc(100vh - 10px); /* the body's top padding */
-  margin-right: 10px;
+  margin-right: var(--gap-layout);
   overflow: hidden;
 }
+/* The frame beside the last panel: the panel's gap is all between them. */
+.site-panel + .frame { padding-left: 0; }
 @media (max-width: 1500px) { .site-panel { width: 300px; } }
 @media (max-width: 1300px) { .site-panel { width: 260px; } }
 @media (max-width: 950px)  { .site-panel { width: 220px; } }
 @media (max-width: 750px)  { .site-panel { width: 180px; } }
-@media (max-width: 525px)  { .site-panel { width: 150px; margin-right: 0.25rem; } }
-.site-panel.dash-live { padding-left: 0.5rem; }
+@media (max-width: 525px)  { .site-panel { width: 150px; } }
 /* A narrow panel's pills shrink below their text's width, not past its edge. */
 .site-panel .pillbox { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .site-panel .pillbox.pb-1 { grid-template-columns: minmax(0, 1fr); }

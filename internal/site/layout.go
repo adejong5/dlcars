@@ -47,12 +47,14 @@ func barWidth(sc Screen) float64 {
 	return 240
 }
 
+// LayoutGap is a dashboard's one gap between its parts (--gap-layout):
+// panels, the frame's sidebar, columns across and down, and the sections
+// stacked in them.
+const LayoutGap = 10.0
+
 // panelWidth is a panel's width and the gap right of it.
 func panelWidth(sc Screen, sidebar bool) float64 {
-	gap := 10.0
-	if sc.W <= 525 {
-		gap = 0.25 * rootFont(sc)
-	}
+	gap := LayoutGap
 	if sidebar {
 		return barWidth(sc) + gap
 	}
@@ -67,35 +69,31 @@ func panelWidth(sc Screen, sidebar bool) float64 {
 	return 350 + gap
 }
 
-// ColumnGap is the space right of each column (.col's margin, 2vw).
-func ColumnGap(sc Screen) float64 { return 0.02 * float64(sc.W) }
+// ColumnGap is the space right of each column (.col's margin).
+func ColumnGap(sc Screen) float64 { return LayoutGap }
 
 // ColumnsWidth is the width of a page's row of columns: the screen less the
-// body's and the frame's padding, the sidebar, the panels and main's left
-// padding, plus the gap after the last column, which the row reaches into
-// (.flexbox's negative margin). Columns are laid out in it, each its width
+// body's and the frame's padding (none on its left beside a panel), the
+// sidebar, the panels and main's left padding, plus the gap after the last
+// column, which the row reaches into (.flexbox's negative margin). Columns are laid out in it, each its width
 // and a gap, and wrap when they don't fit. On a small screen, content whose
 // least width is more than that narrows the sidebar to make room, and the
 // row is wider: this is the least it can be.
 func ColumnsWidth(sc Screen, panels []Panel) float64 {
 	w := float64(sc.W) - 5 // body's left padding
-	if sc.W <= 525 {
-		w -= 0.25 * rootFont(sc)
-	} else {
+	switch {
+	case sc.W <= 525:
+		w -= 0.25 * rootFont(sc) // the frame's right padding; none on its left
+	case len(panels) > 0:
+		w -= 15 // the frame's right padding: the last panel's gap is on its left
+	default:
 		w -= 20
 	}
 	w -= barWidth(sc)
 	for _, p := range panels {
 		w -= panelWidth(sc, p.Buttons != nil)
 	}
-	switch {
-	case sc.W <= 666:
-		w -= 20
-	case sc.W >= 1667:
-		w -= 50
-	default:
-		w -= 0.03 * float64(sc.W)
-	}
+	w -= LayoutGap // main's left padding
 	return w + ColumnGap(sc)
 }
 
