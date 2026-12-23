@@ -64,3 +64,4 @@ schema:
   ha_token: password?
   allowed_hosts: str?
   trusted_proxies: str?
+  clouds_url: str?

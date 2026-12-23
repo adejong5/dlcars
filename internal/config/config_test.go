@@ -129,6 +129,10 @@ func TestAddonSecurityOptions(t *testing.T) {
 	if c = load(opts); c.TLSCert != "/ssl/kiosk.crt" || c.TLSKey != "/ssl/kiosk.key" {
 		t.Errorf("cert files %s %s", c.TLSCert, c.TLSKey)
 	}
+	write(`{"clouds_url":"off"}`)
+	if c = load(opts); c.CloudsBase != "" {
+		t.Errorf("clouds_url off: %q", c.CloudsBase)
+	}
 	write(`{"trusted_proxies":"172.30.33.5, 172.30.32.0/23"}`)
 	if c = load(opts); !slices.Equal(c.TrustedProxies, []string{"172.30.33.5", "172.30.32.0/23"}) {
 		t.Errorf("trusted_proxies %q", c.TrustedProxies)
