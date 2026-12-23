@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/adejong5/dlcars/internal/clouds"
 	"github.com/adejong5/dlcars/internal/forecast"
 	"github.com/adejong5/dlcars/internal/globe"
 	"github.com/adejong5/dlcars/internal/ha"
@@ -70,6 +71,7 @@ type weatherView struct {
 	MarkPct                                                          string // where the temperature is between the low and high, as a CSS left
 	HumSegs                                                          []bool // a profile's humidity meter's segments, top to bottom: lit
 	FrameL, FrameR                                                   wxSide // a frame's sides: the humidity's meter and the temperature's
+	Hud                                                              wxHud  // where the place is on the planet, and what points to it
 	Globe                                                            string // the planet's picture's address
 	GlobeID                                                          string // its element's: a swap keeps the element, not drawing it again, while the picture is the same
 }
@@ -145,6 +147,7 @@ func (s *Server) renderWeather(id string, w *site.Weather) weatherView {
 		}
 	}
 	p := s.globeParams(w, v.Weather, time.Now())
+	v.Hud = hudOf(p)
 	key := globeKey(p)
 	v.Globe = "_/globe/" + id + ".jpg?v=" + key
 	v.GlobeID = id + "-g" + key
@@ -400,6 +403,10 @@ func (s *Server) globeParams(w *site.Weather, v view.Weather, now time.Time) glo
 		sky = v.Sky
 	}
 	p.Sky = globe.Sky{Cover: sky.Cover, Dark: sky.Dark, Haze: sky.Haze}
+	if w.Clouds == "live" {
+		p.Clouds = s.clouds.Map()
+	}
+	p.Tropics = w.Layout != "profile" // a profile's place stays in its strip
 	if w.Animate {
 		p.Layer = globe.LayerEarth // its clouds come apart, to move
 	}
@@ -415,7 +422,11 @@ func globeKey(p globe.Params) string {
 	if p.Layer == globe.LayerEarth {
 		sky = globe.Sky{} // drawn without it: the same for any weather
 	}
-	fmt.Fprintf(h, "%.3f|%.3f|%d|%d|%.2f|%.2f|%.2f|%d|%g", p.Lat, p.Lon, p.Size, p.Time.Unix(), sky.Cover, sky.Dark, sky.Haze, p.Layer, p.Drift)
+	if m := p.Clouds; m != nil && p.Layer != globe.LayerEarth {
+		sky.Cover = 0 // the map's clouds, not the weather's
+		fmt.Fprintf(h, "map|%d|%d|", m.W, m.Time.Unix())
+	}
+	fmt.Fprintf(h, "%.3f|%.3f|%d|%d|%.2f|%.2f|%.2f|%d|%g|%t", p.Lat, p.Lon, p.Size, p.Time.Unix(), sky.Cover, sky.Dark, sky.Haze, p.Layer, p.Drift, p.Tropics)
 	if v := p.View; v != nil {
 		fmt.Fprintf(h, "|%d|%d|%g|%g|%g", v.W, v.H, v.R, v.CY, v.Tilt)
 	}
@@ -575,4 +586,66 @@ func (s *Server) serveGlobe(w http.ResponseWriter, r *http.Request, find func(id
 	}
 	w.Header().Set("ETag", `"`+key+`"`)
 	_, _ = w.Write(b)
+}
+
+// wxHud is where the place is on a planet in a 200×200 square (the HUD's
+// SVG), and what points to it: Y its height, DY how far that is below the
+// middle, and the condition's symbol GlyphY from the top, with the line
+// from the place to it.
+type wxHud struct {
+	Y, DY, GlyphY string
+	Callout       string
+}
+
+// hudOf is the HUD of a planet drawn with p, its place where Locate has it:
+// in the middle, or above or below it when the planet is turned no
+// further than the tropics.
+func hudOf(p globe.Params) wxHud {
+	_, fy, _ := globe.Locate(p, p.Lat, p.Lon)
+	y := math.Round(fy * 200)
+	gy := max(2, min(150, y-60)) // the symbol's box, 48 square, up and right of the place
+	gc := gy + 24
+	sy := y - 6 // the line leaves the reticle toward the symbol
+	if gc > y {
+		sy = y + 6
+	}
+	ex := 106 + math.Abs(gc-sy) // at 45°, then across to the box
+	callout := fmt.Sprintf("M106 %g L%g %g H146", sy, ex, gc)
+	if ex > 146 {
+		callout = fmt.Sprintf("M106 %g L146 %g", sy, gc)
+	}
+	f := func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
+	return wxHud{Y: f(y), DY: f(y - 100), GlyphY: f(gy), Callout: callout}
+}
+
+// cloudWidth is the width of the cloud map (clouds.Widths) the planets of
+// a site's weather sections need, as their pages show them: their clouds'
+// detail where they're sharpest, the place's, but no finer than a page
+// shows it, and half as fine for clouds that move (cloudParams draws them
+// at half the size). 0 for a site without weather sections.
+func cloudWidth(shown []site.WeatherShown) int {
+	need := 0.0 // pixels a degree
+	for _, ws := range shown {
+		drawn, r := float64(globeSize), globe.Radius*globeSize
+		switch ws.Layout {
+		case "compact":
+			drawn, r = globeSmall, globe.Radius*globeSmall
+		case "profile":
+			drawn, r = float64(limbView.W), limbView.R
+		}
+		perDeg := r * min(1, ws.Width/drawn) * math.Pi / 180
+		if ws.Animate {
+			perDeg /= 2
+		}
+		need = max(need, perDeg)
+	}
+	if len(shown) == 0 {
+		return 0
+	}
+	for _, w := range clouds.Widths {
+		if float64(w)/360 >= 0.9*need {
+			return w
+		}
+	}
+	return clouds.Widths[len(clouds.Widths)-1]
 }

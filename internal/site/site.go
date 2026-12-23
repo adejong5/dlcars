@@ -224,7 +224,11 @@ type Weather struct {
 	Layout string
 	// Animate moves the clouds over the planet, and a storm's lightning.
 	Animate bool
-	Alert   *WeatherAlert // nil: no alert
+	// Clouds are the planet's clouds, one of WeatherClouds: the whole
+	// Earth's as satellites saw them (live, internal/clouds), or made up to
+	// look like the weather at the place (conditions).
+	Clouds string
+	Alert  *WeatherAlert // nil: no alert
 	// Lat and Lon are the place at the planet's middle, in degrees, when
 	// Where is set; else Home Assistant's home.
 	Lat, Lon float64
@@ -260,12 +264,13 @@ type WeatherAlert struct {
 }
 
 // WeatherParts are the parts a weather section can show,
-// WeatherConditions the ways its condition shows, and WeatherLayouts its
-// layouts.
+// WeatherConditions the ways its condition shows, WeatherLayouts its
+// layouts, and WeatherClouds the clouds its planet draws.
 var (
 	WeatherParts      = []string{"temperature", "humidity", "high_low", "condition", "alert"}
 	WeatherConditions = []string{"both", "icon", "word"}
 	WeatherLayouts    = []string{"scan", "compact", "profile", "frame"}
+	WeatherClouds     = []string{"live", "conditions"}
 )
 
 // Picture is a picture section: an image file from the images folder beside

@@ -1,6 +1,7 @@
 // Package globe draws the Earth as seen from orbit over a place: NASA's
 // Blue Marble by day and Earth at night by night, lit by the sun where it
-// is at the time, with clouds as thick as the weather there says. A
+// is at the time, with the clouds of a cloud map (CloudMap), or without
+// one clouds as thick as the weather there says. A
 // weather section shows it as its planet.
 package globe
 
@@ -111,6 +112,12 @@ type Params struct {
 	// nothing. Drift moves the clouds on from where Time has them.
 	Layer int
 	Drift float64
+	// Clouds, when set, are the whole Earth's clouds as seen (CloudMap),
+	// in place of clouds made up to look like the weather. Tropics looks
+	// down from within the tropics (Tropic), however far north or south
+	// the place is: the place is then above or below the middle (Locate).
+	Clouds  *CloudMap
+	Tropics bool
 }
 
 // The layers of a drawing, to animate the clouds over the planet.
@@ -127,7 +134,7 @@ func Locate(p Params, lat, lon float64) (fx, fy float64, ok bool) {
 	if p.View != nil {
 		v = *p.View
 	}
-	pr := newProjection(p.Lat-v.Tilt, p.Lon, v)
+	pr := newProjection(p.center()-v.Tilt, p.Lon, v)
 	rad := math.Pi / 180
 	phi, lam := lat*rad, lon*rad-pr.lam0
 	cosC := pr.sinP0*math.Sin(phi) + pr.cosP0*math.Cos(phi)*math.Cos(lam)
@@ -160,22 +167,29 @@ func Render(p Params) *image.NRGBA {
 	}
 	w, n := v.W, v.H
 	img := image.NewNRGBA(image.Rect(0, 0, w, n))
-	pr := newProjection(p.Lat-v.Tilt, p.Lon, v)
+	pr := newProjection(p.center()-v.Tilt, p.Lon, v)
 	sx, sy, sz := sunVector(p.Time)
 	rad := math.Pi / 180
 	cx, cy, cz := unit(p.Lat*rad, p.Lon*rad)            // the place
 	seed := float64(p.Time.Unix()/3600)*0.013 + p.Drift // clouds drift by the hour
 
-	// The clouds are soft, and the costliest part: work them out every
-	// other pixel and interpolate between.
-	gn, gm := w/2+2, n/2+2
+	// Made-up clouds are soft, and the costliest part: work them out every
+	// other pixel and interpolate between. With a map, that's the place's
+	// weather over it; the map's clouds are read at every pixel, from the
+	// map as fine as the drawing.
+	const step = 2
+	var m *CloudMap
+	if p.Clouds != nil {
+		m = p.Clouds.level(pr.r * math.Pi / 180)
+	}
+	gn, gm := w/step+2, n/step+2
 	cls, greys := make([]float32, gn*gm), make([]float32, gn*gm)
 	for gy := range gm {
 		if p.Layer == LayerEarth { // no clouds to work out
 			break
 		}
 		for gx := range gn {
-			x, y := pr.xy(2*gx, 2*gy)
+			x, y := pr.xy(step*gx, step*gy)
 			rho := math.Hypot(x, y)
 			if rho > 1+3/pr.r { // no pixel of the planet's this near
 				continue
@@ -185,13 +199,18 @@ func Render(p Params) *image.NRGBA {
 			}
 			lat, lon, _ := pr.latLon(x, y)
 			nx, ny, nz := unit(lat, lon)
-			cl, grey := clouds(nx, ny, nz, nx*cx+ny*cy+nz*cz, seed, p.Sky)
+			var cl, grey float64
+			if m != nil {
+				cl, grey = localSky(nx, ny, nz, nx*cx+ny*cy+nz*cz, p.Sky)
+			} else {
+				cl, grey = clouds(nx, ny, nz, nx*cx+ny*cy+nz*cz, seed, p.Sky)
+			}
 			cls[gy*gn+gx], greys[gy*gn+gx] = float32(cl), float32(grey)
 		}
 	}
 	cloudAt := func(px, py int) (cl, grey float64) {
-		gx, gy := px/2, py/2
-		fx, fy := float32(px%2)/2, float32(py%2)/2
+		gx, gy := px/step, py/step
+		fx, fy := float32(px%step)/step, float32(py%step)/step
 		at := func(v []float32) float64 {
 			i := gy*gn + gx
 			return float64((v[i]*(1-fx)+v[i+1]*fx)*(1-fy) + (v[i+gn]*(1-fx)+v[i+gn+1]*fx)*fy)
@@ -231,6 +250,9 @@ func Render(p Params) *image.NRGBA {
 			// clouds: scattered everywhere, as thick as the weather says
 			// near the place
 			cl, grey := cloudAt(px, py)
+			if m != nil {
+				cl = math.Max(cl, m.at(lat, lon-p.Drift*mapDrift))
+			}
 			if p.Layer == LayerEarth {
 				cl = 0
 			}

@@ -243,8 +243,9 @@ var weatherSettings = []setting{
 	{"condition", false, "How the condition shows: `icon` draws it on the planet (clouds, rain, snow, lightning …), `word` writes it under the planet, `both` (the default) does both.", tEnum(WeatherConditions)},
 	{"layout", false, "How it is laid out ([Layouts](#layouts)): `scan` (the default) the planet with its readouts beside it, or below it in a narrow column; `compact` a small planet with the temperature and condition beside it, for a narrow column; `profile` the planet's edge seen from low orbit, with the temperature and humidity as gauges beside it; `frame` the planet between two LCARS brackets, the humidity on the left one's scale and the temperature on the right one's, between today's low and high.", tEnum(WeatherLayouts)},
 	{"animate", false, "Whether the clouds move over the planet, and a storm's lightning flashes ([Animation](#animation)); default `true`. `false` keeps the planet still, for the slowest consoles.", tBool},
+	{"clouds", false, "The planet's clouds ([Clouds](#clouds)): `live` (the default) the whole Earth's, as weather satellites saw them a few hours ago, from a map the server fetches from Cloudy Marble; `conditions` clouds made up to look like the weather at the place, with nothing fetched.", tEnum(WeatherClouds)},
 	{"alert", false, "The entity its alert follows, and how to read it: [below](#the-alert).", map[string]any{"$ref": "#/definitions/weather_alert"}},
-	{"latitude", false, "With `longitude`, the place at the planet's middle, in degrees, north positive; default Home Assistant's home.", map[string]any{"type": "number", "minimum": -90, "maximum": 90}},
+	{"latitude", false, "With `longitude`, the place the planet is turned to, with a reticle on it, in degrees, north positive; default Home Assistant's home ([The planet's view](#the-planets-view)).", map[string]any{"type": "number", "minimum": -90, "maximum": 90}},
 	{"longitude", false, "With `latitude`, east positive.", map[string]any{"type": "number", "minimum": -180, "maximum": 180}},
 }
 

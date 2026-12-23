@@ -59,6 +59,9 @@ type Config struct {
 	DebugAPI   bool   // expose the JSON debug API (/_/api/*), the admin's; off unless DEBUG_API is set
 	Theme      string // the default theme, for pages whose site chooses none: static/theme-<name>.css ("" = the classic base)
 	SitePath   string // the site files: a folder of them, or one file; each reloaded when it changes
+	// CloudsBase is where weather sections' live clouds come from
+	// (internal/clouds); "" fetches none.
+	CloudsBase string
 }
 
 // OptionsPath is where the Supervisor writes an app's options.
@@ -170,6 +173,8 @@ func load(optionsPath string) Config {
 		DebugAPI: getbool("DEBUG_API", false), // only when asked for by name: DEV is logging
 		Theme:    theme(getenv("THEME", opts.Theme)),
 		SitePath: getenv("SITE", defaultSite(addon)),
+		// Cloudy Marble's maps, behind Cloudflare's cache
+		CloudsBase: "https://clouds.duotronic.dev/images",
 	}
 }
 

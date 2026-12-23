@@ -276,6 +276,7 @@ type weatherYAML struct {
 	Condition string            `yaml:"condition"`
 	Layout    string            `yaml:"layout"`
 	Animate   *bool             `yaml:"animate"`
+	Clouds    string            `yaml:"clouds"`
 	Alert     *weatherAlertYAML `yaml:"alert"`
 	Latitude  *float64          `yaml:"latitude"`
 	Longitude *float64          `yaml:"longitude"`
@@ -2157,7 +2158,7 @@ func eachString(v any, f func(string)) {
 // parts WeatherParts in their order, all of them by default (the alert
 // when it has one).
 func (b *builder) weather(wy *weatherYAML) *Weather {
-	w := &Weather{Line: wy.line, Entity: wy.Entity, Condition: "both", Layout: "scan", Animate: true}
+	w := &Weather{Line: wy.line, Entity: wy.Entity, Condition: "both", Layout: "scan", Animate: true, Clouds: "live"}
 	if wy.Animate != nil {
 		w.Animate = *wy.Animate
 	}
@@ -2178,6 +2179,13 @@ func (b *builder) weather(wy *weatherYAML) *Weather {
 			b.add(line, "layout %q: use %s%s", wy.Layout, strings.Join(WeatherLayouts, ", "), suggest(wy.Layout, toSet(WeatherLayouts)))
 		} else {
 			w.Layout = wy.Layout
+		}
+	}
+	if line, ok := wy.keys["clouds"]; ok {
+		if !contains(WeatherClouds, wy.Clouds) {
+			b.add(line, "clouds %q: use %s%s", wy.Clouds, strings.Join(WeatherClouds, ", "), suggest(wy.Clouds, toSet(WeatherClouds)))
+		} else {
+			w.Clouds = wy.Clouds
 		}
 	}
 	switch {
