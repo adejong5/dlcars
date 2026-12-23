@@ -7,11 +7,13 @@
 package clouds
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"image/png"
 	"io"
 	"log/slog"
+	"mime"
 	"net/http"
 	"sync"
 	"sync/atomic"
@@ -21,15 +23,16 @@ import (
 )
 
 // Widths are the widths, in pixels, the map is fetched at, smallest first;
-// each map is half as tall.
-var Widths = []int{1024, 2048, 4096}
+// each map is half as tall. A map 4096 wide would decode to a 32 MB
+// picture, too much for a small server beside Home Assistant (decisions/0001).
+var Widths = []int{1024, 2048}
 
 // How often the follower asks whether there's a new map (a request that
 // gets one only when there is), and how long it waits after one fails.
 const (
 	every    = 30 * time.Minute
 	retry    = 5 * time.Minute
-	maxBytes = 32 << 20 // more than a 4096-wide map ever is
+	maxBytes = 8 << 20 // more than a 2048-wide map ever is
 )
 
 // Follower keeps the latest map, at the widest width a site wants.
@@ -52,7 +55,11 @@ type Follower struct {
 // (config.CloudsBase). Close stops it.
 func New(base string, log *slog.Logger) *Follower {
 	ctx, cancel := context.WithCancel(context.Background())
-	f := &Follower{base: base, client: &http.Client{Timeout: 2 * time.Minute}, log: log,
+	client := &http.Client{Timeout: 2 * time.Minute,
+		// the map is where it's asked for, or isn't fetched: a redirect
+		// could send the server's requests anywhere
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	f := &Follower{base: base, client: client, log: log,
 		sites: map[string]int{}, poke: make(chan struct{}, 1), cancel: cancel, done: make(chan struct{})}
 	go f.run(ctx)
 	return f
@@ -179,7 +186,26 @@ func (f *Follower) fetch(ctx context.Context, w int, etag string) (*globe.CloudM
 	default:
 		return nil, "", fmt.Errorf("%s", resp.Status)
 	}
-	img, err := png.Decode(io.LimitReader(resp.Body, maxBytes))
+	if ct, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type")); ct != "image/png" {
+		return nil, "", fmt.Errorf("the map is %q, not a PNG", ct)
+	}
+	b, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
+	if err != nil {
+		return nil, "", err
+	}
+	if len(b) > maxBytes {
+		return nil, "", fmt.Errorf("the map is over %d bytes", maxBytes)
+	}
+	// The header says how big a picture decoding makes: only the size
+	// asked for is decoded.
+	cfg, err := png.DecodeConfig(bytes.NewReader(b))
+	if err != nil {
+		return nil, "", err
+	}
+	if cfg.Width != w || cfg.Height != w/2 {
+		return nil, "", fmt.Errorf("the map is %dx%d, not %dx%d", cfg.Width, cfg.Height, w, w/2)
+	}
+	img, err := png.Decode(bytes.NewReader(b))
 	if err != nil {
 		return nil, "", err
 	}
@@ -190,9 +216,6 @@ func (f *Follower) fetch(ctx context.Context, w int, etag string) (*globe.CloudM
 	m, err := globe.NewCloudMap(img, seen.UTC())
 	if err != nil {
 		return nil, "", err
-	}
-	if m.W != w {
-		return nil, "", fmt.Errorf("the map is %dx%d", m.W, m.H)
 	}
 	return m, resp.Header.Get("ETag"), nil
 }

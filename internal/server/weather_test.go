@@ -331,8 +331,8 @@ func TestEarthKeyIgnoresSky(t *testing.T) {
 	}
 }
 
-// The map is as fine as the finest planet a page shows: a profile's edge
-// on a wide column needs the finest, a scan's planet the coarsest, and
+// The map is as fine as the finest planet a page shows, up to 2048 wide: a
+// profile's edge needs the finest, a scan's planet the coarsest, and
 // moving clouds, drawn at half the size, half as fine.
 func TestCloudWidth(t *testing.T) {
 	for _, c := range []struct {
@@ -343,7 +343,7 @@ func TestCloudWidth(t *testing.T) {
 		{[]site.WeatherShown{{Layout: "scan", Width: 286}, {Layout: "compact", Width: 154}}, 1024},
 		{[]site.WeatherShown{{Layout: "frame", Width: 528}}, 1024}, // drawn 384px: no finer for a wider page
 		{[]site.WeatherShown{{Layout: "profile", Width: 300}}, 2048},
-		{[]site.WeatherShown{{Layout: "scan", Width: 286}, {Layout: "profile", Width: 900}}, 4096},
+		{[]site.WeatherShown{{Layout: "scan", Width: 286}, {Layout: "profile", Width: 900}}, 2048}, // no finer
 		{[]site.WeatherShown{{Layout: "profile", Animate: true, Width: 900}}, 2048},
 		{[]site.WeatherShown{{Layout: "profile", Animate: true, Width: 300}}, 1024},
 	} {

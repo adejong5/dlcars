@@ -105,3 +105,22 @@ func BenchmarkRenderCloudMap(b *testing.B) {
 		Render(Params{Lat: 40.7, Lon: -74, Size: 384, Time: t, Sky: Sky{Cover: 0.7, Dark: 0.3}, Clouds: m, Tropics: true})
 	}
 }
+
+// The costliest drawing with a map: a profile's edge of the planet, still,
+// from the finest map (2048 wide) at every pixel; and the same with
+// made-up clouds.
+func BenchmarkRenderLimb(b *testing.B) {
+	load()
+	t := time.Date(2026, 6, 1, 15, 0, 0, 0, time.UTC)
+	v := &View{W: 640, H: 240, R: 520, CY: 580, Tilt: 50}
+	for _, c := range []struct {
+		name string
+		m    *CloudMap
+	}{{"map", band(2048)}, {"made-up", nil}} {
+		b.Run(c.name, func(b *testing.B) {
+			for b.Loop() {
+				Render(Params{Lat: 40.7, Lon: -74, Time: t, View: v, Sky: Sky{Cover: 0.7, Dark: 0.3}, Clouds: c.m})
+			}
+		})
+	}
+}

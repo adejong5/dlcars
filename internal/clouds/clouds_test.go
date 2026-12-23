@@ -2,13 +2,16 @@ package clouds
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
+	"hash/crc32"
 	"image"
 	"image/png"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -113,5 +116,45 @@ func TestFetchUnchanged(t *testing.T) {
 	}
 	if _, _, err = (&Follower{base: ts.URL + "/nowhere", client: ts.Client()}).fetch(t.Context(), 64, ""); err == nil {
 		t.Error("a 404 is a map")
+	}
+}
+
+// A map that isn't the one asked for isn't decoded: its header says how
+// big it is, which a map could lie about to make the server run out of
+// memory; and the server goes nowhere else for it.
+func TestFetchRefuses(t *testing.T) {
+	var huge bytes.Buffer
+	_ = png.Encode(&huge, image.NewNRGBA(image.Rect(0, 0, 64, 32)))
+	b := huge.Bytes()
+	b[16], b[17], b[18], b[19] = 0, 1, 0, 0 // the header's width: 65536
+	binary.BigEndian.PutUint32(b[29:33], crc32.ChecksumIEEE(b[12:29]))
+	other := httptest.NewServer(&mapServer{})
+	defer other.Close()
+	mux := http.NewServeMux()
+	mux.HandleFunc("/big/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write(b)
+	})
+	mux.HandleFunc("/html/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<p>maintenance</p>"))
+	})
+	mux.HandleFunc("/moved/", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL+"/64x32/clouds-alpha.png", http.StatusFound)
+	})
+	ts := httptest.NewServer(mux)
+	defer ts.Close()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	for _, c := range []struct{ base, want string }{
+		{"/big", "is 65536x32, not 64x32"},
+		{"/html", "not a PNG"},
+		{"/moved", "302"},
+	} {
+		f := New(ts.URL+c.base, log)
+		_, _, err := f.fetch(t.Context(), 64, "")
+		f.Close()
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", c.base, err, c.want)
+		}
 	}
 }

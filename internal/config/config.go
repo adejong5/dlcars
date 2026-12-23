@@ -60,7 +60,8 @@ type Config struct {
 	Theme      string // the default theme, for pages whose site chooses none: static/theme-<name>.css ("" = the classic base)
 	SitePath   string // the site files: a folder of them, or one file; each reloaded when it changes
 	// CloudsBase is where weather sections' live clouds come from
-	// (internal/clouds); "" fetches none.
+	// (internal/clouds): CLOUDS_URL, by default Cloudy Marble's maps behind
+	// Cloudflare's cache; "" (CLOUDS_URL=off) fetches none.
 	CloudsBase string
 }
 
@@ -170,11 +171,10 @@ func load(optionsPath string) Config {
 		Dev:        dev,
 		// The JSON debug API is a dev convenience, not used by the UI; default it
 		// to dev mode so it's off on an exposed/production instance.
-		DebugAPI: getbool("DEBUG_API", false), // only when asked for by name: DEV is logging
-		Theme:    theme(getenv("THEME", opts.Theme)),
-		SitePath: getenv("SITE", defaultSite(addon)),
-		// Cloudy Marble's maps, behind Cloudflare's cache
-		CloudsBase: "https://clouds.duotronic.dev/images",
+		DebugAPI:   getbool("DEBUG_API", false), // only when asked for by name: DEV is logging
+		Theme:      theme(getenv("THEME", opts.Theme)),
+		SitePath:   getenv("SITE", defaultSite(addon)),
+		CloudsBase: cloudsBase(getenv("CLOUDS_URL", "https://clouds.duotronic.dev/images")),
 	}
 }
 
@@ -314,4 +314,13 @@ func theme(name string) string {
 		return ""
 	}
 	return name
+}
+
+// cloudsBase is CLOUDS_URL's address of the cloud maps, without a trailing
+// slash; "" for off.
+func cloudsBase(v string) string {
+	if v = strings.TrimSpace(v); strings.EqualFold(v, "off") {
+		return ""
+	}
+	return strings.TrimRight(v, "/")
 }

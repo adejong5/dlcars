@@ -154,18 +154,21 @@ clouds, the server fetches the map, once for every page and
 console, and asks every 30 minutes whether there's a new one. Its pages
 draw the new clouds when their sections next draw their planets.
 
-The server fetches the map as finely as the sites' planets show it: the
-`profile` layout's edge of the planet on a wide page needs the finest map,
-a `compact` planet the coarsest, and a still planet (`animate: false`) a
-finer one than one whose clouds move, which are drawn at half the size. A
-finer map is a bigger download (about 0.5 MB, 1.8 MB or 6 MB every 3
-hours) and more of the server's memory (about 0.7 MB, 2.8 MB or 11 MB).
+The server fetches the map as finely as the sites' planets show it, 1024
+or 2048 pixels wide: the `profile` layout's edge of the planet needs the
+finer map, and a still planet (`animate: false`) a finer one than one whose
+clouds move, which are drawn at half the size. The finer map is a bigger
+download (about 1.8 MB every 3 hours, against 0.5 MB) and more of the
+server's memory (about 3 MB kept, and 8 MB for a moment as each new map is
+read, against 0.7 MB and 2 MB).
 
 `clouds: conditions` draws clouds that look like the weather at the place
 instead: as thick as it says there (clear, scattered, overcast), and
 scattered elsewhere. The server fetches no map while no section has live
 clouds, so a site whose weather sections all set `conditions` contacts
-nothing outside your network for them. A section with live clouds draws
+nothing outside your network for them; so does the server setting
+`CLOUDS_URL=off` ([Settings](../getting-started/settings.md)), for every
+site. A section with live clouds draws
 them the same way until the first map arrives, or while the server can't
 reach `clouds.duotronic.dev`.
 
