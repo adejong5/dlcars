@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/adejong5/dlcars/internal/chart"
+	"github.com/adejong5/dlcars/internal/clouds"
 	"github.com/adejong5/dlcars/internal/config"
 	"github.com/adejong5/dlcars/internal/devices"
 	"github.com/adejong5/dlcars/internal/echarts"
@@ -55,6 +56,7 @@ type Server struct {
 	ha      ha.Source
 	tpl     *tpl.Resolver
 	fc      *forecast.Follower // the weather sections' entities' forecasts
+	clouds  *clouds.Follower   // the Earth's clouds for their planets
 	hist    *historyCache      // nil when the source keeps no history
 	render  *render.Renderer
 	charts  *echarts.Engine
@@ -103,6 +105,9 @@ func New(cfg config.Config, log *slog.Logger, src ha.Source, rnd *render.Rendere
 		charts: echarts.New(chartEngines), sliders: slider.New(sliderEngines)}
 	s.chartDrawings.max, s.sliderDrawings.max = chartsKept, slidersKept
 	s.themes.gap = themeGap
+	if cfg.CloudsBase != "" {
+		s.clouds = clouds.New(cfg.CloudsBase, log)
+	}
 	resolver.OnError = s.templateFailed
 	if h, ok := src.(ha.Historian); ok {
 		s.hist = newHistoryCache(h)
@@ -117,6 +122,7 @@ func New(cfg config.Config, log *slog.Logger, src ha.Source, rnd *render.Rendere
 func (s *Server) Close() {
 	s.tpl.Close()
 	s.fc.Close()
+	s.clouds.Close()
 	s.charts.Close()
 	s.sliders.Close()
 }

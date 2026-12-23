@@ -330,3 +330,67 @@ func TestEarthKeyIgnoresSky(t *testing.T) {
 		t.Error("the clouds' key doesn't change with the weather")
 	}
 }
+
+// The map is as fine as the finest planet a page shows, up to 2048 wide: a
+// profile's edge needs the finest, a scan's planet the coarsest, and
+// moving clouds, drawn at half the size, half as fine.
+func TestCloudWidth(t *testing.T) {
+	for _, c := range []struct {
+		shown []site.WeatherShown
+		want  int
+	}{
+		{nil, 0},
+		{[]site.WeatherShown{{Layout: "scan", Width: 286}, {Layout: "compact", Width: 154}}, 1024},
+		{[]site.WeatherShown{{Layout: "frame", Width: 528}}, 1024}, // drawn 384px: no finer for a wider page
+		{[]site.WeatherShown{{Layout: "profile", Width: 300}}, 2048},
+		{[]site.WeatherShown{{Layout: "scan", Width: 286}, {Layout: "profile", Width: 900}}, 2048}, // no finer
+		{[]site.WeatherShown{{Layout: "profile", Animate: true, Width: 900}}, 2048},
+		{[]site.WeatherShown{{Layout: "profile", Animate: true, Width: 300}}, 1024},
+	} {
+		if got := cloudWidth(c.shown); got != c.want {
+			t.Errorf("%v: %d, want %d", c.shown, got, c.want)
+		}
+	}
+}
+
+// On the equator the HUD is in the middle, as drawn for it; far north the
+// reticle is above the middle, the condition's symbol with it.
+func TestHud(t *testing.T) {
+	p := globe.Params{Lat: 0, Lon: 10, Size: globeSize, Tropics: true}
+	if h := hudOf(p); h != (wxHud{Y: "100", DY: "0", GlyphY: "40", Callout: "M106 94 L136 64 H146"}) {
+		t.Errorf("equator %+v", h)
+	}
+	p.Lat = 60
+	h := hudOf(p)
+	// 36.56° past the tropic: 200 × 0.46 × sin 36.56° above the middle,
+	// the symbol at the picture's top
+	if h.Y != "45" || h.DY != "-55" || h.GlyphY != "2" || h.Callout != "M106 39 L119 26 H146" {
+		t.Errorf("60°N %+v", h)
+	}
+	p.Lat = -60 // below the middle, the symbol above it
+	if h := hudOf(p); h.Y != "155" || h.GlyphY != "95" || h.Callout != "M106 149 L136 119 H146" {
+		t.Errorf("60°S %+v", h)
+	}
+}
+
+// A new map is a new picture of the clouds, and of the whole planet, but
+// not of the bare planet the clouds slide over.
+func TestKeyFollowsCloudMap(t *testing.T) {
+	m := &globe.CloudMap{W: 2, H: 1, A: make([]uint8, 2), Time: time.Unix(1000, 0)}
+	p := globe.Params{Lat: 1, Lon: 2, Size: globeSize, Clouds: m}
+	next := *m
+	next.Time = time.Unix(2000, 0)
+	q := p
+	q.Clouds = &next
+	if globeKey(p) == globeKey(q) {
+		t.Error("the planet's key doesn't change with the map")
+	}
+	p.Layer, q.Layer = globe.LayerEarth, globe.LayerEarth
+	if globeKey(p) != globeKey(q) {
+		t.Error("the bare planet's key changes with the map")
+	}
+	q.Tropics = true
+	if globeKey(p) == globeKey(q) {
+		t.Error("the key doesn't change with the view")
+	}
+}

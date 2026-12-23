@@ -97,7 +97,7 @@ func TestAddonOptions(t *testing.T) {
 // The app pairs consoles by default, takes HTTPS from the ssl folder, and
 // reaches Home Assistant directly with a user's token.
 func TestAddonSecurityOptions(t *testing.T) {
-	for _, k := range []string{"HA_TOKEN", "HA_HOST", "PAIRING", "TLS_CERT", "TLS_KEY", "DEVICES", "INGRESS_PORT", "ADMIN_KEY", "TRUSTED_PROXIES", "ADMIN_PORT"} {
+	for _, k := range []string{"HA_TOKEN", "HA_HOST", "PAIRING", "TLS_CERT", "TLS_KEY", "DEVICES", "INGRESS_PORT", "ADMIN_KEY", "TRUSTED_PROXIES", "ADMIN_PORT", "CLOUDS_URL"} {
 		t.Setenv(k, "")
 		os.Unsetenv(k)
 	}
@@ -111,7 +111,7 @@ func TestAddonSecurityOptions(t *testing.T) {
 	}
 	write(`{"theme":"classic"}`)
 	c := load(opts)
-	if !c.Pairing || c.TLS() || c.IngressAddr != ":8099" || c.DevicesPath != "/data/devices.json" ||
+	if !c.Pairing || c.CloudsBase != "https://clouds.duotronic.dev/images" || c.TLS() || c.IngressAddr != ":8099" || c.DevicesPath != "/data/devices.json" ||
 		!c.ViaSupervisor() || c.HAToken != "sup" || c.SupervisorToken != "sup" {
 		t.Errorf("defaults %+v", c)
 	}
@@ -129,6 +129,10 @@ func TestAddonSecurityOptions(t *testing.T) {
 	if c = load(opts); c.TLSCert != "/ssl/kiosk.crt" || c.TLSKey != "/ssl/kiosk.key" {
 		t.Errorf("cert files %s %s", c.TLSCert, c.TLSKey)
 	}
+	write(`{"clouds_url":"off"}`)
+	if c = load(opts); c.CloudsBase != "" {
+		t.Errorf("clouds_url off: %q", c.CloudsBase)
+	}
 	write(`{"trusted_proxies":"172.30.33.5, 172.30.32.0/23"}`)
 	if c = load(opts); !slices.Equal(c.TrustedProxies, []string{"172.30.33.5", "172.30.32.0/23"}) {
 		t.Errorf("trusted_proxies %q", c.TrustedProxies)
@@ -143,6 +147,14 @@ func TestAddonSecurityOptions(t *testing.T) {
 	}
 	if c = load(opts); !c.Pairing || c.IngressAddr != "" || c.DevicesPath != "data/devices.json" || c.TLS() || c.Dev || c.DebugAPI {
 		t.Errorf("standalone %+v", c)
+	}
+	t.Setenv("CLOUDS_URL", "OFF")
+	if c = load(opts); c.CloudsBase != "" {
+		t.Errorf("CLOUDS_URL=off: %q", c.CloudsBase)
+	}
+	t.Setenv("CLOUDS_URL", "https://mirror.example.com/images/")
+	if c = load(opts); c.CloudsBase != "https://mirror.example.com/images" {
+		t.Errorf("CLOUDS_URL: %q", c.CloudsBase)
 	}
 	t.Setenv("DEV", "true")
 	if c = load(opts); !c.Dev || c.DebugAPI {

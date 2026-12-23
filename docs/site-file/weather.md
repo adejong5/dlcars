@@ -1,8 +1,8 @@
 # Weather
 
 A `weather` section shows a Home Assistant weather entity as a ship's
-sensors would: the Earth from orbit, centered on Home Assistant's home,
-with the local conditions in its clouds, and readouts beside it. Star
+sensors would: the Earth from orbit over Home Assistant's home, with the
+clouds as they are, the local conditions over the place, and readouts beside it. Star
 Trek's consoles show no weather cards; they show planets from orbit.
 
 ```yaml
@@ -15,18 +15,19 @@ Trek's consoles show no weather cards; they show planets from orbit.
     title_attribute: event
 ```
 
-![A weather section: the Earth from orbit with a reticle on the place and a symbol for wind beside it, WINDY under it, and readouts of the temperature, humidity, today's low and high, and a moderate alert](../img/weather.png)
+![A weather section: the Earth from orbit under its real clouds, with a reticle on the place and a rain symbol beside it, RAIN under it, and readouts of the temperature, humidity, today's low and high, and a moderate alert](../img/weather.png)
 
 It shows, top to bottom:
 
 - **The planet**: the Earth over the place, with a reticle on it, as the
   sun lights it now: day, night with its cities' lights, and the line
-  between them. With the condition shown as an `icon`, the clouds round the
-  place are as thick and as dark as the weather there (clear, scattered,
-  overcast, a storm's, a fog's veil), and the condition's symbol is beside
-  the reticle. The server draws the planet, from NASA's Blue Marble, and
-  again every 10 minutes as the sun moves; a console only shows the
-  pictures, the clouds moving over the planet ([Animation](#animation)).
+  between them, under the whole Earth's clouds as satellites last saw them
+  ([Clouds](#clouds)). With the condition shown as an `icon`, the clouds
+  round the place are as dark as the weather there (a storm's, a fog's
+  veil), and the condition's symbol is beside the reticle. The server draws
+  the planet, from NASA's Blue Marble, and again every 10 minutes as the
+  sun moves; a console only shows the pictures, the clouds moving over the
+  planet ([Animation](#animation)).
 - **The condition** in words under the planet, as Home Assistant's
   weather card names it: `partlycloudy` is PARTLY CLOUDY, `lightning-rainy`
   STORMS.
@@ -45,8 +46,9 @@ It shows, top to bottom:
 | `condition` |  | How the condition shows: `icon` draws it on the planet (clouds, rain, snow, lightning …), `word` writes it under the planet, `both` (the default) does both. |
 | `layout` |  | How it is laid out ([Layouts](#layouts)): `scan` (the default) the planet with its readouts beside it, or below it in a narrow column; `compact` a small planet with the temperature and condition beside it, for a narrow column; `profile` the planet's edge seen from low orbit, with the temperature and humidity as gauges beside it; `frame` the planet between two LCARS brackets, the humidity on the left one's scale and the temperature on the right one's, between today's low and high. |
 | `animate` |  | Whether the clouds move over the planet, and a storm's lightning flashes ([Animation](#animation)); default `true`. `false` keeps the planet still, for the slowest consoles. |
+| `clouds` |  | The planet's clouds ([Clouds](#clouds)): `live` (the default) the whole Earth's, as weather satellites saw them a few hours ago, from a map the server fetches from Cloudy Marble; `conditions` clouds made up to look like the weather at the place, with nothing fetched. |
 | `alert` |  | The entity its alert follows, and how to read it: [below](#the-alert). |
-| `latitude` |  | With `longitude`, the place at the planet's middle, in degrees, north positive; default Home Assistant's home. |
+| `latitude` |  | With `longitude`, the place the planet is turned to, with a reticle on it, in degrees, north positive; default Home Assistant's home ([The planet's view](#the-planets-view)). |
 | `longitude` |  | With `latitude`, east positive. |
 <!-- end generated -->
 
@@ -80,7 +82,7 @@ humidity and today's low and high in a row of pills, and the alert.
   entity: weather.home
 ```
 
-![A compact weather section: a small planet, 49°F large beside it with WINDY under it, pills for the humidity, low and high, and a moderate alert](../img/weather-compact.png)
+![A compact weather section: a small planet under its real clouds, 64°F large beside it with RAIN under it, pills for the humidity, low and high, and a moderate alert](../img/weather-compact.png)
 
 `profile` is the planet's edge seen from low orbit, as a sensor's
 atmospheric profile: the place 50° in from the edge with its reticle and
@@ -96,7 +98,7 @@ a wide column, 700px or so; in a narrower one the gauges go below it.
   entity: weather.home
 ```
 
-![A profile weather section: the curve of the Earth over North America with the atmosphere's layers above it, a reticle on the place and a wind symbol, LOCAL · WINDY under it, a moderate alert in the sky, and gauges for the temperature (49°F between 42 and 57) and humidity (26%)](../img/weather-profile.png)
+![A profile weather section: the curve of the Earth over North America under its real clouds, with the atmosphere's layers above it, a reticle on the place and a rain symbol, LOCAL · RAIN under it, a moderate alert in the sky, and gauges for the temperature (64°F between 57 and 73) and humidity (65%)](../img/weather-profile.png)
 
 `frame` sets the planet, its reticle and the condition's symbol between
 two LCARS brackets, drawn as the [picture section's bracket
@@ -118,7 +120,7 @@ and the alert go under the frame.
   entity: weather.home
 ```
 
-![A frame weather section: the Earth between two LCARS brackets with a reticle and a sun symbol, the left bracket's scale 000 to 100 with a marker at 44, the right's 045 to 075 with today's 52 to 68 lit and a marker at 66, SUNNY under it, and no alerts](../img/weather-frame.png)
+![A frame weather section: the Earth under its real clouds between two LCARS brackets, with a reticle and a rain symbol, the left bracket's scale 000 to 100 with a marker at 65, the right's 050 to 080 with today's 57 to 73 lit and a marker at 64, RAIN under it, and a moderate alert](../img/weather-frame.png)
 
 ## Animation
 
@@ -141,6 +143,50 @@ and fetches one picture instead of three: for the slowest consoles.
   entity: weather.home
   animate: false
 ```
+
+## Clouds
+
+The planet's clouds are the whole Earth's, as weather satellites saw them
+a few hours ago (`clouds: live`, the default): [Cloudy
+Marble](https://clouds.duotronic.dev)'s map, made again every 3 hours from
+the satellites' pictures. While a site has a weather section with live
+clouds, the server fetches the map, once for every page and
+console, and asks every 30 minutes whether there's a new one. Its pages
+draw the new clouds when their sections next draw their planets.
+
+The server fetches the map as finely as the sites' planets show it, 1024
+or 2048 pixels wide: the `profile` layout's edge of the planet needs the
+finer map, and a still planet (`animate: false`) a finer one than one whose
+clouds move, which are drawn at half the size. The finer map is a bigger
+download (about 1.8 MB every 3 hours, against 0.5 MB) and more of the
+server's memory (about 3 MB kept, and 8 MB for a moment as each new map is
+read, against 0.7 MB and 2 MB).
+
+`clouds: conditions` draws clouds that look like the weather at the place
+instead: as thick as it says there (clear, scattered, overcast), and
+scattered elsewhere. The server fetches no map while no section has live
+clouds, so a site whose weather sections all set `conditions` contacts
+nothing outside your network for them; so does the server setting
+`CLOUDS_URL=off` ([Settings](../getting-started/settings.md)), for every
+site. A section with live clouds draws
+them the same way until the first map arrives, or while the server can't
+reach `clouds.duotronic.dev`.
+
+```yaml
+- heading: Atmosphere
+  type: weather
+  entity: weather.home
+  clouds: conditions
+```
+
+## The planet's view
+
+The planet is turned to look down on the place from no further north or
+south than the tropics (23.44°), so the poles, where the map is stretched,
+stay near its edge. A place further from the equator is above or below the
+planet's middle, with the reticle and the condition's symbol on it. The
+`profile` layout always shows the place in its strip, 50° in from the
+planet's edge.
 
 ## Today's high and low
 

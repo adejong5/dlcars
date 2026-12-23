@@ -65,6 +65,10 @@ a console doesn't connect.
   theme. See <https://lcars.duotronic.dev/design/themes>.
 - **Pair consoles:** on by default. Off, anyone who reaches the console
   port sees the pages and presses their buttons.
+- **Live clouds:** optional. Weather sections' planets show the whole
+  Earth's clouds, a map the server fetches from `clouds.duotronic.dev`
+  every few hours while a site has a weather section with live clouds.
+  `off` fetches none, for every site; or give a mirror's address.
 - **HTTPS**, **Certificate file**, **Key file:** serve the console port
   over HTTPS, with this certificate chain and key from `/ssl`.
 - **Allowed host names:** optional, with pairing off: host names the

@@ -3386,6 +3386,21 @@
           ],
           "description": "What the chart draws: line, area, column, bar, scatter, rangeArea, candlestick, boxPlot, rangeBar, heatmap, calendar, themeRiver, polarBar, pie, donut, polarArea, radialBar, gauge, radar, treemap, sunburst, sankey, barRace; default line."
         },
+        "clouds": {
+          "anyOf": [
+            {
+              "description": "The planet's clouds (Clouds): live (the default) the whole Earth's, as weather satellites saw them a few hours ago, from a map the server fetches from Cloudy Marble; conditions clouds made up to look like the weather at the place, with nothing fetched.",
+              "enum": [
+                "live",
+                "conditions"
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "The planet's clouds (Clouds): live (the default) the whole Earth's, as weather satellites saw them a few hours ago, from a map the server fetches from Cloudy Marble; conditions clouds made up to look like the weather at the place, with nothing fetched."
+        },
         "color": {
           "anyOf": [
             {
@@ -3631,7 +3646,7 @@
         "latitude": {
           "anyOf": [
             {
-              "description": "With longitude, the place at the planet's middle, in degrees, north positive; default Home Assistant's home.",
+              "description": "With longitude, the place the planet is turned to, with a reticle on it, in degrees, north positive; default Home Assistant's home (The planet's view).",
               "maximum": 90,
               "minimum": -90,
               "type": "number"
@@ -3640,7 +3655,7 @@
               "$ref": "#/definitions/template"
             }
           ],
-          "description": "With longitude, the place at the planet's middle, in degrees, north positive; default Home Assistant's home."
+          "description": "With longitude, the place the planet is turned to, with a reticle on it, in degrees, north positive; default Home Assistant's home (The planet's view)."
         },
         "layout": {
           "anyOf": [

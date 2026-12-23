@@ -59,6 +59,10 @@ type Config struct {
 	DebugAPI   bool   // expose the JSON debug API (/_/api/*), the admin's; off unless DEBUG_API is set
 	Theme      string // the default theme, for pages whose site chooses none: static/theme-<name>.css ("" = the classic base)
 	SitePath   string // the site files: a folder of them, or one file; each reloaded when it changes
+	// CloudsBase is where weather sections' live clouds come from
+	// (internal/clouds): CLOUDS_URL, by default Cloudy Marble's maps behind
+	// Cloudflare's cache; "" (CLOUDS_URL=off) fetches none.
+	CloudsBase string
 }
 
 // OptionsPath is where the Supervisor writes an app's options.
@@ -80,6 +84,7 @@ type addonOptions struct {
 	HAToken  string `json:"ha_token"`
 	Hosts    string `json:"allowed_hosts"`
 	Proxies  string `json:"trusted_proxies"`
+	Clouds   string `json:"clouds_url"`
 }
 
 // SSLDir is where an app that maps the ssl folder finds certificates.
@@ -167,9 +172,10 @@ func load(optionsPath string) Config {
 		Dev:        dev,
 		// The JSON debug API is a dev convenience, not used by the UI; default it
 		// to dev mode so it's off on an exposed/production instance.
-		DebugAPI: getbool("DEBUG_API", false), // only when asked for by name: DEV is logging
-		Theme:    theme(getenv("THEME", opts.Theme)),
-		SitePath: getenv("SITE", defaultSite(addon)),
+		DebugAPI:   getbool("DEBUG_API", false), // only when asked for by name: DEV is logging
+		Theme:      theme(getenv("THEME", opts.Theme)),
+		SitePath:   getenv("SITE", defaultSite(addon)),
+		CloudsBase: cloudsBase(getenv("CLOUDS_URL", getstr(opts.Clouds, "https://clouds.duotronic.dev/images"))),
 	}
 }
 
@@ -309,4 +315,13 @@ func theme(name string) string {
 		return ""
 	}
 	return name
+}
+
+// cloudsBase is CLOUDS_URL's address of the cloud maps, without a trailing
+// slash; "" for off.
+func cloudsBase(v string) string {
+	if v = strings.TrimSpace(v); strings.EqualFold(v, "off") {
+		return ""
+	}
+	return strings.TrimRight(v, "/")
 }

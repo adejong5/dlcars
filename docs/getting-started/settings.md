@@ -22,6 +22,7 @@ them itself, and takes the rest from its **Configuration** tab.
 | `ADMIN_PORT` | With pairing, the admin port: the Core, signing in and approving consoles, always over HTTPS, with `TLS_CERT`'s certificate or else one the server makes and keeps beside `DEVICES` (default 8443; [Signing in](core.md#signing-in)) | The sidebar |
 | `DEVICES` | Where paired consoles are kept (default `data/devices.json`), with the admin key the server made | In the app's data |
 | `THEME` | The default theme, for pages whose site file chooses none ([Themes](../site-file/pages.md#themes)) and for the Core: `classic` (the default), `lower-decks`, `lower-decks-padd`, `nemesis-blue`, or an HA-LCARS theme such as `ha-lcars-nemesis-blue` or `lcards-picard-red-accent`: see [Themes](../design/themes.md) | **Default theme** |
+| `CLOUDS_URL` | Where weather sections' [live clouds](../site-file/weather.md#clouds) come from (default `https://clouds.duotronic.dev/images`, Cloudy Marble's maps), such as a mirror of it; `off` fetches none, and every weather section draws clouds that look like the local weather. | **Live clouds** |
 | `DEV` | Verbose logging (default false) | — |
 | `DEBUG_API` | Expose the JSON debug API (`/_/api/*`), which reads every state and calls any service (with pairing, only for the signed-in admin); off unless set; `DEV` doesn't turn it on. Leave it off on any server others can reach. | — |
 | `ADDON` | Reach Home Assistant through the Supervisor; detected in the app | On |
