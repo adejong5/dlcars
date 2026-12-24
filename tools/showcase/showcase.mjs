@@ -21,8 +21,10 @@ const out = join(root, 'docs', 'img', 'showcase.gif');
 // page laid out for that screen size, centered on black. A frame with an
 // alert shows the page for `before` seconds, then raises that LCARdS alert
 // (lcards.<alert>) over it, and clears it after. A frame with `on` turns
-// those entities on, on a server of its own whose mock data holds still; with `motion`, its stills are that many ms apart
-// and the items' animations (blink, strobe, pulse) play through them.
+// those entities on, and one with `states` sets those entities' states, on a
+// server of its own whose mock data holds still; with `motion`, its stills are
+// that many ms apart and the items' animations (blink, strobe, pulse), and a
+// weather section's clouds and lightning, play through them.
 const frames = [
   { theme: 'classic', page: 'bridge', secs: 3, panels: 0 },
   { theme: 'classic', page: 'environment', secs: 3, panels: 0 },
@@ -35,6 +37,7 @@ const frames = [
   { theme: 'lcards-picard-blue-accent', page: 'bridge', secs: 3, panels: 0 },
   { theme: 'ha-lcars-red-alert', page: 'environment', secs: 3, panels: 1 },
   { theme: 'lower-decks-padd', page: 'bridge', secs: 3, panels: 0, viewport: { width: 1024, height: 1366 } },
+  { theme: 'nemesis-blue', page: 'planetside', secs: 4, panels: 0, motion: 250, states: { 'weather.planetside': 'lightning-rainy', 'sensor.planetside_alert': 'severe' } },
   { theme: 'classic', page: 'bridge', secs: 3.6, panels: 0, motion: 300, on: ['binary_sensor.hull_breach', 'binary_sensor.airlock_1', 'binary_sensor.airlock_2'] },
   { theme: 'classic', page: 'bridge', secs: 5, panels: 0, alert: 'red_alert', before: 1 },
 ];
@@ -50,8 +53,8 @@ execFileSync('go', ['build', '-o', bin, './cmd/dlcars'], { cwd: root, stdio: 'in
 // that screen size.
 const siteYAML = readFileSync(join(here, 'site.yaml'), 'utf8');
 const panels = readFileSync(join(here, 'panels.yaml'), 'utf8').split(/^(?=  - )/m).slice(1);
-// A frame's server: its theme's, or with `on`, one of its own.
-const serverOf = (f) => f.theme + (f.on ? '-held' : '');
+// A frame's server: its theme's, or with `on` or `states`, one of its own.
+const serverOf = (f) => f.theme + (f.on || f.states ? '-held' : '');
 const keys = [...new Set(frames.map(serverOf))];
 const servers = new Map();
 let port = 18300;
@@ -99,6 +102,10 @@ try {
     const page = await browser.newPage({ viewport: vp });
     const srv = servers.get(serverOf(f));
     for (const id of f.on ?? []) await call(srv.base, id.split('.')[0], 'turn_on', { entity_id: id });
+    // the mock sets any entity's state with select_option
+    for (const [id, state] of Object.entries(f.states ?? {})) {
+      await call(srv.base, 'input_select', 'select_option', { entity_id: id }, { option: state });
+    }
     const res = await page.goto(srv.base + srv.site + f.page);
     if (!res.ok()) throw new Error(`${f.theme} ${f.page}: ${res.status()}`);
     // Stills: start while the data cascade's color cycle (6 s, set by the
@@ -120,7 +127,8 @@ try {
         await page.waitForTimeout(1500); // the page recolors and shows the symbol
       }
       await page.evaluate(async ([t, played]) => {
-        const item = (a) => a.effect.target && a.effect.target.closest && a.effect.target.closest('[class*="anim-"]');
+        const item = (a) => a.effect.target && a.effect.target.closest &&
+          a.effect.target.closest('[class*="anim-"], .wx-anim'); // a weather section's clouds and lightning too
         for (const a of document.getAnimations().filter(item)) {
           await a.ready;
           a.currentTime = played;
@@ -167,8 +175,8 @@ try {
 }
 
 // call calls a Home Assistant action on a server's mock data.
-async function call(base, domain, service, target) {
-  const res = await fetch(base + '_/api/call', { method: 'POST', body: JSON.stringify({ domain, service, target }) });
+async function call(base, domain, service, target, data) {
+  const res = await fetch(base + '_/api/call', { method: 'POST', body: JSON.stringify({ domain, service, target, service_data: data }) });
   if (!res.ok) throw new Error(`${domain}.${service}: ${res.status} ${await res.text()}`);
 }
 
