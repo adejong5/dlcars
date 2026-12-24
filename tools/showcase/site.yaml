@@ -221,3 +221,49 @@ pages:
           groups:
             - [deflector, tractor, transporter, replicators]
             - [cloak]
+
+  # A planet in a storm, below: its weather entity's state is set to
+  # lightning-rainy by the frame that shows it (showcase.mjs). The place is
+  # over the eastern Pacific's band of thunderstorms, by day there in the
+  # late afternoon and evening, UTC.
+  - slug: planetside
+    title: Planetside
+    columns:
+      - width: 1000
+        sections:
+          - heading: Orbit
+            type: weather
+            entity: weather.planetside
+            layout: profile
+            show: [temperature, humidity, condition, alert]
+            alert: { entity: sensor.planetside_alert }
+            latitude: 2.5
+            longitude: -105.8
+          - heading: Surface Wind
+            type: chart
+            graph_span: 12h
+            height: 12rem
+            sources:
+              - { entity: sensor.surface_wind, name: Wind, unit: " km/h", float_precision: 0 }
+              - { entity: sensor.surface_gusts, name: Gusts, unit: " km/h", float_precision: 0 }
+      - - heading: Surface
+          type: readouts
+          color: ice
+          items:
+            - { entity: sensor.surface_wind, name: Wind, min: 0, max: 120, unit: " km/h", float_precision: 0 }
+            - { entity: sensor.surface_pressure, name: Pressure, min: 950, max: 1050, unit: " hPa", float_precision: 0 }
+            - { entity: sensor.rainfall_rate, name: Rain, min: 0, max: 80, unit: " mm/h", float_precision: 0 }
+            - { entity: sensor.lightning_strikes, name: Strikes, min: 0, max: 400, unit: "/min", float_precision: 0 }
+        - heading: Precipitation
+          type: meters
+          items:
+            - { entity: sensor.rain_sector_1, name: North, preset: percent }
+            - { entity: sensor.rain_sector_2, name: East, preset: percent }
+            - { entity: sensor.rain_sector_3, name: South, preset: percent }
+            - { entity: sensor.rain_sector_4, name: West, preset: percent }
+        - heading: Shuttle Bay
+          type: cells
+          pill_cols: 1
+          items:
+            - { entity: binary_sensor.shuttle_bay_doors, name: Bay Doors, states: { on: OPEN, off: SEALED } }
+            - { entity: binary_sensor.landing_clearance, name: Landing, states: { on: CLEAR, off: HOLD } }
