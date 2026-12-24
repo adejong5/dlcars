@@ -509,7 +509,7 @@ html[data-lf-theme='picard-blue'] {  /* theme-lcards-picard-blue-accent.css */
 
 .lf-bar {
   position: absolute;
-  left: var(--lf-col);
+  left: calc(var(--lf-col) - 1px); /* a pixel under the head */
   right: 10px;
   display: flex;
   align-items: center;
@@ -622,21 +622,23 @@ a.lf-bar-text:hover {
   background-color: var(--lf-upper);
 }
 
+/* The inside curve reaches a pixel under the head and the bar, so no
+   hairline shows where they meet at fractional pixel ratios. */
 .lf-inner {
   --r: 24px;
   position: absolute;
-  left: var(--lf-col);
-  width: var(--r);
-  height: var(--r);
+  left: calc(var(--lf-col) - 1px);
+  width: calc(var(--r) + 1px);
+  height: calc(var(--r) + 1px);
 }
 
 .lf-elbow-top .lf-inner {
-  top: calc(var(--lf-edge) + var(--lf-bar));
+  top: calc(var(--lf-edge) + var(--lf-bar) - 1px);
   background: radial-gradient(circle at 100% 100%, transparent calc(var(--r) - 0.5px), var(--lf-upper) var(--r));
 }
 
 .lf-elbow-bottom .lf-inner {
-  bottom: calc(var(--lf-edge) + var(--lf-bar));
+  bottom: calc(var(--lf-edge) + var(--lf-bar) - 1px);
   background: radial-gradient(circle at 100% 0, transparent calc(var(--r) - 0.5px), var(--lf-lower) var(--r));
 }
 
@@ -718,6 +720,7 @@ a.lf-bar-text:hover {
     --lf-bar: 30px;
     --lf-colx: 0px;
     --lf-col: 22px;      /* the arm, and the elbows' heads over it */
+    --lf-leg: 40px;      /* how far each elbow runs down (or up) the edge */
     --lf-main: 186px;
     --lf-between: 12px;
     --lf-border: 10px;
@@ -742,12 +745,15 @@ a.lf-bar-text:hover {
     border-radius: 8px;
   }
 
+  /* Each elbow runs on down (or up) the edge before the arm, so it sweeps
+     round as a dashboard's does. */
+  .lf-elbow-head { height: calc(var(--lf-band) + var(--lf-leg)); }
   .lf-elbow-top .lf-elbow-head { border-top-left-radius: 22px; }
   .lf-elbow-bottom .lf-elbow-head { border-bottom-left-radius: 22px; }
   .lf-inner { --r: 16px; }
 
   .lf-bar { right: 6px; }
-  .lf-bar-lead { width: 6px; }
+  .lf-bar-lead { width: 30px; } /* past the inside curve, before the first break */
   .lf-bar-end { width: 14px; border-radius: 0 12px 12px 0; }
   .lf-elbow-top .lf-bar-text { display: none; }
   .lf-bar-text { font-size: 17px; padding: 0 6px; }
@@ -788,8 +794,8 @@ a.lf-bar-text:hover {
   .lf-arm {
     display: block;
     position: fixed;
-    top: calc(var(--lf-edge) + var(--lf-band) + var(--lf-gap));
-    bottom: calc(var(--lf-edge) + var(--lf-band) + var(--lf-gap));
+    top: calc(var(--lf-edge) + var(--lf-band) + var(--lf-leg) + var(--lf-gap));
+    bottom: calc(var(--lf-edge) + var(--lf-band) + var(--lf-leg) + var(--lf-gap));
     left: 0;
     z-index: 29;
     width: var(--lf-col);
@@ -809,6 +815,10 @@ a.lf-bar-text:hover {
     inset: 0;
     z-index: 28;
     background-color: #000;
+  }
+
+  .lf.open .lf-elbow-head {
+    height: var(--lf-band);
   }
 
   .lf.open .lf-arm,
