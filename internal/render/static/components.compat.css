@@ -861,9 +861,11 @@
   position: relative;
   flex: 1 1 18rem;
   min-width: 14rem;
-  height: 0;
-  padding-bottom: 37.5%;
 }
+/* 640×240 at its own width: a padding's percentage is of the containing
+   block's width, which for .wx-limb itself would be the whole section's,
+   gauges included */
+.wx-limb:before { content: ""; display: block; padding-bottom: 37.5%; }
 .wx-layer { stroke: var(--wx-grid, var(--bluey)); stroke-width: 1.5; stroke-dasharray: 3 6; opacity: 0.7; }
 .wx-hud .wx-layer-name {
   fill: var(--wx-grid, var(--bluey));
