@@ -1,5 +1,18 @@
 # Duotronic LCARS documentation
 
+*For the consoles that can't handle modern isolinear uplinks.*
+
+Duotronic LCARS makes Star Trek LCARS dashboards for Home Assistant, built to
+run on old hardware: wall tablets, smart displays and Raspberry Pis whose
+browsers can't run the modern Home Assistant frontend. A small Go server,
+installed as a Home Assistant app or run on its own, draws every page and
+sends the browser plain 2017-era HTML and CSS, kept live with htmx 1.x.
+Each site is one YAML file of pages, and one server serves as many sites as
+you have files: live readouts, charts and buttons that control your home, in
+themes of its own or matching
+[HA-LCARS](https://github.com/th3jesta/ha-lcars) and
+[LCARdS](https://github.com/snootched/LCARdS), with LCARdS's alerts.
+
 ![Duotronic LCARS pages, a planet in a storm from orbit with lightning flashing, a red alert over the bridge page, the pages in ten themes, then the bridge page's hull and airlock cells strobing and blinking](img/showcase.gif)
 
 ## Getting started

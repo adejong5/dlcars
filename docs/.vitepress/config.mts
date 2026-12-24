@@ -6,10 +6,14 @@
 import { defineConfig } from 'vitepress'
 import { slug } from 'github-slugger'
 import path from 'node:path'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const repo = 'https://github.com/adejong5/dlcars'
 const docsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+
+// The released version, the Home Assistant app's, for the frame's bottom bar.
+const version = readFileSync(path.join(docsDir, '..', 'addon', 'config.yaml'), 'utf8').match(/^version: "?([^"\n]+)"?$/m)?.[1]
 
 // README.md → index.md, so /site-file/ serves docs/site-file/README.md.
 const toIndex = (p: string) => p.replace(/(^|\/)README\.md$/, '$1index.md')
@@ -85,7 +89,11 @@ export default defineConfig({
   cleanUrls: true,
   lastUpdated: true,
   appearance: 'force-dark',
-  head: [['meta', { name: 'theme-color', content: '#000000' }]],
+  head: [
+    ['meta', { name: 'theme-color', content: '#000000' }],
+    // the reader's display configuration (LcarsFrame.vue), before the page shows
+    ['script', {}, "try{var t=localStorage.getItem('lf-theme');if(t)document.documentElement.dataset.lfTheme=t}catch(e){}"],
+  ],
 
   markdown: {
     anchor: { slugify: slug },
@@ -102,6 +110,7 @@ export default defineConfig({
   },
 
   themeConfig: {
+    version,
     nav: [
       { text: 'Get started', link: '/getting-started/' },
       { text: 'Site file', link: '/site-file/' },
