@@ -11,7 +11,7 @@ import (
 func TestRefresh(t *testing.T) {
 	st := mustParse(t, `
 pages:
-  - slug: a
+  - path: a
     title: A
     columns:
       - - { type: chart, refresh: 0.5s, sources: [{ entity: sensor.x }] }
@@ -31,7 +31,7 @@ pages:
 	for _, bad := range []string{"0s", "soon", "-5s", "2d", "1mo"} {
 		_, err := Parse("test.yaml", []byte(`
 pages:
-  - slug: a
+  - path: a
     title: A
     columns: [[{ type: chart, refresh: "`+bad+`", sources: [{ entity: sensor.x }] }]]
 `))

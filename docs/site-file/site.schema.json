@@ -1501,7 +1501,7 @@
         "rounded": {
           "anyOf": [
             {
-              "description": "In a controls section: which ends of its pill are rounded, both, none, left or right; default as a cell's (Pill corners). Not in a page's controls, which are rounded at both ends.",
+              "description": "In a controls section: which ends of its pill are rounded, both, none, left or right; default as a cell's (Pill corners). Not in a page's quick_actions, which are rounded at both ends.",
               "enum": [
                 "both",
                 "none",
@@ -1513,7 +1513,7 @@
               "$ref": "#/definitions/template"
             }
           ],
-          "description": "In a controls section: which ends of its pill are rounded, both, none, left or right; default as a cell's (Pill corners). Not in a page's controls, which are rounded at both ends."
+          "description": "In a controls section: which ends of its pill are rounded, both, none, left or right; default as a cell's (Pill corners). Not in a page's quick_actions, which are rounded at both ends."
         },
         "show_name": {
           "anyOf": [
@@ -2469,7 +2469,25 @@
           ],
           "description": "Columns left to right; each is a list of sections top to bottom, or { width, sections } (Column widths)."
         },
-        "controls": {
+        "path": {
+          "anyOf": [
+            {
+              "description": "The page's address in its site, as a Home Assistant view's path (/home/climate in the site home). Lower-case letters, digits and -; not healthz.",
+              "not": {
+                "enum": [
+                  "healthz"
+                ]
+              },
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "type": "string"
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "The page's address in its site, as a Home Assistant view's path (/home/climate in the site home). Lower-case letters, digits and -; not healthz."
+        },
+        "quick_actions": {
           "anyOf": [
             {
               "description": "Control ids for the quick-action buttons under the banner (Controls), or { control, show_name, show_state, state_content } (What a button shows). Keep it to one or two.",
@@ -2511,24 +2529,6 @@
             }
           ],
           "description": "The console size the page is laid out for, in pixels: 1280x800, from 320x240 to 7680x4320. In a window of another size the page is scaled to fit. Default: 1920x1080. A template reloads the pages it lays out: use one sparingly."
-        },
-        "slug": {
-          "anyOf": [
-            {
-              "description": "The page's URL path in its site (/home/climate in the site home). Lower-case letters, digits and -; not healthz.",
-              "not": {
-                "enum": [
-                  "healthz"
-                ]
-              },
-              "pattern": "^[a-z0-9][a-z0-9-]*$",
-              "type": "string"
-            },
-            {
-              "$ref": "#/definitions/template"
-            }
-          ],
-          "description": "The page's URL path in its site (/home/climate in the site home). Lower-case letters, digits and -; not healthz."
         },
         "theme": {
           "anyOf": [
@@ -2636,7 +2636,7 @@
         }
       },
       "required": [
-        "slug",
+        "path",
         "title",
         "columns"
       ],
@@ -2913,6 +2913,7 @@
           "then": {
             "additionalProperties": false,
             "properties": {
+              "columns": true,
               "heading": true,
               "items": {
                 "anyOf": [
@@ -2933,7 +2934,6 @@
                   }
                 ]
               },
-              "pill_cols": true,
               "type": true
             },
             "required": [
@@ -3131,9 +3131,9 @@
             "additionalProperties": false,
             "properties": {
               "color": true,
+              "columns": true,
               "groups": true,
               "heading": true,
-              "pill_cols": true,
               "type": true
             },
             "required": [
@@ -3257,7 +3257,7 @@
             ],
             "properties": {
               "alt_text": true,
-              "fit": true,
+              "fit_mode": true,
               "frame": true,
               "heading": true,
               "height": true,
@@ -3413,6 +3413,22 @@
           ],
           "description": "controls: the bezel color; readouts: the readout shell color. A template shows its result, live."
         },
+        "columns": {
+          "anyOf": [
+            {
+              "description": "cells and controls: the pill grid's columns, as Home Assistant's grid card's: 1 for wide rows, 2 (the default) or 3 for a dense array. Which ends of each pill are rounded: Pill corners.",
+              "enum": [
+                1,
+                2,
+                3
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "cells and controls: the pill grid's columns, as Home Assistant's grid card's: 1 for wide rows, 2 (the default) or 3 for a dense array. Which ends of each pill are rounded: Pill corners."
+        },
         "component": {
           "anyOf": [
             {
@@ -3472,10 +3488,10 @@
           ],
           "description": "The entity it shows and sets: a light's brightness, a cover's position, a fan's speed, a climate's or water heater's temperature, a media player's volume, a humidifier's humidity, a valve's position, an input_number or a number. Any other number, a sensor's say, it only shows. Or a template that names one."
         },
-        "fit": {
+        "fit_mode": {
           "anyOf": [
             {
-              "description": "With a height: contain shows the whole image (the default), cover fills the box and crops the image, fill stretches the image to the box.",
+              "description": "With a height, as Home Assistant's picture cards take it: contain shows the whole image (the default), cover fills the box and crops the image, fill stretches the image to the box.",
               "enum": [
                 "contain",
                 "cover",
@@ -3486,7 +3502,7 @@
               "$ref": "#/definitions/template"
             }
           ],
-          "description": "With a height: contain shows the whole image (the default), cover fills the box and crops the image, fill stretches the image to the box."
+          "description": "With a height, as Home Assistant's picture cards take it: contain shows the whole image (the default), cover fills the box and crops the image, fill stretches the image to the box."
         },
         "frame": {
           "anyOf": [
@@ -3687,21 +3703,6 @@
             }
           ],
           "description": "With latitude, east positive."
-        },
-        "pill_cols": {
-          "anyOf": [
-            {
-              "description": "cells and controls: the pill grid, 1 for wide rows or 3 for a dense array; default 2 across. Which ends of each pill are rounded: Pill corners.",
-              "enum": [
-                1,
-                3
-              ]
-            },
-            {
-              "$ref": "#/definitions/template"
-            }
-          ],
-          "description": "cells and controls: the pill grid, 1 for wide rows or 3 for a dense array; default 2 across. Which ends of each pill are rounded: Pill corners."
         },
         "preset": {
           "anyOf": [
@@ -4642,7 +4643,6 @@
               "enum": [
                 "toggle",
                 "perform-action",
-                "call-service",
                 "none"
               ]
             },
@@ -4675,30 +4675,6 @@
               "type": "string"
             }
           ]
-        },
-        "service": {
-          "anyOf": [
-            {
-              "description": "Home Assistant's older name for perform_action",
-              "type": "string"
-            },
-            {
-              "$ref": "#/definitions/template"
-            }
-          ],
-          "description": "Home Assistant's older name for perform_action"
-        },
-        "service_data": {
-          "anyOf": [
-            {
-              "description": "Home Assistant's older name for data",
-              "type": "object"
-            },
-            {
-              "$ref": "#/definitions/template"
-            }
-          ],
-          "description": "Home Assistant's older name for data"
         },
         "target": {
           "anyOf": [
@@ -5048,18 +5024,6 @@
       ],
       "description": "The frame's sidebar, top to bottom, in place of a block for each page: buttons, as a sidebar panel's (The sidebar)."
     },
-    "site": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
-          "type": "string"
-        }
-      ],
-      "description": "The installation's name, shown in the frame and in default banners. A template shows its result, live."
-    },
     "theme": {
       "anyOf": [
         {
@@ -5136,6 +5100,18 @@
         }
       ],
       "description": "The pages' theme (Themes): a theme's name, { entity } for an entity whose state is one, or a template that returns one: [[[ … ]]], Jinja2 ({{ … }}), or text with tokens such as {states.input_select.lcars_theme.state}. Default: the server's default theme (THEME, the app's **Default theme**)."
+    },
+    "title": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "pattern": "^\\s*\\[\\[\\[[\\s\\S]*\\]\\]\\]\\s*$|\\{\\{[\\s\\S]*\\}\\}|\\{%[\\s\\S]*%\\}|\\{#[\\s\\S]*#\\}|(^|[^{])\\{(states|entity|variables)\\.[^{}]+\\}",
+          "type": "string"
+        }
+      ],
+      "description": "The installation's name, as a Home Assistant dashboard's title: shown in the frame and in default banners. A template shows its result, live."
     },
     "variables": {
       "anyOf": [

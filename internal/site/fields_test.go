@@ -27,7 +27,7 @@ func TestItemTemplates(t *testing.T) {
 variables:
   top: 90
 pages:
-  - slug: a
+  - path: a
     title: A
     variables:
       deck: Bridge
@@ -112,7 +112,7 @@ func TestPresetTemplates(t *testing.T) {
 presets:
   named: { name: "{entity.attributes.friendly_name}", unit: "{{ 'x' }}" }
 pages:
-  - slug: a
+  - path: a
     title: A
     columns: [[{ type: cells, items: [
       { entity: sensor.a, preset: named },
@@ -150,9 +150,9 @@ sidebar:
   - control: lamp
   - { entity: binary_sensor.door, name: "{{ 'Door' }}", states: { "on": "{{ 'OPEN' }}" } }
 pages:
-  - slug: a
+  - path: a
     title: A
-    controls: [lamp, { control: lamp, color: red }]
+    quick_actions: [lamp, { control: lamp, color: red }]
     columns: [[{ type: cells, items: [{ entity: sensor.x }] }]]
 `)
 	c := st.Controls[0]
@@ -199,7 +199,7 @@ func TestTemplateProblems(t *testing.T) {
 	for _, c := range []struct{ name, src, want string }{
 		{"unknown variable", `
 pages:
-  - slug: a
+  - path: a
     title: A
     columns: [[{ type: cells, items: [{ entity: sensor.x, name: "{variables.deck}" }] }]]
 `, "there are no variables here"},
@@ -207,13 +207,13 @@ pages:
 sidebar:
   - { name: A, tap_action: { action: navigate, navigation_path: /a }, color: "{states.input_text.c.state}" }
 pages:
-  - slug: a
+  - path: a
     title: A
     columns: [[{ type: cells, items: [{ entity: sensor.x }] }]]
 `, "a page link's or a label's colors take no templates"},
 		{"heading entity", `
 pages:
-  - slug: a
+  - path: a
     title: A
     columns: [[{ heading: "{entity.state}", type: cells, items: [{ entity: sensor.x }] }]]
 `, "heading: {entity.state}: there is no entity here"},
@@ -221,7 +221,7 @@ pages:
 controls:
   c: { name: C, entity: light.c, state_classification: { active: "[[[ return true ]]]", inactive: ["off"] } }
 pages:
-  - slug: a
+  - path: a
     title: A
     columns: [[{ type: cells, items: [{ entity: sensor.x }] }]]
 `, "a template for active decides alone"},
@@ -286,7 +286,7 @@ controls:
 sidebar:
   - { entity: "{{ 'binary_sensor.' ~ variables.room ~ '_door' }}" }
 pages:
-  - slug: a
+  - path: a
     title: A
     columns:
       - - type: cells
@@ -336,7 +336,7 @@ pages:
 controls:
   c: { name: C, entity: "light.{entity.state}" }
 pages:
-  - slug: a
+  - path: a
     title: A
     columns: [[{ type: cells, items: [{ entity: sensor.x }] }]]
 `, "there is no entity here"},
@@ -367,7 +367,7 @@ controls:
       target:
         entity_id: [climate.bridge, "{{ states('input_text.more') }}"]
 pages:
-  - slug: a
+  - path: a
     title: A
     columns: [[{ type: cells, items: [{ entity: sensor.x }] }]]
 `)
@@ -437,7 +437,7 @@ alert_overlay:
   conditions:
     red_alert: { dismiss_mode: "{states.input_select.dismiss.state}" }
 pages:
-  - slug: a
+  - path: a
     title: A
     columns:
       - - type: slider
@@ -544,7 +544,7 @@ func TestSliderResolved(t *testing.T) {
 func TestResolveChart(t *testing.T) {
 	st, err := Parse("t.yaml", []byte(`
 pages:
-  - slug: a
+  - path: a
     title: A
     columns:
       - - type: chart
@@ -599,7 +599,7 @@ alert_overlay:
     red_alert: { display: overlay }
     yellow_alert: { auto_dismiss_seconds: "{states.input_number.secs.state}" }
 pages:
-  - slug: a
+  - path: a
     title: A
     columns: [[{ type: cells, items: [{ entity: sensor.x }] }]]
 `))
@@ -627,19 +627,19 @@ pages:
 // Fields, with what shows until they have results.
 func TestSlotTemplates(t *testing.T) {
 	st, err := Parse("t.yaml", []byte(`
-site: "{states.input_text.ship.state}"
+title: "{states.input_text.ship.state}"
 sidebar:
   - { name: "{states.input_text.link.state}", tap_action: { action: navigate, navigation_path: /a } }
   - { name: Galley }
 pages:
-  - slug: a
+  - path: a
     title: "{{ states('input_text.title') }}"
     columns:
       - - type: readouts
           heading: "[[[ return 'Helm' ]]]"
           color: "{states.input_text.hue.state}"
           items: [{ entity: sensor.x }]
-  - slug: b
+  - path: b
     title: B
     banner: "{states.input_text.banner.state}"
     columns: [[{ type: readouts, heading: Ops, color: red, items: [{ entity: sensor.x }] }]]
@@ -689,7 +689,7 @@ func TestLayoutTemplates(t *testing.T) {
 sidebar:
   - { name: Go, tap_action: { action: navigate, navigation_path: "/{states.input_text.target.state}" } }
 pages:
-  - slug: a
+  - path: a
     title: A
     screen: "{states.input_text.screen.state}"
     columns:
@@ -698,7 +698,7 @@ pages:
           - { type: chart, height: "[[[ return '12rem' ]]]", sources: [{ entity: sensor.x }] }
           - { type: slider, entity: light.x, width: "{{ states('input_text.w') }}" }
           - { type: picture, image_entity: camera.x, height: "{states.input_text.h.state}", tap_action: { action: navigate, navigation_path: "/{states.input_text.p.state}" } }
-  - slug: b
+  - path: b
     title: B
     columns: [[{ type: cells, items: [{ entity: sensor.x }] }]]
 `))

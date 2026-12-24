@@ -19,7 +19,7 @@ component demo at `/_/components` shows every component live, with its template 
 | Sliders | ![Sliders](../img/sliders.png) | a [`slider`](../site-file/sliders.md) section |
 | Pictures | ![A picture in the bracket frame, and one in the image frame](../img/pictures.png) | a [`picture`](../site-file/pictures.md) section: the image alone, or with `frame: bracket` or `frame: picture` |
 | Weather | ![A weather section](../img/weather.png) | a [`weather`](../site-file/weather.md) section |
-| Quick controls | ![Quick controls](../img/quick-controls.png) | a page's `controls` |
+| Quick controls | ![Quick controls](../img/quick-controls.png) | a page's `quick_actions` |
 | Text bar | ![Text bar](../img/lcarsbar.png) | a section's `heading` |
 | Side panels | ![Side panels](../img/side-panels.png) | the site's pages, one panel each |
 | Animations | ![Animations](../img/animations.png) | an item's [`animations`](../site-file/items.md#animations): LCARdS's `blink`, `strobe` and `pulse` |

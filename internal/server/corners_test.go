@@ -70,16 +70,16 @@ panels:
         - { entity: binary_sensor.deck_1_motion, name: Deck 1 }
         - { entity: binary_sensor.deck_2_motion, name: Deck 2 }
 pages:
-  - slug: one
+  - path: one
     title: One
     columns:
       - - type: controls
           groups: [[bridge]]
-  - slug: two
+  - path: two
     title: Two
     columns:
       - - type: cells
-          pill_cols: 1
+          columns: 1
           items:
             - { entity: binary_sensor.deck_3_motion, name: Deck 3 }
 `))
@@ -118,11 +118,11 @@ controls:
   bridge: { entity: light.bridge, name: Bridge }
   galley: { entity: light.galley, name: Galley }
 pages:
-  - slug: pr
+  - path: pr
     title: Rounded
     columns:
       - - type: cells
-          pill_cols: 3
+          columns: 3
           items:
             - { entity: binary_sensor.demo_wan, name: WAN, rounded: none }
             - { entity: sensor.demo_gateway, name: Gateway, rounded: both }

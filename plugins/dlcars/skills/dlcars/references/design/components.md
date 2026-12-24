@@ -21,7 +21,7 @@ component demo at `/_/components` shows every component live, with its template 
 | Sliders | ![Sliders](https://github.com/adejong5/dlcars/blob/main/docs/img/sliders.png) | a [`slider`](../site-file/sliders.md) section |
 | Pictures | ![A picture in the bracket frame, and one in the image frame](https://github.com/adejong5/dlcars/blob/main/docs/img/pictures.png) | a [`picture`](../site-file/pictures.md) section: the image alone, or with `frame: bracket` or `frame: picture` |
 | Weather | ![A weather section](https://github.com/adejong5/dlcars/blob/main/docs/img/weather.png) | a [`weather`](../site-file/weather.md) section |
-| Quick controls | ![Quick controls](https://github.com/adejong5/dlcars/blob/main/docs/img/quick-controls.png) | a page's `controls` |
+| Quick controls | ![Quick controls](https://github.com/adejong5/dlcars/blob/main/docs/img/quick-controls.png) | a page's `quick_actions` |
 | Text bar | ![Text bar](https://github.com/adejong5/dlcars/blob/main/docs/img/lcarsbar.png) | a section's `heading` |
 | Side panels | ![Side panels](https://github.com/adejong5/dlcars/blob/main/docs/img/side-panels.png) | the site's pages, one panel each |
 | Animations | ![Animations](https://github.com/adejong5/dlcars/blob/main/docs/img/animations.png) | an item's [`animations`](../site-file/items.md#animations): LCARdS's `blink`, `strobe` and `pulse` |

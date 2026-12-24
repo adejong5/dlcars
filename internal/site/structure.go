@@ -96,7 +96,7 @@ func writtenAsTemplate(v string) bool {
 // result can't hold them, so a state can't put a press that calls an
 // action on a console.
 var resultActionKeys = map[string]bool{"tap_action": true, "hold_action": true, "double_tap_action": true,
-	"perform_action": true, "service": true, "data": true, "service_data": true, "target": true}
+	"perform_action": true, "data": true, "target": true}
 
 // safeResult checks a list or mapping result as YAML read it: none of its
 // values, its escapes decoded, may be written as a template, and none of

@@ -6,10 +6,10 @@ site file writes the sidebar itself ([The sidebar](#the-sidebar)).
 
 ```yaml
 pages:
-  - slug: climate            # URL path; lower-case letters, digits, -
+  - path: climate            # URL path; lower-case letters, digits, -
     title: Climate           # sidebar block and banner
     banner: CUSTOM BANNER    # optional; default "<SITE> • <TITLE>"
-    controls: [hvac]         # ctl-nav: this page's quick actions
+    quick_actions: [hvac]         # ctl-nav: this page's quick actions
     columns:                 # a list of columns, each a list of sections
       - - heading: Temperatures
           type: meters
@@ -25,20 +25,20 @@ pages:
 <!-- generated: pages -->
 | Setting | Required | Meaning |
 |---|---|---|
-| `slug` | yes | The page's URL path in its site (`/home/climate` in the site `home`). Lower-case letters, digits and `-`; not `healthz`. |
+| `path` | yes | The page's address in its site, as a Home Assistant view's `path` (`/home/climate` in the site `home`). Lower-case letters, digits and `-`; not `healthz`. |
 | `title` | yes | Shown on the page's sidebar block and in its banner. A [template](templates.md#page-level-texts) shows its result, live. |
 | `banner` |  | The large banner text. Default: the site name and title in capitals, `EXAMPLE • CLIMATE`. A [template](templates.md#page-level-texts) shows its result, live. |
 | `screen` |  | The console size the page is laid out for, in pixels: `1280x800`, from `320x240` to `7680x4320`. In a window of another size the page is scaled to fit. Default: `1920x1080`. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly. |
 | `theme` |  | The page's theme, in place of the site's: a theme's name, `{ entity }` or a template ([Themes](pages.md#themes)). |
 | `variables` |  | The page's own [variables](pages.md#variables), over its site's of the same names. |
-| `controls` |  | Control ids for the quick-action buttons under the banner ([Controls](controls.md)), or `{ control, show_name, show_state, state_content }` ([What a button shows](controls.md#what-a-button-shows)). Keep it to one or two. |
+| `quick_actions` |  | Control ids for the quick-action buttons under the banner ([Controls](controls.md)), or `{ control, show_name, show_state, state_content }` ([What a button shows](controls.md#what-a-button-shows)). Keep it to one or two. |
 | `columns` | yes | Columns left to right; each is a list of [sections](sections.md) top to bottom, or `{ width, sections }` ([Column widths](pages.md#column-widths)). |
 <!-- end generated -->
 
-A page's address is its site's name, then its slug: the page `climate` in
+A page's address is its site's name, then its path: the page `climate` in
 `home.yaml` is at `/home/climate`. The name `healthz` is reserved, for sites
 and pages alike: the server answers health checks at `/healthz`. Its other
-addresses all start with `/_/`, which no site or slug can.
+addresses all start with `/_/`, which no site or page can.
 
 ## Screen size
 
@@ -68,10 +68,10 @@ A site's pages take the server's default theme (`THEME`, the app's
 every page, or on a page for that page alone.
 
 ```yaml
-site: Demo
+title: Demo
 theme: nemesis-blue               # every page
 pages:
-  - slug: bridge
+  - path: bridge
     title: Bridge
     theme: ha-lcars-modern        # this page
     columns: [...]
@@ -133,7 +133,7 @@ variables:
   shift: "{states.input_select.shift.state}"     # a template's result
 theme: "[[[ return variables.shift === 'night' ? 'nemesis-' + variables.accent : 'classic' ]]]"
 pages:
-  - slug: alert
+  - path: alert
     title: Alert
     variables:
       accent: red                                # this page's
@@ -196,7 +196,7 @@ things:
 panels:
   - - heading: Status              # a panel of sections
       type: cells
-      pill_cols: 1
+      columns: 1
       items:
         - { entity: sensor.crew_aboard, name: Aboard }
     - heading: Defense
@@ -229,7 +229,7 @@ pages:
 
 Every page shows the same panels, and they take their width from every
 page's content: two panels take about 600px of a 1920-wide screen. Narrow
-panels suit one pill across (`pill_cols: 1`) and short names.
+panels suit one pill across (`columns: 1`) and short names.
 
 ## Entity buttons
 

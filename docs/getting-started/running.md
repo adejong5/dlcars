@@ -151,7 +151,7 @@ The same, with `docker run`:
 ```sh
 docker run -d --name dlcars --restart unless-stopped -p 8080:8080 \
   --env-file .env \
-  -e SITE=/site -e DEVICES=/data/devices.json \
+  -e SITE=/site -e DATA=/data \
   -v "$PWD/site:/site:ro" -v "$PWD/data:/data" \
   ghcr.io/adejong5/dlcars
 ```

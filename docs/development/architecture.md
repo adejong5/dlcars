@@ -180,7 +180,7 @@ accepts has no description.
 
 ## Conventions
 
-- **Element ids are identity.** `{slug}-{n}` (and `{slug}-casc{n}` for a
+- **Element ids are identity.** `{path}-{n}` (and `{path}-casc{n}` for a
   cascade) is the HTML id, the SSE event name, and the poll path. An entity
   can appear on several pages with different presentations because events are
   keyed by element, not entity.

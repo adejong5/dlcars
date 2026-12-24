@@ -25,7 +25,7 @@ func pictureServer(t *testing.T, svg string) (*Server, *site.Site) {
 	path := filepath.Join(dir, "pics.yaml")
 	if err := os.WriteFile(path, []byte(`
 pages:
-  - slug: plan
+  - path: plan
     title: Plan
     columns:
       - - type: picture
@@ -40,7 +40,7 @@ pages:
           image: deck.svg
           frame: bracket
           height: 12rem
-          fit: cover
+          fit_mode: cover
 `), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -130,14 +130,14 @@ func TestPictureInlinePage(t *testing.T) {
 	path := filepath.Join(dir, "pics.yaml")
 	os.WriteFile(path, []byte(`
 pages:
-  - slug: plan
+  - path: plan
     title: Plan
     columns:
       - - type: picture
           image: deck.svg
           inline: true
           height: 4rem
-          fit: cover
+          fit_mode: cover
           alt_text: Deck "one"
         - type: picture
           image: deck.svg

@@ -13,18 +13,18 @@ func TestChangedPages(t *testing.T) {
 	// Controls, tiles' states and float_precision, and animations' while
 	// are kept as code, which compares only as written.
 	const file = `
-site: Demo
+title: Demo
 controls:
   lamp: { name: Lamp, entity: light.bridge }
 pages:
-  - slug: a
+  - path: a
     title: A
-    controls: [lamp]
+    quick_actions: [lamp]
     columns: [[{ type: readouts, items: [{ entity: sensor.demo_temperature, float_precision: 1 }] }]]
-  - slug: b
+  - path: b
     title: B
     columns: [[{ type: chart, sources: [{ entity: sensor.demo_power }] }]]
-  - slug: c
+  - path: c
     title: C
     columns:
       - - type: cells
@@ -46,8 +46,8 @@ pages:
 		{"a float_precision", "float_precision: 1", "float_precision: 2", false, []string{"a"}},
 		{"a control", "entity: light.bridge }", "entity: light.galley }", true, nil},
 		{"a title, in every sidebar", "title: C", "title: Cargo", true, nil},
-		{"a slug", "slug: c", "slug: cargo", true, nil},
-		{"the site's name", "site: Demo", "site: Deck", true, nil},
+		{"a slug", "path: c", "path: cargo", true, nil},
+		{"the site's name", "title: Demo", "title: Deck", true, nil},
 	} {
 		st := mustParse(t, strings.Replace(file, tc.from, tc.to, 1))
 		all, changed := ChangedPages(base, st)
@@ -55,7 +55,7 @@ pages:
 			t.Errorf("%s: all %v, changed %v; want %v, %v", tc.name, all, changed, tc.all, tc.changed)
 		}
 	}
-	less := mustParse(t, file[:strings.Index(file, "  - slug: c")])
+	less := mustParse(t, file[:strings.Index(file, "  - path: c")])
 	if all, _ := ChangedPages(base, less); !all {
 		t.Error("a page gone: not every page")
 	}

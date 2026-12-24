@@ -594,13 +594,13 @@ panels:
       - { tap_action: { action: navigate, navigation_path: /b } }
       - { control: shields }
 pages:
-  - slug: a
+  - path: a
     title: A
     columns:
       - - type: cells
           items:
             - { entity: sensor.x, name: X }
-  - slug: b
+  - path: b
     title: Bee
     columns:
       - - type: cells

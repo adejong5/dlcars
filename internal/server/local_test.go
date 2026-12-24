@@ -68,7 +68,7 @@ func TestLocalPicture(t *testing.T) {
 	path := filepath.Join(dir, "pics.yaml")
 	os.WriteFile(path, []byte(`
 pages:
-  - slug: plan
+  - path: plan
     title: Plan
     columns:
       - - type: picture

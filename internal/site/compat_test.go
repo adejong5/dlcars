@@ -20,7 +20,7 @@ panels:
   - buttons:
       - { page: a, label: Home }
 pages:
-  - slug: a
+  - path: a
     title: A
     columns:
       - - kind: cells
@@ -64,7 +64,7 @@ pages:
 func TestCopiedCards(t *testing.T) {
 	s, err := Parse("site.yaml", []byte(`
 pages:
-  - slug: a
+  - path: a
     title: A
     columns:
       - - type: custom:lcards-chart
@@ -90,7 +90,7 @@ pages:
 			t.Errorf("warning %d = %q", i, s.Warnings[i].Msg)
 		}
 	}
-	if _, err := Parse("site.yaml", []byte("pages:\n  - slug: a\n    title: A\n    columns:\n      - - { type: custom:lcards-button }\n")); err == nil ||
+	if _, err := Parse("site.yaml", []byte("pages:\n  - path: a\n    title: A\n    columns:\n      - - { type: custom:lcards-button }\n")); err == nil ||
 		!strings.Contains(err.Error(), "draws LCARdS's chart and slider cards") {
 		t.Errorf("another LCARdS card: %v", err)
 	}
@@ -139,7 +139,7 @@ func TestAlertKeys(t *testing.T) {
 func TestSegments(t *testing.T) {
 	s := mustParse(t, `
 pages:
-  - slug: a
+  - path: a
     title: A
     columns:
       - - type: readouts
@@ -161,7 +161,7 @@ pages:
 		{"{ from: 1 }", "needs a color"},
 		{"{ from: 1, color: red, label: Hot }", "show the value, not a segment's label"},
 	} {
-		_, err := Parse("site.yaml", []byte("pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: meters\n          items:\n            - { entity: sensor.x, max: 1, segments: ["+tc.yaml+"] }\n"))
+		_, err := Parse("site.yaml", []byte("pages:\n  - path: a\n    title: A\n    columns:\n      - - type: meters\n          items:\n            - { entity: sensor.x, max: 1, segments: ["+tc.yaml+"] }\n"))
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: %v, want %q", tc.yaml, err, tc.want)
 		}
@@ -234,7 +234,7 @@ func TestAlertIsAnimations(t *testing.T) {
 		{`alert: ["between_exclusive:2:5"]`, `while: { above: 2, below: 5 }`},
 		{`alert: [active]`, `it has none for "active"`},
 	} {
-		_, err := Parse("test.yaml", []byte("pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: cells\n          items:\n            - { entity: binary_sensor.x, "+c.yaml+" }\n"))
+		_, err := Parse("test.yaml", []byte("pages:\n  - path: a\n    title: A\n    columns:\n      - - type: cells\n          items:\n            - { entity: binary_sensor.x, "+c.yaml+" }\n"))
 		if err == nil || !strings.Contains(err.Error(), "alert is animations, LCARdS's") || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v", c.yaml, err)
 		}

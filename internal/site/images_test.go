@@ -34,7 +34,7 @@ func pictureSite(t *testing.T, images map[string][]byte, sections ...string) str
 		}
 	}
 	var b strings.Builder
-	b.WriteString("pages:\n  - slug: plan\n    title: Plan\n    columns:\n      -\n")
+	b.WriteString("pages:\n  - path: plan\n    title: Plan\n    columns:\n      -\n")
 	for _, s := range sections {
 		b.WriteString("        - " + s + "\n")
 	}
@@ -57,7 +57,7 @@ func pngOf(t *testing.T, w, h int) []byte {
 func TestPicture(t *testing.T) {
 	path := pictureSite(t, map[string][]byte{"deck.svg": []byte(testSVG), "plans/hull.png": pngOf(t, 4, 3)},
 		`{ type: picture, image: deck.svg }`,
-		`{ heading: Hull, type: picture, image: plans/hull.png, alt_text: The hull, frame: bracket, height: 240, width: 20rem, fit: cover }`,
+		`{ heading: Hull, type: picture, image: plans/hull.png, alt_text: The hull, frame: bracket, height: 240, width: 20rem, fit_mode: cover }`,
 		`{ type: picture, image: deck.svg, frame: picture }`)
 	s, err := LoadFile(path)
 	if err != nil {
@@ -111,8 +111,8 @@ func TestPictureProblems(t *testing.T) {
 		{`{ type: picture, image: fake.png }`, "isn't the PNG file its name says"},
 		{`{ type: picture, image: big.svg }`, "up to 4 MB"},
 		{`{ type: picture, image: deck.svg, frame: brackets }`, `frame "brackets": use one of none, picture, bracket (did you mean "bracket"?)`},
-		{`{ type: picture, image: deck.svg, fit: cover }`, "give it a height"},
-		{`{ type: picture, image: deck.svg, height: 10, fit: stretch }`, `fit "stretch": use one of contain, cover, fill`},
+		{`{ type: picture, image: deck.svg, fit_mode: cover }`, "give it a height"},
+		{`{ type: picture, image: deck.svg, height: 10, fit_mode: stretch }`, `fit_mode "stretch": use one of contain, cover, fill`},
 		{`{ type: picture, image: deck.svg, height: tall }`, "height: write a number"},
 		{`{ type: picture, image: deck.svg, width: wide }`, "width: write a number"},
 		{`{ type: picture, image: deck.svg, color: gold }`, `"color" does not apply to a picture section`},

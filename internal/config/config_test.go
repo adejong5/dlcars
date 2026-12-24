@@ -97,7 +97,7 @@ func TestAddonOptions(t *testing.T) {
 // The app pairs consoles by default, takes HTTPS from the ssl folder, and
 // reaches Home Assistant directly with a user's token.
 func TestAddonSecurityOptions(t *testing.T) {
-	for _, k := range []string{"HA_TOKEN", "HA_HOST", "PAIRING", "TLS_CERT", "TLS_KEY", "DEVICES", "INGRESS_PORT", "ADMIN_KEY", "TRUSTED_PROXIES", "ADMIN_PORT", "CLOUDS_URL"} {
+	for _, k := range []string{"HA_TOKEN", "HA_HOST", "PAIRING", "TLS_CERT", "TLS_KEY", "DEVICES", "DATA", "INGRESS_PORT", "ADMIN_KEY", "TRUSTED_PROXIES", "ADMIN_PORT", "CLOUDS_URL"} {
 		t.Setenv(k, "")
 		os.Unsetenv(k)
 	}
@@ -148,6 +148,13 @@ func TestAddonSecurityOptions(t *testing.T) {
 	if c = load(opts); !c.Pairing || c.IngressAddr != "" || c.DevicesPath != "data/devices.json" || c.TLS() || c.Dev || c.DebugAPI {
 		t.Errorf("standalone %+v", c)
 	}
+	t.Setenv("DATA", "/srv/dlcars")
+	t.Setenv("DEVICES", "/old/devices.json")
+	if c = load(opts); c.DataDir != "/srv/dlcars" || c.DevicesPath != "/srv/dlcars/devices.json" || c.OldDevices != "/old/devices.json" {
+		t.Errorf("DATA, and DEVICES kept to refuse: %+v", c)
+	}
+	os.Unsetenv("DATA")
+	os.Unsetenv("DEVICES")
 	t.Setenv("CLOUDS_URL", "OFF")
 	if c = load(opts); c.CloudsBase != "" {
 		t.Errorf("CLOUDS_URL=off: %q", c.CloudsBase)

@@ -43,7 +43,7 @@ have none.
 
 | Where | Settings that may be templates | When a new result shows |
 |---|---|---|
-| The site ([Pages](pages.md)) | `site`, `theme` ([Themes](pages.md#themes)) | the name: its text swapped on every page; the theme: every page that follows it loads again, at most once in 30 seconds |
+| The site ([Pages](pages.md)) | `title`, `theme` ([Themes](pages.md#themes)) | the name: its text swapped on every page; the theme: every page that follows it loads again, at most once in 30 seconds |
 | A page | `title`, `banner`, `theme` | the title and banner: their texts swapped; the theme: the page loads again, at most once in 30 seconds |
 | A section | `heading`; `color` (`controls`, `readouts`) | its heading's text, or its color's rule, swapped |
 | A sidebar's page link or label, the frame's or a panel's | `name`; a link's `navigation_path` | the name: its text swapped; the link: the button swapped |
@@ -59,7 +59,7 @@ have none.
 | Items, chart sources, controls, entity buttons and sliders | `entity` ([below](#an-entity-written-as-a-template)) | what shows it redrawn; a chart drawn again with the new entity's history |
 | **Layout:** a page ([below](#layout-settings)) | `screen`; each column's `width` | ⚠️ **the whole page reloads** on every console showing it, at most once in 30 seconds |
 | **Layout:** a chart, slider or picture section | the chart's `height`; the slider's or picture's `height` and `width` | ⚠️ **every page showing it reloads** (a panel's: every page), at most once in 30 seconds |
-| **Structure:** anywhere else ([below](#structural-templates)) | any other setting, such as a page's `slug` or a section's `type`; a whole list, such as `items` | ⚠️ **the site is built again, and every page it changes reloads** (a slug, a title or a site setting: every page), at most once in 30 seconds |
+| **Structure:** anywhere else ([below](#structural-templates)) | any other setting, such as a page's `path` or a section's `type`; a whole list, such as `items` | ⚠️ **the site is built again, and every page it changes reloads** (a path, a title or a site setting: every page), at most once in 30 seconds |
 
 Each template runs once per change on the server, however many consoles
 show it ([When they run again](#when-they-run-again)); the last column is
@@ -87,9 +87,9 @@ results in **live slots**: a new result swaps only that text on every
 console showing it, and no page loads again.
 
 ```yaml
-site: "{{ states('input_text.ship_name') }}"
+title: "{{ states('input_text.ship_name') }}"
 pages:
-  - slug: bridge
+  - path: bridge
     title: "[[[ return states['sun.sun'].state === 'below_horizon' ? 'Night watch' : 'Bridge' ]]]"
     columns:
       - - type: readouts
@@ -103,7 +103,7 @@ pages:
   sidebar read the site's `variables`; a page's title, banner and sections
   read the page's.
 - **Until a result:** the site's name shows `LCARS`, a title the page's
-  slug, a banner its default, a page link's name its page's title, a
+  path, a banner its default, a page link's name its page's title, a
   heading nothing, and a color the theme's. A page without a `banner`
   follows its title's and the site's name's results.
 - **Where they show:** a title in its page's sidebar block on every page,
@@ -120,7 +120,7 @@ lays out**, on every console showing it.
 
 ```yaml
 pages:
-  - slug: bridge
+  - path: bridge
     title: Bridge
     screen: "{{ 'kiosk' in states('input_select.bridge_display') and '1280x800' or '1920x1080' }}"
     columns:
@@ -151,7 +151,7 @@ pages:
 ## Structural templates
 
 A template in any setting the table above doesn't name, such as a page's
-`slug`, a section's `type` or `pill_cols`, or in place of a whole list,
+`path`, a section's `type` or `columns`, or in place of a whole list,
 is a **structural template**. The site file is then a template of
 itself: the site is built from the file with each structural template's
 result in its place, and **built again when a result changes**, as when
@@ -160,7 +160,7 @@ console.
 
 ```yaml
 pages:
-  - slug: deck
+  - path: deck
     title: Deck
     columns:
       - - type: "{states.input_select.deck_view.state}"   # cells or readouts
@@ -178,20 +178,20 @@ pages:
   result is a value, typed as YAML types it: `3` is a number.
 - ⚠️ **A list or mapping result is read as part of the site file.** It
   can't hold an action (`tap_action`, `hold_action`, `perform_action`,
-  `service`, `data`, `target`) or a template, but the controls of the
+  `data`, `target`) or a template, but the controls of the
   entities it names act as they would in the file. Build one only from
   states you control, never from one a person or device outside your
   home can set (a text helper anyone may edit, an MQTT topic, a calendar
   or a media title).
 - **A result that makes a site the file couldn't be** (an unknown type, a
-  slug used twice) keeps the last good site, and the Core shows its
+  path used twice) keeps the last good site, and the Core shows its
   problems at the template's line. A result written as a template is
   refused: a result is never run as one.
 - **At most once in 30 seconds** the site is built again: a result that
   changes again within them builds it once when they end.
 - **Variables:** a structural template on a page reads the page's
   variables, and anywhere else the site's. It has no entity.
-- **A changed slug:** consoles on the old page go to the site's first
+- **A changed path:** consoles on the old page go to the site's first
   page, as when a page is taken out of the file.
 - **Not structural:** templates in `variables` and `presets`, which are
   read where they are used, and in a slider's `style` and `text`, which
@@ -213,7 +213,7 @@ controls:
     name: Light
     entity: "light.{variables.room}"
 pages:
-  - slug: climate
+  - path: climate
     title: Climate
     columns:
       - - type: readouts

@@ -99,7 +99,7 @@ func TestHistoryCacheSweep(t *testing.T) {
 func TestChartEntities(t *testing.T) {
 	srv := themeServer(t, "", `
 pages:
-  - slug: a
+  - path: a
     title: A
     columns:
       - - type: chart

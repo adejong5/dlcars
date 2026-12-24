@@ -88,7 +88,7 @@ func TestSliderReads(t *testing.T) {
 func TestSliderBuiltID(t *testing.T) {
 	const file = `
 pages:
-  - slug: bridge
+  - path: bridge
     title: Bridge
     columns:
       - - type: slider
@@ -177,7 +177,7 @@ pages:
 func TestSliderBuiltIDRead(t *testing.T) {
 	st, err := site.Parse("site.yaml", []byte(`
 pages:
-  - slug: bridge
+  - path: bridge
     title: Bridge
     columns:
       - - type: slider
@@ -262,7 +262,7 @@ func TestSliderReadsAttributeCap(t *testing.T) {
 func TestSliderBuiltIDMoves(t *testing.T) {
 	st, err := site.Parse("site.yaml", []byte(`
 pages:
-  - slug: bridge
+  - path: bridge
     title: Bridge
     columns:
       - - type: slider

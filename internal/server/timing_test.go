@@ -9,7 +9,7 @@ import (
 
 const timingYAML = `
 pages:
-  - slug: a
+  - path: a
     title: A
     columns:
       - - type: chart

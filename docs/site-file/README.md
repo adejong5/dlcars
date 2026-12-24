@@ -4,7 +4,7 @@ A site's dashboards are **data, not code**: one YAML file listing its pages,
 their sections, the readouts in them, and the controls. Duotronic LCARS reads the
 file, checks it, and renders it.
 
-- [Pages](pages.md): slugs, titles, banners, columns
+- [Pages](pages.md): paths, titles, banners, columns
 - [Sections](sections.md): the section types
 - [Items](items.md): the readouts in a section and their settings
 - [Charts](charts.md): LCARdS's chart card: history, timelines, pies, gauges, sankeys and more
@@ -44,7 +44,7 @@ covers serving several.
 The server checks each file every two seconds, and the folder for files
 added or removed. **Save a change and every open page it changed
 refreshes itself**: all of the site's pages when the change is to what
-every page shows (the site's settings, its controls, a page's slug or
+every page shows (the site's settings, its controls, a page's path or
 title), else only those pages. A change with mistakes is rejected: every problem is
 listed with its line number in the Core (`/`), in the log and under
 its site's `errors` in `/healthz`, and the site's last good version keeps
@@ -110,7 +110,7 @@ so on).
 <!-- generated: top -->
 | Setting | Required | Meaning |
 |---|---|---|
-| `site` |  | The installation's name, shown in the frame and in default banners. A [template](templates.md#page-level-texts) shows its result, live. |
+| `title` |  | The installation's name, as a Home Assistant dashboard's `title`: shown in the frame and in default banners. A [template](templates.md#page-level-texts) shows its result, live. |
 | `alert` |  | Whether the pages follow LCARdS's alert mode (`input_select.lcards_alert_mode`): `follow` (the default) recolors them for a red, yellow, blue, gray or black alert; `ignore` keeps the theme's colors ([Alerts](alerts.md)). |
 | `alert_overlay` |  | How the pages show an alert, with LCARdS's alert overlay card's settings: the alert symbol over the page, or in a band across it ([The overlay](alerts.md#the-overlay)). `false` turns it off. |
 | `theme` |  | The pages' theme ([Themes](pages.md#themes)): a theme's name, `{ entity }` for an entity whose state is one, or a template that returns one: `[[[ … ]]]`, Jinja2 (`{{ … }}`), or text with tokens such as `{states.input_select.lcars_theme.state}`. Default: the server's default theme (`THEME`, the app's **Default theme**). |
@@ -125,15 +125,15 @@ so on).
 ## A minimal site
 
 ```yaml
-site: EXAMPLE
+title: EXAMPLE
 
 controls:
   hvac: { name: HVAC, entity: climate.house }
 
 pages:
-  - slug: climate
+  - path: climate
     title: Climate
-    controls: [hvac]                      # ctl-nav: this page's quick action
+    quick_actions: [hvac]                      # ctl-nav: this page's quick action
     columns:
       - - heading: Temperatures
           type: meters
@@ -142,7 +142,7 @@ pages:
             - { entity: sensor.kitchen_temp, name: Kitchen, preset: room_temp_f }
       - - heading: Status
           type: cells
-          pill_cols: 1
+          columns: 1
           items:
             - { entity: climate.house, name: HVAC }
             - { entity: binary_sensor.window, name: Window, preset: [opened, blink_on] }

@@ -33,6 +33,13 @@ func serve(cfg config.Config) {
 	}
 	log := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: level}))
 
+	// DEVICES, a file in the folder DATA names, is refused: ignored, it
+	// would leave the paired consoles behind.
+	if cfg.OldDevices != "" {
+		log.Error("DEVICES is now DATA, the folder its file is in: set DATA=" + filepath.Dir(cfg.OldDevices) + " and remove DEVICES")
+		os.Exit(1)
+	}
+
 	// Pairing and HTTPS on the consoles' port (decisions/0014).
 	if cfg.AdminKey != "" && weakAdminKey(cfg.AdminKey) {
 		log.Warn("ADMIN_KEY looks easy to guess: it needn't be remembered, so make a random one with: openssl rand -hex 16")

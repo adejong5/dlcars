@@ -13,13 +13,13 @@ const structureSite = `
 variables:
   kind: cells
 pages:
-  - slug: "{states.input_text.slug.state}"
+  - path: "{states.input_text.slug.state}"
     title: A
     variables:
       kind: readouts
     columns:
       - - type: "{variables.kind}"
-          pill_cols: "{states.input_number.cols.state}"
+          columns: "{states.input_number.cols.state}"
           items: "{{ states('input_text.items') }}"
         - type: cells
           items:
@@ -105,7 +105,7 @@ func TestStructureBadResults(t *testing.T) {
 func TestNoStructure(t *testing.T) {
 	st := mustParse(t, `
 pages:
-  - slug: a
+  - path: a
     title: "{states.sensor.x.state}"
     columns: [[{ type: cells, items: [{ entity: sensor.x, name: "{{ states('sensor.y') }}" }] }]]
 `)

@@ -15,7 +15,7 @@ func sliderServer(t *testing.T) *Server {
 	t.Helper()
 	st, err := site.Parse("site.yaml", []byte(`
 pages:
-  - slug: bridge
+  - path: bridge
     title: Bridge
     columns:
       - - type: slider
@@ -126,7 +126,7 @@ func TestSliderSets(t *testing.T) {
 func TestSliderOtherEntity(t *testing.T) {
 	st, err := site.Parse("site.yaml", []byte(`
 pages:
-  - slug: bridge
+  - path: bridge
     title: Bridge
     columns:
       - - type: slider
@@ -160,7 +160,7 @@ pages:
 func TestSliderStatesRead(t *testing.T) {
 	st, err := site.Parse("site.yaml", []byte(`
 pages:
-  - slug: bridge
+  - path: bridge
     title: Bridge
     columns:
       - - type: slider
@@ -202,7 +202,7 @@ pages:
 func TestSliderTemplatedEntity(t *testing.T) {
 	st, err := site.Parse("site.yaml", []byte(`
 pages:
-  - slug: bridge
+  - path: bridge
     title: Bridge
     columns:
       - - type: slider

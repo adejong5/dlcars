@@ -14,12 +14,12 @@ func themeSite(theme, pageTheme string) string {
 		s += "theme: " + theme + "\n"
 	}
 	s += `pages:
-  - slug: a
+  - path: a
     title: A
     columns:
       - - type: cells
           items: [{ entity: light.bridge }]
-  - slug: b
+  - path: b
     title: B
 `
 	if pageTheme != "" {

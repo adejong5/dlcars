@@ -22,9 +22,9 @@ panels:
   - buttons:
       - { control: bridge, state_content: brightness }
 pages:
-  - slug: a
+  - path: a
     title: A
-    controls: [bridge, { control: bridge, show_name: false }]
+    quick_actions: [bridge, { control: bridge, show_name: false }]
     columns:
       - - type: controls
           groups: [[{ control: bridge, show_state: true }]]
@@ -114,9 +114,9 @@ panels:
       - { control: floods, color: { inactive: gray } }
       - { name: Label, text_color: ice }
 pages:
-  - slug: a
+  - path: a
     title: A
-    controls: [floods, motion, gone]
+    quick_actions: [floods, motion, gone]
     columns:
       - - type: controls
           groups: [[{ control: motion, color: sunflower }]]

@@ -12,7 +12,7 @@ import (
 func TestReadoutValueWidth(t *testing.T) {
 	st, err := site.Parse("ro.yaml", []byte(`
 pages:
-  - slug: ro
+  - path: ro
     title: Readouts
     columns:
       - - type: readouts
