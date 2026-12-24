@@ -22,7 +22,7 @@ serves HTTPS, even when the consoles' port doesn't
 
 A page's address is `<scheme>://<host>:<port>/<site>/<page>`, where
 `<site>` is the site file's name (`bridge` for `bridge.yaml`) and `<page>`
-the page's `slug`. A paired console needs only `<scheme>://<host>:<port>/`:
+the page's `path`. A paired console needs only `<scheme>://<host>:<port>/`:
 it goes on to its page ([Which site and page](#which-site-and-page)). The
 Core's **Pages** tab lists every page's address, and its **Consoles** tab
 shows the address, HTTPS and pairing at a glance.
@@ -147,7 +147,7 @@ the console and, with more than one site, the site it shows:
 The console opens its site's first page within a few seconds and keeps a
 cookie that lets it in from then on. **Consoles** lists the paired
 consoles; revoking one makes it show a new code. The server keeps them in
-`DEVICES`; in a container, that is the `data/` folder
+the `DATA` folder; in a container, that is the `data/` folder
 ([Running it in a container](running.md#1-make-its-folder)), so they
 survive updates.
 

@@ -36,7 +36,7 @@ type frameData struct {
 	Theme                string // color overlay stylesheet name ("" = the classic base)
 	Base                 string // ingress path prefix ("" when standalone)
 	Live                 bool   // open the SSE stream (dashboard pages)
-	Page                 string // the dashboard page's slug: its stream carries this page's elements only
+	Page                 string // the dashboard page's path: its stream carries this page's elements only
 	Watch                bool   // reload when the site or its problems change (the Core)
 	Refresh              int    // load the page again every this many seconds (pairing); 0 = never
 	Home                 bool   // the home block ("LCARS") links to HomeHref

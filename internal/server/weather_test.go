@@ -24,7 +24,7 @@ import (
 
 const weatherSite = `
 pages:
-  - slug: w
+  - path: w
     title: W
     columns:
       - - heading: Atmosphere
@@ -37,7 +37,7 @@ pages:
           animate: false
           latitude: -33.9
           longitude: 151.2
-  - slug: l
+  - path: l
     title: L
     columns:
       - - type: weather

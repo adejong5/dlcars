@@ -16,19 +16,19 @@ import (
 // slotsSite writes every page-level text, and a section's color, as
 // templates.
 const slotsSite = `
-site: "{states.input_text.ship.state}"
+title: "{states.input_text.ship.state}"
 sidebar:
   - { name: "{states.input_text.link.state}", tap_action: { action: navigate, navigation_path: /a } }
   - { tap_action: { action: navigate, navigation_path: /b } }
 pages:
-  - slug: a
+  - path: a
     title: "{states.input_text.title.state}"
     columns:
       - - type: readouts
           heading: "[[[ return states['input_text.head'].state ]]]"
           color: "{states.input_text.hue.state}"
           items: [{ entity: sensor.demo_temperature }]
-  - slug: b
+  - path: b
     title: B
     banner: "{{ states('input_text.banner') }}"
     columns:
@@ -84,9 +84,9 @@ func TestPageSlots(t *testing.T) {
 // a link without a name follows its page's title.
 func TestPageSlotDefaults(t *testing.T) {
 	srv := themeServer(t, "", `
-site: "{{ states('input_text.ship') | upper }}"
+title: "{{ states('input_text.ship') | upper }}"
 pages:
-  - slug: a
+  - path: a
     title: "{{ states('input_text.title') | upper }}"
     columns: [[{ type: cells, items: [{ entity: sensor.demo_temperature }] }]]
 `)

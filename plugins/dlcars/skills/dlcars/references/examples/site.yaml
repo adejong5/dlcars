@@ -11,7 +11,7 @@
 #
 #   go run ./cmd/dlcars check examples/site.yaml
 
-site: EXAMPLE
+title: EXAMPLE
 alert: follow                  # recolor for LCARdS's alert mode (the default); ignore keeps the colors
 alert_overlay:                 # LCARdS's alert overlay card's settings; false shows no symbol
   conditions:
@@ -51,7 +51,7 @@ controls:
 panels:
   - - heading: Status          # a panel of sections
       type: cells
-      pill_cols: 1
+      columns: 1
       items:
         - { entity: sensor.crew_aboard, name: Aboard }
         - { entity: binary_sensor.shuttle_bay, name: Shuttle Bay, preset: opened }
@@ -61,15 +61,15 @@ panels:
       - { name: 47-0251 }      # a label only
 
 pages:
-  - slug: ops
+  - path: ops
     title: Operations
-    controls: [shields, red_alert]
+    quick_actions: [shields, red_alert]
     columns:                   # each at least 400px wide unless it says; they share what's left
       - width: 300             # a narrower column, so the next fits beside it
         sections:
           - heading: Security
             type: cells
-            pill_cols: 1
+            columns: 1
             items:
               - { entity: sensor.grid_power, name: Grid, float_precision: 1 }
               - { entity: binary_sensor.airlock_2, name: Airlock 2, preset: [opened, blink_on] }
@@ -83,7 +83,7 @@ pages:
               - { entity: binary_sensor.cargo_1_motion, name: Cargo 1, preset: motion }
       - - heading: Lighting
           type: controls
-          pill_cols: 3
+          columns: 3
           color: gold
           groups:
             - [bridge, ready_room, mess_hall, sickbay, engineering]   # middle piece
@@ -94,10 +94,10 @@ pages:
           preset: pills-left-border-rounded
           text: { state: { show: true } }
 
-  - slug: thermal
+  - path: thermal
     title: Thermal
     screen: 1280x800           # laid out for a smaller console (default 1920x1080)
-    controls: [stations]
+    quick_actions: [stations]
     columns:                   # two 300px columns fit side by side at 1280 wide
       - width: 300
         sections:
@@ -109,7 +109,7 @@ pages:
               - { entity: sensor.cargo_humidity, name: Cargo, preset: percent }
           - heading: Environment
             type: controls
-            pill_cols: 1
+            columns: 1
             color: ice
             groups: [[climate, airlock]]
       - width: 300
@@ -126,7 +126,7 @@ pages:
               - { entity: sensor.shuttle_1_battery, name: Shuttle 1, preset: battery }
               - { entity: sensor.uplink_download, name: Uplink, max: 500, unit: " Mb/s", float_precision: 1, color: african-violet }
 
-  - slug: systems
+  - path: systems
     title: Systems
     columns:
       # A data cascade: three cells per column (usage, temperature, load).
@@ -165,7 +165,7 @@ pages:
             - { entity: sensor.impulse_power, name: Impulse, unit: " MW", float_precision: 1 }
             - { entity: sensor.life_support_power, name: Life support, unit: " MW", float_precision: 1 }
 
-  - slug: history
+  - path: history
     title: History
     columns:
       # Charts are LCARdS's chart card: each source's history from Home
@@ -211,7 +211,7 @@ pages:
             - { entity: light.bridge, name: Bridge }
             - { entity: binary_sensor.airlock_2, name: Airlock 2, states: { on: OPEN, off: SEALED } }
 
-  - slug: atmosphere
+  - path: atmosphere
     title: Atmosphere
     columns:
       # The Earth from orbit over Home Assistant's home, with the weather

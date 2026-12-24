@@ -82,7 +82,7 @@ func without(settings []setting, names ...string) []setting {
 }
 
 var topSettings = []setting{
-	{"site", false, "The installation's name, shown in the frame and in default banners. A [template](templates.md#page-level-texts) shows its result, live.", orTemplate(tStr)},
+	{"title", false, "The installation's name, as a Home Assistant dashboard's `title`: shown in the frame and in default banners. A [template](templates.md#page-level-texts) shows its result, live.", orTemplate(tStr)},
 	{"alert", false, "Whether the pages follow LCARdS's alert mode (`input_select.lcards_alert_mode`): `follow` (the default) recolors them for a red, yellow, blue, gray or black alert; `ignore` keeps the theme's colors ([Alerts](alerts.md)).",
 		map[string]any{"type": "string", "enum": []string{string(AlertFollow), string(AlertIgnore)}}},
 	{"alert_overlay", false, "How the pages show an alert, with LCARdS's alert overlay card's settings: the alert symbol over the page, or in a band across it ([The overlay](alerts.md#the-overlay)). `false` turns it off.",
@@ -104,7 +104,7 @@ var topSettings = []setting{
 }
 
 var pageSettings = []setting{
-	{"slug", true, "The page's URL path in its site (`/home/climate` in the site `home`). Lower-case letters, digits and `-`; not " + reservedList() + ".",
+	{"path", true, "The page's address in its site, as a Home Assistant view's `path` (`/home/climate` in the site `home`). Lower-case letters, digits and `-`; not " + reservedList() + ".",
 		map[string]any{"type": "string", "pattern": slugRe.String(), "not": map[string]any{"enum": reservedSlugs()}}},
 	{"title", true, "Shown on the page's sidebar block and in its banner. A [template](templates.md#page-level-texts) shows its result, live.", orTemplate(tStr)},
 	{"banner", false, "The large banner text. Default: the site name and title in capitals, `EXAMPLE • CLIMATE`. A [template](templates.md#page-level-texts) shows its result, live.", orTemplate(tStr)},
@@ -113,7 +113,7 @@ var pageSettings = []setting{
 		orTemplate(map[string]any{"type": "string", "pattern": screenRe.String()})},
 	{"theme", false, "The page's theme, in place of the site's: a theme's name, `{ entity }` or a template ([Themes](pages.md#themes)).", tTheme},
 	{"variables", false, "The page's own [variables](pages.md#variables), over its site's of the same names.", tVariables},
-	{"controls", false, "Control ids for the quick-action buttons under the banner ([Controls](controls.md)), or `{ control, show_name, show_state, state_content }` ([What a button shows](controls.md#what-a-button-shows)). Keep it to one or two.",
+	{"quick_actions", false, "Control ids for the quick-action buttons under the banner ([Controls](controls.md)), or `{ control, show_name, show_state, state_content }` ([What a button shows](controls.md#what-a-button-shows)). Keep it to one or two.",
 		map[string]any{"type": "array", "items": tCtlPlace}},
 	{"columns", true, "Columns left to right; each is a list of [sections](sections.md) top to bottom, or `{ width, sections }` ([Column widths](pages.md#column-widths)).",
 		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"oneOf": []any{
@@ -175,8 +175,8 @@ var sectionSettings = []setting{
 		map[string]any{"type": "array", "minItems": 1}},
 	{"groups", false, "`controls`: lists of control ids, one list per bezel piece (below); an id may be `{ control, show_name, show_state, state_content }` ([What a button shows](controls.md#what-a-button-shows)).",
 		map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"type": "array", "minItems": 1, "items": tCtlPlace}}},
-	{"pill_cols", false, "`cells` and `controls`: the pill grid, `1` for wide rows or `3` for a dense array; default 2 across. Which ends of each pill are rounded: [Pill corners](sections.md#pill-corners).",
-		map[string]any{"enum": []int{1, 3}}},
+	{"columns", false, "`cells` and `controls`: the pill grid's columns, as Home Assistant's grid card's: `1` for wide rows, `2` (the default) or `3` for a dense array. Which ends of each pill are rounded: [Pill corners](sections.md#pill-corners).",
+		map[string]any{"enum": []int{1, 2, 3}}},
 	{"color", false, "`controls`: the bezel [color](colors.md); `readouts`: the readout shell color. A [template](templates.md#page-level-texts) shows its result, live.", tColorT},
 }
 
@@ -227,9 +227,9 @@ var pictureSettings = []setting{
 	{"image_entity", false, "Instead of `image`, an `image`, `camera` or `person` entity whose picture it shows, as Home Assistant does: an image entity's and a person's when it changes, a camera's every 10 seconds.", map[string]any{"type": "string", "pattern": `^(image|camera|person)\.[a-z0-9_]+$`}},
 	{"alt_text", false, "What the image shows, for a screen reader; without it the picture is decoration.", tStr},
 	{"frame", false, "What is drawn round it: `none` (the default), `picture` (the image frame, the `heading` its title) or `bracket` (a bracket on each side).", tEnum(PictureFrames)},
-	{"height", false, "The picture's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; the image fits it as `fit` says. Default the image's own shape at the picture's width. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly.", orTemplate(tLength)},
+	{"height", false, "The picture's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; the image fits it as `fit_mode` says. Default the image's own shape at the picture's width. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly.", orTemplate(tLength)},
 	{"width", false, "The picture's width, in the same units as `height`; default its column's. It never grows past its column. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly.", orTemplate(tLength)},
-	{"fit", false, "With a `height`: `contain` shows the whole image (the default), `cover` fills the box and crops the image, `fill` stretches the image to the box.", tEnum(PictureFits)},
+	{"fit_mode", false, "With a `height`, as Home Assistant's picture cards take it: `contain` shows the whole image (the default), `cover` fills the box and crops the image, `fill` stretches the image to the box.", tEnum(PictureFits)},
 	{"inline", false, "`true` draws an SVG from the `" + ImageDir + "` folder in the page, where it takes the theme's colors: `currentColor` and `var(--…)` in its styles ([Theme colors](#theme-colors)). Up to 256 KB.", tBool},
 	{"tap_action", false, "A press opens a page, as Home Assistant's: `{ action: navigate, navigation_path: /engineering }`; or `{ action: none }`, the default. A `navigation_path` [template](templates.md#layout-settings) swaps the link, live.", tNavigate},
 }
@@ -433,7 +433,7 @@ var placeSettings = []setting{
 	{"state_content", false, "What its state shows here; default the control's.", tStateContent},
 	{"color", false, "Its colors here, as the control's `color`; default the control's.", tCtlColor},
 	{"text_color", false, "Its text colors here, as the control's `text_color`; default the control's.", tCtlColor},
-	{"rounded", false, "In a controls section: which ends of its pill are rounded, `both`, `none`, `left` or `right`; default as a cell's ([Pill corners](sections.md#pill-corners)). Not in a page's `controls`, which are rounded at both ends.", tEnum(PillRounded)},
+	{"rounded", false, "In a controls section: which ends of its pill are rounded, `both`, `none`, `left` or `right`; default as a cell's ([Pill corners](sections.md#pill-corners)). Not in a page's `quick_actions`, which are rounded at both ends.", tEnum(PillRounded)},
 }
 
 // SchemaJSON returns the site file's JSON Schema (draft-07, which YAML editor
@@ -462,11 +462,9 @@ func SchemaJSON() []byte {
 			"description": "What pressing the control does.",
 			"type":        "object", "additionalProperties": false, "required": []string{"action"},
 			"properties": map[string]any{
-				"action":         tEnum([]string{"toggle", "perform-action", "call-service", "none"}),
+				"action":         tEnum([]string{"toggle", "perform-action", "none"}),
 				"perform_action": orTemplate(map[string]any{"type": "string", "pattern": `^[a-z0-9_]+\.[a-z0-9_]+$`, "description": "perform-action: the action, domain.action"}),
-				"service":        map[string]any{"type": "string", "description": "Home Assistant's older name for perform_action"},
 				"data":           map[string]any{"type": "object", "description": "perform-action: the action's data; any value may be a template, worked out at the press"},
-				"service_data":   map[string]any{"type": "object", "description": "Home Assistant's older name for data"},
 				"target": map[string]any{"type": "object", "additionalProperties": false, "description": "perform-action: what it acts on; any id may be a template, worked out at the press",
 					"properties": map[string]any{"entity_id": map[string]any{"oneOf": []any{tStr, tStrList}}, "device_id": map[string]any{"oneOf": []any{tStr, tStrList}},
 						"area_id": map[string]any{"oneOf": []any{tStr, tStrList}}, "floor_id": map[string]any{"oneOf": []any{tStr, tStrList}}, "label_id": map[string]any{"oneOf": []any{tStr, tStrList}}}},

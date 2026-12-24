@@ -17,11 +17,11 @@ import (
 func overlaySite(t *testing.T, overlay string) *Server {
 	t.Helper()
 	srv := exampleServer(t)
-	yml := "site: T\n"
+	yml := "title: T\n"
 	if overlay != "" {
 		yml += "alert_overlay:\n" + overlay + "\n"
 	}
-	yml += "pages:\n  - { slug: a, title: A, columns: [[{ heading: H, type: cells, items: [{ entity: sensor.x }] }]] }\n"
+	yml += "pages:\n  - { path: a, title: A, columns: [[{ heading: H, type: cells, items: [{ entity: sensor.x }] }]] }\n"
 	st, err := site.Parse("t.yaml", []byte(yml))
 	if err != nil {
 		t.Fatal(err)

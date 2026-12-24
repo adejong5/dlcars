@@ -88,12 +88,12 @@ everything needed; then use sensible defaults and say what you chose.
 6. **Look at it.** If the server isn't running, start it (`go run
    ./cmd/dlcars` from the clone; `MOCK=true` shows fabricated data,
    `MOCK=false` with Home Assistant configured shows real values) and open
-   the page on the admin port, `https://localhost:8443/<site>/<slug>`. The
+   the page on the admin port, `https://localhost:8443/<site>/<path>`. The
    server pairs consoles, so the admin port is HTTPS with a certificate the
    server made: the browser warns about it once (a browser tool has to be
    told to accept it), then asks for the admin key: `ADMIN_KEY` from
    `.env`, or the key the server made, in `data/admin-key`. Or open
-   `http://localhost:8080/<site>/<slug>` as a console: it shows a code to
+   `http://localhost:8080/<site>/<path>` as a console: it shows a code to
    approve on the admin port's **Consoles** tab. Don't turn pairing off to
    skip either. Pages refresh on each save. With a browser
    tool, take a screenshot of each page at its `screen` size and look for crowding,
@@ -126,7 +126,7 @@ everything needed; then use sensible defaults and say what you chose.
   (`label`, `decimals`, `kind`, an item's `alert` …) is an error that names the
   current one: rename it.
 - **Pick the section type from the data** (`references/design/dashboards.md`):
-  - `cells` for states and short values, `pill_cols: 1` for long names.
+  - `cells` for states and short values, `columns: 1` for long names.
   - `meters` for one number against a range (`max` required).
   - `readouts` for a labeled value: a number, or any state (`home`, `open`,
     a `states` word such as MOTION). `max` is optional; on a number it sets
@@ -160,7 +160,7 @@ everything needed; then use sensible defaults and say what you chose.
     from the `images` folder beside the site files (`image: deck-plan.svg`)
     or Home Assistant's www folder (`image: /local/deck-plan.svg`; never a
     URL), with `alt_text`, and `frame: bracket` or
-    `frame: picture` round it, or none. `height` with `fit` (`contain`,
+    `frame: picture` round it, or none. `height` with `fit_mode` (`contain`,
     `cover`, `fill`) boxes it. Prefer SVG; ask the user for the file.
     `inline: true` draws an SVG from the `images` folder in the page, so
     `currentColor` and `style="fill: var(--orange)"` follow the theme and
@@ -203,7 +203,7 @@ everything needed; then use sensible defaults and say what you chose.
   column's `width`, a chart's, slider's or picture's size) and `theme`
   take templates too, but each new result
   reloads every console showing the page: avoid them, and never point
-  one at a sensor's reading. A template anywhere else (a slug, a
+  one at a sensor's reading. A template anywhere else (a page's path, a
   section's `type`, a whole `items` list) is structural: the site is
   built from its result and rebuilt, every page reloading, when it
   changes. Use one only when nothing else will do, and build a list
@@ -240,7 +240,7 @@ everything needed; then use sensible defaults and say what you chose.
   Config decides which; nothing in the site file). A control with `perform_action: lcards.red_alert` or
   `lcards.clear_alert` raises or clears one
   (`references/site-file/alerts.md`).
-- **Page slugs** are lower-case letters, digits and `-`, and can't be
+- **Page paths** are lower-case letters, digits and `-`, and can't be
   `healthz`. Order pages by how often they're used; the first is the home
   screen.
 - **Fit the screen.** About 2 to 4 columns per page and no more than a

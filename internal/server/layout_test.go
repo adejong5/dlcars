@@ -22,7 +22,7 @@ sidebar:
   - { name: A, tap_action: { action: navigate, navigation_path: /a } }
   - { name: B, tap_action: { action: navigate, navigation_path: /b } }
 pages:
-  - slug: a
+  - path: a
     title: A
     screen: "{states.input_text.screen.state}"
     columns:
@@ -31,7 +31,7 @@ pages:
           - type: chart
             height: "{states.input_text.height.state}"
             sources: [{ entity: sensor.demo_temperature }]
-  - slug: b
+  - path: b
     title: B
     columns: [[{ type: cells, items: [{ entity: sensor.demo_temperature }] }]]
 `
@@ -182,11 +182,11 @@ func TestLayoutReload(t *testing.T) {
 func TestPictureLinkSlot(t *testing.T) {
 	srv := themeServer(t, "", `
 pages:
-  - slug: a
+  - path: a
     title: A
     columns:
       - - { type: picture, image_entity: camera.demo, tap_action: { action: navigate, navigation_path: "/{states.input_text.target.state}" } }
-  - slug: b
+  - path: b
     title: B
     columns: [[{ type: cells, items: [{ entity: sensor.demo_temperature }] }]]
 `)

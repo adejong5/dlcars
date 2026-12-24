@@ -75,7 +75,7 @@ func TestColumnsWidth(t *testing.T) {
 func TestColumnWidths(t *testing.T) {
 	src := `
 pages:
-  - slug: a
+  - path: a
     title: A
     screen: 1366x768
     columns:
@@ -96,9 +96,9 @@ pages:
 		t.Errorf("600 + 204 + 200 warned: %+v", s.Warnings)
 	}
 	for _, c := range []struct{ src, want string }{
-		{"pages:\n  - slug: a\n    title: A\n    columns:\n      - { width: wide, sections: [{ type: cells, items: [{ entity: sensor.a }] }] }\n", "width: write a number of pixels"},
-		{"pages:\n  - slug: a\n    title: A\n    columns:\n      - { width: 200 }\n", "a column needs sections"},
-		{"pages:\n  - slug: a\n    title: A\n    columns:\n      - { grow: 2, sections: [{ type: cells, items: [{ entity: sensor.a }] }] }\n", `unknown setting "grow" in a column`},
+		{"pages:\n  - path: a\n    title: A\n    columns:\n      - { width: wide, sections: [{ type: cells, items: [{ entity: sensor.a }] }] }\n", "width: write a number of pixels"},
+		{"pages:\n  - path: a\n    title: A\n    columns:\n      - { width: 200 }\n", "a column needs sections"},
+		{"pages:\n  - path: a\n    title: A\n    columns:\n      - { grow: 2, sections: [{ type: cells, items: [{ entity: sensor.a }] }] }\n", `unknown setting "grow" in a column`},
 	} {
 		if _, err := Parse("t.yaml", []byte(c.src)); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%v, want %q", err, c.want)

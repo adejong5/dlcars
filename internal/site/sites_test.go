@@ -45,7 +45,7 @@ func TestFiles(t *testing.T) {
 // changed and removed.
 func TestWatchAll(t *testing.T) {
 	dir := t.TempDir()
-	page := "pages:\n  - { slug: a, title: A, columns: [[{ type: cells, items: [{ entity: sensor.x }] }]] }\n"
+	page := "pages:\n  - { path: a, title: A, columns: [[{ type: cells, items: [{ entity: sensor.x }] }]] }\n"
 	os.WriteFile(filepath.Join(dir, "one.yaml"), []byte(page), 0o644)
 	os.WriteFile(filepath.Join(dir, "Bad.yaml"), []byte(page), 0o644)
 

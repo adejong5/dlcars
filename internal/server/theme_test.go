@@ -35,7 +35,7 @@ func themePages(theme, pageTheme string) string {
 	if theme != "" {
 		s += "theme: " + theme + "\n"
 	}
-	s += "pages:\n  - slug: a\n    title: A\n    columns: [[{ type: cells, items: [{ entity: light.bridge }] }]]\n  - slug: b\n    title: B\n"
+	s += "pages:\n  - path: a\n    title: A\n    columns: [[{ type: cells, items: [{ entity: light.bridge }] }]]\n  - path: b\n    title: B\n"
 	if pageTheme != "" {
 		s += "    theme: " + pageTheme + "\n"
 	}
@@ -288,7 +288,7 @@ func TestThemeVariables(t *testing.T) {
   shift: "{states.input_select.shift.state}"
 theme: "[[[ return variables.shift === 'night' ? 'nemesis-' + variables.accent : 'lower-decks' ]]]"
 pages:
-  - slug: a
+  - path: a
     title: A
     columns: [[{ type: cells, items: [{ entity: light.bridge }] }]]
 `)

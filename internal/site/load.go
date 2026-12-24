@@ -156,7 +156,7 @@ func DefaultBanner(site, title string) string {
 // ── file schema ─────────────────────────────────────────────
 
 type fileYAML struct {
-	Site      string               `yaml:"site"`
+	Title     string               `yaml:"title"`
 	Alert     string               `yaml:"alert"`
 	Overlay   *overlayYAML         `yaml:"alert_overlay"`
 	Theme     themeYAML            `yaml:"theme"`
@@ -171,22 +171,22 @@ type fileYAML struct {
 }
 
 type pageYAML struct {
-	Slug      string        `yaml:"slug"`
-	Title     string        `yaml:"title"`
-	Banner    string        `yaml:"banner"`
-	Screen    string        `yaml:"screen"`
-	Theme     themeYAML     `yaml:"theme"`
-	Variables variablesYAML `yaml:"variables"`
-	Controls  []placeYAML   `yaml:"controls"`
-	Columns   []columnYAML  `yaml:"columns"`
-	line      int
-	keys      map[string]int // setting → its line
+	Path         string        `yaml:"path"`
+	Title        string        `yaml:"title"`
+	Banner       string        `yaml:"banner"`
+	Screen       string        `yaml:"screen"`
+	Theme        themeYAML     `yaml:"theme"`
+	Variables    variablesYAML `yaml:"variables"`
+	QuickActions []placeYAML   `yaml:"quick_actions"`
+	Columns      []columnYAML  `yaml:"columns"`
+	line         int
+	keys         map[string]int // setting → its line
 }
 
 type sectionYAML struct {
 	Heading    string        `yaml:"heading"`
 	Type       string        `yaml:"type"`
-	PillCols   int           `yaml:"pill_cols"`
+	Columns    int           `yaml:"columns"`
 	Color      string        `yaml:"color"`
 	Items      []itemYAML    `yaml:"items"`
 	Groups     [][]placeYAML `yaml:"groups"`
@@ -198,7 +198,7 @@ type sectionYAML struct {
 	Image      string        `yaml:"image"`
 	AltText    string        `yaml:"alt_text"`
 	Frame      string        `yaml:"frame"`
-	Fit        string        `yaml:"fit"`
+	FitMode    string        `yaml:"fit_mode"`
 	Inline     bool          `yaml:"inline"`
 	ImageEnt   string        `yaml:"image_entity"`
 	TapAction  *actionYAML   `yaml:"tap_action"`
@@ -722,17 +722,18 @@ func (p *placeYAML) UnmarshalYAML(n *yaml.Node) error {
 type actionYAML struct {
 	Action         string         `yaml:"action"`
 	PerformAction  string         `yaml:"perform_action"`
-	Service        string         `yaml:"service"` // Home Assistant's older perform_action
 	Data           map[string]any `yaml:"data"`
-	ServiceData    map[string]any `yaml:"service_data"` // Home Assistant's older data
 	Target         *targetYAML    `yaml:"target"`
 	NavigationPath string         `yaml:"navigation_path"`
 	line           int
 	keys           map[string]int
 }
 
-// actionKeys are tap_action settings a console can't honor.
+// actionKeys are tap_action settings a console can't honor, and Home
+// Assistant's older names.
 var actionKeys = map[string]string{
+	"service":            "write perform_action, Home Assistant's name for it",
+	"service_data":       "write data, Home Assistant's name for it",
 	"confirmation":       "a console doesn't ask before an action",
 	"entity":             "a control's action acts on the control's entity",
 	"navigation_replace": "a console has no browser history to replace",
@@ -820,8 +821,26 @@ func (sg *segmentYAML) UnmarshalYAML(n *yaml.Node) error {
 	return nil
 }
 
+// renamed are settings that have a new name, by where they are written.
+var (
+	renamedTop = map[string]string{
+		"site": "the installation's name is its title, as a Home Assistant dashboard's: title: …",
+	}
+	renamedPage = map[string]string{
+		"slug":     "a page's address is its path, as a Home Assistant view's: path: …",
+		"controls": "the buttons under the banner are quick_actions: quick_actions: [ … ]",
+	}
+	renamedSection = map[string]string{
+		"pill_cols": "the pill grid is columns: 1, 2 or 3",
+		"fit":       "write fit_mode, as Home Assistant's picture cards do",
+	}
+)
+
 func (f *fileYAML) UnmarshalYAML(n *yaml.Node) error {
 	type plain fileYAML
+	if err := hint(n, renamedTop); err != nil {
+		return err
+	}
 	keys, err := strictDecode(n, (*plain)(f), "the site file")
 	if err != nil {
 		return err
@@ -832,6 +851,9 @@ func (f *fileYAML) UnmarshalYAML(n *yaml.Node) error {
 
 func (p *pageYAML) UnmarshalYAML(n *yaml.Node) error {
 	type plain pageYAML
+	if err := hint(n, renamedPage); err != nil {
+		return err
+	}
 	keys, err := strictDecode(n, (*plain)(p), "a page")
 	if err != nil {
 		return err
@@ -891,6 +913,9 @@ func (s *sectionYAML) UnmarshalYAML(n *yaml.Node) error {
 		}
 		*s = sectionYAML{Heading: w.Heading, Type: KindWeather, Weather: w, line: w.line, keys: w.keys}
 		return nil
+	}
+	if err := hint(n, renamedSection); err != nil {
+		return err
 	}
 	if err := hint(n, chartKeys); err != nil {
 		return err
@@ -1498,7 +1523,7 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 		b.presets[k] = p
 	}
 
-	s := &Site{Label: f.Site, Named: f.Site != "", Alert: AlertFollow}
+	s := &Site{Label: f.Title, Named: f.Title != "", Alert: AlertFollow}
 	if s.Label == "" {
 		s.Label = defaultLabel
 	}
@@ -1511,7 +1536,7 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 	}
 	s.Variables = b.variables(f.Variables, nil, "")
 	b.vars = s.Variables
-	siteTpl := b.slot(&s.Fields, "site", f.Site, at(f.keys, "site", f.line))
+	siteTpl := b.slot(&s.Fields, "site", f.Title, at(f.keys, "title", f.line))
 	if siteTpl {
 		s.Label = defaultLabel
 	}
@@ -1549,62 +1574,62 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 
 	slugs := map[string]int{}
 	for _, py := range f.Pages {
-		p := Page{Slug: py.Slug, Title: py.Title, Banner: py.Banner, Screen: DefaultScreen, Panels: panels, Theme: s.Theme}
-		p.Variables = b.variables(py.Variables, s.Variables, fmt.Sprintf("page %q", py.Slug))
+		p := Page{Slug: py.Path, Title: py.Title, Banner: py.Banner, Screen: DefaultScreen, Panels: panels, Theme: s.Theme}
+		p.Variables = b.variables(py.Variables, s.Variables, fmt.Sprintf("page %q", py.Path))
 		b.vars = p.Variables // the page's templates read its variables
 		if py.Theme.set {
-			p.Theme = b.theme(py.Theme, p.Variables, fmt.Sprintf("page %q", py.Slug))
+			p.Theme = b.theme(py.Theme, p.Variables, fmt.Sprintf("page %q", py.Path))
 		}
 		if py.Screen != "" && !b.slot(&p.Layout, "screen", py.Screen, at(py.keys, "screen", py.line)) {
 			if sc, ok := parseScreen(py.Screen); ok {
 				p.Screen = sc
 			} else {
 				b.add(at(py.keys, "screen", py.line), "page %q: screen %q: give the width and height in pixels, like 1280x800, from %v to %v",
-					py.Slug, py.Screen, MinScreen, MaxScreen)
+					py.Path, py.Screen, MinScreen, MaxScreen)
 			}
 		}
 		switch {
-		case py.Slug == "":
-			b.add(py.line, "page needs a slug (its URL path, e.g. ops)")
-		case !slugRe.MatchString(py.Slug):
-			b.add(py.line, "page slug %q: use lower-case letters, digits and -", py.Slug)
-		case reserved[py.Slug]:
-			b.add(py.line, "page slug %q is reserved for the server; choose another", py.Slug)
-		case slugs[py.Slug] > 0:
-			b.add(py.line, "page slug %q is used twice (first at line %d)", py.Slug, slugs[py.Slug])
+		case py.Path == "":
+			b.add(py.line, "page needs a path (its address in the site, e.g. ops)")
+		case !slugRe.MatchString(py.Path):
+			b.add(py.line, "page path %q: use lower-case letters, digits and -", py.Path)
+		case reserved[py.Path]:
+			b.add(py.line, "page path %q is reserved for the server; choose another", py.Path)
+		case slugs[py.Path] > 0:
+			b.add(py.line, "page path %q is used twice (first at line %d)", py.Path, slugs[py.Path])
 		}
-		slugs[py.Slug] = py.line
+		slugs[py.Path] = py.line
 		if py.Title == "" {
-			b.add(py.line, "page %q needs a title", py.Slug)
+			b.add(py.line, "page %q needs a title", py.Path)
 		}
 		if b.slot(&p.Fields, "title", py.Title, at(py.keys, "title", py.line)) {
-			p.Title = py.Slug
+			p.Title = py.Path
 		}
 		if b.slot(&p.Fields, "banner", py.Banner, at(py.keys, "banner", py.line)) {
 			p.Banner = ""
 		}
 		if py.Banner == "" {
-			p.Banner, p.AutoBanner = DefaultBanner(f.Site, p.Title), true
+			p.Banner, p.AutoBanner = DefaultBanner(f.Title, p.Title), true
 			if siteTpl {
 				p.Banner = DefaultBanner(s.Label, p.Title)
 			}
 		}
-		for _, pl := range py.Controls {
+		for _, pl := range py.QuickActions {
 			id := pl.Control
 			if !ctlIDs[id] {
-				b.add(at(py.keys, "controls", py.line), "page %q: control %q is not defined under controls%s", py.Slug, id, suggest(id, ctlIDs))
+				b.add(at(py.keys, "quick_actions", py.line), "page %q: quick action %q is not a control defined under controls%s", py.Path, id, suggest(id, ctlIDs))
 			}
 			if line, ok := pl.keys["rounded"]; ok {
-				b.add(line, "rounded applies to a control in a controls section's groups; the banner's controls are rounded at both ends")
+				b.add(line, "rounded applies to a control in a controls section's groups; quick actions are rounded at both ends")
 			}
 			p.Controls = append(p.Controls, b.placed(pl))
 		}
 		if len(py.Columns) == 0 {
-			b.add(py.line, "page %q has no columns", py.Slug)
+			b.add(py.line, "page %q has no columns", py.Path)
 		}
 		for _, col := range py.Columns {
 			if len(col.Sections) == 0 {
-				b.add(col.line, "page %q: a column needs sections", py.Slug)
+				b.add(col.line, "page %q: a column needs sections", py.Path)
 			}
 			var cs []Section
 			for _, sy := range col.Sections {
@@ -1615,7 +1640,7 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 			p.ColWidths = append(p.ColWidths, width)
 		}
 		if wraps, row := ColumnsWrap(p); wraps {
-			b.warn(at(py.keys, "columns", py.line), "page %q: its columns don't fit side by side on its %v screen, which leaves them about %.0fpx with its panels: the last ones wrap below, and may be cut off. Give columns a width (a column can be { width: 200, sections: [...] }; 400 without one)", py.Slug, p.Screen, row)
+			b.warn(at(py.keys, "columns", py.line), "page %q: its columns don't fit side by side on its %v screen, which leaves them about %.0fpx with its panels: the last ones wrap below, and may be cut off. Give columns a width (a column can be { width: 200, sections: [...] }; 400 without one)", py.Path, p.Screen, row)
 		}
 		s.Pages = append(s.Pages, p)
 	}
@@ -1754,7 +1779,7 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 		default:
 			b.add(at(a.keys, "action", a.line), "a panel button's tap_action is navigate, to a page (or none); for anything else, define a control and name it with control")
 		}
-		for _, k := range []string{"perform_action", "service", "data", "service_data", "target"} {
+		for _, k := range []string{"perform_action", "data", "target"} {
 			if l, ok := a.keys[k]; ok {
 				b.add(l, "%s is for a control's perform-action: a panel button links to a page", k)
 			}
@@ -1944,20 +1969,14 @@ func (b *builder) control(id string, line int, c ctlYAML) Control {
 	switch a.Action {
 	case "toggle":
 		ctl.Press, ctl.Domain = PressToggle, domain
-		for _, k := range []string{"perform_action", "service", "data", "service_data", "target"} {
+		for _, k := range []string{"perform_action", "data", "target"} {
 			if l, ok := a.keys[k]; ok {
 				b.add(l, "%s is for a perform-action; toggle acts on the control's entity", k)
 			}
 		}
-	case "perform-action", "call-service":
+	case "perform-action":
 		ctl.Press = PressAction
-		name, svc := a.PerformAction, a.Service
-		if name != "" && svc != "" {
-			b.add(a.line, "write perform_action only: service is its older name")
-		}
-		if name == "" {
-			name = svc
-		}
+		name := a.PerformAction
 		raw := map[string]rawTemplate{}
 		if _, isTpl, _ := ParseTemplate(name, "", 0); isTpl {
 			raw["perform_action"] = rawTemplate{name, at(a.keys, "perform_action", a.line)}
@@ -1968,15 +1987,9 @@ func (b *builder) control(id string, line int, c ctlYAML) Control {
 			}
 			ctl.Domain, ctl.Service = d, sv
 		}
-		if a.Data != nil && a.ServiceData != nil {
-			b.add(a.line, "write data only: service_data is its older name")
-		}
 		ctl.Data = a.Data
-		if ctl.Data == nil {
-			ctl.Data = a.ServiceData
-		}
 		ctl.Data, _ = jsonable(ctl.Data).(map[string]any)
-		dataLine := at(a.keys, "data", at(a.keys, "service_data", a.line))
+		dataLine := at(a.keys, "data", a.line)
 		eachTemplate(ctl.Data, "data", func(path, src string) { raw[path] = rawTemplate{src, dataLine} })
 		if t := a.Target; t != nil {
 			ctl.Target = map[string]any{}
@@ -2014,15 +2027,15 @@ var SectionKinds = []string{KindCells, KindBars, KindMeters, KindReadouts, KindC
 
 // sectionFields are the settings each section kind takes (besides kind).
 var sectionFields = map[string][]string{
-	KindCells:    {"heading", "items", "pill_cols"},
+	KindCells:    {"heading", "items", "columns"},
 	KindBars:     {"heading", "items"},
 	KindMeters:   {"heading", "items"},
 	KindReadouts: {"heading", "items", "color"},
 	KindCascade:  {"heading", "items"},
-	KindControls: {"heading", "groups", "pill_cols", "color"},
+	KindControls: {"heading", "groups", "columns", "color"},
 	KindChart:    {"heading", "chart_type", "graph_span", "refresh", "height", "yaxis", "state_bands", "style", "sources"},
 	KindSlider:   {"heading", "height", "width", "refresh", "entity", "preset", "component", "control", "style", "text", "ranges_attribute", "state_attribute"},
-	KindPicture:  {"heading", "image", "image_entity", "alt_text", "frame", "height", "width", "fit", "inline", "tap_action"},
+	KindPicture:  {"heading", "image", "image_entity", "alt_text", "frame", "height", "width", "fit_mode", "inline", "tap_action"},
 	KindWeather:  {"heading", "entity", "show", "condition", "alert", "latitude", "longitude"},
 }
 
@@ -2039,7 +2052,7 @@ var itemFields = map[string][]string{
 }
 
 func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
-	sec := Section{Heading: sy.Heading, Kind: sy.Type, PillCols: sy.PillCols}
+	sec := Section{Heading: sy.Heading, Kind: sy.Type, PillCols: sy.Columns}
 	if b.slot(&sec.Head, "heading", sy.Heading, at(sy.keys, "heading", sy.line)) {
 		sec.Heading = ""
 	}
@@ -2072,8 +2085,11 @@ func (b *builder) section(sy sectionYAML, ctlIDs map[string]bool) Section {
 			b.add(line, "%q does not apply to a %s section (it uses: %s)", k, sy.Type, strings.Join(allowed, ", "))
 		}
 	}
-	if line, ok := sy.keys["pill_cols"]; ok && sy.PillCols != 1 && sy.PillCols != 3 {
-		b.add(line, "pill_cols must be 1 or 3 (leave it out for the default)")
+	if sec.PillCols == 2 {
+		sec.PillCols = 0 // the default
+	}
+	if line, ok := sy.keys["columns"]; ok && (sy.Columns < 1 || sy.Columns > 3) {
+		b.add(line, "columns must be 1, 2 or 3")
 	}
 	if line, ok := sy.keys["color"]; ok && !b.slot(&sec.Head, "color", sy.Color, line) {
 		sec.Color = b.color(line, sy.Color)

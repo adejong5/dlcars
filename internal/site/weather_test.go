@@ -7,7 +7,7 @@ import (
 )
 
 func weatherPage(settings string) string {
-	return "pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: weather\n" + settings
+	return "pages:\n  - path: a\n    title: A\n    columns:\n      - - type: weather\n" + settings
 }
 
 func TestWeatherSection(t *testing.T) {

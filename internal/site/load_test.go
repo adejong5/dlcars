@@ -70,7 +70,7 @@ func TestExampleSite(t *testing.T) {
 }
 
 func TestScreen(t *testing.T) {
-	s, err := Parse("site.yaml", []byte("pages:\n  - slug: a\n    title: A\n    screen: 1280x800\n    columns:\n      - - type: cells\n          items: [{ entity: sensor.x }]\n"))
+	s, err := Parse("site.yaml", []byte("pages:\n  - path: a\n    title: A\n    screen: 1280x800\n    columns:\n      - - type: cells\n          items: [{ entity: sensor.x }]\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,13 +157,13 @@ func TestToggleServices(t *testing.T) {
 func TestControlActions(t *testing.T) {
 	s := mustParse(t, `
 controls:
-  scene: { name: Scene, entity: light.a, tap_action: { action: call-service, service: scene.turn_on, service_data: { transition: 2 }, target: { entity_id: scene.evening } } }
+  scene: { name: Scene, entity: light.a, tap_action: { action: perform-action, perform_action: scene.turn_on, data: { transition: 2 }, target: { entity_id: scene.evening } } }
   show:  { name: Show, entity: sensor.a, tap_action: { action: none } }
   lit:   { name: Lit, entity: input_select.mode, state_classification: { active: [alpha] } }
 `)
 	c, _ := s.Controls[0].Pressed("on")
 	if c.Domain != "scene" || c.Service != "turn_on" || c.Data["transition"] != 2 || !reflect.DeepEqual(c.Target["entity_id"], []string{"scene.evening"}) {
-		t.Errorf("call-service with Home Assistant's older names: %+v", c)
+		t.Errorf("perform-action: %+v", c)
 	}
 	if _, ok := s.Controls[1].Pressed("12"); ok {
 		t.Error("action none should do nothing")
@@ -196,7 +196,7 @@ func anim(sp view.TileSpec, raw string) string { return view.RenderTile(sp, raw,
 func TestStatesAndDecimalsTogether(t *testing.T) {
 	s := mustParse(t, `
 pages:
-  - slug: a
+  - path: a
     title: A
     columns:
       - - type: cells
@@ -213,7 +213,7 @@ pages:
 func TestUnquotedOnOff(t *testing.T) {
 	s := mustParse(t, `
 pages:
-  - slug: a
+  - path: a
     title: A
     columns:
       - - type: cells
@@ -247,7 +247,7 @@ func mustParse(t *testing.T, src string) *Site {
 
 const page = `
 pages:
-  - slug: a
+  - path: a
     title: A
     columns:
       - - type: cells
@@ -261,21 +261,29 @@ func TestProblems(t *testing.T) {
 		name, src, want string
 		line            int
 	}{
-		{"unknown setting with suggestion", "site: X\npages:\n  - slug: a\n    titel: A\n", `unknown setting "titel" in a page (did you mean "title"?)`, 4},
-		{"unknown kind", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: tiles\n          items: [{ entity: sensor.x }]\n", `section type "tiles"`, 5},
-		{"undefined control", "controls:\n  hvac: { name: H, entity: climate.h }\npages:\n  - slug: a\n    title: A\n    controls: [hvc]\n    columns:\n      - - type: cells\n          items: [{ entity: sensor.x }]\n", `control "hvc" is not defined under controls (did you mean "hvac"?)`, 6},
-		{"unknown preset", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: meters\n          items:\n            - { entity: sensor.x, preset: room_temp }\n", `unknown preset "room_temp"`, 7},
-		{"setting not for kind", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: bars\n          items:\n            - { entity: sensor.x, max: 10, segment_count: 8 }\n", `"segment_count" does not apply to a bars item`, 7},
-		{"meter needs max", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: meters\n          items:\n            - { entity: sensor.x }\n", "needs max", 7},
-		{"bad entity", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: cells\n          items:\n            - { entity: Sensor X }\n", "needs an entity id", 7},
-		{"reserved slug", strings.Replace(page, "slug: a", "slug: healthz", 1), `"healthz" is reserved`, 3},
+		{"unknown setting with suggestion", "title: X\npages:\n  - path: a\n    titel: A\n", `unknown setting "titel" in a page (did you mean "title"?)`, 4},
+		{"unknown kind", "pages:\n  - path: a\n    title: A\n    columns:\n      - - type: tiles\n          items: [{ entity: sensor.x }]\n", `section type "tiles"`, 5},
+		{"undefined control", "controls:\n  hvac: { name: H, entity: climate.h }\npages:\n  - path: a\n    title: A\n    quick_actions: [hvc]\n    columns:\n      - - type: cells\n          items: [{ entity: sensor.x }]\n", `quick action "hvc" is not a control defined under controls (did you mean "hvac"?)`, 6},
+		{"unknown preset", "pages:\n  - path: a\n    title: A\n    columns:\n      - - type: meters\n          items:\n            - { entity: sensor.x, preset: room_temp }\n", `unknown preset "room_temp"`, 7},
+		{"setting not for kind", "pages:\n  - path: a\n    title: A\n    columns:\n      - - type: bars\n          items:\n            - { entity: sensor.x, max: 10, segment_count: 8 }\n", `"segment_count" does not apply to a bars item`, 7},
+		{"meter needs max", "pages:\n  - path: a\n    title: A\n    columns:\n      - - type: meters\n          items:\n            - { entity: sensor.x }\n", "needs max", 7},
+		{"bad entity", "pages:\n  - path: a\n    title: A\n    columns:\n      - - type: cells\n          items:\n            - { entity: Sensor X }\n", "needs an entity id", 7},
+		{"reserved slug", strings.Replace(page, "path: a", "path: healthz", 1), `"healthz" is reserved`, 3},
 		{"bad screen", strings.Replace(page, "title: A", "title: A\n    screen: 1280*800", 1), `screen "1280*800": give the width and height`, 5},
 		{"screen too small", strings.Replace(page, "title: A", "title: A\n    screen: 200x100", 1), "from 320x240 to 7680x4320", 5},
-		{"duplicate slug", page + "  - slug: a\n    title: B\n    columns:\n      - - type: cells\n          items: [{ entity: sensor.y }]\n", `"a" is used twice`, 9},
+		{"duplicate slug", page + "  - path: a\n    title: B\n    columns:\n      - - type: cells\n          items: [{ entity: sensor.y }]\n", `"a" is used twice`, 9},
 		{"duplicate control", "controls:\n  a: { name: A, entity: light.a }\n  a: { name: B, entity: light.b }\n", `"a" is defined twice (first at line 2)`, 3},
-		{"bad color", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: controls\n          color: goldd\n          groups: [[x]]\ncontrols:\n  x: { name: X, entity: light.x }\n", `color "goldd"`, 6},
-		{"pill_cols", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: cells\n          pill_cols: 2\n          items: [{ entity: sensor.x }]\n", "pill_cols must be 1 or 3", 6},
-		{"wrong type", "pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: bars\n          items:\n            - { entity: sensor.x, max: lots }\n", "into a number", 7},
+		{"bad color", "pages:\n  - path: a\n    title: A\n    columns:\n      - - type: controls\n          color: goldd\n          groups: [[x]]\ncontrols:\n  x: { name: X, entity: light.x }\n", `color "goldd"`, 6},
+		{"pill columns", "pages:\n  - path: a\n    title: A\n    columns:\n      - - type: cells\n          columns: 4\n          items: [{ entity: sensor.x }]\n", "columns must be 1, 2 or 3", 6},
+		{"renamed site", "site: X\n", `unknown setting "site": the installation's name is its title`, 1},
+		{"renamed slug", "pages:\n  - slug: a\n    title: A\n", `unknown setting "slug": a page's address is its path`, 2},
+		{"renamed page controls", "pages:\n  - path: a\n    title: A\n    controls: [x]\n", `unknown setting "controls": the buttons under the banner are quick_actions`, 4},
+		{"renamed pill_cols", "pages:\n  - path: a\n    title: A\n    columns:\n      - - type: cells\n          pill_cols: 3\n          items: [{ entity: sensor.x }]\n", `unknown setting "pill_cols": the pill grid is columns`, 6},
+		{"renamed fit", "pages:\n  - path: a\n    title: A\n    columns:\n      - - type: picture\n          image: a.svg\n          fit: cover\n", `unknown setting "fit": write fit_mode`, 7},
+		{"older service", "controls:\n  a: { name: A, entity: light.a, tap_action: { action: perform-action, service: light.turn_on } }\n", `unknown setting "service": write perform_action`, 2},
+		{"older service_data", "controls:\n  a: { name: A, entity: light.a, tap_action: { action: perform-action, perform_action: light.turn_on, service_data: {} } }\n", `unknown setting "service_data": write data`, 2},
+		{"older call-service", "controls:\n  a: { name: A, entity: light.a, tap_action: { action: call-service, perform_action: light.turn_on } }\n", `tap_action call-service: Home Assistant's older name for perform-action`, 2},
+		{"wrong type", "pages:\n  - path: a\n    title: A\n    columns:\n      - - type: bars\n          items:\n            - { entity: sensor.x, max: lots }\n", "into a number", 7},
 		{"include", "pages: !include pages.yaml\n", "!include is not available yet", 1},
 		{"older state list", "controls:\n  a: { name: A, entity: lock.a, active_states: [x] }\n", "active_states is state_classification", 2},
 		{"builtin preset name", "presets:\n  motion: { float_precision: 1 }\n", "already a built-in preset", 2},
@@ -287,7 +295,7 @@ func TestProblems(t *testing.T) {
 		{"overlay template", "alert_overlay:\n  alert_button: { text: { sub_text: { content: \"{variables.deck}\" } } }\n", "sub_text: {variables.deck}: there are no variables here", 2},
 		{"overlay seconds", "alert_overlay:\n  auto_dismiss_seconds: 0.5\n", "a whole number of seconds", 2},
 		{"overlay true", "alert_overlay: true\n", "alert_overlay: false turns the overlay off", 1},
-		{"too many pages", "pages:\n" + strings.Repeat("  - { slug: p, title: P, screen: 800x480, columns: [[{ type: cells, items: [{ entity: sensor.x }] }]] }\n", 7), `too many pages: the sidebar has a block for each, and page "p"'s 800x480 screen holds 6`, 8},
+		{"too many pages", "pages:\n" + strings.Repeat("  - { path: p, title: P, screen: 800x480, columns: [[{ type: cells, items: [{ entity: sensor.x }] }]] }\n", 7), `too many pages: the sidebar has a block for each, and page "p"'s 800x480 screen holds 6`, 8},
 	}
 	for _, c := range cases {
 		_, err := Parse("test.yaml", []byte(c.src))
@@ -316,9 +324,9 @@ func TestProblems(t *testing.T) {
 func TestProblemsAllReported(t *testing.T) {
 	src := `
 pages:
-  - slug: a
+  - path: a
     title: A
-    controls: [nope]
+    quick_actions: [nope]
     columns:
       - - type: meters
           items:
@@ -416,7 +424,7 @@ controls:
   door: { name: Door, entity: binary_sensor.door }
   gone: { name: Gone, entity: switch.gone }
 pages:
-  - slug: a
+  - path: a
     title: A
     columns:
       - - type: meters
@@ -465,7 +473,7 @@ func TestNearest(t *testing.T) {
 // chartPage is a page holding one chart section, its settings and items
 // indented to sit under "type: chart".
 func chartPage(settings, sources string) string {
-	return "pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: chart\n" + settings + "          sources:\n" + sources
+	return "pages:\n  - path: a\n    title: A\n    columns:\n      - - type: chart\n" + settings + "          sources:\n" + sources
 }
 
 // A chart section is LCARdS's chart card: sources and a style.
@@ -701,7 +709,7 @@ func TestChartProblems(t *testing.T) {
 		{"band key", "          state_bands:\n            - { entity: climate.x, colour: red }\n", x, `unknown setting "colour" in a state band`, 7},
 		{"band opacity", "          state_bands:\n            - { entity: climate.x, opacity: 3 }\n", x, "opacity must be 0–1", 7},
 		{"rangeBar bands", "          chart_type: rangeBar\n          state_bands:\n            - { entity: climate.x }\n", "            - entity: climate.x\n", "state_bands does not apply to a rangeBar chart", 7},
-		{"not for chart", "          pill_cols: 1\n", x, `"pill_cols" does not apply to a chart section`, 6},
+		{"not for chart", "          columns: 1\n", x, `"columns" does not apply to a chart section`, 6},
 		{"pie thresholds", "          chart_type: pie\n          style:\n            thresholds:\n              - { value: 1 }\n", x, "style.thresholds does not apply to a pie chart", 8},
 		{"pie yaxis", "          chart_type: donut\n          yaxis:\n            - { min: 0 }\n", x, "yaxis does not apply to a donut chart, which shows each source's latest value", 7},
 		{"pie source curve", "          chart_type: pie\n", "            - entity: sensor.x\n              curve: straight\n", "curve does not apply to a pie chart", 9},
@@ -736,12 +744,12 @@ func TestChartProblems(t *testing.T) {
 		}
 	}
 	// a chart written with items
-	_, err := Parse("test.yaml", []byte("pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: chart\n          items:\n            - { entity: sensor.x, curve: straight }\n"))
+	_, err := Parse("test.yaml", []byte("pages:\n  - path: a\n    title: A\n    columns:\n      - - type: chart\n          items:\n            - { entity: sensor.x, curve: straight }\n"))
 	if err == nil || !strings.Contains(err.Error(), `test.yaml:7: unknown setting "curve": it is a chart source's`) {
 		t.Errorf("chart items: %v", err)
 	}
 	// chart settings on another kind
-	_, err = Parse("test.yaml", []byte("pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: cells\n          graph_span: 2h\n          items: [{ entity: sensor.x }]\n"))
+	_, err = Parse("test.yaml", []byte("pages:\n  - path: a\n    title: A\n    columns:\n      - - type: cells\n          graph_span: 2h\n          items: [{ entity: sensor.x }]\n"))
 	if err == nil || !strings.Contains(err.Error(), `"graph_span" does not apply to a cells section`) {
 		t.Errorf("graph_span on cells: %v", err)
 	}
@@ -760,13 +768,13 @@ panels:
       - { tap_action: { action: navigate, navigation_path: /b }, name: Two, color: gold }
       - { control: shields }
 pages:
-  - slug: a
+  - path: a
     title: A
     columns:
       - - type: cells
           items:
             - { entity: sensor.x }
-  - slug: b
+  - path: b
     title: B
     columns:
       - - type: cells
@@ -840,7 +848,7 @@ func TestPanelProblems(t *testing.T) {
 }
 
 func sliderPage(settings string) string {
-	return "pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: slider\n" + settings
+	return "pages:\n  - path: a\n    title: A\n    columns:\n      - - type: slider\n" + settings
 }
 
 // A slider section is LCARdS's slider card config, passed on whole.
@@ -1033,7 +1041,7 @@ func TestAnimations(t *testing.T) {
 }
 
 func cellsPage(item string) string {
-	return "pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: cells\n          items:\n            - " + item + "\n"
+	return "pages:\n  - path: a\n    title: A\n    columns:\n      - - type: cells\n          items:\n            - " + item + "\n"
 }
 
 // A chart that adds up a source's every reading over more than two days is
@@ -1080,9 +1088,9 @@ panels:
       - { control: bridge, show_state: false }
       - { control: porch }
 pages:
-  - slug: a
+  - path: a
     title: A
-    controls: [porch, { control: room, show_name: false, state_content: brightness }]
+    quick_actions: [porch, { control: room, show_name: false, state_content: brightness }]
     columns:
       - - type: controls
           groups: [[hall, { control: porch, show_state: true }]]
@@ -1119,8 +1127,8 @@ pages:
 		{"a time", "controls:\n  a: { name: A, entity: light.a, state_content: last_changed }\n", "a button shows no times"},
 		{"not an attribute", "controls:\n  a: { name: A, entity: light.a, state_content: Bright Ness }\n", `state_content "Bright Ness"`},
 		{"on a page link", "panels:\n  - buttons:\n      - { name: A, tap_action: { action: navigate, navigation_path: /a }, show_state: true }\n" + page, "show_state is for a control or an entity button"},
-		{"unknown in a place", "controls:\n  a: { name: A, entity: light.a }\npages:\n  - slug: a\n    title: A\n    controls: [{ control: a, show_icon: true }]\n    columns:\n      - - type: cells\n          items: [{ entity: sensor.x }]\n", `unknown setting "show_icon" in a control's place`},
-		{"undefined in a place", "controls:\n  a: { name: A, entity: light.a }\npages:\n  - slug: a\n    title: A\n    controls: [{ control: b }]\n    columns:\n      - - type: cells\n          items: [{ entity: sensor.x }]\n", `control "b" is not defined`},
+		{"unknown in a place", "controls:\n  a: { name: A, entity: light.a }\npages:\n  - path: a\n    title: A\n    quick_actions: [{ control: a, show_icon: true }]\n    columns:\n      - - type: cells\n          items: [{ entity: sensor.x }]\n", `unknown setting "show_icon" in a control's place`},
+		{"undefined in a place", "controls:\n  a: { name: A, entity: light.a }\npages:\n  - path: a\n    title: A\n    quick_actions: [{ control: b }]\n    columns:\n      - - type: cells\n          items: [{ entity: sensor.x }]\n", `quick action "b" is not a control defined`},
 	} {
 		if _, err := Parse("test.yaml", []byte(c.src)); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want %q", c.name, err, c.want)
@@ -1141,9 +1149,9 @@ panels:
       - { control: a, color: { inactive: gray }, text_color: { active: black } }
       - { name: Label, color: bluey, text_color: ice }
 pages:
-  - slug: p
+  - path: p
     title: P
-    controls: [{ control: b, color: sunflower }]
+    quick_actions: [{ control: b, color: sunflower }]
     columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]
 `)
 	white := StateColors{"white", "white", "white"}
@@ -1167,7 +1175,7 @@ pages:
 		{"panels:\n  - buttons:\n      - { name: L, color: { active: red } }\n", "a page link or a label has one color"},
 		{"panels:\n  - buttons:\n      - { name: L, text_color: { active: red } }\n", "a page link or a label has one color"},
 	} {
-		src := c.src + "pages:\n  - slug: p\n    title: P\n    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]\n"
+		src := c.src + "pages:\n  - path: p\n    title: P\n    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]\n"
 		if _, err := Parse("t.yaml", []byte(src)); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%v, want %q", err, c.want)
 		}
@@ -1183,8 +1191,8 @@ func TestPanelButtonsFit(t *testing.T) {
 			fmt.Fprintf(&bs, "      - { name: B%d }\n", i)
 		}
 		return "panels:\n  - buttons:\n" + bs.String() +
-			"pages:\n  - slug: a\n    title: A\n    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]\n" +
-			"  - slug: b\n    title: B\n    screen: " + screen + "\n    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]\n"
+			"pages:\n  - path: a\n    title: A\n    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]\n" +
+			"  - path: b\n    title: B\n    screen: " + screen + "\n    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]\n"
 	}
 	// 768 - 10 holds 17 buttons of 44px.
 	if s := mustParse(t, site(17, "1366x768")); len(s.Warnings) != 0 {
@@ -1201,7 +1209,7 @@ func TestPanelButtonsFit(t *testing.T) {
 func TestReadoutStates(t *testing.T) {
 	s := mustParse(t, `
 pages:
-  - slug: a
+  - path: a
     title: A
     columns:
       - - type: readouts
@@ -1223,7 +1231,7 @@ pages:
 	if want := `site.yaml:11: warning: binary_sensor.door is "off", not a number: a readout's max and segments only color a number`; got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
-	if _, err := Parse("t.yaml", []byte("pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: readouts\n          items: [{ entity: sensor.a, min: 5 }]\n")); err == nil || !strings.Contains(err.Error(), "give max too") {
+	if _, err := Parse("t.yaml", []byte("pages:\n  - path: a\n    title: A\n    columns:\n      - - type: readouts\n          items: [{ entity: sensor.a, min: 5 }]\n")); err == nil || !strings.Contains(err.Error(), "give max too") {
 		t.Errorf("min without max: %v", err)
 	}
 }
@@ -1245,13 +1253,13 @@ sidebar:
   - { control: porch }
   - { name: 47-0251 }
 pages:
-  - slug: a
+  - path: a
     title: A
     columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]
-  - slug: b
+  - path: b
     title: B
     columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]
-  - slug: c
+  - path: c
     title: C
     columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]
 `)
@@ -1275,11 +1283,11 @@ pages:
 	if want := `site.yaml:6: warning: button: entity sensor.deck_temperature is not in Home Assistant`; got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
-	if s := mustParse(t, "pages:\n  - slug: a\n    title: A\n    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]\n"); s.Sidebar != nil {
+	if s := mustParse(t, "pages:\n  - path: a\n    title: A\n    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]\n"); s.Sidebar != nil {
 		t.Errorf("no sidebar: %+v", s.Sidebar)
 	}
 
-	page := "pages:\n  - slug: a\n    title: A\n    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]\n"
+	page := "pages:\n  - path: a\n    title: A\n    columns: [[{ type: cells, items: [{ entity: sensor.a }] }]]\n"
 	for _, c := range []struct{ src, want string }{
 		{"sidebar: []\n", "sidebar needs buttons"},
 		{"controls:\n  c: { name: C, entity: light.c }\nsidebar:\n  - { entity: light.c, control: c }\n", "one of them"},
@@ -1289,7 +1297,7 @@ pages:
 		{"sidebar:\n  - { tap_action: { action: navigate, navigation_path: /nope } }\n", "/nope is not one of the pages"},
 		{"sidebar:\n  - { name: X, color: { active: red } }\n", "a page link or a label has one color"},
 		{"sidebar:\n  - { entity: sensor.a, show_state: false, state_content: [state] }\n", "with show_state: false nothing shows it"},
-		{"sidebar:\n" + strings.Repeat("  - { name: X }\n", 7) + "pages:\n  - { slug: a, title: A, screen: 800x480, columns: [[{ type: cells, items: [{ entity: sensor.a }] }]] }\n",
+		{"sidebar:\n" + strings.Repeat("  - { name: X }\n", 7) + "pages:\n  - { path: a, title: A, screen: 800x480, columns: [[{ type: cells, items: [{ entity: sensor.a }] }]] }\n",
 			`t.yaml:8: the sidebar has 7 buttons: page "a"'s 800x480 screen holds 6, each at least 44px`},
 	} {
 		src := c.src
@@ -1308,7 +1316,7 @@ func TestRoundedProblems(t *testing.T) {
 	for _, tc := range []struct{ name, yaml, want string }{
 		{"a misspelled value", `
 pages:
-  - slug: p
+  - path: p
     title: P
     columns:
       - - type: cells
@@ -1317,7 +1325,7 @@ pages:
 `, `rounded "round": write one of both, none, left, right`},
 		{"a meter", `
 pages:
-  - slug: p
+  - path: p
     title: P
     columns:
       - - type: meters
@@ -1328,9 +1336,9 @@ pages:
 controls:
   bridge: { entity: light.bridge }
 pages:
-  - slug: p
+  - path: p
     title: P
-    controls: [{ control: bridge, rounded: left }]
+    quick_actions: [{ control: bridge, rounded: left }]
     columns:
       - - type: cells
           items:

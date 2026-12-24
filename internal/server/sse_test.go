@@ -19,15 +19,15 @@ const pagesSite = `
 controls:
   bridge: { name: Bridge, entity: light.bridge }
 pages:
-  - slug: a
+  - path: a
     title: A
-    controls: [bridge]
+    quick_actions: [bridge]
     columns:
       - - type: cells
           items: [{ entity: light.bridge }]
-  - slug: b
+  - path: b
     title: B
-    controls: [bridge]
+    quick_actions: [bridge]
     columns:
       - - type: cells
           items: [{ entity: light.bridge }]
@@ -92,7 +92,7 @@ func TestSSEPage(t *testing.T) {
 // it takes to read the site.
 func TestSSEBurst(t *testing.T) {
 	var y strings.Builder
-	y.WriteString("pages:\n  - slug: a\n    title: A\n    columns:\n      - - type: slider\n          entity: light.bridge\n          preset: pills-basic\n        - type: cells\n          items:\n")
+	y.WriteString("pages:\n  - path: a\n    title: A\n    columns:\n      - - type: slider\n          entity: light.bridge\n          preset: pills-basic\n        - type: cells\n          items:\n")
 	const n = 300
 	for i := range n {
 		fmt.Fprintf(&y, "            - { entity: switch.burst_%03d }\n", i)
@@ -238,7 +238,7 @@ func TestSSESharedChanges(t *testing.T) {
 func TestSSESliderRedraws(t *testing.T) {
 	st, err := site.Parse("t.yaml", []byte(`
 pages:
-  - slug: a
+  - path: a
     title: A
     columns:
       - - type: slider

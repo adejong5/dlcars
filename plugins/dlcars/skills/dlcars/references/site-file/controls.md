@@ -3,8 +3,8 @@
 # Controls
 
 A control is a button bound to an entity. Controls are defined once under
-`controls:`, keyed by an id, and placed by id: in a page's `controls` (the
-quick-action buttons under the banner), in a `controls` section's `groups`
+`controls:`, keyed by an id, and placed by id: in a page's `quick_actions` (the
+buttons under the banner), in a `controls` section's `groups`
 (pill toggles in a bezel), or as a panel's button.
 
 ```yaml
@@ -64,16 +64,16 @@ controls:
 
 These settings are the control's, wherever it is placed. A place can show
 it otherwise: a panel button takes them beside `control`, and in a page's
-`controls` or a section's `groups`, a control id can be a mapping:
+`quick_actions` or a section's `groups`, a control id can be a mapping:
 
 ```yaml
 panels:
   - buttons:
       - { control: bridge, show_state: false }   # BRIDGE in the narrow panel
 pages:
-  - slug: ops
+  - path: ops
     title: Operations
-    controls: [porch, { control: ready_room, show_name: false }]   # 60%
+    quick_actions: [porch, { control: ready_room, show_name: false }]   # 60%
 ```
 
 In a `controls` section's group, a place also takes `rounded`, for which
@@ -86,7 +86,7 @@ ends of its pill are rounded ([Pill corners](sections.md#pill-corners)).
 | `action` | A press |
 |---|---|
 | `toggle` (the default) | Toggles the entity as Home Assistant's toggle does: a lock that is `locked` unlocks and any other locks, a cover or valve that is `closed` opens and any other closes, a button is pressed, a scene turned on, anything else turned on from `off` and off from any other state. |
-| `perform-action` | Runs `perform_action` (`light.turn_on`) with its `data` and `target`, whatever the state. Home Assistant's older `call-service`, `service` and `service_data` work too. |
+| `perform-action` | Runs `perform_action` (`light.turn_on`) with its `data` and `target`, whatever the state. |
 | `none` | Nothing: the button only shows the state. |
 
 ```yaml

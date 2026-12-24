@@ -33,7 +33,9 @@ type Config struct {
 
 	// Pairing makes consoles pair before they see a page (internal/devices).
 	Pairing     bool
-	DevicesPath string // where paired consoles are kept
+	DataDir     string // the server's own files: paired consoles, the admin key, its certificate
+	DevicesPath string // where paired consoles are kept, in DataDir
+	OldDevices  string // DEVICES, a file in DataDir, which the server refuses
 	// AdminKey signs in to the Core on the consoles' port; "" = the key
 	// the server makes (cmd/dlcars/adminkey.go), or only the sidebar's.
 	AdminKey string
@@ -140,6 +142,7 @@ func load(optionsPath string) Config {
 	if opts.Pairing != nil {
 		pairing = *opts.Pairing
 	}
+	dataDir := getenv("DATA", defaultData(addon))
 	ingress, admin := "", ":"+getenv("ADMIN_PORT", "8443")
 	if addon {
 		ingress, admin = ":"+getenv("INGRESS_PORT", "8099"), ""
@@ -155,7 +158,9 @@ func load(optionsPath string) Config {
 		IngressAddr:     ingress,
 		AdminAddr:       admin,
 		Pairing:         getbool("PAIRING", pairing),
-		DevicesPath:     getenv("DEVICES", defaultDevices(addon)),
+		DataDir:         dataDir,
+		DevicesPath:     filepath.Join(dataDir, "devices.json"),
+		OldDevices:      os.Getenv("DEVICES"),
 		AdminKey:        os.Getenv("ADMIN_KEY"),
 		AllowedHosts:    hostList(getenv("ALLOWED_HOSTS", opts.Hosts)),
 		TLSCert:         cert,
@@ -208,14 +213,13 @@ func defaultSite(addon bool) string {
 // on start, the app moves it into the folder.
 const AddonOldSite = "/config/site.yaml"
 
-// defaultDevices is where paired consoles are kept unless DEVICES says
-// otherwise: the app's private data folder, or data/ under the working
-// directory.
-func defaultDevices(addon bool) string {
+// defaultData is the server's folder unless DATA says otherwise: the
+// app's private data folder, or data/ under the working directory.
+func defaultData(addon bool) string {
 	if addon {
-		return "/data/devices.json"
+		return "/data"
 	}
-	return "data/devices.json"
+	return "data"
 }
 
 // Proxies parses TrustedProxies: each an IP address or a CIDR range.

@@ -14,11 +14,11 @@ const rebuildYAML = `
 controls:
   lamp: { name: Lamp, entity: light.bridge }
 pages:
-  - slug: a
+  - path: a
     title: A
-    controls: [lamp]
+    quick_actions: [lamp]
     columns: [[{ type: chart, sources: [{ entity: sensor.demo_temperature }] }]]
-  - slug: b
+  - path: b
     title: B
     columns: [[{ type: cells, items: [{ entity: light.bridge, states: { "on": LIT, "off": DARK } }] }]]
 `

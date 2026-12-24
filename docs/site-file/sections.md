@@ -6,15 +6,15 @@ cluster of controls. Its `type` sets how it looks.
 <!-- generated: section-kinds -->
 | `type` | Shows | Settings |
 |---|---|---|
-| `cells` | labeled state pills | `heading`, `items`, `pill_cols` |
+| `cells` | labeled state pills | `heading`, `items`, `columns` |
 | `bars` | horizontal bar rows | `heading`, `items` |
 | `meters` | segmented vertical meters | `heading`, `items` |
 | `readouts` | a stacked readout panel | `heading`, `items`, `color` |
 | `cascade` | a data cascade, 3 cells per column | `heading`, `items` |
-| `controls` | a bezel of toggle pills | `heading`, `groups`, `pill_cols`, `color` |
+| `controls` | a bezel of toggle pills | `heading`, `groups`, `columns`, `color` |
 | `chart` | a [chart](charts.md) of its sources | `heading`, `chart_type`, `graph_span`, `refresh`, `height`, `yaxis`, `state_bands`, `style`, `sources` |
 | `slider` | an LCARdS [slider](sliders.md) that shows and sets an entity's value | `heading`, `height`, `width`, `refresh`, `entity`, `preset`, `component`, `control`, `style`, `text`, `ranges_attribute`, `state_attribute` |
-| `picture` | an image file, bare or in a frame ([Pictures](pictures.md)) | `heading`, `image`, `image_entity`, `alt_text`, `frame`, `height`, `width`, `fit`, `inline`, `tap_action` |
+| `picture` | an image file, bare or in a frame ([Pictures](pictures.md)) | `heading`, `image`, `image_entity`, `alt_text`, `frame`, `height`, `width`, `fit_mode`, `inline`, `tap_action` |
 | `weather` | a weather entity's conditions over a planet, as a sensor scan ([Weather](weather.md)) | `heading`, `entity`, `show`, `condition`, `alert`, `latitude`, `longitude` |
 <!-- end generated -->
 
@@ -27,7 +27,7 @@ cluster of controls. Its `type` sets how it looks.
 | `heading` |  | The section's title: a text bar, or for `controls` the bezel's top piece, and for a `picture` in the image frame the frame's title. A [template](templates.md#page-level-texts) shows its result, live (in a picture's frame, the result when the page loads). |
 | `items` |  | Every type but `controls`, `chart`, `slider` and `picture`: the readouts, each naming an entity ([Items](items.md)). |
 | `groups` |  | `controls`: lists of control ids, one list per bezel piece (below); an id may be `{ control, show_name, show_state, state_content }` ([What a button shows](controls.md#what-a-button-shows)). |
-| `pill_cols` |  | `cells` and `controls`: the pill grid, `1` for wide rows or `3` for a dense array; default 2 across. Which ends of each pill are rounded: [Pill corners](sections.md#pill-corners). |
+| `columns` |  | `cells` and `controls`: the pill grid's columns, as Home Assistant's grid card's: `1` for wide rows, `2` (the default) or `3` for a dense array. Which ends of each pill are rounded: [Pill corners](sections.md#pill-corners). |
 | `color` |  | `controls`: the bezel [color](colors.md); `readouts`: the readout shell color. A [template](templates.md#page-level-texts) shows its result, live. |
 <!-- end generated -->
 
@@ -49,7 +49,7 @@ have the same names, so a card copied from a dashboard needs few changes
 
 ## Pill corners
 
-A `cells` or `controls` section lays its pills out `pill_cols` across, and
+A `cells` or `controls` section lays its pills out `columns` across, and
 chooses which ends of each pill are rounded:
 
 - An end beside another pill in its row is square.
@@ -63,7 +63,7 @@ rounded instead: `both`, `none`, `left` or `right`.
 
 ```yaml
 - type: cells
-  pill_cols: 3
+  columns: 3
   items:
     - { entity: binary_sensor.demo_wan, name: WAN, rounded: left }
     - { entity: sensor.demo_gateway, name: Gateway }          # square: a pill on each side
@@ -74,7 +74,7 @@ rounded instead: `both`, `none`, `left` or `right`.
     - [hall, { control: kitchen, rounded: right }]
 ```
 
-A page's `controls`, under the banner, are always rounded at both ends.
+A page's `quick_actions`, under the banner, are always rounded at both ends.
 
 ## Controls sections
 
@@ -85,7 +85,7 @@ bezel: the last group the bottom piece, earlier groups middle pieces.
 ```yaml
 - heading: Lighting
   type: controls
-  pill_cols: 3
+  columns: 3
   color: gold
   groups:
     - [hall, kitchen, lounge]    # middle piece: indoor

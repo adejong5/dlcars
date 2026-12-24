@@ -68,9 +68,9 @@ for (const key of keys) {
   if (count > 0) yaml = yaml.replace(/^pages:$/m, `panels:\n${panels.slice(0, count).join('')}\npages:`);
   for (const f of frames) {
     if (serverOf(f) !== key || !f.viewport) continue;
-    const slug = new RegExp(`^( {2}- slug: ${f.page})$`, 'm');
-    if (!slug.test(yaml)) throw new Error(`no page ${f.page} in site.yaml`);
-    yaml = yaml.replace(slug, `$1\n    screen: ${f.viewport.width}x${f.viewport.height}`);
+    const page = new RegExp(`^( {2}- path: ${f.page})$`, 'm');
+    if (!page.test(yaml)) throw new Error(`no page ${f.page} in site.yaml`);
+    yaml = yaml.replace(page, `$1\n    screen: ${f.viewport.width}x${f.viewport.height}`);
   }
   const site = join(work, `site-${key}.yaml`);
   writeFileSync(site, yaml);

@@ -25,17 +25,22 @@ each a set of columns of [sections](sections.md), and
 | Home Assistant's entities or glance card, LCARdS's data grid | a `cells` section | Each entity is an item: `entity`, `name`, `unit`. |
 | Home Assistant's gauge card | a `meters` or `readouts` item | Keep `entity`, `name`, `unit`, `min`, `max` and `segments` (`{ from, color }`); `severity` becomes `segments`. |
 | Home Assistant's history graph or statistics graph | a `chart` section | Each entity is a source; `hours_to_show: 24` is `graph_span: 24h`. |
-| Home Assistant's picture card | a [`picture`](pictures.md) section | Keep `type: picture`, `alt_text`, and an `image` in Home Assistant's `www` folder (`/local/…`); an image from elsewhere goes in the `images` folder beside the site file. |
+| Home Assistant's picture card | a [`picture`](pictures.md) section | Keep `type: picture`, `alt_text`, `fit_mode`, and an `image` in Home Assistant's `www` folder (`/local/…`); an image from elsewhere goes in the `images` folder beside the site file. |
 | A heading card, or HA-LCARS's `header` classes | a section's `heading` | |
+| A Home Assistant dashboard, and its views | a site file, and its [pages](pages.md) | The dashboard's `title` is the site's; a view's `path` and `title` are the page's. |
 
 ## Settings that keep their names
 
 | Setting | Means, as in the source |
 |---|---|
+| `title` | The site's name, and a page's (a Home Assistant dashboard's and view's) |
+| `path` | A page's address in its site (a Home Assistant view's) |
 | `name` | An item's caption, a control's or button's text (Home Assistant, LCARdS) |
 | `unit`, `min`, `max` | As on Home Assistant's gauge and entity cards |
 | `float_precision` | Decimal places (LCARdS's chart sources) |
 | `segments` | Colors by value, `{ from, color }` (Home Assistant's gauge card) |
+| `columns` | A pill grid's columns (Home Assistant's grid card) |
+| `fit_mode` | How a picture fills its box: `cover`, `contain`, `fill` (Home Assistant's picture cards) |
 | `tap_action` | `action`, `perform_action`, `data`, `target`, `navigation_path` (Home Assistant, LCARdS) |
 | `state_classification` | `active`, `inactive`, `else` (LCARdS) |
 | `animations` | `preset`, `trigger`, `while`, `duration`, `essential_motion` (LCARdS's card animations: [Items](items.md#animations)) |
@@ -93,9 +98,9 @@ controls:
     state_classification: { inactive: [locked], else: active }
 
 pages:
-  - slug: systems
+  - path: systems
     title: Systems
-    controls: [front_door]
+    quick_actions: [front_door]
     columns:
       - - heading: Load
           type: meters

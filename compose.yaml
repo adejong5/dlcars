@@ -31,7 +31,7 @@ services:
     environment:
       # The folders mounted below; these override .env.
       SITE: /site
-      DEVICES: /data/devices.json
+      DATA: /data
       PORT: "8080"
       # For HTTPS, put the certificate chain and key in certs/ and
       # uncomment these and the certs volume:

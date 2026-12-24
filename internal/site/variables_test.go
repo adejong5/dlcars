@@ -16,10 +16,10 @@ variables:
   shift: "{states.input_select.shift.state}"
 theme: "nemesis-{variables.accent}"
 pages:
-  - slug: a
+  - path: a
     title: A
     columns: [[{ type: cells, items: [{ entity: light.bridge }] }]]
-  - slug: b
+  - path: b
     title: B
     variables:
       accent: red
@@ -56,12 +56,12 @@ func TestVariableProblems(t *testing.T) {
 		{"a bad token", "variables: { a: \"{states.x}\" }\n", "variable a: {states.x} names no entity"},
 		{"an unknown variable", "variables: { a: b }\ntheme: \"{variables.c}\"\n", "{variables.c}: there's no such variable here. The variables are a"},
 		{"no variables", "theme: \"{variables.c}\"\n", "{variables.c}: there are no variables here"},
-		{"on a page", "pages:\n  - slug: p\n    title: P\n    variables: { 1: x }\n    columns: [[{ type: cells, items: [{ entity: light.bridge }] }]]\n", `page "p": variable "1"`},
+		{"on a page", "pages:\n  - path: p\n    title: P\n    variables: { 1: x }\n    columns: [[{ type: cells, items: [{ entity: light.bridge }] }]]\n", `page "p": variable "1"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			y := tc.yaml
 			if !strings.Contains(y, "pages:") {
-				y += "pages:\n  - slug: p\n    title: P\n    columns: [[{ type: cells, items: [{ entity: light.bridge }] }]]\n"
+				y += "pages:\n  - path: p\n    title: P\n    columns: [[{ type: cells, items: [{ entity: light.bridge }] }]]\n"
 			}
 			_, err := Parse("t.yaml", []byte(y))
 			if err == nil || !strings.Contains(err.Error(), tc.want) {

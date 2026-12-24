@@ -289,7 +289,7 @@ func (b *builder) picture(sy sectionYAML, layout *Fields) *Picture {
 		default:
 			b.add(at(a.keys, "action", a.line), "a picture's tap_action is navigate, to a page (or none)")
 		}
-		for _, k := range []string{"perform_action", "service", "data", "service_data", "target"} {
+		for _, k := range []string{"perform_action", "data", "target"} {
 			if l, ok := a.keys[k]; ok {
 				b.add(l, "%s is for a control's perform-action: a picture links to a page", k)
 			}
@@ -328,14 +328,14 @@ func (b *builder) picture(sy sectionYAML, layout *Fields) *Picture {
 			p.Inline = true
 		}
 	}
-	if line, ok := sy.keys["fit"]; ok {
+	if line, ok := sy.keys["fit_mode"]; ok {
 		switch {
-		case !contains(PictureFits, sy.Fit):
-			b.add(line, "fit %q: use one of %s%s", sy.Fit, strings.Join(PictureFits, ", "), suggest(sy.Fit, toSet(PictureFits)))
+		case !contains(PictureFits, sy.FitMode):
+			b.add(line, "fit_mode %q: use one of %s%s", sy.FitMode, strings.Join(PictureFits, ", "), suggest(sy.FitMode, toSet(PictureFits)))
 		case sy.Height == nil:
-			b.add(line, "fit: a picture without a height takes its image's own shape; give it a height to fit the image to")
+			b.add(line, "fit_mode: a picture without a height takes its image's own shape; give it a height to fit the image to")
 		default:
-			p.Fit = sy.Fit
+			p.Fit = sy.FitMode
 		}
 	}
 	return p

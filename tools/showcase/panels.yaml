@@ -36,7 +36,7 @@
         - { entity: sensor.sensor_array_24, name: "24", color: gold }
     - heading: Long Range
       type: cells
-      pill_cols: 1
+      columns: 1
       items:
         - { entity: sensor.contacts, name: Contacts, float_precision: 0 }
         - { entity: sensor.scan_range, name: Range, unit: " ly", float_precision: 1 }

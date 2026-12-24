@@ -16,8 +16,8 @@ can also [build it with you](https://lcars.duotronic.dev/getting-started/with-an
 | [A container](https://lcars.duotronic.dev/getting-started/running) | `site/home.yaml`, copied from the example as you set it up | `http://<machine>:8080/home/ops` |
 | [From source](source.md) | `site/home.yaml` in the clone: `cp examples/site.yaml site/home.yaml` | `http://localhost:8080/home/ops` |
 
-The site is named after its file, `home`, and each page after its `slug`,
-so a page's address is `/home/<slug>`. Open the page beside your editor:
+The site is named after its file, `home`, and each page after its `path`,
+so a page's address is `/home/<path>`. Open the page beside your editor:
 it reloads within a few seconds of each save.
 
 The example has every kind of section to copy from; the app's starter has

@@ -29,9 +29,9 @@ works as it is.
 | `image_entity` |  | Instead of `image`, an `image`, `camera` or `person` entity whose picture it shows, as Home Assistant does: an image entity's and a person's when it changes, a camera's every 10 seconds. |
 | `alt_text` |  | What the image shows, for a screen reader; without it the picture is decoration. |
 | `frame` |  | What is drawn round it: `none` (the default), `picture` (the image frame, the `heading` its title) or `bracket` (a bracket on each side). |
-| `height` |  | The picture's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; the image fits it as `fit` says. Default the image's own shape at the picture's width. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly. |
+| `height` |  | The picture's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; the image fits it as `fit_mode` says. Default the image's own shape at the picture's width. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly. |
 | `width` |  | The picture's width, in the same units as `height`; default its column's. It never grows past its column. A [template](templates.md#layout-settings) reloads the pages it lays out: use one sparingly. |
-| `fit` |  | With a `height`: `contain` shows the whole image (the default), `cover` fills the box and crops the image, `fill` stretches the image to the box. |
+| `fit_mode` |  | With a `height`, as Home Assistant's picture cards take it: `contain` shows the whole image (the default), `cover` fills the box and crops the image, `fill` stretches the image to the box. |
 | `inline` |  | `true` draws an SVG from the `images` folder in the page, where it takes the theme's colors: `currentColor` and `var(--…)` in its styles ([Theme colors](#theme-colors)). Up to 256 KB. |
 | `tap_action` |  | A press opens a page, as Home Assistant's: `{ action: navigate, navigation_path: /engineering }`; or `{ action: none }`, the default. A `navigation_path` [template](templates.md#layout-settings) swaps the link, live. |
 <!-- end generated -->
@@ -84,8 +84,8 @@ image's shape makes it. `width` makes it narrower:
   width: 8rem
 ```
 
-With a `height`, the picture is a box of that height, and `fit` says how the
-image fills it: `contain` shows all of it, with black where the shapes
+With a `height`, the picture is a box of that height, and `fit_mode` says how
+the image fills it: `contain` shows all of it, with black where the shapes
 differ (the default), `cover` fills the box and crops the image, and `fill`
 stretches the image to the box.
 
@@ -94,7 +94,7 @@ stretches the image to the box.
   type: picture
   image: approach.jpg
   height: 12rem
-  fit: cover
+  fit_mode: cover
 ```
 
 ## Frames
@@ -172,7 +172,7 @@ or a `person`'s photo, as Home Assistant's picture entity card does.
   image_entity: camera.front_door
   frame: picture
   height: 12rem
-  fit: cover
+  fit_mode: cover
 ```
 
 The server fetches the picture from Home Assistant, so a console needs to
@@ -198,7 +198,7 @@ the picture is empty. A person's photo shows if Home Assistant holds it
     navigation_path: /engineering
 ```
 
-`navigation_path` is a page's slug after a `/`. `action: none`, the
+`navigation_path` is a page's `path` after a `/`. `action: none`, the
 default, makes a press do nothing; a picture doesn't call services.
 
 ## Alt text

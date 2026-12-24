@@ -36,7 +36,7 @@ func warningsOf(srv *Server) []string {
 func TestItemTemplateResults(t *testing.T) {
 	srv := themeServer(t, "", `
 pages:
-  - slug: a
+  - path: a
     title: A
     columns: [[
       { type: cells, items: [{ entity: sensor.x, name: "[[[ return states['input_text.label'].state ]]]" }] },
@@ -105,9 +105,9 @@ controls:
     state_classification: { active: "[[[ return states['input_text.lit'].state === 'yes' ]]]" }
     color: "{states.input_text.lamp_color.state}"
 pages:
-  - slug: a
+  - path: a
     title: A
-    controls: [lamp]
+    quick_actions: [lamp]
     columns: [[{ type: cells, items: [{ entity: sensor.x }] }]]
 `)
 	setText(srv, "input_text.lamp_name", "Reading")
@@ -135,7 +135,7 @@ pages:
 func TestJinjaTextWithout(t *testing.T) {
 	srv := themeServer(t, "", `
 pages:
-  - slug: a
+  - path: a
     title: A
     columns: [[{ type: cells, items: [{ entity: sensor.x, name: "{{ now() }}" }] }]]
 `)
@@ -150,7 +150,7 @@ pages:
 func TestTemplateResultStreamed(t *testing.T) {
 	srv := themeServer(t, "", `
 pages:
-  - slug: a
+  - path: a
     title: A
     columns: [[{ type: cells, items: [{ entity: sensor.x, name: "{states.input_text.label.state}" }] }]]
 `)
@@ -174,7 +174,7 @@ pages:
 func TestTemplateChangeSentOnce(t *testing.T) {
 	srv := themeServer(t, "", `
 pages:
-  - slug: a
+  - path: a
     title: A
     columns: [[{ type: cells, items: [
       { entity: input_text.label, name: "[[[ return entity.state + ' W' ]]]" },
@@ -239,10 +239,10 @@ alert_overlay:
 controls:
   lamp: { name: "{states.input_text.lamp.state}", entity: light.bridge }
 pages:
-  - slug: a
+  - path: a
     title: A
     columns: [[{ type: cells, items: [{ entity: sensor.x, name: "{states.input_text.a.state}" }] }]]
-  - slug: b
+  - path: b
     title: B
     columns: [[{ type: cascade, items: [{ entity: sensor.x, name: "{states.input_text.b.state}" }] }]]
 `)
@@ -278,7 +278,7 @@ func TestSharedTemplateProblem(t *testing.T) {
 presets:
   top: { max: "{states.input_text.top.state}" }
 pages:
-  - slug: a
+  - path: a
     title: A
     columns: [[{ type: meters, items: [{ entity: sensor.x, preset: top }, { entity: sensor.x, preset: top, min: 500 }] }]]
 `)
@@ -308,9 +308,9 @@ func TestTemplatedEntityPress(t *testing.T) {
 controls:
   lamp: { name: Lamp, entity: "light.{states.input_text.room.state}" }
 pages:
-  - slug: a
+  - path: a
     title: A
-    controls: [lamp]
+    quick_actions: [lamp]
     columns: [[{ type: cells, items: [{ entity: "sensor.{states.input_text.room.state}_temp" }] }]]
 `)
 	for _, l := range []string{"light.bridge", "light.galley", "light.sickbay"} {
@@ -371,9 +371,9 @@ controls:
       target: { entity_id: input_text.note }
       data: { value: "[[[ return states['input_text.src'].state + '!' ]]]" }
 pages:
-  - slug: a
+  - path: a
     title: A
-    controls: [note]
+    quick_actions: [note]
     columns: [[{ type: cells, items: [{ entity: sensor.x }] }]]
 `)
 	setText(srv, "input_text.act", "input_text.set_value")
@@ -410,7 +410,7 @@ pages:
 func TestSliderTemplates(t *testing.T) {
 	srv := themeServer(t, "", `
 pages:
-  - slug: a
+  - path: a
     title: A
     columns:
       - - type: slider
@@ -458,7 +458,7 @@ pages:
 func TestChartTemplates(t *testing.T) {
 	srv := themeServer(t, "", `
 pages:
-  - slug: a
+  - path: a
     title: A
     columns:
       - - type: chart
@@ -514,7 +514,7 @@ alert_overlay:
   display: "{states.input_text.display.state}"
   band: { height: "{states.input_text.height.state}" }
 pages:
-  - slug: a
+  - path: a
     title: A
     columns: [[{ type: cells, items: [{ entity: sensor.x }] }]]
 `)
@@ -540,9 +540,9 @@ func TestJinjaWaiting(t *testing.T) {
 controls:
   lamp: { name: "{{ states('input_text.room') | upper }}", entity: light.bridge }
 pages:
-  - slug: a
+  - path: a
     title: A
-    controls: [lamp]
+    quick_actions: [lamp]
     columns:
       - - type: cells
           items:

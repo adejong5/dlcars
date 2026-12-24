@@ -156,12 +156,12 @@ func TestAlertIgnore(t *testing.T) {
 // while its post was on its way.
 func TestControlsShareAnEntity(t *testing.T) {
 	srv := exampleServer(t)
-	st, err := site.Parse("t.yaml", []byte(`site: T
+	st, err := site.Parse("t.yaml", []byte(`title: T
 controls:
   red: { name: Red, entity: input_select.lcards_alert_mode, state_classification: { active: [red_alert] }, tap_action: { action: perform-action, perform_action: lcards.red_alert } }
   clear: { name: Clear, entity: input_select.lcards_alert_mode, state_classification: { active: [green_alert] }, tap_action: { action: perform-action, perform_action: lcards.clear_alert } }
 pages:
-  - { slug: a, title: A, controls: [red, clear], columns: [[{ heading: H, type: cells, items: [{ entity: sensor.x }] }]] }
+  - { path: a, title: A, quick_actions: [red, clear], columns: [[{ heading: H, type: cells, items: [{ entity: sensor.x }] }]] }
 `))
 	if err != nil {
 		t.Fatal(err)

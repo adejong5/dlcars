@@ -384,8 +384,9 @@ func toggleService(domain string, on bool) (string, string) {
 }
 
 // refusedActions are tap_action actions that need Home Assistant's
-// frontend, and why.
+// frontend, or are its older names, and why.
 var refusedActions = map[string]string{
+	"call-service":   "Home Assistant's older name for perform-action",
 	"more-info":      "it opens Home Assistant's more-info dialog, which a console doesn't have",
 	"assist":         "it opens Home Assistant's Assist dialog, which a console doesn't have",
 	"url":            "a console stays on its page",

@@ -31,7 +31,7 @@ parts of the frame are easy to confuse, so be deliberate:
   pages*, with the current page lit. This is the only place page-to-page
   navigation belongs.
 - **The buttons under the banner are for the current page, not
-  navigation.** A page's `controls` are its **quick controls**: the one or
+  navigation.** A page's `quick_actions` are its **quick controls**: the one or
   two actions you would reach for first on this screen (arm the alarm,
   exterior lights, run a speed test). They act on the page's own system; they
   are *not* links to other pages. Keep it to a few buttons; the long tail of

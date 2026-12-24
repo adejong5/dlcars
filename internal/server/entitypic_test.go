@@ -17,13 +17,13 @@ import (
 
 const entityPicSite = `
 pages:
-  - slug: door
+  - path: door
     title: Front door
     columns:
       - - type: picture
           image_entity: camera.drive
           height: 8rem
-          fit: cover
+          fit_mode: cover
           tap_action: { action: navigate, navigation_path: /crew }
         - type: picture
           heading: Crew
@@ -32,7 +32,7 @@ pages:
           frame: picture
         - type: picture
           image_entity: image.door
-  - slug: crew
+  - path: crew
     title: Crew
     columns:
       - - type: cells

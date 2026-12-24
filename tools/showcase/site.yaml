@@ -3,7 +3,7 @@
 # ./tools/showcase). Made-up entities, served with mock data; every section
 # kind and several column layouts. Some frames add panels.yaml's panels.
 
-site: ENTERPRISE
+title: ENTERPRISE
 
 presets:
   busy:     { animations: [{ trigger: on_entity_change, preset: pulse, while: { at_least: 90 } }] }
@@ -36,13 +36,13 @@ controls:
   beacon:      { name: Beacon, entity: light.beacon }
 
 pages:
-  - slug: bridge
+  - path: bridge
     title: Bridge
-    controls: [red_alert, shields]
+    quick_actions: [red_alert, shields]
     columns:
       - - heading: Security
           type: cells
-          pill_cols: 1
+          columns: 1
           items:
             - { entity: binary_sensor.hull_breach, name: Hull, states: { on: BREACH, off: NOMINAL },
                 animations: [{ trigger: on_entity_change, preset: strobe, while: { state: "on" }, essential_motion: true }] }
@@ -70,15 +70,15 @@ pages:
             - { entity: binary_sensor.cargo_2_motion, name: Cargo 2, preset: motion }
       - - heading: Lighting
           type: controls
-          pill_cols: 3
+          columns: 3
           color: gold
           groups:
             - [bridge, ready_room, mess_hall, sickbay, engineering, quarters, holodeck, arboretum]
             - [running, docking, beacon]
 
-  - slug: environment
+  - path: environment
     title: Environment
-    controls: [climate]
+    quick_actions: [climate]
     columns:
       - - heading: Decks
           type: meters
@@ -111,11 +111,11 @@ pages:
             - { entity: sensor.gravity_plating, name: Gravity, min: 0, max: 100, unit: "%", float_precision: 0 }
         - heading: Environment
           type: controls
-          pill_cols: 1
+          columns: 1
           color: ice
           groups: [[climate, scrubbers, airlock]]
 
-  - slug: systems
+  - path: systems
     title: Systems
     columns:
       - - heading: Telemetry
@@ -160,7 +160,7 @@ pages:
             - { entity: sensor.uplink_download, name: Uplink, max: 100, unit: " Gb/s", float_precision: 1, color: african-violet }
       - - heading: Maintenance
           type: cells
-          pill_cols: 1
+          columns: 1
           items:
             - { entity: update.computer_core, name: Computer Core, preset: update }
             - { entity: update.replicator_patterns, name: Replicator Patterns, preset: update }
@@ -175,9 +175,9 @@ pages:
             - { entity: sensor.subspace_latency, name: Latency, min: 0, max: 400, unit: " ms", float_precision: 0 }
             - { entity: sensor.relay_load, name: Relays, preset: percent }
 
-  - slug: engineering
+  - path: engineering
     title: Engineering
-    controls: [deflector, tractor]
+    quick_actions: [deflector, tractor]
     columns:
       - - heading: Output
           type: meters
@@ -195,7 +195,7 @@ pages:
             - { entity: sensor.impulse_output, name: Impulse, unit: "%", float_precision: 0 }
         - heading: Status
           type: cells
-          pill_cols: 1
+          columns: 1
           items:
             - { entity: binary_sensor.warp_core_breach, name: Core Breach, states: { on: WARNING, off: STABLE }, preset: blink_on }
             - { entity: binary_sensor.plasma_leak, name: Plasma Leak, states: { on: DETECTED, off: NONE }, preset: blink_on }
@@ -226,7 +226,7 @@ pages:
   # lightning-rainy by the frame that shows it (showcase.mjs). The place is
   # over the eastern Pacific's band of thunderstorms, by day there in the
   # late afternoon and evening, UTC.
-  - slug: planetside
+  - path: planetside
     title: Planetside
     columns:
       - width: 1000
@@ -263,7 +263,7 @@ pages:
             - { entity: sensor.rain_sector_4, name: West, preset: percent }
         - heading: Shuttle Bay
           type: cells
-          pill_cols: 1
+          columns: 1
           items:
             - { entity: binary_sensor.shuttle_bay_doors, name: Bay Doors, states: { on: OPEN, off: SEALED } }
             - { entity: binary_sensor.landing_clearance, name: Landing, states: { on: CLEAR, off: HOLD } }

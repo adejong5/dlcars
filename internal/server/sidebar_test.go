@@ -31,10 +31,10 @@ sidebar:
   - { control: bridge }
   - { name: 47-0251 }
 pages:
-  - slug: a
+  - path: a
     title: A
     columns: [[{ type: cells, items: [{ entity: sensor.demo_temperature }] }]]
-  - slug: b
+  - path: b
     title: B
     columns: [[{ type: cells, items: [{ entity: sensor.demo_temperature }] }]]
 `))
@@ -100,7 +100,7 @@ func TestManyPages(t *testing.T) {
 	var b strings.Builder
 	b.WriteString("pages:\n")
 	for i := 0; i < 9; i++ {
-		fmt.Fprintf(&b, "  - { slug: p%d, title: P%d, columns: [[{ type: cells, items: [{ entity: sensor.demo_temperature }] }]] }\n", i, i)
+		fmt.Fprintf(&b, "  - { path: p%d, title: P%d, columns: [[{ type: cells, items: [{ entity: sensor.demo_temperature }] }]] }\n", i, i)
 	}
 	st, err := site.Parse("t.yaml", []byte(b.String()))
 	if err != nil {

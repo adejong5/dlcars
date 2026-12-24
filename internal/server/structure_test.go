@@ -57,7 +57,7 @@ func waitSite(t *testing.T, srv *Server, slug, want string) {
 
 const structureYAML = `
 pages:
-  - slug: "{states.input_text.slug.state}"
+  - path: "{states.input_text.slug.state}"
     title: Deck
     columns:
       - - type: "{states.input_text.kind.state}"
@@ -137,7 +137,7 @@ func TestStructuralTemplateFails(t *testing.T) {
 func TestStructuralList(t *testing.T) {
 	srv := structureServer(t, `
 pages:
-  - slug: deck
+  - path: deck
     title: Deck
     columns:
       - - type: cells
