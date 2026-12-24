@@ -40,17 +40,9 @@
 
 .vp-doc h1,
 .vp-doc h2,
-.vp-doc h3,
-.VPSidebarItem.level-0 > .item .text {
+.vp-doc h3 {
   font-family: 'Antonio', 'Arial Narrow', sans-serif;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-/* The site name keeps its own casing: Duotronic LCARS. */
-.VPNavBarTitle .title {
-  font-family: 'Antonio', 'Arial Narrow', sans-serif;
-  font-size: 1.25rem;
   letter-spacing: 0.04em;
 }
 
@@ -94,216 +86,620 @@
   top: 0;
 }
 
-/* ── The sidebar: an LCARS column under a top elbow ─────────────────────
-   Each group of pages is a block of the column, its pages listed in black
-   on the block's color; the current page is a black pill. On wide screens
-   (960px and up) the elbow (LcarsElbow.vue) sits under the nav bar: a head
-   block over the column, a bar along the page, and the inside curve; the
-   column runs down to the bottom of the window. */
-
-.dark {
-  --vp-sidebar-bg-color: #000;
-}
+/* ── The frame: the page as a console ─────────────────────────────────────
+   The page fills the window as a dashboard does, in an LCARS frame
+   (LcarsFrame.vue) that stays put while the page scrolls through it. On the
+   left, the main panel: a numbered row for each section, on a dark strip,
+   between a bluey block at the top and a red one at the bottom. Then the inner column,
+   between an elbow at the top and one at the bottom: the chosen section's
+   pages. The elbows' bars run to the right edge: the site's name at the top,
+   the version at the bottom. The page shows in the black between them; its
+   text keeps a readable width, and its pictures and the headings' bars use
+   the page's. VitePress's own nav bar, sidebar and outline are hidden. */
 
 :root {
-  --lc-elbow: #ff9900;   /* golden-orange */
-  --lc-band: 52px;       /* the elbow's height, under the nav bar */
-  --lc-bar: 16px;        /* the bar's thickness */
-  --lc-gap: 6px;         /* the black line between blocks */
-  --lc-arm: calc(var(--vp-sidebar-width) - 48px);  /* the column's width */
-  --lc-left: 16px;       /* the column's left edge */
+  /* The classic theme's colors, as on the dashboards. */
+  --lf-upper: #8899ff;  /* bluey: the top elbow and bar, as the upper elbow */
+  --lf-lower: #cc4444;  /* red: the bottom elbow and bar, as the lower elbow */
+  --lf-tab: #aaaaff;    /* sky: the top bar's tabs */
+  --lf-dark: #666688;   /* gray */
+  --lf-slate: #9966ff;  /* moonlit-violet */
+  --lf-close: #ff8800;  /* orange: the main panel's closing block */
+  --lf-ink: #ff8800;    /* orange: the site's name, as the banner */
+  --lf-edge: 6px;     /* the frame's distance from the window's top and bottom */
+  --lf-gap: 6px;      /* the black line between blocks */
+  --lf-main: 205px;   /* the main panel's width */
+  --lf-strip: 70px;   /* the dark strip under the rows' caps and numbers */
+  --lf-between: 20px; /* between the main panel and the inner column */
+  --lf-col: 190px;    /* the inner column's width */
+  --lf-band: 52px;    /* the elbows' height */
+  --lf-bar: 22px;     /* the bars' thickness */
+  --lf-border: 12px;  /* the inner column's border */
+  --lf-text: 46rem;   /* the text's width */
+  --lf-colx: calc(var(--lf-main) + var(--lf-between)); /* the inner column's left edge */
+  --vp-layout-max-width: 100vw;
+  --vp-sidebar-width: calc(var(--lf-colx) + var(--lf-col));
 }
 
-@media (min-width: 1440px) {
-  :root {
-    --lc-left: calc((100vw - (var(--vp-layout-max-width) - 64px)) / 2);
-  }
+.VPNav,
+.VPLocalNav,
+.Layout aside.VPSidebar,
+.VPDoc .aside {
+  display: none !important;
 }
 
-.Layout .VPSidebar .nav .group {
-  --lc-block: #8899ff;   /* bluey */
-  width: auto;
-  margin-bottom: var(--lc-gap);
-  padding: 8px 0 10px;
-  background-color: var(--lc-block);
-}
-.Layout .VPSidebar .nav .group:nth-of-type(4n + 2) { --lc-block: #ff9966; } /* butterscotch */
-.Layout .VPSidebar .nav .group:nth-of-type(4n + 3) { --lc-block: #cc99ff; } /* african-violet */
-.Layout .VPSidebar .nav .group:nth-of-type(4n + 4) { --lc-block: #99ccff; } /* ice */
-
-.Layout .VPSidebar .nav .group + .group {
-  border-top: none;
-  padding-top: 8px;
+#VPContent.has-sidebar {
+  padding-top: calc(var(--lf-edge) + var(--lf-band));
+  padding-bottom: calc(var(--lf-edge) + var(--lf-band));
 }
 
-.Layout .VPSidebar .VPSidebarItem.level-0 {
-  padding-bottom: 0;
+#VPContent .VPDoc.has-sidebar {
+  padding: 24px 0 0;
 }
 
-.Layout .VPSidebar .VPSidebarItem .item {
-  padding: 0 10px;
+#VPContent .VPDoc.has-sidebar .container {
+  max-width: none;
+  justify-content: flex-start;
 }
 
-.Layout .VPSidebar .VPSidebarItem .text {
+#VPContent .VPDoc.has-sidebar .content {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+  padding: 0 48px 64px 56px;
+}
+
+#VPContent .VPDoc .content-container {
+  max-width: none;
+  margin: 0;
+}
+
+.vp-doc > div > :where(p, ul, ol, h1, h3, h4, blockquote, details, .custom-block, div[class*='language-']) {
+  max-width: var(--lf-text);
+}
+
+.vp-doc > div > p:has(> img),
+.vp-doc > div > p:has(> a > img) {
+  max-width: none;
+}
+
+.lf {
+  display: block;
   font-family: 'Antonio', 'Arial Narrow', sans-serif;
-  text-align: right;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
-.Layout .VPSidebar .VPSidebarItem.level-0 > .item .text {
-  padding: 0 4px 4px;
+.lf a,
+.lf button {
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.lf-menu,
+.lf-arm,
+.lf-veil,
+.lf-phone {
+  display: none;
+}
+
+.lf-blk {
+  display: block;
+  flex: none;
+}
+.lf-upper { background-color: var(--lf-upper); }
+.lf-dark { background-color: var(--lf-dark); }
+.lf-slate { background-color: var(--lf-slate); }
+.lf-fill { flex: 1 1 0; min-height: 8px; }
+
+/* The main panel: a column of blocks down the window's left edge, its
+   top and bottom blocks rounded on the inside. */
+.lf-main {
+  position: fixed;
+  top: var(--lf-edge);
+  bottom: var(--lf-edge);
+  left: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: var(--lf-main);
+}
+
+.lf-main > * + * {
+  margin-top: var(--lf-gap);
+}
+
+.lf-cap-top {
+  height: var(--lf-band);
+  border-top-right-radius: 26px;
+}
+
+.lf-cap-bottom {
+  height: var(--lf-band);
+  border-bottom-right-radius: 26px;
+  background-color: var(--lf-lower);
+}
+
+.lf-main > .lf-fill {
+  background-color: var(--lf-close);
+}
+
+.lf-search {
+  flex: 1 1 0;
+  min-height: 48px;
+  max-height: 120px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 0 12px 6px;
+  border: 0;
+  font-size: 16px;
+  color: #000;
+}
+
+.lf-search:hover {
+  filter: brightness(1.15);
+}
+
+/* The rows: a half-round cap, the number and the label block, in the
+   row's color, on the dark strip, which runs past the first and last rows
+   over the blocks above and below. */
+.lf-rows {
+  position: relative;
+  flex: none;
+  padding: 36px 0;
+  margin-top: 0 !important;
+}
+
+.lf-rows::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--lf-strip);
+  border-radius: 0 14px 14px 0;
+  background-color: #0f1317;
+}
+
+.lf-row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  height: 40px;
+  margin: 0 0 var(--lf-gap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c);
+}
+
+.lf-row:last-child {
+  margin-bottom: 0;
+}
+
+.lf-row-cap {
+  flex: none;
+  width: 28px;
+  border-radius: 20px 0 0 20px;
+  background-color: var(--c);
+}
+
+.lf-row-num {
+  flex: none;
+  width: calc(var(--lf-strip) - 28px);
+  font-size: 44px;
+  line-height: 40px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.lf-row-label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding: 0 0 0 18px;
+  font-size: 17px;
+  color: #111;
+  background-color: var(--c);
+}
+
+.lf-row:hover .lf-row-label {
+  filter: brightness(1.12);
+}
+
+/* The chosen section: its label block reaches across to the inner column. */
+.lf-row.chosen {
+  width: calc(100% + var(--lf-between));
+}
+
+/* The elbows: a block over the inner column, rounded on the outside, the
+   bar from it to the window's right edge, and the inside curve where they
+   meet. */
+.lf-elbow {
+  position: fixed;
+  left: var(--lf-colx);
+  right: 0;
+  z-index: 29;
+  height: calc(var(--lf-edge) + var(--lf-band));
+  background-color: var(--vp-c-bg);
+  pointer-events: none;
+}
+
+.lf-elbow a {
+  pointer-events: auto;
+}
+
+.lf-elbow-top { top: 0; }
+.lf-elbow-bottom { bottom: 0; }
+
+.lf-elbow-head {
+  position: absolute;
+  left: 0;
+  width: var(--lf-col);
+  height: var(--lf-band);
+  background-color: var(--lf-upper);
+}
+
+.lf-elbow-bottom .lf-elbow-head,
+.lf-elbow-bottom .lf-bar-lead,
+.lf-elbow-bottom .lf-bar-end,
+.lf-read-left {
+  background-color: var(--lf-lower);
+}
+
+.lf-elbow-top .lf-elbow-head {
+  top: var(--lf-edge);
+  border-top-left-radius: 34px;
+}
+
+.lf-elbow-bottom .lf-elbow-head {
+  bottom: var(--lf-edge);
+  border-bottom-left-radius: 34px;
+}
+
+.lf-bar {
+  position: absolute;
+  left: var(--lf-col);
+  right: 10px;
+  display: flex;
+  align-items: center;
+  height: var(--lf-bar);
+}
+
+.lf-elbow-top .lf-bar { top: var(--lf-edge); }
+.lf-elbow-bottom .lf-bar { bottom: var(--lf-edge); }
+
+.lf-bar-run {
+  flex: 1;
+  align-self: stretch;
+  background-color: var(--lf-upper);
+}
+
+/* The top bar's tabs: the page's sections, after a stretch of the bar
+   clear of the elbow's curve, the one on screen lit in the page's
+   section's color. */
+.lf-bar-lead {
+  flex: none;
+  align-self: stretch;
+  width: 36px;
+  background-color: var(--lf-upper);
+}
+
+.lf-tabs {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  align-self: stretch;
+  pointer-events: auto;
+}
+
+.lf .lf-tab {
+  flex: 0 1 auto;
+  min-width: 40px;
+  margin-left: var(--lf-gap);
+  padding: 0 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: 15px;
-  font-weight: 700;
+  line-height: var(--lf-bar);
   color: #000;
+  background-color: var(--lf-tab);
 }
 
-.Layout .VPSidebar .VPSidebarItem.level-1 > .item {
-  margin: 1px 0;
+.lf .lf-tab:hover {
+  background-color: #ccccff;
 }
 
-.Layout .VPSidebar .VPSidebarItem.level-1 > .item .text {
-  padding: 1px 14px;
+.lf .lf-tab.on {
+  background-color: var(--lf-page);
+}
+
+.lf-tabs:not(:empty) + .lf-bar-run {
+  margin-left: var(--lf-gap);
+}
+
+/* The bottom bar: after a stretch clear of the elbow, a break, then a bar
+   in the page's section's color as far as the page is read, a break where
+   it stops, and the rest of the bar. */
+.lf-read {
+  display: flex;
+  flex: 1;
+  align-self: stretch;
+  margin-left: var(--lf-gap);
+}
+
+.lf-read-done {
+  display: none;
+  flex: none;
+  width: calc(var(--lf-read) * (100% - var(--lf-gap)));
+  background-color: var(--lf-page);
+}
+
+.lf-read-left {
+  flex: 1;
+}
+
+.lf-read.started .lf-read-done {
+  display: block;
+}
+
+.lf-read.started .lf-read-left {
+  margin-left: var(--lf-gap);
+}
+
+.lf-bar-text {
+  flex: none;
+  padding: 0 8px;
+  font-size: 22px;
+  line-height: var(--lf-bar);
+  color: var(--lf-ink);
+}
+
+.lf-elbow-bottom .lf-bar-text {
+  color: var(--lf-lower);
+}
+
+a.lf-bar-text:hover {
+  color: #f5f6fa;
+}
+
+.lf-bar-end {
+  flex: none;
+  align-self: stretch;
+  width: 22px;
+  border-radius: 0 9px 9px 0;
+  background-color: var(--lf-upper);
+}
+
+.lf-inner {
+  --r: 24px;
+  position: absolute;
+  left: var(--lf-col);
+  width: var(--r);
+  height: var(--r);
+}
+
+.lf-elbow-top .lf-inner {
+  top: calc(var(--lf-edge) + var(--lf-bar));
+  background: radial-gradient(circle at 100% 100%, transparent calc(var(--r) - 0.5px), var(--lf-upper) var(--r));
+}
+
+.lf-elbow-bottom .lf-inner {
+  bottom: calc(var(--lf-edge) + var(--lf-bar));
+  background: radial-gradient(circle at 100% 0, transparent calc(var(--r) - 0.5px), var(--lf-lower) var(--r));
+}
+
+/* The inner column, between the elbows: the chosen section's pages, a
+   block each in its color, the name at the bottom right; the page shown
+   is black, outlined in the color. */
+.lf-sub {
+  position: fixed;
+  top: calc(var(--lf-edge) + var(--lf-band) + var(--lf-gap));
+  bottom: calc(var(--lf-edge) + var(--lf-band) + var(--lf-gap));
+  left: calc(var(--lf-colx) + var(--lf-border) + var(--lf-gap));
+  z-index: 29;
+  display: flex;
+  flex-direction: column;
+  width: calc(var(--lf-col) - var(--lf-border) - var(--lf-gap));
+}
+
+/* The inner column's border, the whole way between the elbows, in the
+   chosen section's color: the chosen row reaches it. */
+.lf-border {
+  position: fixed;
+  top: calc(var(--lf-edge) + var(--lf-band) + var(--lf-gap));
+  bottom: calc(var(--lf-edge) + var(--lf-band) + var(--lf-gap));
+  left: var(--lf-colx);
+  z-index: 29;
+  width: var(--lf-border);
+  background-color: var(--c);
+}
+
+.lf-sub > * + * {
+  margin-top: var(--lf-gap);
+}
+
+.lf-page {
+  flex: 3 1 30px;
+  min-height: 26px;
+  max-height: 92px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 0 8px 3px 10px;
   font-size: 15px;
-  font-weight: 400;
-  line-height: 22px;
-  color: #000;
-  border-radius: 11px;
+  line-height: 1.1;
+  text-align: right;
+  color: #111;
+  background-color: var(--c);
 }
 
-.Layout .VPSidebar .VPSidebarItem.level-1.is-link > .item > .link:hover .text {
-  color: #000;
-  background-color: rgba(0, 0, 0, 0.16);
+.lf-page span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.Layout .VPSidebar .VPSidebarItem.level-1.is-active > .item > .link > .text,
-.Layout .VPSidebar .VPSidebarItem.level-1.is-active > .item > .link:hover .text {
-  color: var(--lc-block);
+.lf-page:hover {
+  filter: brightness(1.12);
+}
+
+.lf-page.current {
+  color: var(--c);
   background-color: #000;
+  box-shadow: inset 0 0 0 3px var(--c);
 }
 
-.Layout .VPSidebar .VPSidebarItem .indicator {
-  display: none;
-}
 
-/* The external-link arrow takes the text's color. */
-.Layout .VPSidebar .VPSidebarItem .link .vpi-arrow-right-up {
-  color: #000;
-}
-
-.lcars-elbow {
-  display: none;
-}
-
-@media (min-width: 960px) {
-  /* The column lines up under the elbow's head. */
-  .Layout aside.VPSidebar {
-    padding: calc(var(--vp-nav-height) + var(--lc-band) + var(--lc-gap)) 32px 0 var(--lc-left);
+/* ── On a phone (below 960px) ─────────────────────────────────────────────
+   The frame narrows to an arm down the left edge in the page's section's
+   color, between elbows a little lower than a computer's. The top bar starts
+   with MENU, then the tabs, which scroll sideways; the bottom bar has the
+   site's name with the version. MENU lays the main panel and the inner
+   column side by side over the page. */
+@media (max-width: 959px) {
+  :root {
+    --lf-edge: 4px;
+    --lf-band: 46px;
+    --lf-bar: 30px;
+    --lf-colx: 0px;
+    --lf-col: 22px;      /* the arm, and the elbows' heads over it */
+    --lf-main: 186px;
+    --lf-between: 12px;
+    --lf-border: 10px;
   }
 
-  /* The column runs to the bottom of the window: a last block fills what
-     the groups leave, and runs off the screen. */
-  .Layout .VPSidebar .nav {
-    display: flex;
-    flex-direction: column;
-    min-height: 100%;
-  }
-
-  .Layout .VPSidebar .nav::after {
-    content: '';
-    flex: 1 0 48px;
-    background-color: #ff9900; /* golden-orange */
-  }
-
-  /* Links scrolled up pass under the site title and the elbow. */
-  .Layout .VPSidebar .curtain {
-    display: none;
-  }
-
-  .VPNav .VPNavBar.has-sidebar .title {
-    background-color: var(--vp-c-bg);
-  }
-
-  .VPNavBar .VPNavBarTitle.has-sidebar .title {
-    border-bottom-color: transparent;
-  }
-
-  /* The page and its outline start below the elbow. */
   #VPContent.has-sidebar {
-    padding-top: calc(var(--vp-nav-height) + var(--lc-band));
-    --vp-doc-top-height: var(--lc-band);
+    padding: calc(var(--lf-edge) + var(--lf-band)) 0 calc(var(--lf-edge) + var(--lf-band)) calc(var(--lf-col) + var(--lf-gap));
   }
 
-  .VPNav .VPNavBar.has-sidebar .divider {
-    display: none;
+  #VPContent .VPDoc.has-sidebar {
+    padding: 16px 0 0;
   }
 
-  .lcars-elbow {
+  #VPContent .VPDoc.has-sidebar .content {
+    padding: 0 14px 48px 16px;
+  }
+
+  /* Code keeps inside the page, which VitePress runs to the window's edges
+     on a phone. */
+  .vp-doc div[class*='language-'] {
+    margin: 16px 0;
+    border-radius: 8px;
+  }
+
+  .lf-elbow-top .lf-elbow-head { border-top-left-radius: 22px; }
+  .lf-elbow-bottom .lf-elbow-head { border-bottom-left-radius: 22px; }
+  .lf-inner { --r: 16px; }
+
+  .lf-bar { right: 6px; }
+  .lf-bar-lead { width: 6px; }
+  .lf-bar-end { width: 14px; border-radius: 0 12px 12px 0; }
+  .lf-elbow-top .lf-bar-text { display: none; }
+  .lf-bar-text { font-size: 17px; padding: 0 6px; }
+  .lf-phone { display: inline; }
+
+  .lf .lf-menu {
+    display: block;
+    flex: none;
+    margin-left: var(--lf-gap);
+    padding: 0 14px;
+    border: 0;
+    font-size: 17px;
+    line-height: var(--lf-bar);
+    color: #111;
+    background-color: var(--lf-page);
+    pointer-events: auto;
+  }
+
+  .lf-tabs {
+    flex: 0 1 auto;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .lf-tabs::-webkit-scrollbar { display: none; }
+
+  .lf .lf-tab {
+    flex: none;
+    font-size: 16px;
+    overflow: visible;
+  }
+
+  .lf-elbow-top .lf-bar-run {
+    flex: 1 1 0;
+    min-width: 10px;
+  }
+
+  /* The arm down the left edge, between the elbows. */
+  .lf-arm {
     display: block;
     position: fixed;
-    top: calc(var(--vp-nav-height) + var(--vp-layout-top-height, 0px));
+    top: calc(var(--lf-edge) + var(--lf-band) + var(--lf-gap));
+    bottom: calc(var(--lf-edge) + var(--lf-band) + var(--lf-gap));
     left: 0;
-    right: 0;
-    z-index: 26; /* over the sidebar (25), under the nav bar (30) */
-    height: var(--lc-band);
-    background-color: var(--vp-c-bg);
-    pointer-events: none;
+    z-index: 29;
+    width: var(--lf-col);
+    background-color: var(--c);
   }
 
-  .lcars-elbow-head {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: var(--lc-left);
-    width: var(--lc-arm);
+  /* MENU: the main panel and the inner column over the page. */
+  .lf-main,
+  .lf-border,
+  .lf-sub {
+    display: none;
+  }
+
+  .lf.open .lf-veil {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 28;
+    background-color: #000;
+  }
+
+  .lf.open .lf-arm,
+  .lf.open .lf-cap-top,
+  .lf.open .lf-cap-bottom {
+    display: none;
+  }
+
+  .lf.open .lf-main {
     display: flex;
-    align-items: flex-end;
-    justify-content: flex-end;
-    padding: 0 14px 4px;
-    border-top-left-radius: var(--lc-band);
-    background-color: var(--lc-elbow);
-    font-family: 'Antonio', 'Arial Narrow', sans-serif;
-    font-size: 15px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: #000;
+    top: calc(var(--lf-edge) + var(--lf-band) + var(--lf-gap));
+    bottom: calc(var(--lf-edge) + var(--lf-band) + var(--lf-gap));
+    z-index: 31;
   }
 
-  .lcars-elbow-bar {
-    position: absolute;
-    top: 0;
-    left: calc(var(--lc-left) + var(--lc-arm));
-    right: var(--lc-left);
+  .lf.open .lf-main > :first-child {
+    margin-top: 0;
+  }
+
+  .lf.open .lf-border {
+    display: block;
+    left: calc(var(--lf-main) + var(--lf-between));
+    z-index: 31;
+  }
+
+  .lf.open .lf-sub {
     display: flex;
-    height: var(--lc-bar);
+    left: calc(var(--lf-main) + var(--lf-between) + var(--lf-border) + var(--lf-gap));
+    right: 8px;
+    width: auto;
+    z-index: 31;
   }
 
-  .lcars-elbow-bar .seg {
-    margin-left: var(--lc-gap);
-  }
-  .lcars-elbow-bar .seg-main { flex: 1; margin-left: 0; background-color: var(--lc-elbow); }
-  .lcars-elbow-bar .seg-a { width: 48px; background-color: #ffcc99; } /* sunflower */
-  .lcars-elbow-bar .seg-b { width: 120px; background-color: #cc99ff; } /* african-violet */
-  .lcars-elbow-bar .seg-c { width: 32px; background-color: #ff9966; } /* butterscotch */
-
-  .lcars-elbow-inner {
-    --r: calc(var(--lc-band) - var(--lc-bar));
-    position: absolute;
-    top: var(--lc-bar);
-    left: calc(var(--lc-left) + var(--lc-arm));
-    width: var(--r);
-    height: var(--r);
-    background: radial-gradient(circle at 100% 100%, transparent calc(var(--r) - 0.5px), var(--lc-elbow) var(--r));
-  }
+  .lf-row-label { font-size: 14px; padding-left: 10px; white-space: nowrap; }
+  .lf-page { font-size: 15px; }
 }
-
-@media (min-width: 1440px) {
-  .Layout aside.VPSidebar {
-    padding-right: 16px;
-  }
-}
-
 
 /* Info blocks: GitHub's alerts (> [!NOTE], [!TIP], [!IMPORTANT], [!WARNING],
    [!CAUTION]), each one's bold first line its heading (config.mts), drawn
