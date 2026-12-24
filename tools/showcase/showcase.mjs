@@ -30,16 +30,16 @@ const frames = [
   { theme: 'classic', page: 'environment', secs: 3, panels: 0 },
   { theme: 'lower-decks', page: 'systems', secs: 3, panels: 1 },
   { theme: 'nemesis-blue', page: 'engineering', secs: 3, panels: 2 },
+  { theme: 'nemesis-blue', page: 'planetside', secs: 4, panels: 0, motion: 250, states: { 'weather.planetside': 'lightning-rainy', 'sensor.planetside_alert': 'severe' } },
+  { theme: 'classic', page: 'bridge', secs: 5, panels: 0, alert: 'red_alert', before: 1 },
+  { theme: 'lcards-picard-blue-accent', page: 'bridge', secs: 3, panels: 0 },
   { theme: 'ha-lcars-kronos', page: 'bridge', secs: 3, panels: 0 },
   { theme: 'ha-lcars-breen', page: 'environment', secs: 3, panels: 2 },
   { theme: 'ha-lcars-picard-ii', page: 'systems', secs: 3, panels: 1 },
   { theme: 'ha-lcars-romulus', page: 'engineering', secs: 3, panels: 1 },
-  { theme: 'lcards-picard-blue-accent', page: 'bridge', secs: 3, panels: 0 },
   { theme: 'ha-lcars-red-alert', page: 'environment', secs: 3, panels: 1 },
   { theme: 'lower-decks-padd', page: 'bridge', secs: 3, panels: 0, viewport: { width: 1024, height: 1366 } },
-  { theme: 'nemesis-blue', page: 'planetside', secs: 4, panels: 0, motion: 250, states: { 'weather.planetside': 'lightning-rainy', 'sensor.planetside_alert': 'severe' } },
   { theme: 'classic', page: 'bridge', secs: 3.6, panels: 0, motion: 300, on: ['binary_sensor.hull_breach', 'binary_sensor.airlock_1', 'binary_sensor.airlock_2'] },
-  { theme: 'classic', page: 'bridge', secs: 5, panels: 0, alert: 'red_alert', before: 1 },
 ];
 const width = 960; // the GIF's width; frames scale down to it
 
