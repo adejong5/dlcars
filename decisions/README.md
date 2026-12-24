@@ -40,6 +40,7 @@ provisional default we agreed to start with but expect to revisit) ·
 | [0026](0026-theme-in-the-site-file.md) | The site file chooses the theme; THEME is the default | Accepted; how its templates run superseded by [0027](0027-templates-are-states.md) |
 | [0027](0027-templates-are-states.md) | Templates run on the server, each result a state of its own | Accepted |
 | [0028](0028-templated-entities-are-mirrors.md) | A templated entity is a mirror state; a press acts on the entity drawn | Accepted |
+| [0029](0029-compatibility-promise.md) | What 1.x keeps working, and how a setting is retired | Accepted |
 
 Related: [the documentation](../docs/README.md), including
 [designing dashboards](../docs/design/dashboards.md) and

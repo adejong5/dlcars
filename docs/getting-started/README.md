@@ -40,3 +40,5 @@ Assistant's, to lay out pages before anything is connected.
 
 [The Duotronic Core](core.md) shows each of the Core's tabs, and
 [Settings](settings.md) lists every setting and command.
+[Upgrades and compatibility](compatibility.md) says what an upgrade keeps
+working.

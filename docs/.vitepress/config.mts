@@ -130,6 +130,7 @@ export default defineConfig({
           { text: 'The Duotronic Core', link: '/getting-started/core' },
           { text: 'With an AI agent', link: '/getting-started/with-an-agent' },
           { text: 'Settings', link: '/getting-started/settings' },
+          { text: 'Upgrades and compatibility', link: '/getting-started/compatibility' },
         ],
       },
       {
