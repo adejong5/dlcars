@@ -24,13 +24,15 @@ there is no quiet failure to rely on. Warnings already exist (a missing
 entity, a control on an entity that can't be switched), shown by
 `dlcars check` and the Core, and don't stop a site from loading.
 
-Part of a site file isn't ours. A slider's `style` and `text` are
-LCARdS's slider card's settings, its presets and components LCARdS's
-names (0017); a chart's `style` and sources are LCARdS's chart card's,
-drawn with Apache ECharts (0013). Each release bundles one version of
-each, built from a pinned commit (`internal/slider/NOTICE.txt`,
-`internal/echarts/NOTICE.txt`). When LCARdS renames a key, a newer bundle
-reads the old one differently or not at all, whatever we promise.
+Part of a site file is LCARdS's. Charts and sliders take LCARdS's chart
+and slider card settings (0013, 0017), so a card copied from LCARdS works
+with its `type` changed (0019). The server reads a chart's settings and
+writes them out as LCARdS's chart config (`internal/chart/lcards.go`); a
+slider's `style` and `text` go to LCARdS as they are, and its presets and
+components are LCARdS's names. Each release bundles one version of
+LCARdS, built from a pinned commit (`internal/slider/NOTICE.txt`). When
+LCARdS changes a setting, the site file follows it, or a card copied from
+LCARdS stops working.
 
 ## Decision
 
@@ -61,11 +63,14 @@ release (2.0) removes or changes what the surface says.**
 
 ### What isn't
 
-- **Settings passed to LCARdS:** a slider's `style`, `text`, `preset` and
-  `component`, a chart's `style` and its sources' LCARdS settings follow
-  the version of LCARdS the release bundles. A release that bundles a
-  newer LCARdS says so, with the version, and its notes name any key
-  LCARdS changed. The same holds for the LCARdS helpers Home Assistant
+- **Settings that are LCARdS's:** a slider's `style`, `text`, `preset`
+  and `component`, a chart's `style` and its sources' LCARdS settings
+  follow the version of LCARdS the release bundles. When LCARdS changes
+  one, the server converts the old form to the new where it can, with a
+  deprecation as below; a change it can't convert passes on to site
+  files. A release that bundles a newer LCARdS says so, with the version,
+  and its notes name each setting LCARdS changed and what to write
+  instead. The same holds for the LCARdS helpers Home Assistant
   holds (alert mode, 0021) and the HA-LCARS themes' colors (0011).
 - **Everything under `/_/`** (0015): the fragments, streams, actions and
   the debug API are the server's own, between it and the pages it serves.
@@ -81,8 +86,8 @@ release (2.0) removes or changes what the surface says.**
 
 ### How a setting is retired
 
-A setting, an option, a value or a theme name is never removed in 1.x. It
-is deprecated instead:
+From 1.0, a setting, an option, a value or a theme name is not removed
+in 1.x. Wherever it can be kept, it is deprecated instead:
 
 1. The old name keeps working, with the meaning it had, until 2.0.
 2. `dlcars check` and the Core warn at each use, naming the replacement.
@@ -90,7 +95,15 @@ is deprecated instead:
 4. The release's notes list what it deprecated.
 
 2.0 removes what 1.x deprecated, and the notes of the release before it
-list everything that will go.
+list everything that will go. Where a name can't be kept (a change in
+LCARdS that can't be converted, above), the release's notes say so, and
+what to write instead.
+
+Before 1.0, in 0.x releases and their pre-releases, settings change
+without a deprecation: the old name is an error that names the new one,
+as [0019](0019-settings-follow-ha-ha-lcars-and-lcards.md) says, and the
+release's notes list the change. From 1.0 this section replaces 0019's
+rule that both names never load.
 
 ## Consequences
 
@@ -106,11 +119,11 @@ list everything that will go.
 
 ## Alternatives considered
 
-- **Promise the settings passed to LCARdS too, translating keys LCARdS
-  renames.** One promise over the whole file is simpler to state, but it
-  makes every LCARdS rename work of ours, or holds the bundle back until
-  2.0, and the translation grows with each one. Users who copy LCARdS
-  cards expect LCARdS's current settings, which this keeps.
+- **Promise LCARdS's settings too, keeping our own names where LCARdS
+  changes its.** One promise over the whole file is simpler to state, but
+  a site file that kept a name LCARdS dropped would no longer take a card
+  copied from LCARdS, which is why charts and sliders take its settings
+  (0019). The server converts what it can, and says what it can't.
 - **Promise only the app.** Most people run the app, but a container is a
   supported way to run it ([In a container](../docs/getting-started/running.md)),
   and its settings are as much set-and-forget as the app's options.

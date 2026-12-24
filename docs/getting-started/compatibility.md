@@ -30,9 +30,11 @@ a patch release fixes, a minor release adds.
   `preset` and `component`, and a chart's `style` and its sources'
   LCARdS settings, are LCARdS's own ([Sliders](../site-file/sliders.md),
   [Charts](../site-file/charts.md)). Each release bundles one version of
-  LCARdS, and these settings follow that version. When a release bundles
-  a newer LCARdS, its notes say which version, and name any of these
-  settings LCARdS changed.
+  LCARdS, and these settings follow that version, so a card copied from
+  LCARdS keeps working. When LCARdS changes one of them, the server
+  converts the old form where it can, as for a deprecated setting below.
+  Its release notes say which LCARdS it bundles, and name any change you
+  need to make.
 - **How a page looks.** The pages' HTML and drawing can improve, as long
   as your site file still means the same thing.
 - **Addresses under `/_/`**, which are the server's own.
@@ -46,7 +48,7 @@ the server before you use what a release adds.
 
 ## When a setting is replaced
 
-A 1.x release never removes a setting. When a better name or shape comes
+A 1.x release doesn't remove a setting. When a better name or shape comes
 along, the old one is **deprecated**:
 
 1. It keeps working as it did, until 2.0.
@@ -57,3 +59,7 @@ along, the old one is **deprecated**:
 
 So a warning about a deprecated setting is a to-do for before 2.0, not an
 emergency.
+
+Before 1.0, a 0.x release or beta may rename a setting outright: the old
+name is an error that names the new one, and the release's notes list
+each rename.
