@@ -1,6 +1,6 @@
 # Duotronic LCARS documentation
 
-![Duotronic LCARS pages in ten themes, a planet in a storm from orbit with lightning flashing, the bridge page's hull and airlock cells strobing and blinking, then a red alert over it](img/showcase.gif)
+![Duotronic LCARS pages, a planet in a storm from orbit with lightning flashing, a red alert over the bridge page, the pages in ten themes, then the bridge page's hull and airlock cells strobing and blinking](img/showcase.gif)
 
 ## Getting started
 
