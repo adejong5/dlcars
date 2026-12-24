@@ -99,14 +99,10 @@ function schedule() {
   if (!queued) queued = requestAnimationFrame(() => { queued = 0; update() })
 }
 
+// update measures first and writes after, so it lays the page out once.
 function update() {
   const max = document.documentElement.scrollHeight - window.innerHeight
   const read = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 1
-  const bar = readBar.value
-  if (bar) {
-    bar.style.setProperty('--lf-read', String(read))
-    bar.classList.toggle('started', read > 0)
-  }
   // the last section whose heading has come up past the top of the opening
   let id = ''
   for (const t of tabs.value) {
@@ -115,6 +111,12 @@ function update() {
   }
   // at the very end, the last section, however short
   if (max > 0 && window.scrollY >= max - 2 && tabs.value.length) id = tabs.value[tabs.value.length - 1].id
+
+  const bar = readBar.value
+  if (bar) {
+    bar.style.setProperty('--lf-read', String(read))
+    bar.classList.toggle('started', read > 0)
+  }
   onScreen.value = id
 }
 
