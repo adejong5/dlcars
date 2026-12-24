@@ -89,7 +89,11 @@ export default defineConfig({
   cleanUrls: true,
   lastUpdated: true,
   appearance: 'force-dark',
-  head: [['meta', { name: 'theme-color', content: '#000000' }]],
+  head: [
+    ['meta', { name: 'theme-color', content: '#000000' }],
+    // the reader's display configuration (LcarsFrame.vue), before the page shows
+    ['script', {}, "try{var t=localStorage.getItem('lf-theme');if(t)document.documentElement.dataset.lfTheme=t}catch(e){}"],
+  ],
 
   markdown: {
     anchor: { slugify: slug },

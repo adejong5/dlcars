@@ -27,20 +27,39 @@ type Group = { text: string; items: Item[] }
 const { theme } = useData()
 const route = useRoute()
 
-// The rows' colors, in turn, from the classic theme's palette (the
-// dashboards' default): golden-orange, butterscotch, african-violet, ice,
-// sunflower, almond. None is the elbows' bluey or red.
-const colors = ['#ff9900', '#ff9966', '#cc99ff', '#99ccff', '#ffcc99', '#ffaa90']
+// The rows' colors, in turn: the display configuration's (lcars.css).
+const colors = [1, 2, 3, 4, 5, 6].map((n) => `var(--lf-row-${n})`)
 
 // The Allied Fleet: the projects Duotronic LCARS sails with, under the
-// sections, each a square button in its own color: ice, african-violet,
-// almond.
+// sections, each a square button in its own color.
 const fleet: Item[] = [
   { text: 'HA-LCARS', link: 'https://github.com/th3jesta/ha-lcars' },
   { text: 'LCARdS', link: 'https://github.com/snootched/LCARdS' },
   { text: 'Star Trek Icons', link: 'https://github.com/adejong5/star-trek-icons' },
 ]
-const fleetColors = ['#99ccff', '#cc99ff', '#ffaa90']
+const fleetColors = [1, 2, 3].map((n) => `var(--lf-ship-${n})`)
+
+// The display configuration: the reader's choice of the dashboards' themes,
+// kept in their browser. The page's head applies it before the page shows
+// (config.mts); lcars.css holds each one's colors.
+const configs = [
+  { id: '', text: 'Default' },
+  { id: 'tng', text: 'TNG' },
+  { id: 'lower-decks', text: 'Lower Decks' },
+  { id: 'picard-red', text: 'Picard Red' },
+  { id: 'picard-blue', text: 'Picard Blue' },
+]
+const config = ref('')
+watch(config, (id) => {
+  const root = document.documentElement
+  if (id) root.dataset.lfTheme = id
+  else delete root.dataset.lfTheme
+  try {
+    if (id) localStorage.setItem('lf-theme', id)
+    else localStorage.removeItem('lf-theme')
+  } catch {}
+})
+
 
 const groups = computed<Group[]>(() => theme.value.sidebar ?? [])
 const external = (link: string) => /^[a-z]+:/i.test(link)
@@ -102,6 +121,8 @@ watch(onScreen, (id) => nextTick(() => {
     strip.scrollLeft = tab.offsetLeft + tab.offsetWidth - strip.clientWidth
 }))
 onMounted(() => {
+  const saved = document.documentElement.dataset.lfTheme ?? ''
+  config.value = configs.some((c) => c.id === saved) ? saved : ''
   readHeadings()
   window.addEventListener('scroll', update, { passive: true })
   window.addEventListener('resize', update)
@@ -171,7 +192,14 @@ function search() {
           {{ s.text }}
         </a>
       </nav>
-      <div class="lf-blk lf-dark lf-fill" />
+      <div class="lf-blk lf-fill lf-close">
+        <label class="lf-config">
+          <span>Display configuration</span>
+          <select v-model="config">
+            <option v-for="c in configs" :key="c.id" :value="c.id">{{ c.text }}</option>
+          </select>
+        </label>
+      </div>
       <div class="lf-blk lf-upper lf-cap-bottom" />
     </nav>
 

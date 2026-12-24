@@ -106,6 +106,19 @@
   --lf-slate: #9966ff;  /* moonlit-violet */
   --lf-close: #ff8800;  /* orange: the main panel's closing block */
   --lf-ink: #ff8800;    /* orange: the site's name, as the banner */
+  --lf-dark-ink: #000;  /* the words on the gray blocks */
+  /* the rows, in turn: golden-orange, butterscotch, african-violet, ice,
+     sunflower, almond; none is the elbows' bluey or red */
+  --lf-row-1: #ff9900;
+  --lf-row-2: #ff9966;
+  --lf-row-3: #cc99ff;
+  --lf-row-4: #99ccff;
+  --lf-row-5: #ffcc99;
+  --lf-row-6: #ffaa90;
+  /* the Allied Fleet: ice, african-violet, almond */
+  --lf-ship-1: #99ccff;
+  --lf-ship-2: #cc99ff;
+  --lf-ship-3: #ffaa90;
   --lf-edge: 6px;     /* the frame's distance from the window's top and bottom */
   --lf-gap: 6px;      /* the black line between blocks */
   --lf-main: 205px;   /* the main panel's width */
@@ -119,6 +132,52 @@
   --lf-colx: calc(var(--lf-main) + var(--lf-between)); /* the inner column's left edge */
   --vp-layout-max-width: 100vw;
   --vp-sidebar-width: calc(var(--lf-colx) + var(--lf-col));
+}
+
+/* The display configurations: the dashboards' themes, for a reader who picks
+   one (LcarsFrame.vue). Each takes its colors from the theme's file in
+   internal/render/static: TNG and the Picard ones are HA-LCARS's roles as
+   ha-lcars.css lays them out (ui-primary for the elbows, ui-secondary and
+   ui-tertiary for the blocks), Lower Decks its own oranges. */
+html[data-lf-theme='tng'] {          /* theme-ha-lcars-tng.css */
+  --lf-upper: #f5deb3; --lf-lower: #f5deb3; --lf-tab: #ffcc66;
+  --lf-dark: #444a77; --lf-dark-ink: #fff; --lf-slate: #cc99cc;
+  --lf-close: #ffbb33; --lf-ink: #ffcc66;
+  --lf-row-1: #ffbb33; --lf-row-2: #ffcc66; --lf-row-3: #cc99cc;
+  --lf-row-4: #c5b358; --lf-row-5: #f5deb3; --lf-row-6: #ffcc66;
+  --lf-ship-1: #cc99cc; --lf-ship-2: #ffcc66; --lf-ship-3: #c5b358;
+  --vp-c-brand-1: #ffcc66; --vp-c-brand-2: #cc99cc; --vp-c-brand-3: #ffbb33;
+  --vp-c-brand-soft: rgba(255, 204, 102, 0.16); --vp-code-color: #f5deb3;
+}
+html[data-lf-theme='lower-decks'] {  /* theme-lower-decks.css */
+  --lf-upper: #ff4400; --lf-lower: #ff4400; --lf-tab: #ffaa44;
+  --lf-dark: #ff9966; --lf-dark-ink: #000; --lf-slate: #ffaa44;
+  --lf-close: #ff8800; --lf-ink: #ffcc99;
+  --lf-row-1: #ff8800; --lf-row-2: #ffaa44; --lf-row-3: #ff9966;
+  --lf-row-4: #ffcc99; --lf-row-5: #ffbbaa; --lf-row-6: #ff9911;
+  --lf-ship-1: #ffaa44; --lf-ship-2: #ffcc99; --lf-ship-3: #ffbbaa;
+  --vp-c-brand-1: #ffcc99; --vp-c-brand-2: #ffaa44; --vp-c-brand-3: #ff8800;
+  --vp-c-brand-soft: rgba(255, 170, 68, 0.16); --vp-code-color: #ff9911;
+}
+html[data-lf-theme='picard-red'] {   /* theme-lcards-picard-red-accent.css */
+  --lf-upper: #6d748c; --lf-lower: #6d748c; --lf-tab: #9ea5ba;
+  --lf-dark: #52596e; --lf-dark-ink: #fff; --lf-slate: #2f3749;
+  --lf-close: #e7442a; --lf-ink: #ff6753;
+  --lf-row-1: #ff6753; --lf-row-2: #9ea5ba; --lf-row-3: #e7442a;
+  --lf-row-4: #6d748c; --lf-row-5: #ff6753; --lf-row-6: #9ea5ba;
+  --lf-ship-1: #ff6753; --lf-ship-2: #9ea5ba; --lf-ship-3: #e7442a;
+  --vp-c-brand-1: #ff6753; --vp-c-brand-2: #9ea5ba; --vp-c-brand-3: #e7442a;
+  --vp-c-brand-soft: rgba(255, 103, 83, 0.16); --vp-code-color: #9ea5ba;
+}
+html[data-lf-theme='picard-blue'] {  /* theme-lcards-picard-blue-accent.css */
+  --lf-upper: #6d748c; --lf-lower: #6d748c; --lf-tab: #9ea5ba;
+  --lf-dark: #52596e; --lf-dark-ink: #fff; --lf-slate: #2f3749;
+  --lf-close: #37a6d1; --lf-ink: #37a6d1;
+  --lf-row-1: #37a6d1; --lf-row-2: #9ea5ba; --lf-row-3: #6d748c;
+  --lf-row-4: #37a6d1; --lf-row-5: #9ea5ba; --lf-row-6: #6d748c;
+  --lf-ship-1: #37a6d1; --lf-ship-2: #9ea5ba; --lf-ship-3: #6d748c;
+  --vp-c-brand-1: #37a6d1; --vp-c-brand-2: #9ea5ba; --vp-c-brand-3: #37a6d1;
+  --vp-c-brand-soft: rgba(55, 166, 209, 0.16); --vp-code-color: #9ea5ba;
 }
 
 .VPNav,
@@ -228,8 +287,45 @@
   background-color: var(--lf-lower);
 }
 
-.lf-main > .lf-fill {
+.lf-main > .lf-close {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 64px;
   background-color: var(--lf-close);
+}
+
+/* The display configuration: a square select at the closing block's foot. */
+.lf-config {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0 10px 10px 10px;
+  font-size: 13px;
+  line-height: 16px;
+  text-align: right;
+  color: #000;
+}
+
+.lf-config select {
+  height: 28px;
+  margin-top: 2px;
+  padding: 0 8px;
+  border: 2px solid #000;
+  border-radius: 0;
+  font: inherit;
+  font-size: 15px;
+  letter-spacing: inherit;
+  text-transform: uppercase;
+  text-align: right;
+  color: var(--lf-close);
+  background-color: #000;
+  cursor: pointer;
+}
+
+.lf-config select:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
 }
 
 .lf-search {
@@ -242,7 +338,7 @@
   padding: 0 12px 6px;
   border: 0;
   font-size: 16px;
-  color: #000;
+  color: var(--lf-dark-ink);
 }
 
 .lf-search:hover {
@@ -462,7 +558,7 @@
 }
 
 .lf .lf-tab:hover {
-  background-color: #ccccff;
+  filter: brightness(1.15);
 }
 
 .lf .lf-tab.on {
