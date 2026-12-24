@@ -46,6 +46,13 @@ a patch release fixes, a minor release adds.
 A site file that uses a setting new in 1.4 needn't load on 1.3: upgrade
 the server before you use what a release adds.
 
+## Security fixes
+
+A security fix comes first. When keeping something would keep a hole
+open, any release, a patch included, may change it: make a default
+safer, refuse a value found to be unsafe, or ask consoles to pair again.
+Its release notes say so first, with what to do.
+
 ## When a setting is replaced
 
 A 1.x release doesn't remove a setting. When a better name or shape comes

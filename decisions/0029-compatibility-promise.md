@@ -105,6 +105,15 @@ as [0019](0019-settings-follow-ha-ha-lcars-and-lcards.md) says, and the
 release's notes list the change. From 1.0 this section replaces 0019's
 rule that both names never load.
 
+### Security fixes
+
+A security fix may break any of the above in any release, a patch
+included, when keeping it would keep the hole open: make a default
+safer, refuse a value or a setting found to be unsafe, drop a behavior,
+or ask every console to pair again (a weakness in how pairings are made
+or kept). Such a release says so first in its notes, with what to do.
+A fix that can keep the old form safely deprecates it instead, as above.
+
 ## Consequences
 
 - A renamed setting costs us an alias and a warning for the rest of 1.x,
