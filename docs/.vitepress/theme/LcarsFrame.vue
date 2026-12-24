@@ -75,13 +75,14 @@ const subColor = computed(() => colors[(chosen.value < 0 ? 0 : chosen.value) % c
 const pageColor = computed(() => colors[(shown.value < 0 ? 0 : shown.value) % colors.length])
 
 // The page's sections (its h2 headings), the one on screen, and how far the
-// page is read.
+// page is read. The reading goes straight onto the bottom bar's progress,
+// outside Vue's rendering, so scrolling restyles that bar alone.
 type Tab = { id: string; text: string }
 const tabs = ref<Tab[]>([])
 const tabStrip = ref<HTMLElement>()
+const readBar = ref<HTMLElement>()
 const menu = ref(false)
 const onScreen = ref('')
-const read = ref(0)
 
 function readHeadings() {
   tabs.value = [...document.querySelectorAll<HTMLElement>('.vp-doc h2[id]')].map((h) => ({
@@ -92,9 +93,20 @@ function readHeadings() {
   update()
 }
 
+// update runs at most once a frame, however many scroll events come.
+let queued = 0
+function schedule() {
+  if (!queued) queued = requestAnimationFrame(() => { queued = 0; update() })
+}
+
 function update() {
   const max = document.documentElement.scrollHeight - window.innerHeight
-  read.value = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 1
+  const read = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 1
+  const bar = readBar.value
+  if (bar) {
+    bar.style.setProperty('--lf-read', String(read))
+    bar.classList.toggle('started', read > 0)
+  }
   // the last section whose heading has come up past the top of the opening
   let id = ''
   for (const t of tabs.value) {
@@ -124,12 +136,13 @@ onMounted(() => {
   const saved = document.documentElement.dataset.lfTheme ?? ''
   config.value = configs.some((c) => c.id === saved) ? saved : ''
   readHeadings()
-  window.addEventListener('scroll', update, { passive: true })
-  window.addEventListener('resize', update)
+  window.addEventListener('scroll', schedule, { passive: true })
+  window.addEventListener('resize', schedule)
 })
 onUnmounted(() => {
-  window.removeEventListener('scroll', update)
-  window.removeEventListener('resize', update)
+  window.removeEventListener('scroll', schedule)
+  window.removeEventListener('resize', schedule)
+  cancelAnimationFrame(queued)
 })
 
 const num = (i: number) => String(i + 1).padStart(2, '0')
@@ -144,7 +157,7 @@ function search() {
 </script>
 
 <template>
-  <div class="lf" :class="{ open: menu }" :style="{ '--lf-page': pageColor, '--lf-read': read }">
+  <div class="lf" :class="{ open: menu }" :style="{ '--lf-page': pageColor }">
     <nav class="lf-main" aria-label="Sections">
       <div class="lf-blk lf-upper lf-cap-top" />
       <button class="lf-blk lf-dark lf-search" type="button" @click="search">
@@ -252,7 +265,7 @@ function search() {
       <div class="lf-elbow-head" />
       <div class="lf-bar">
         <span class="lf-bar-lead" />
-        <span class="lf-read" :class="{ started: read > 0 }">
+        <span ref="readBar" class="lf-read">
           <span class="lf-read-done" />
           <span class="lf-read-left" />
         </span>
