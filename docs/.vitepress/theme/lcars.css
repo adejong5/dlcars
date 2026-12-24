@@ -163,6 +163,11 @@
   max-width: none;
 }
 
+/* The front page's showcase sits in the middle of the page. */
+.vp-doc > div > p > img[src*="showcase"] {
+  margin: 0 auto;
+}
+
 .lf {
   display: block;
   font-family: 'Antonio', 'Arial Narrow', sans-serif;
@@ -244,6 +249,47 @@
   filter: brightness(1.15);
 }
 
+/* The Allied Fleet: under the rows, after a wider gap, a title and a square
+   button per project, outlined in its color on black, across the panel. */
+.lf-fleet {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  margin-top: 22px !important;
+}
+
+.lf-fleet-title {
+  padding: 0 4px 4px 0;
+  font-size: 13px;
+  line-height: 16px;
+  text-align: right;
+  color: var(--lf-dark);
+}
+
+.lf .lf-ship {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 30px;
+  margin-top: var(--lf-gap);
+  padding: 0 10px;
+  border: 2px solid var(--c);
+  font-size: 15px;
+  white-space: nowrap;
+  color: var(--c);
+  background-color: #000;
+}
+
+.lf-fleet-title + .lf-ship {
+  margin-top: 0;
+}
+
+.lf .lf-ship:hover {
+  color: #000;
+  background-color: var(--c);
+}
+
 /* The rows: a half-round cap, the number and the label block, in the
    row's color, on the dark strip, which runs past the first and last rows
    over the blocks above and below. */
@@ -308,7 +354,10 @@
   background-color: var(--c);
 }
 
-.lf-row:hover .lf-row-label {
+/* Hovering the chosen row lights the inner column's border with it, so the
+   two stay one block. */
+.lf-row:hover .lf-row-label,
+.lf:has(.lf-row.chosen:hover) .lf-border {
   filter: brightness(1.12);
 }
 

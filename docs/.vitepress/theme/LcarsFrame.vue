@@ -32,6 +32,16 @@ const route = useRoute()
 // sunflower, almond. None is the elbows' bluey or red.
 const colors = ['#ff9900', '#ff9966', '#cc99ff', '#99ccff', '#ffcc99', '#ffaa90']
 
+// The Allied Fleet: the projects Duotronic LCARS sails with, under the
+// sections, each a square button in its own color: ice, african-violet,
+// almond.
+const fleet: Item[] = [
+  { text: 'HA-LCARS', link: 'https://github.com/th3jesta/ha-lcars' },
+  { text: 'LCARdS', link: 'https://github.com/snootched/LCARdS' },
+  { text: 'Star Trek Icons', link: 'https://github.com/adejong5/star-trek-icons' },
+]
+const fleetColors = ['#99ccff', '#cc99ff', '#ffaa90']
+
 const groups = computed<Group[]>(() => theme.value.sidebar ?? [])
 const external = (link: string) => /^[a-z]+:/i.test(link)
 const norm = (p: string) => decodeURI(p).replace(/\.html$/, '').replace(/\/index$/, '/')
@@ -147,6 +157,20 @@ function search() {
           <span class="lf-row-label">GitHub</span>
         </a>
       </div>
+      <nav class="lf-fleet" aria-labelledby="lf-fleet-title">
+        <span id="lf-fleet-title" class="lf-fleet-title">Allied Fleet</span>
+        <a
+          v-for="(s, i) in fleet"
+          :key="s.link"
+          class="lf-ship"
+          :href="s.link"
+          target="_blank"
+          rel="noreferrer"
+          :style="{ '--c': fleetColors[i % fleetColors.length] }"
+        >
+          {{ s.text }}
+        </a>
+      </nav>
       <div class="lf-blk lf-dark lf-fill" />
       <div class="lf-blk lf-upper lf-cap-bottom" />
     </nav>
