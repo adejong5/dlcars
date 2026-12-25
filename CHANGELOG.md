@@ -33,6 +33,8 @@ says what a release may change.
   alerts in a list.
 - A weather section's live clouds keep their own color in a storm: the
   satellites' picture shows it, without darkening.
+- The documentation's components page lists its pictures one under another
+  on phones and tablets, at a readable size.
 
 ---
 

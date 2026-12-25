@@ -227,6 +227,32 @@ html[data-lf-theme='picard-blue'] {  /* theme-lcards-picard-blue-accent.css */
   margin: 0 auto;
 }
 
+/* Below 1200px wide, on a phone or beside the sidebar, a table of pictures
+   (the components page's) would shrink them to thumbnails: each row is a
+   block instead, its cells one under another, the picture as wide as the
+   page. */
+@media (max-width: 1199px) {
+  .vp-doc table:has(img),
+  .vp-doc table:has(img) :is(tbody, tr, td) {
+    display: block;
+  }
+  .vp-doc table:has(img) thead {
+    display: none;
+  }
+  .vp-doc table:has(img) tr {
+    padding: 10px 0;
+    border-top: 1px solid var(--vp-c-divider);
+    background-color: transparent;
+  }
+  .vp-doc table:has(img) td {
+    padding: 4px 0;
+    border: 0;
+  }
+  .vp-doc table:has(img) td:first-child {
+    font-weight: 600;
+  }
+}
+
 .lf {
   display: block;
   font-family: 'Antonio', 'Arial Narrow', sans-serif;
