@@ -2222,6 +2222,11 @@ func (b *builder) weather(wy *weatherYAML) *Weather {
 		} else if !entityRe.MatchString(a.Entity) {
 			b.add(a.keys["entity"], "a weather alert's entity is an entity id, like sensor.weather_alerts (got %q)", a.Entity)
 		}
+		for _, k := range []struct{ key, path string }{{"severity_attribute", a.SeverityAttribute}, {"title_attribute", a.TitleAttribute}} {
+			if k.path != "" && slices.Contains(strings.Split(k.path, "."), "") {
+				b.add(a.keys[k.key], "%s is an attribute, or a path into one with a name or number between each dot, like Alerts.0.Event (got %q)", k.key, k.path)
+			}
+		}
 		w.Alert = &WeatherAlert{Entity: a.Entity, Severity: a.SeverityAttribute, TitleAttr: a.TitleAttribute}
 	}
 	line, set := wy.keys["show"]
