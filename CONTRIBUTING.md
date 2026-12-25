@@ -7,6 +7,7 @@ contribute, and if you do send code, an AI assistant is welcome to help you.
 ## Ways to help
 
 - **Report a bug:** [open an issue](https://github.com/adejong5/dlcars/issues/new).
+  A security problem is reported privately instead: see [SECURITY.md](SECURITY.md).
   Say what you did, what you expected and what happened, and include your
   Duotronic LCARS version, how you run it (the Home Assistant app or a
   container), the console's browser, and the part of your site file

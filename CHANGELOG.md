@@ -24,6 +24,10 @@ says what a release may change.
   what keeps working across 1.x releases.
 - A logo, the Daystrom Institute's emblem: the pages' icon in browser tabs and
   the app's icon in Home Assistant.
+- [SECURITY.md](https://github.com/adejong5/dlcars/blob/main/SECURITY.md):
+  how to report a vulnerability privately.
+- The images carry a signed build provenance attestation:
+  `gh attestation verify oci://ghcr.io/adejong5/dlcars:X.Y.Z -R adejong5/dlcars`.
 
 ---
 
