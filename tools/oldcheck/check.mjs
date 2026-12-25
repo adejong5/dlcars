@@ -61,15 +61,18 @@ function startProxy(upstream) {
       res.end(hit.body);
       return;
     }
-    // Only paths are forwarded: an absolute URL in the request line would
-    // send the request elsewhere.
-    const u = new URL(req.url, upstream);
-    if (u.origin !== new URL(upstream).origin) {
+    // Only paths are forwarded, to the upstream's host: an absolute URL in
+    // the request line is refused, not followed.
+    if (req.url[0] !== '/' || req.url[1] === '/') {
       res.writeHead(400);
       res.end('oldcheck forwards paths only');
       return;
     }
-    const fwd = http.request(u, { method: req.method, headers: { ...req.headers, host: u.host } }, (up) => {
+    const to = new URL(upstream);
+    const fwd = http.request({
+      protocol: to.protocol, hostname: to.hostname, port: to.port, path: req.url,
+      method: req.method, headers: { ...req.headers, host: to.host },
+    }, (up) => {
       const chunks = [];
       up.on('data', (c) => chunks.push(c));
       up.on('end', () => {
