@@ -80,6 +80,11 @@ func TestRenderCloudMap(t *testing.T) {
 	if a := img.NRGBAAt(64, 30).A; a > 10 {
 		t.Errorf("clouds north of the band, overcast at the place: alpha %d", a)
 	}
+	// A storm at the place leaves the map's clouds as they are.
+	p.Sky = Sky{Cover: 0.88, Dark: 0.8}
+	if storm := Render(p); string(storm.Pix) != string(img.Pix) {
+		t.Error("a storm changed the map's clouds")
+	}
 }
 
 // Turned no further than the tropics, a place far north is above the

@@ -423,7 +423,7 @@ func globeKey(p globe.Params) string {
 		sky = globe.Sky{} // drawn without it: the same for any weather
 	}
 	if m := p.Clouds; m != nil && p.Layer != globe.LayerEarth {
-		sky.Cover = 0 // the map's clouds, not the weather's
+		sky.Cover, sky.Dark = 0, 0 // the map's clouds, not the weather's
 		fmt.Fprintf(h, "map|%d|%d|", m.W, m.Time.Unix())
 	}
 	fmt.Fprintf(h, "%.3f|%.3f|%d|%d|%.2f|%.2f|%.2f|%d|%g|%t", p.Lat, p.Lon, p.Size, p.Time.Unix(), sky.Cover, sky.Dark, sky.Haze, p.Layer, p.Drift, p.Tropics)

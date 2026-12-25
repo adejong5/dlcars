@@ -10,7 +10,7 @@ import (
 // CloudMap is a map of the whole Earth's clouds, equirectangular (west to
 // east from 180°W, north to south): each pixel how much cloud hides the
 // ground there, 0 none to 255 opaque. Where a drawing has one, its clouds
-// are the map's, darkened and hazed near the place as its weather says.
+// are the map's as they are, with a fog's veil near the place in fog.
 type CloudMap struct {
 	W, H int
 	A    []uint8
@@ -100,18 +100,18 @@ const mapDrift = 0.25
 
 // localSky is the place's weather over a map's clouds at a point of the
 // sphere (x, y, z), near the cosine of its angle from the place: a fog's
-// veil, the least the clouds are there (0–1), and how light they are (1
-// white), darker in a storm.
-func localSky(x, y, z, near float64, sky Sky) (veil, grey float64) {
-	if sky.Dark == 0 && sky.Haze == 0 || near < 0.74 { // beyond the place's ragged ring
-		return 0, 1
+// veil, the least the clouds are there (0–1). The map's clouds keep their
+// own color: a storm shows in them, not by darkening them.
+func localSky(x, y, z, near float64, sky Sky) (veil float64) {
+	if sky.Haze == 0 || near < 0.74 { // beyond the place's ragged ring
+		return 0
 	}
 	local := smooth(0.80, 0.96, near+0.10*(fbm(x*2.5+3, y*2.5, z*2.5, 3)-0.5))
 	if local == 0 {
-		return 0, 1
+		return 0
 	}
 	detail := fbm(x*14+1.1, y*14, z*14+4.4, 3)
-	return sky.Haze * local * (0.55 + 0.25*detail), 1 - sky.Dark*local*(0.25+0.6*(1-detail))
+	return sky.Haze * local * (0.55 + 0.25*detail)
 }
 
 // Tropic is the latitude, in degrees, a drawing with Tropics looks down

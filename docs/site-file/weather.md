@@ -22,12 +22,11 @@ It shows, top to bottom:
 - **The planet**: the Earth over the place, with a reticle on it, as the
   sun lights it now: day, night with its cities' lights, and the line
   between them, under the whole Earth's clouds as satellites last saw them
-  ([Clouds](#clouds)). With the condition shown as an `icon`, the clouds
-  round the place are as dark as the weather there (a storm's, a fog's
-  veil), and the condition's symbol is beside the reticle. The server draws
-  the planet, from NASA's Blue Marble, and again every 10 minutes as the
-  sun moves; a console only shows the pictures, the clouds moving over the
-  planet ([Animation](#animation)).
+  ([Clouds](#clouds)), as they are. With the condition shown as an `icon`,
+  fog lays a veil round the place, and the condition's symbol is beside the
+  reticle. The server draws the planet, from NASA's Blue Marble, and again
+  every 10 minutes as the sun moves; a console only shows the pictures, the
+  clouds moving over the planet ([Animation](#animation)).
 - **The condition** in words under the planet, as Home Assistant's
   weather card names it: `partlycloudy` is PARTLY CLOUDY, `lightning-rainy`
   STORMS.
@@ -163,8 +162,8 @@ server's memory (about 3 MB kept, and 8 MB for a moment as each new map is
 read, against 0.7 MB and 2 MB).
 
 `clouds: conditions` draws clouds that look like the weather at the place
-instead: as thick as it says there (clear, scattered, overcast), and
-scattered elsewhere. The server fetches no map while no section has live
+instead: as thick and as dark as it says there (clear, scattered,
+overcast, a storm's), and scattered elsewhere. The server fetches no map while no section has live
 clouds, so a site whose weather sections all set `conditions` contacts
 nothing outside your network for them; so does the server setting
 `CLOUDS_URL=off` ([Settings](../getting-started/settings.md)), for every
