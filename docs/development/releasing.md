@@ -54,6 +54,22 @@ New packages on the registry start private: after the first release, make
 `dlcars` and each `{arch}-dlcars` package public (the package's settings
 on GitHub), or pulls fail.
 
+## What the repository protects
+
+- **Releases are immutable**: once published, a release's tag and assets
+  can't change. Write it as a draft (`gh release create --draft`), upload
+  its screenshots, then publish it.
+- **Version tags (`v*`) can't be deleted or moved.** A tag pushed by
+  mistake stays: fix it with the next version.
+- **Main can't be force-pushed or deleted.**
+- **Every action is pinned to a commit SHA**; GitHub refuses a workflow
+  that uses one by tag.
+- **Each image has a signed build provenance attestation**, pushed beside
+  it: `gh attestation verify oci://ghcr.io/adejong5/dlcars:X.Y.Z -R adejong5/dlcars`.
+
+How to report a vulnerability, and what happens next, is in
+[SECURITY.md](https://github.com/adejong5/dlcars/blob/main/SECURITY.md).
+
 ## The changelog
 
 `CHANGELOG.md` holds every release, newest first, under an `## Unreleased`
