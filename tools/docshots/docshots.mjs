@@ -20,6 +20,8 @@ import { chromium } from 'playwright';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, cpSync, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:net';
+import http from 'node:http';
+import https from 'node:https';
 import { tmpdir } from 'node:os';
 import { join, dirname, basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -111,8 +113,7 @@ async function start({ site, theme, screen, env = {}, cwd }) {
   let log = '';
   proc.stderr.on('data', (d) => (log += d));
   server = { proc, port, log: () => log };
-  const scheme = env.TLS_CERT ? 'https' : 'http';
-  await waitFor(`${scheme}://127.0.0.1:${port}/healthz`, () => log);
+  await waitFor(port, env.TLS_CERT, () => log);
   return { port, base: `http://localhost:${port}/`, site: basename(src, '.yaml'), file, dir };
 }
 
@@ -371,16 +372,25 @@ async function freePort(taken) {
   throw new Error('no free port from 18100 to 18199');
 }
 
-async function waitFor(url, log) {
-  process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'; // the scenes' own certificate
+// waitFor waits for a server to answer its health check: over HTTPS when
+// it has a certificate (cert, its chain, the scenes' authority last),
+// trusting that authority alone, for the name the certificate is for.
+async function waitFor(port, cert, log) {
+  const check = () => new Promise((ok) => {
+    const opts = { host: '127.0.0.1', port, path: '/healthz', timeout: 1000 };
+    const req = cert
+      ? https.get({ ...opts, ca: readFileSync(cert), servername: 'kiosk.example.com' })
+      : http.get(opts);
+    req.on('response', (res) => { res.resume(); ok(res.statusCode === 200); });
+    req.on('error', () => ok(false));
+    req.on('timeout', () => req.destroy());
+  });
   for (let i = 0; i < 150; i++) {
-    try {
-      if ((await fetch(url)).ok) return;
-    } catch {}
+    if (await check()) return;
     if (server && server.proc.exitCode !== null) break;
     await new Promise((r) => setTimeout(r, 100));
   }
-  throw new Error(`no server at ${url}\n${log()}`);
+  throw new Error(`no server on port ${port}\n${log()}`);
 }
 
 // warnIfDark warns when the sun is down at a weather scene's place.
