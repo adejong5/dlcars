@@ -15,7 +15,7 @@ Trek's consoles show no weather cards; they show planets from orbit.
     title_attribute: event
 ```
 
-![A weather section: the Earth from orbit under its real clouds, with a reticle on the place and a rain symbol beside it, RAIN under it, and readouts of the temperature, humidity, today's low and high, and a moderate alert](../img/weather.png)
+![A weather section: the Earth from orbit under its real clouds, with a reticle on the place and a rain symbol beside it, RAIN under it, and readouts of the temperature, humidity, today's low and high, and a moderate alert](../img/weather.webp)
 
 It shows, top to bottom:
 
@@ -81,7 +81,7 @@ humidity and today's low and high in a row of pills, and the alert.
   entity: weather.home
 ```
 
-![A compact weather section: a small planet under its real clouds, 64°F large beside it with RAIN under it, pills for the humidity, low and high, and a moderate alert](../img/weather-compact.png)
+![A compact weather section: a small planet under its real clouds, 64°F large beside it with RAIN under it, pills for the humidity, low and high, and a moderate alert](../img/weather-compact.webp)
 
 `profile` is the planet's edge seen from low orbit, as a sensor's
 atmospheric profile: the place 50° in from the edge with its reticle and
@@ -97,7 +97,7 @@ a wide column, 700px or so; in a narrower one the gauges go below it.
   entity: weather.home
 ```
 
-![A profile weather section: the curve of the Earth over North America under its real clouds, with the atmosphere's layers above it, a reticle on the place and a rain symbol, LOCAL · RAIN under it, a moderate alert in the sky, and gauges for the temperature (64°F between 57 and 73) and humidity (65%)](../img/weather-profile.png)
+![A profile weather section: the curve of the Earth over North America under its real clouds, with the atmosphere's layers above it, a reticle on the place and a rain symbol, LOCAL · RAIN under it, a moderate alert in the sky, and gauges for the temperature (64°F between 57 and 73) and humidity (65%)](../img/weather-profile.webp)
 
 `frame` sets the planet, its reticle and the condition's symbol between
 two LCARS brackets, drawn as the [picture section's bracket
@@ -119,7 +119,7 @@ and the alert go under the frame.
   entity: weather.home
 ```
 
-![A frame weather section: the Earth under its real clouds between two LCARS brackets, with a reticle and a rain symbol, the left bracket's scale 000 to 100 with a marker at 65, the right's 050 to 080 with today's 57 to 73 lit and a marker at 64, RAIN under it, and a moderate alert](../img/weather-frame.png)
+![A frame weather section: the Earth under its real clouds between two LCARS brackets, with a reticle and a rain symbol, the left bracket's scale 000 to 100 with a marker at 65, the right's 050 to 080 with today's 57 to 73 lit and a marker at 64, RAIN under it, and a moderate alert](../img/weather-frame.webp)
 
 ## Animation
 

@@ -131,6 +131,10 @@ async function stop() {
 // shoot takes one scene's picture.
 async function shoot(srv, s) {
   for (const [domain, service, entity, data] of s.calls ?? []) await call(srv.base, domain, service, entity, data);
+  if (s.weather && !srv.clouds) {
+    srv.clouds = true;
+    await waitForClouds(srv, s);
+  }
   const page = await browser.newPage({ viewport: s.viewport, deviceScaleFactor: scale });
   const url = s.url ?? `${srv.site}/${s.page}`;
   const res = await page.goto(srv.base + url.replace(/^\//, ''));
@@ -141,9 +145,27 @@ async function shoot(srv, s) {
   await page.close();
 }
 
+// waitForClouds waits for a server's first cloud map: it fetches the map
+// in the background once it has started, and until it has one it draws
+// the planets' clouds without it. The planets' addresses name the map
+// they're drawn with, so they change when it comes.
+async function waitForClouds(srv, s) {
+  const url = srv.base + (s.url ?? `${srv.site}/${s.page}`).replace(/^\//, '');
+  const planets = async () => ((await (await fetch(url)).text()).match(/_\/globe\/[^"'\s]+/g) ?? []).sort().join(' ');
+  const first = await planets();
+  for (let i = 0; i < 60; i++) {
+    await new Promise((r) => setTimeout(r, 1000));
+    if ((await planets()) !== first) return;
+  }
+  console.warn(`${s.name}: no cloud map after 60 s; its planet's clouds are drawn without one`);
+}
+
 // settle waits for the page's pictures, charts and fonts, then holds every
 // animation at its start (or s.at ms in), so a blink or a color cycle shows
-// lit.
+// lit. A planet's clouds are two pictures crossing it half a pass apart,
+// each fading in and out at its ends: they're held with the first in the
+// middle of its pass, opaque and where the planet's picture puts it, and
+// the second between passes, unseen.
 async function settle(page, s) {
   await page.waitForLoadState('networkidle');
   await page.evaluate(() => document.fonts.ready);
@@ -153,6 +175,12 @@ async function settle(page, s) {
       await a.ready;
       a.pause();
       a.currentTime = at;
+    }
+    for (const box of document.querySelectorAll('.wx-anim')) {
+      const clouds = [...box.querySelectorAll('.wx-cl')].flatMap((e) => e.getAnimations());
+      if (!clouds.length) continue;
+      const { duration, delay } = clouds[0].effect.getTiming();
+      for (const a of clouds) a.currentTime = duration / 2 + delay; // the first's active time: half its pass
     }
   }, s.at ?? 0);
   await page.waitForTimeout(100);
