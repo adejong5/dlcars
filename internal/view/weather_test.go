@@ -85,3 +85,31 @@ func TestAlertLevels(t *testing.T) {
 		}
 	}
 }
+
+func TestAlertAttributePath(t *testing.T) {
+	attrs := map[string]any{
+		"Alerts": []any{
+			map[string]any{"Event": "Wind Advisory", "Severity": "Moderate"},
+			map[string]any{"Event": "Winter Storm Watch", "Severity": "Severe"},
+		},
+		"a.b": "whole name",
+	}
+	in := WeatherIn{HasAlert: true, AlertState: "2", AlertKnown: true, AlertAttrs: attrs,
+		SeverityAttr: "Alerts.1.Severity", TitleAttr: "Alerts.1.Event"}
+	if a := alertOf(in); a.Level != 3 || a.Title != "Winter Storm Watch" {
+		t.Errorf("path: %+v", a)
+	}
+	for path, want := range map[string]any{
+		"a.b":            "whole name",
+		"Alerts.0.Event": "Wind Advisory",
+		"Alerts.2.Event": nil,
+		"Alerts.x.Event": nil,
+		"Alerts.-1":      nil,
+		"Missing.0":      nil,
+		"a.b.c":          nil,
+	} {
+		if got := attrAt(attrs, path); got != want {
+			t.Errorf("attrAt(%q) = %v, want %v", path, got, want)
+		}
+	}
+}

@@ -4855,26 +4855,26 @@
         "severity_attribute": {
           "anyOf": [
             {
-              "description": "The attribute that gives the alert's severity; default its state. minor, moderate, severe or extreme, or Meteoalarm's green, yellow, orange or red, anywhere in it set the level; an alert whose severity names none is moderate.",
+              "description": "The attribute that gives the alert's severity, or a path into one (Alerts inside an attribute); default its state. minor, moderate, severe or extreme, or Meteoalarm's green, yellow, orange or red, anywhere in it set the level; an alert whose severity names none is moderate.",
               "type": "string"
             },
             {
               "$ref": "#/definitions/template"
             }
           ],
-          "description": "The attribute that gives the alert's severity; default its state. minor, moderate, severe or extreme, or Meteoalarm's green, yellow, orange or red, anywhere in it set the level; an alert whose severity names none is moderate."
+          "description": "The attribute that gives the alert's severity, or a path into one (Alerts inside an attribute); default its state. minor, moderate, severe or extreme, or Meteoalarm's green, yellow, orange or red, anywhere in it set the level; an alert whose severity names none is moderate."
         },
         "title_attribute": {
           "anyOf": [
             {
-              "description": "The attribute whose text names the alert, like Wind Advisory, shown beside its level; default none.",
+              "description": "The attribute whose text names the alert, like Wind Advisory, shown beside its level, or a path into one; default none.",
               "type": "string"
             },
             {
               "$ref": "#/definitions/template"
             }
           ],
-          "description": "The attribute whose text names the alert, like Wind Advisory, shown beside its level; default none."
+          "description": "The attribute whose text names the alert, like Wind Advisory, shown beside its level, or a path into one; default none."
         }
       },
       "required": [

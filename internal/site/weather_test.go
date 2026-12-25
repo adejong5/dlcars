@@ -66,6 +66,7 @@ func TestWeatherProblems(t *testing.T) {
 		{"clouds", "          entity: weather.x\n          clouds: lvie\n", `test.yaml:7: clouds "lvie": use live, conditions (did you mean "live"?)`},
 		{"alert part", "          entity: weather.x\n          show: [alert]\n", "test.yaml:7: show lists alert: give the section an alert"},
 		{"alert entity", "          entity: weather.x\n          alert: { severity_attribute: severity }\n", "test.yaml:7: a weather alert needs an entity"},
+		{"alert path", "          entity: weather.x\n          alert: { entity: sensor.a, title_attribute: Alerts..Event }\n", "title_attribute is an attribute, or a path into one"},
 		{"alert key", "          entity: weather.x\n          alert: { entity: sensor.a, level: x }\n", `unknown setting "level" in a weather section's alert`},
 		{"half a place", "          entity: weather.x\n          latitude: 40\n", "test.yaml:5: give latitude and longitude together"},
 		{"latitude", "          entity: weather.x\n          latitude: 140\n          longitude: 0\n", "test.yaml:7: latitude is -90 to 90 degrees"},

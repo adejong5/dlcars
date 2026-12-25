@@ -28,6 +28,9 @@ says what a release may change.
   how to report a vulnerability privately.
 - The images carry a signed build provenance attestation:
   `gh attestation verify oci://ghcr.io/adejong5/dlcars:X.Y.Z -R adejong5/dlcars`.
+- A weather alert's `severity_attribute` and `title_attribute` take a path
+  into an attribute, like `Alerts.0.Event`, for integrations that keep their
+  alerts in a list.
 
 ---
 

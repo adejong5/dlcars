@@ -245,7 +245,7 @@ func alertOf(in WeatherIn) Alert {
 	}
 	sev := st
 	if in.SeverityAttr != "" {
-		sev = strings.ToLower(attrText(in.AlertAttrs[in.SeverityAttr]))
+		sev = strings.ToLower(attrText(attrAt(in.AlertAttrs, in.SeverityAttr)))
 	}
 	a := Alert{Level: 2}
 	for _, w := range alertWords {
@@ -256,9 +256,35 @@ func alertOf(in WeatherIn) Alert {
 	}
 	a.Word = AlertLevels[a.Level]
 	if in.TitleAttr != "" {
-		a.Title = attrText(in.AlertAttrs[in.TitleAttr])
+		a.Title = attrText(attrAt(in.AlertAttrs, in.TitleAttr))
 	}
 	return a
+}
+
+// attrAt is the attribute named name, or the value at a path into one:
+// segments separated by ".", a name reading an object's key and a number a
+// list's item from 0 (Alerts.0.Event). An attribute named the whole path is
+// read first. A path that leads nowhere is nil.
+func attrAt(attrs map[string]any, name string) any {
+	if v, ok := attrs[name]; ok {
+		return v
+	}
+	var v any = attrs
+	for _, seg := range strings.Split(name, ".") {
+		switch c := v.(type) {
+		case map[string]any:
+			v = c[seg]
+		case []any:
+			i, err := strconv.Atoi(seg)
+			if err != nil || i < 0 || i >= len(c) {
+				return nil
+			}
+			v = c[i]
+		default:
+			return nil
+		}
+	}
+	return v
 }
 
 // attrText is an attribute's value as text: a string, a number, or a list's

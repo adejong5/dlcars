@@ -212,8 +212,8 @@ state or an attribute.
 | Setting | Required | Meaning |
 |---|---|---|
 | `entity` | yes | A sensor or binary sensor that says whether there is an alert: its state `off`, `none`, `0`, `unknown` or `unavailable` is none, any other an alert. |
-| `severity_attribute` |  | The attribute that gives the alert's severity; default its state. `minor`, `moderate`, `severe` or `extreme`, or Meteoalarm's `green`, `yellow`, `orange` or `red`, anywhere in it set the level; an alert whose severity names none is `moderate`. |
-| `title_attribute` |  | The attribute whose text names the alert, like `Wind Advisory`, shown beside its level; default none. |
+| `severity_attribute` |  | The attribute that gives the alert's severity, or a path into one ([Alerts inside an attribute](#alerts-inside-an-attribute)); default its state. `minor`, `moderate`, `severe` or `extreme`, or Meteoalarm's `green`, `yellow`, `orange` or `red`, anywhere in it set the level; an alert whose severity names none is `moderate`. |
+| `title_attribute` |  | The attribute whose text names the alert, like `Wind Advisory`, shown beside its level, or a path into one; default none. |
 <!-- end generated -->
 
 | Level | Severity | Color |
@@ -222,6 +222,34 @@ state or an attribute.
 | Moderate | `moderate`, `yellow`, or none named | gold |
 | Severe | `severe`, `orange` | orange |
 | Extreme | `extreme`, `red` | red, blinking |
+
+### Alerts inside an attribute
+
+Some integrations keep their alerts as a list in one attribute, each alert
+with its own fields:
+
+```yaml
+state: 2
+attributes:
+  Alerts:
+    - { Event: Wind Advisory, Severity: Moderate }
+    - { Event: Winter Storm Watch, Severity: Severe }
+```
+
+`severity_attribute` and `title_attribute` then take a path into the
+attribute: names and numbers separated by dots, a name reading a field and
+a number a list's item, counting from 0. An attribute whose whole name
+matches is read first.
+
+```yaml
+alert:
+  entity: sensor.weather_alerts
+  severity_attribute: Alerts.0.Severity
+  title_attribute: Alerts.0.Event
+```
+
+A path that leads nowhere, such as to the first alert while there is none,
+reads as nothing: no title, and the level from the state.
 
 A [template](templates.md) helper in Home Assistant can turn any other
 integration's alerts into an entity of this shape.
