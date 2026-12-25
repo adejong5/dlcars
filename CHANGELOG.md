@@ -22,6 +22,8 @@ says what a release may change.
 ### What's new
 - [Upgrades and compatibility](https://lcars.duotronic.dev/getting-started/compatibility):
   what keeps working across 1.x releases.
+- A logo, the Daystrom Institute's emblem: the pages' icon in browser tabs and
+  the app's icon in Home Assistant.
 
 ---
 

@@ -15,6 +15,9 @@ const docsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 // The released version, the Home Assistant app's, for the frame's bottom bar.
 const version = readFileSync(path.join(docsDir, '..', 'addon', 'config.yaml'), 'utf8').match(/^version: "?([^"\n]+)"?$/m)?.[1]
 
+// The dashboards' logo as the site's icon, in the page so that it needs no copy.
+const logo = readFileSync(path.join(docsDir, '..', 'internal', 'render', 'static', 'logo.svg'))
+
 // README.md → index.md, so /site-file/ serves docs/site-file/README.md.
 const toIndex = (p: string) => p.replace(/(^|\/)README\.md$/, '$1index.md')
 
@@ -90,6 +93,7 @@ export default defineConfig({
   lastUpdated: true,
   appearance: 'force-dark',
   head: [
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: `data:image/svg+xml;base64,${logo.toString('base64')}` }],
     ['meta', { name: 'theme-color', content: '#000000' }],
     // the reader's display configuration (LcarsFrame.vue), before the page shows
     ['script', {}, "try{var t=localStorage.getItem('lf-theme');if(t)document.documentElement.dataset.lfTheme=t}catch(e){}"],
