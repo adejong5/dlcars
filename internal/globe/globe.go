@@ -92,8 +92,9 @@ func (t texture) sample(lat, lon float64) (r, g, b float64) {
 }
 
 // Sky is the weather over the place: Cover how cloudy it is there, 0
-// clear to 1 overcast; Dark how dark its clouds are, 0 white to 1 a storm's;
-// Haze a fog's veil over it.
+// clear to 1 overcast; Dark how dark its clouds are, 0 white to 1 a storm's
+// (drawn clouds only: a cloud map's keep their own); Haze a fog's veil over
+// it.
 type Sky struct {
 	Cover, Dark, Haze float64
 }
@@ -201,7 +202,7 @@ func Render(p Params) *image.NRGBA {
 			nx, ny, nz := unit(lat, lon)
 			var cl, grey float64
 			if m != nil {
-				cl, grey = localSky(nx, ny, nz, nx*cx+ny*cy+nz*cz, p.Sky)
+				cl, grey = localSky(nx, ny, nz, nx*cx+ny*cy+nz*cz, p.Sky), 1
 			} else {
 				cl, grey = clouds(nx, ny, nz, nx*cx+ny*cy+nz*cz, seed, p.Sky)
 			}

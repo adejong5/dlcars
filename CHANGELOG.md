@@ -31,6 +31,8 @@ says what a release may change.
 - A weather alert's `severity_attribute` and `title_attribute` take a path
   into an attribute, like `Alerts.0.Event`, for integrations that keep their
   alerts in a list.
+- A weather section's live clouds keep their own color in a storm: the
+  satellites' picture shows it, without darkening.
 
 ---
 
