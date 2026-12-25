@@ -52,6 +52,11 @@ are writing their site file, not changing the code.
   [Releasing](docs/development/releasing.md#the-documentation-website)):
   give a new page a sidebar entry in `docs/.vitepress/config.mts`, and if
   Node is available, `cd docs && npm ci && npm run build` checks the links.
+- **The changelog**: a change users would notice, a small bug fix included,
+  adds one brief line under `## Unreleased` in [`CHANGELOG.md`](CHANGELOG.md):
+  under **Upgrading** if they must change something before updating,
+  otherwise **What's new** or **Fixed**. Then run `go run ./tools/changelog`,
+  which writes the apps' copies; the tests fail when they are stale.
 - **Docs and comments** describe the code as it is. Don't narrate history
   ("originally", "now", "Phase 2", "revised"); a change's story belongs in
   the commit message.
