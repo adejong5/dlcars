@@ -11,6 +11,10 @@
   <base href="{{.Base}}/">
   {{if .Refresh}}<meta http-equiv="refresh" content="{{.Refresh}}">{{end}}
   <title>LCARS — {{.Title}}</title>
+  <!-- the PNG is for browsers without SVG icons, and a tablet's home screen -->
+  <link rel="icon" type="image/png" sizes="180x180" href="{{staticdir}}logo.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="{{staticdir}}logo.svg">
+  <link rel="apple-touch-icon" href="{{staticdir}}logo.png">
   <!-- old-browser-compatible stylesheets, both maintained sources:
        lcars.compat.css is the look, components.compat.css the components
        on it — go run ./tools/cssgen validates -->

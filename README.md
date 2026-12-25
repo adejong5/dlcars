@@ -1,3 +1,5 @@
+<img src="internal/render/static/logo.svg" alt="The Duotronic LCARS logo: the Daystrom Institute's emblem" width="96">
+
 # Duotronic LCARS (d-LCARS)
 
 *For the consoles that can't handle modern isolinear uplinks.*
@@ -91,6 +93,13 @@ LCARdS's charts are drawn with [Apache ECharts](https://echarts.apache.org)
 ### Antonio
 
 The Antonio font is by Vernon Adams (SIL Open Font License 1.1).
+
+### The logo
+
+The logo is the Daystrom Institute icon from
+[Star Trek Icons](https://github.com/adejong5/star-trek-icons) by Andrew
+DeJong ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), colored
+and set on a tile.
 
 ### Star Trek
 

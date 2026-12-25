@@ -1,3 +1,5 @@
+<img src="../internal/render/static/logo.svg" alt="The Duotronic LCARS logo: the Daystrom Institute's emblem" width="96">
+
 # Duotronic LCARS documentation
 
 *For the consoles that can't handle modern isolinear uplinks.*
