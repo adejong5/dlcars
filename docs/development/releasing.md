@@ -12,11 +12,16 @@ The Dockerfile's build stage runs on the build machine and cross-compiles
 with Go (`GOARCH`, and `GOARM` from the platform's variant), so no emulation
 is needed.
 
-1. Bump `version` in `addon/config.yaml`.
-2. Tag the repository `vX.Y.Z` and push the tag. The release workflow
+1. Bump `version` in `addon/config.yaml`, and the beta app's (see
+   [A beta](#a-beta)).
+2. In `CHANGELOG.md`, rename `## Unreleased` to `## X.Y.Z` and put the date
+   under it as `_YYYY-MM-DD_`, then run `go run ./tools/changelog`
+   ([The changelog](#the-changelog)).
+3. Tag the repository `vX.Y.Z` and push the tag. The release workflow
    (`.github/workflows/release.yml`) checks that the tag matches the app's
-   `version`, then pushes the standalone image as `X.Y.Z`, `X.Y` and `latest`,
-   and each app image as `X.Y.Z` and `latest`.
+   `version` and that the app's changelog has the version's heading, then
+   pushes the standalone image as `X.Y.Z`, `X.Y` and `latest`, and each app
+   image as `X.Y.Z` and `latest`.
 
 The Supervisor installs the app image tagged with `addon/config.yaml`'s
 `version`, so the two must match; the workflow stops before publishing if
@@ -29,7 +34,9 @@ A beta is installed as its own app, **Duotronic Core (beta)**, from the
 paired consoles, so no one on the stable app is offered it. It uses the
 same images.
 
-1. Set `version` in `addon-beta/config.yaml` to the beta's, `X.Y.Z-beta.N`.
+1. Set `version` in `addon-beta/config.yaml` to the beta's, `X.Y.Z-beta.N`,
+   and run `go run ./tools/changelog`: the beta app's changelog shows
+   `## Unreleased` under the beta's version.
    The rest of the folder follows `addon/`: a test (`TestBetaApp` in
    `internal/config`) fails when its options, ports, translations or
    documentation drift.
@@ -46,6 +53,28 @@ tries the beta gets the release; the next beta moves it on.
 New packages on the registry start private: after the first release, make
 `dlcars` and each `{arch}-dlcars` package public (the package's settings
 on GitHub), or pulls fail.
+
+## The changelog
+
+`CHANGELOG.md` holds every release, newest first, under an `## Unreleased`
+section that pull requests add to (one brief line each, under **Upgrading**,
+**What's new** or **Fixed**). Betas have no entries of their own.
+The documentation website shows it as Getting started → Changelog.
+
+`go run ./tools/changelog` writes the apps' copies, which Home Assistant
+shows on the app's Changelog tab and in its update dialog:
+
+- `addon/CHANGELOG.md`: the releases.
+- `addon-beta/CHANGELOG.md`: the same, and while the beta app's version is a
+  beta, `## Unreleased` under that version's heading.
+
+The update dialog shows the file from the new version's heading down to the
+installed version's, so a release's heading is its bare version, `## X.Y.Z`,
+with the date on the line under it. The tool refuses anything else, and a
+test fails when the copies are stale.
+
+The GitHub release notes start with the highlights and their screenshots,
+then the entry's sections, then a link to the documentation.
 
 ## Checks
 
@@ -120,6 +149,7 @@ Pages needs turning on once, with **GitHub Actions** as the source
 | `translations/en.yaml` | Labels for the options and the console port. |
 | `README.md` | The app store listing. |
 | `DOCS.md` | The app's Documentation tab. |
+| `CHANGELOG.md` | The app's Changelog tab and update dialog; written by `go run ./tools/changelog`. |
 
 `addon-beta/` holds the same files for the beta app ([A beta](#a-beta)).
 

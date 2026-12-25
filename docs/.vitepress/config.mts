@@ -131,6 +131,7 @@ export default defineConfig({
           { text: 'With an AI agent', link: '/getting-started/with-an-agent' },
           { text: 'Settings', link: '/getting-started/settings' },
           { text: 'Upgrades and compatibility', link: '/getting-started/compatibility' },
+          { text: 'Changelog', link: '/getting-started/changelog' },
         ],
       },
       {

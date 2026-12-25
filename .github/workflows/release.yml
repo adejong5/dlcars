@@ -31,7 +31,7 @@ jobs:
       # so a tag that doesn't match it would publish an app that can't
       # install. A version with a pre-release part (-beta.1) is the beta
       # app's.
-      - name: Tag matches the app version
+      - name: Tag matches the app version and changelog
         id: ver
         run: |
           v="${GITHUB_REF_NAME#v}"
@@ -39,6 +39,12 @@ jobs:
           case "$v" in *-*) app=addon-beta latest=false ;; esac
           if ! grep -qx "version: \"$v\"" "$app/config.yaml"; then
             echo "::error file=$app/config.yaml::version is not \"$v\" (the tag is $GITHUB_REF_NAME)"
+            exit 1
+          fi
+          # Home Assistant's update dialog shows the app's changelog from
+          # this heading down (go run ./tools/changelog writes the file).
+          if ! grep -qx "## $v" "$app/CHANGELOG.md"; then
+            echo "::error file=$app/CHANGELOG.md::no \"## $v\" heading: add the release to CHANGELOG.md and run go run ./tools/changelog"
             exit 1
           fi
           echo "v=$v" >> "$GITHUB_OUTPUT"
