@@ -162,7 +162,10 @@ async function waitForClouds(srv, s) {
 
 // settle waits for the page's pictures, charts and fonts, then holds every
 // animation at its start (or s.at ms in), so a blink or a color cycle shows
-// lit.
+// lit. A planet's clouds are two pictures crossing it half a pass apart,
+// each fading in and out at its ends: they're held with the first in the
+// middle of its pass, opaque and where the planet's picture puts it, and
+// the second between passes, unseen.
 async function settle(page, s) {
   await page.waitForLoadState('networkidle');
   await page.evaluate(() => document.fonts.ready);
@@ -172,6 +175,12 @@ async function settle(page, s) {
       await a.ready;
       a.pause();
       a.currentTime = at;
+    }
+    for (const box of document.querySelectorAll('.wx-anim')) {
+      const clouds = [...box.querySelectorAll('.wx-cl')].flatMap((e) => e.getAnimations());
+      if (!clouds.length) continue;
+      const { duration, delay } = clouds[0].effect.getTiming();
+      for (const a of clouds) a.currentTime = duration / 2 + delay; // the first's active time: half its pass
     }
   }, s.at ?? 0);
   await page.waitForTimeout(100);
