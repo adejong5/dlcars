@@ -62,11 +62,11 @@ black region right of the sidebar and below the header bars.
 
 In service, sized to exactly fill a wall-mounted console with no scrolling:
 
-![Standard layout in service](../img/layout-standard.png)
+![Standard layout in service](../img/layout-standard.webp)
 
 ### PADD
 
-![PADD layout](../img/layout-padd.png)
+![PADD layout](../img/layout-padd.webp)
 
 The handheld variant — a Standard-like frame proportioned for a tablet held
 in portrait. The sidebar narrows, the header compresses, and content flows in
@@ -84,18 +84,18 @@ on the real system), or **structure** (organizes other components).
 
 #### Text bar — structure
 
-![Text bar](../img/lcarsbar.png)
+![Text bar](../img/lcarsbar.webp)
 
 The section heading: a rounded end cap, the title in large type on black, a
 long colored bar, and a closing end cap, with even gaps between the pieces.
 It divides a page the way a heading divides a document. The title can also sit
 at the far end of the bar for right-aligned emphasis:
 
-![Text bar, title at the end](../img/text-bar-end.png)
+![Text bar, title at the end](../img/text-bar-end.webp)
 
 #### Bezel (elbow frame) — structure
 
-![Bezel](../img/bezel.png)
+![Bezel](../img/bezel.webp)
 
 The signature elbow frame: a colored bar along the top or bottom edge that
 bends into one or both side bars, wrapping a black content area. A top piece
@@ -109,7 +109,7 @@ control clusters — while text bars carry the rhythm inside and between them.
 
 #### Sidebar blocks — navigation
 
-![Sidebar blocks](../img/side-panels.png)
+![Sidebar blocks](../img/side-panels.webp)
 
 The stacked colored blocks of the Standard sidebar. Each named block links
 to a sibling page; the current page's block is lit. Unused positions stay as
@@ -117,20 +117,21 @@ short inert filler blocks so the column keeps its classic rhythm.
 
 #### Button row — navigation / control
 
-![Button row](../img/navbuttons.png)
+![Button row](../img/navbuttons.webp)
 
-A horizontal run of stadium buttons, colored by position. In the page
+Stadium buttons two to a row (one to a row on a screen under 1300px wide),
+colored by position. In the page
 header it carries the page's **quick controls** — the one or two actions you
 would reach for first on this screen, acting on this page's own system (not
 links to other pages):
 
-![Quick controls](../img/quick-controls.png)
+![Quick controls](../img/quick-controls.webp)
 
 ### Read-only displays
 
 #### Status pillbox — read-only
 
-![Status pillbox](../img/status-pillbox.png)
+![Status pillbox](../img/status-pillbox.webp)
 
 A grid of stadium pills, each carrying a label and a short state word or
 number. The workhorse for boards of like sensors — motion by room, doors,
@@ -141,7 +142,7 @@ by the narrow gap, rows by the wide gap.
 
 #### Readout stack — read-only
 
-![Readout stack](../img/readoutstack.png)
+![Readout stack](../img/readoutstack.webp)
 
 Instrument lines: each row is a rounded start cap, the entity's name on a
 colored block, its value in large type on black, a small color-coded chip,
@@ -156,7 +157,7 @@ mid, alert for high.
 
 #### Bar chart — read-only
 
-![Bar chart](../img/barchart.png)
+![Bar chart](../img/barchart.webp)
 
 A handful of comparable magnitudes as horizontal bars — label left, track
 with a filled portion center, value right. Each bar can carry its own scale,
@@ -165,18 +166,18 @@ battery levels.
 
 #### Level meter — read-only
 
-![Level meter](../img/levelmeter.png)
+![Level meter](../img/levelmeter.webp)
 
 A vertical segmented gauge, VU-meter style: a stack of pill segments lights
 from the bottom up, each lit segment colored by its height in the scale
 (cool → warm → alert). Best for a single value with a meaningful range —
 temperature, capacity, load. Meters sit side by side in a labeled row:
 
-![Meter row](../img/meter-row.png)
+![Meter row](../img/meter-row.webp)
 
 #### Pill gauge — read-only
 
-![Pill gauge](../img/pillgauge.png)
+![Pill gauge](../img/pillgauge.webp)
 
 A single value shown as one stadium pill whose fill sweeps from left to
 right, revealing a cool-to-alert gradient up to the value's position. A
@@ -185,7 +186,7 @@ its own shape.
 
 #### Data cascade — read-only
 
-![Data cascade](../img/datacascade.png)
+![Data cascade](../img/datacascade.webp)
 
 The animated number grid: columns of short figures that flicker and cycle
 color by row. The classic LCARS texture for "lots of telemetry at once" —
@@ -199,7 +200,7 @@ real system, and the shape immediately reflects the new state.
 
 #### Toggle button — control
 
-![Toggle button](../img/toggle.png)
+![Toggle button](../img/toggle.webp)
 
 A single large stadium button carrying a device name and its state. Lit in
 the active accent color when on; dimmed when off. Used in the header's quick
@@ -207,7 +208,7 @@ controls and anywhere one action stands alone.
 
 #### Control cluster — controls, framed
 
-![Control cluster](../img/control-cluster.png)
+![Control cluster](../img/control-cluster.webp)
 
 The house pattern for banks of switches: a bezel boxes the group, the frame's
 top piece carries the group title, and each sub-group of pill toggles gets its
@@ -219,7 +220,7 @@ inside this elbow is something you can touch.*
 
 #### Accordion — structure
 
-![Accordion](../img/accordion.png)
+![Accordion](../img/accordion.webp)
 
 A collapsible drawer for detail that shouldn't compete for space —
 diagnostics, maintenance readouts. A full-width bar as the handle; the body
@@ -227,14 +228,14 @@ unfolds beneath it.
 
 #### Image frame — media
 
-![Image frame](../img/imageframe.png)
+![Image frame](../img/imageframe.webp)
 
 A titled, bordered still image with the LCARS base blocks beneath — camera
 snapshots, floor plans.
 
 #### Gallery — media
 
-![Gallery](../img/gallery.png)
+![Gallery](../img/gallery.webp)
 
 A simple image grid with optional captions, for sets of stills.
 
@@ -288,7 +289,7 @@ and LCARdS's "segmented" elbow is two elbows one inside the other: here
 
 #### Color palette
 
-![Colors](../img/colors.png)
+![Colors](../img/colors.webp)
 
 Every theme exposes a fixed set of **named colors** (the decorative
 vocabulary) and a set of **roles** — which name plays the frame, the text,
@@ -298,7 +299,7 @@ are immutable across themes; the role assignments are what a theme changes.
 
 #### Animations
 
-![Animations](../img/animations.png)
+![Animations](../img/animations.webp)
 
 A value that needs eyes on it moves. A site file's items take LCARdS's
 **blink**, **strobe** and **pulse** ([Items](../site-file/items.md#animations));

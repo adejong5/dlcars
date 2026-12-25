@@ -12,7 +12,7 @@ slider from an LCARdS dashboard pastes into a section, and LCARdS's
 applies; [How sliders compare with LCARdS](#how-sliders-compare-with-lcards)
 lists what Duotronic LCARS leaves out.
 
-![Sliders in mock mode: a light's brightness as pills, a cover's position as a gauge, a fan's speed as a shaped slider, a light as a ring, and a media player's volume as a Picard column](https://github.com/adejong5/dlcars/blob/main/docs/img/sliders.png)
+![Sliders in mock mode: a light's brightness as pills, a cover's position as a gauge, a fan's speed as a shaped slider, a light as a ring, and a media player's volume as a Picard column](https://github.com/adejong5/dlcars/blob/main/docs/img/sliders.webp)
 
 ```yaml
 - heading: Bridge lights

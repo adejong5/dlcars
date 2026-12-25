@@ -65,7 +65,7 @@ under `/_/`, and every site's pages under `/<site>/`, so any site name but
 
 ## LCARS: the site files
 
-![The LCARS tab after a change that didn't load: the problem with its line, then the systems and where to edit](../img/core-lcars.png)
+![The LCARS tab after a change that didn't load: the problem with its line, then the systems and where to edit](../img/core-lcars.webp)
 
 - **Sites** names each site, its file and how many pages it has; a site's
   name opens its first page. When a change to a file doesn't load, its site
@@ -84,7 +84,7 @@ the consoles' port answers it with only `ok`.
 
 ## Consoles
 
-![The Consoles tab: the address, HTTPS certificate and pairing; a code to approve; one console waiting and one paired](../img/core-consoles.png)
+![The Consoles tab: the address, HTTPS certificate and pairing; a code to approve; one console waiting and one paired](../img/core-consoles.webp)
 
 - **Setup:** the address consoles open, HTTPS with its certificate's name,
   issuer and expiry (gold when it expires soon, red once it has), and
@@ -107,7 +107,7 @@ connect, are in [Connecting consoles](consoles.md).
 
 ## Pages
 
-![The Pages tab: each page with its address for consoles and its screen size](../img/core-pages.png)
+![The Pages tab: each page with its address for consoles and its screen size](../img/core-pages.webp)
 
 Every site's pages, with the address a console opens and the `screen` size
 each is laid out for. A page's title opens it in your browser. If a site
@@ -124,7 +124,7 @@ server's default theme. Use it to see what a part looks like before you use it;
 
 ## What a console sees
 
-![A paired console's status: Home Assistant, the site, the console's name, the connection and the time](../img/core-status.png)
+![A paired console's status: Home Assistant, the site, the console's name, the connection and the time](../img/core-status.webp)
 
 On the console port of the app, or on a server that pairs consoles, a console's
 LCARS panel opens its own status (`/_/status`) instead of the Core: Home

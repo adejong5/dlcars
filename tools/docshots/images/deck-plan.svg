@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 160" width="440" height="160">
+  <!-- A made-up deck plan for the documentation's picture section pictures:
+       the hull, two bulkheads, a console and the warp core, in theme colors. -->
+  <path d="M10 70 C 50 10, 150 0, 215 4 L 405 38 Q 430 60 420 98 L 405 112 L 215 146 C 150 152, 50 140, 10 70 Z"
+        style="fill:none;stroke:var(--ice);stroke-width:3"/>
+  <line x1="130" y1="10" x2="130" y2="136" style="stroke:var(--ice);stroke-width:1.5"/>
+  <line x1="272" y1="12" x2="272" y2="135" style="stroke:var(--ice);stroke-width:1.5"/>
+  <rect x="58" y="56" width="47" height="35" style="fill:var(--african-violet)"/>
+  <circle cx="342" cy="72" r="21" style="fill:var(--red)"/>
+</svg>
