@@ -61,7 +61,14 @@ function startProxy(upstream) {
       res.end(hit.body);
       return;
     }
+    // Only paths are forwarded: an absolute URL in the request line would
+    // send the request elsewhere.
     const u = new URL(req.url, upstream);
+    if (u.origin !== new URL(upstream).origin) {
+      res.writeHead(400);
+      res.end('oldcheck forwards paths only');
+      return;
+    }
     const fwd = http.request(u, { method: req.method, headers: { ...req.headers, host: u.host } }, (up) => {
       const chunks = [];
       up.on('data', (c) => chunks.push(c));
