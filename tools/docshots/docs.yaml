@@ -1,0 +1,226 @@
+# yaml-language-server: $schema=../../docs/site-file/site.schema.json
+# The documentation's pictures that need sections of their own: charts,
+# sliders, pictures, weather and a text bar (npm run shots in this folder; see
+# scenes.mjs). Made-up entities, served with mock data. No panels, so each
+# page's columns have the whole width beside the sidebar.
+
+title: EXAMPLE
+
+controls:
+  shields:   { name: Shields, entity: switch.shields }
+  red_alert: { name: Red Alert, entity: input_boolean.red_alert }
+
+pages:
+  # docs/img/charts.webp: every kind of history chart.
+  - path: charts
+    title: Charts
+    columns:
+      - - heading: Deck temperatures
+          type: chart
+          yaxis:
+            - { min: 55, max: 85 }
+          state_bands:
+            - { entity: climate.main_deck, attribute: hvac_action, states: [heating, cooling], label: true }
+          style:
+            thresholds:
+              - { value: 78, label: Warm }
+              - { value: 62, label: Cold, color: ice, dash: true }
+          sources:
+            - { entity: sensor.deck_1_temperature, name: Deck 1, unit: "°F", float_precision: 0 }
+            - { entity: sensor.deck_2_temperature, name: Deck 2, unit: "°F", float_precision: 0, curve: straight }
+        - heading: Grid power
+          type: chart
+          chart_type: area
+          graph_span: 12h
+          height: 6rem
+          yaxis:
+            - id: power
+            - { id: load, opposite: true, min: 0, max: 100 }
+          sources:
+            - { entity: sensor.grid_power, name: Grid, unit: " kW", group_by: { duration: 30min } }
+            - { entity: sensor.grid_load, name: Load, unit: "%", float_precision: 0, type: line, yaxis_id: load }
+      - - heading: Energy per day
+          type: chart
+          chart_type: column
+          graph_span: 7d
+          height: 10rem
+          sources:
+            - { entity: sensor.warp_core_output, name: Output, unit: " MWh", statistics: { type: change, period: day } }
+        - heading: Activity
+          type: chart
+          chart_type: rangeBar
+          sources:
+            - { entity: climate.main_deck, name: Environment, min_duration: 30min }
+            - { entity: light.bridge, name: Bridge }
+            - { entity: binary_sensor.airlock_2, name: Airlock 2, states: { on: OPEN, off: SEALED } }
+
+  # docs/img/value-charts.webp: a gauge and a donut of values now.
+  - path: values
+    title: Values
+    columns:
+      - - heading: Core usage
+          type: chart
+          chart_type: radialBar
+          sources:
+            - { entity: sensor.core_1_usage, name: Core 1, unit: "%", float_precision: 0 }
+            - { entity: sensor.core_2_usage, name: Core 2, unit: "%", float_precision: 0 }
+      - - heading: Power draw
+          type: chart
+          chart_type: donut
+          sources:
+            - { entity: sensor.shield_power, name: Shields, unit: " MW", float_precision: 1 }
+            - { entity: sensor.impulse_power, name: Impulse, unit: " MW", float_precision: 1 }
+            - { entity: sensor.life_support_power, name: Life support, unit: " MW", float_precision: 1 }
+
+  # docs/img/chart.webp: the component demo's history chart.
+  - path: chart
+    title: Chart
+    columns:
+      - width: 643
+        sections:
+          - type: chart
+            chart_type: area
+            height: 280px
+            style:
+              thresholds: [{ value: 78, label: Warm }]
+            sources:
+              - { entity: sensor.demo_temperature, name: Deck 1, unit: "°F" }
+
+  # docs/img/sliders.webp: a slider of each kind.
+  - path: sliders
+    title: Sliders
+    columns:
+      - width: 353
+        sections:
+          - heading: Bridge lights
+            type: slider
+            entity: light.bridge
+            preset: pills-left-border
+            text: { state: { show: true } }
+          - heading: Shuttle bay
+            type: slider
+            entity: cover.shuttle_bay
+            preset: gauge-left-border-rounded
+            style:
+              gauge:
+                scale:
+                  tick_marks:
+                    major: { interval: 25 }
+          - heading: Environment
+            type: slider
+            entity: fan.co2_scrubbers
+            preset: shaped-horizontal
+      - width: 353
+        sections:
+          - heading: Ready room
+            type: slider
+            entity: light.ready_room
+            preset: ring
+      - width: 353
+        sections:
+          - heading: Comms
+            type: slider
+            entity: media_player.comms
+            preset: picard-gauge-column
+
+  # docs/img/pictures.webp: a picture in the bracket frame, and one in the
+  # image frame.
+  - path: pictures
+    title: Pictures
+    columns:
+      - - type: picture
+          image: deck-plan.svg
+          inline: true
+          alt_text: Deck plan
+          frame: bracket
+      - - heading: Deck plan
+          type: picture
+          image: deck-plan.svg
+          inline: true
+          alt_text: Deck plan
+          frame: picture
+
+  # docs/img/weather.webp and weather-compact.webp, then weather-profile.webp
+  # and weather-frame.webp: each layout, over the same place.
+  - path: weather
+    title: Weather
+    columns:
+      - width: 583
+        sections:
+          - heading: Atmosphere
+            type: weather
+            entity: weather.home
+            latitude: 37.8
+            longitude: -122.4
+            alert: { entity: binary_sensor.demo_weather_alert, severity_attribute: severity, title_attribute: event }
+      - width: 387
+        sections:
+          - heading: Outside
+            type: weather
+            layout: compact
+            entity: weather.home
+            latitude: 37.8
+            longitude: -122.4
+            alert: { entity: binary_sensor.demo_weather_alert, severity_attribute: severity, title_attribute: event }
+  - path: profile
+    title: Profile
+    columns:
+      - width: 782
+        sections:
+          - heading: Orbit
+            type: weather
+            layout: profile
+            entity: weather.home
+            latitude: 37.8
+            longitude: -122.4
+            alert: { entity: binary_sensor.demo_weather_alert, severity_attribute: severity, title_attribute: event }
+  - path: frame
+    title: Frame
+    columns:
+      - - heading: Starfleet HQ
+          type: weather
+          layout: frame
+          entity: weather.home
+          latitude: 37.8
+          longitude: -122.4
+          alert: { entity: binary_sensor.demo_weather_alert, severity_attribute: severity, title_attribute: event }
+
+  # docs/img/quick-controls.webp and text-bar-end.webp: a page's quick
+  # controls, and a section's heading.
+  - path: bridge
+    title: Bridge
+    quick_actions:
+      - { control: shields, show_state: true }
+      - { control: red_alert, show_state: true }
+    columns:
+      - width: 502
+        sections:
+          - heading: Security
+            type: cells
+            columns: 1
+            items:
+              - { entity: binary_sensor.shuttle_bay, name: Shuttle Bay, preset: opened }
+
+  # docs/img/meter-row.webp: level meters in a row.
+  - path: meters
+    title: Meters
+    columns:
+      - width: 784
+        sections:
+          - type: meters
+            items:
+              - { entity: sensor.deck_1_temperature, name: Deck 1, preset: room_temp_f }
+              - { entity: sensor.deck_2_temperature, name: Deck 2, preset: room_temp_f }
+              - { entity: sensor.cargo_humidity, name: Cargo, preset: percent }
+
+  # docs/img/readoutstack.webp: a readout stack, one of its values unknown.
+  - path: readouts
+    title: Readouts
+    columns:
+      - width: 535
+        sections:
+          - type: readouts
+            items:
+              - { entity: sensor.deck_2_temperature, name: Deck 2, min: 50, max: 90, unit: "°F", float_precision: 0 }
+              - { entity: sensor.core_load, name: Core, min: 0, max: 100, unit: "%", float_precision: 0 }
+              - { entity: sensor.aux_load, name: Aux, min: 0, max: 100, unit: "%", float_precision: 0 }

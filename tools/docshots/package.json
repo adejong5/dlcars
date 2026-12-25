@@ -1,0 +1,12 @@
+{
+  "name": "docshots",
+  "private": true,
+  "type": "module",
+  "description": "Takes the documentation's pictures, docs/img/*.webp, at twice their size: serves the scene site files beside it with mock data and screenshots each scene in scenes.mjs with Playwright. Needs Go, Node and Python 3 with Pillow. First time: npm install && npx playwright install chromium. Then: npm run shots",
+  "scripts": {
+    "shots": "node docshots.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.61.1"
+  }
+}

@@ -6,7 +6,7 @@ the site or a page, by name, from an entity or with a template
 ([Themes](../site-file/pages.md#themes)). `THEME` (the app's **Default
 theme**) is the theme of pages that choose none, and of the Core:
 
-![Every theme on the same page](../img/themes.png)
+![Every theme on the same page](../img/themes.webp)
 
 Duotronic LCARS's own themes are `classic` (the default), `lower-decks`,
 `lower-decks-padd` and `nemesis-blue`. The others take their colors from

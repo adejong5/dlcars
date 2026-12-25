@@ -10,7 +10,7 @@ an LCARdS dashboard pastes into a section, and LCARdS's chart documentation
 applies; [How charts compare with LCARdS](#how-charts-compare-with-lcards)
 lists what Duotronic LCARS leaves out.
 
-![Charts in mock mode: two temperatures with warm and cold thresholds over bands where the thermostat heated and cooled, power as an area with load on a second axis, a week of daily energy as columns, and a timeline of a thermostat, a light and a door](../img/charts.png)
+![Charts in mock mode: two temperatures with warm and cold thresholds over bands where the thermostat heated and cooled, power as an area with load on a second axis, a week of daily energy as columns, and a timeline of a thermostat, a light and a door](../img/charts.webp)
 
 ```yaml
 - heading: Temperature
@@ -248,7 +248,7 @@ each period's minimum to maximum.
 
 ## Current values
 
-![A gauge of two cores' usage with their values in the legend, and a donut of where the power goes](../img/value-charts.png)
+![A gauge of two cores' usage with their values in the legend, and a donut of where the power goes](../img/value-charts.webp)
 
 A current-value chart shows each source's value now, not its history: the
 entity's current state, redrawn as soon as it changes. A source with

@@ -81,6 +81,43 @@ function githubLinks(md: any) {
   })
 }
 
+// webpSize is a WebP file's width and height in pixels, from its RIFF
+// header: a lossy (VP8), lossless (VP8L) or extended (VP8X) picture.
+function webpSize(file: string): [number, number] | undefined {
+  const b = readFileSync(file)
+  if (b.toString('latin1', 0, 4) !== 'RIFF' || b.toString('latin1', 8, 12) !== 'WEBP') return
+  switch (b.toString('latin1', 12, 16)) {
+    case 'VP8X':
+      return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1]
+    case 'VP8L': {
+      const bits = b.readUInt32LE(21)
+      return [(bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1]
+    }
+    case 'VP8 ':
+      return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff]
+  }
+}
+
+// doubleSize shows each picture in img/, taken at twice its size
+// (tools/docshots), at half its pixel size: its width and height
+// attributes, which also keep its place on the page while it loads.
+function doubleSize(md: any) {
+  md.core.ruler.after('inline', 'double_size', (state: any) => {
+    const from = state.env.realPath ?? state.env.path
+    if (!from) return
+    for (const block of state.tokens) {
+      for (const t of block.children ?? []) {
+        const src: string = t.type === 'image' ? t.attrGet('src') ?? '' : ''
+        if (!/(^|\/)img\/[^/]+\.webp$/.test(src) || /^[a-z][a-z0-9+.-]*:/i.test(src)) continue
+        const size = webpSize(path.resolve(path.dirname(from), decodeURI(src)))
+        if (!size) throw new Error(`${from}: ${src} isn't a WebP picture`)
+        t.attrSet('width', String(Math.round(size[0] / 2)))
+        t.attrSet('height', String(Math.round(size[1] / 2)))
+      }
+    }
+  })
+}
+
 export default defineConfig({
   title: 'Duotronic LCARS',
   description: 'Star Trek LCARS dashboards for Home Assistant, built for old wall consoles',
@@ -105,6 +142,7 @@ export default defineConfig({
       githubLinks(md)
       verbatimCode(md)
       md.use(infoHeadings)
+      md.use(doubleSize)
     },
   },
 

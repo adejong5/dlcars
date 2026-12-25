@@ -8,21 +8,21 @@ component demo at `/_/components` shows every component live, with its template 
 
 | Component | Picture | How to get it |
 |---|---|---|
-| Status pillbox | ![Status pillbox](../img/status-pillbox.png) | a `cells` section |
-| Bar chart | ![Bar chart](../img/barchart.png) | a `bars` section |
-| Level meters | ![Meter row](../img/meter-row.png) | a `meters` section |
-| Readout stack | ![Readout stack](../img/readoutstack.png) | a `readouts` section |
-| Data cascade | ![Data cascade](../img/datacascade.png) | a `cascade` section |
-| Control cluster | ![Control cluster](../img/control-cluster.png) | a `controls` section |
-| History chart | ![History chart](../img/chart.png) | a [`chart`](../site-file/charts.md) section |
-| Gauge and donut | ![Gauge and donut](../img/value-charts.png) | a [`chart`](../site-file/charts.md) section with `chart_type: gauge`, `pie` or `donut` |
-| Sliders | ![Sliders](../img/sliders.png) | a [`slider`](../site-file/sliders.md) section |
-| Pictures | ![A picture in the bracket frame, and one in the image frame](../img/pictures.png) | a [`picture`](../site-file/pictures.md) section: the image alone, or with `frame: bracket` or `frame: picture` |
+| Status pillbox | ![Status pillbox](../img/status-pillbox.webp) | a `cells` section |
+| Bar chart | ![Bar chart](../img/barchart.webp) | a `bars` section |
+| Level meters | ![Meter row](../img/meter-row.webp) | a `meters` section |
+| Readout stack | ![Readout stack](../img/readoutstack.webp) | a `readouts` section |
+| Data cascade | ![Data cascade](../img/datacascade.webp) | a `cascade` section |
+| Control cluster | ![Control cluster](../img/control-cluster.webp) | a `controls` section |
+| History chart | ![History chart](../img/chart.webp) | a [`chart`](../site-file/charts.md) section |
+| Gauge and donut | ![Gauge and donut](../img/value-charts.webp) | a [`chart`](../site-file/charts.md) section with `chart_type: gauge`, `pie` or `donut` |
+| Sliders | ![Sliders](../img/sliders.webp) | a [`slider`](../site-file/sliders.md) section |
+| Pictures | ![A picture in the bracket frame, and one in the image frame](../img/pictures.webp) | a [`picture`](../site-file/pictures.md) section: the image alone, or with `frame: bracket` or `frame: picture` |
 | Weather | ![A weather section](../img/weather.png) | a [`weather`](../site-file/weather.md) section |
-| Quick controls | ![Quick controls](../img/quick-controls.png) | a page's `quick_actions` |
-| Text bar | ![Text bar](../img/lcarsbar.png) | a section's `heading` |
-| Side panels | ![Side panels](../img/side-panels.png) | the site's pages, one panel each |
-| Animations | ![Animations](../img/animations.png) | an item's [`animations`](../site-file/items.md#animations): LCARdS's `blink`, `strobe` and `pulse` |
+| Quick controls | ![Quick controls](../img/quick-controls.webp) | a page's `quick_actions` |
+| Text bar | ![Text bar](../img/lcarsbar.webp) | a section's `heading` |
+| Side panels | ![Side panels](../img/side-panels.webp) | the site's pages, one panel each |
+| Animations | ![Animations](../img/animations.webp) | an item's [`animations`](../site-file/items.md#animations): LCARdS's `blink`, `strobe` and `pulse` |
 
 See [Sections](../site-file/sections.md) and
 [Controls](../site-file/controls.md).
@@ -34,6 +34,6 @@ available in the site file:
 
 | Component | Picture |
 |---|---|
-| Pill gauge | ![Pill gauge](../img/pillgauge.png) |
-| Accordion | ![Accordion](../img/accordion.png) |
-| Gallery | ![Gallery](../img/gallery.png) |
+| Pill gauge | ![Pill gauge](../img/pillgauge.webp) |
+| Accordion | ![Accordion](../img/accordion.webp) |
+| Gallery | ![Gallery](../img/gallery.webp) |

@@ -222,6 +222,12 @@ html[data-lf-theme='picard-blue'] {  /* theme-lcards-picard-blue-accent.css */
   max-width: none;
 }
 
+/* A picture with its size (doubleSize in config.mts) keeps its shape when
+   it shrinks to fit a narrow screen. */
+.vp-doc img[width][height] {
+  height: auto;
+}
+
 /* The front page's showcase sits in the middle of the page. */
 .vp-doc > div > p > img[src*="showcase"] {
   margin: 0 auto;
