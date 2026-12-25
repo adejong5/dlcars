@@ -200,24 +200,24 @@ async function save(page, s, name) {
   } else {
     await page.screenshot({ ...opts, fullPage: !!s.fullPage });
   }
-  webp(png, join(outDir, `${name}.webp`), name);
+  webp(png, join(outDir, `${name}.webp`), name, s.quality);
 }
 
-// webp writes a PNG as WebP: lossless, or lossy at quality 90 when that is
-// smaller.
-function webp(png, out, name) {
+// webp writes a PNG as WebP: lossless, or lossy at quality (90 unless the
+// scene says) when that is smaller.
+function webp(png, out, name, quality = 90) {
   const py = `
 import sys, io
 from PIL import Image
 im = Image.open(sys.argv[1]).convert('RGB')
 a, b = io.BytesIO(), io.BytesIO()
 im.save(a, 'WEBP', lossless=True, method=6)
-im.save(b, 'WEBP', quality=90, method=6)
+im.save(b, 'WEBP', quality=int(sys.argv[3]), method=6)
 kind, data = ('lossless', a) if a.tell() <= b.tell() else ('lossy', b)
 open(sys.argv[2], 'wb').write(data.getvalue())
 print(kind, im.size[0], im.size[1])
 `;
-  const [kind, w, h] = execFileSync('python3', ['-I', '-c', py, png, out], { encoding: 'utf8' }).trim().split(' ');
+  const [kind, w, h] = execFileSync('python3', ['-I', '-c', py, png, out, String(quality)], { encoding: 'utf8' }).trim().split(' ');
   sizes.push({ name, bytes: statSync(out).size, kind });
   console.log(`${name}.webp: ${w}×${h} (${w / scale}×${h / scale} shown), ${kind}`);
 }
@@ -256,7 +256,7 @@ async function montage() {
     await page.waitForTimeout(300);
     const png = join(work, 'themes.png');
     await page.locator('.grid').screenshot({ path: png });
-    webp(png, join(outDir, 'themes.webp'), 'themes');
+    webp(png, join(outDir, 'themes.webp'), 'themes', themes.quality);
     await page.close();
   } finally {
     await stop();

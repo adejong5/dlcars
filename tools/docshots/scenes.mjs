@@ -40,7 +40,8 @@ export const scenes = [
   { name: 'bezel', ...demo, demo: 'Bezel (elbow frame)' },
   { name: 'imageframe', ...demo, demo: 'Image frame' },
   { name: 'gallery', ...demo, demo: 'Gallery' },
-  { name: 'navbuttons', ...demo, demo: 'Button row' },
+  // the button row two to a row, as on a screen wider than 1300px
+  { name: 'navbuttons', ...demo, viewport: { width: 1400, height: 900 }, selector: '.demo-render .btn-row' },
 
   // the example site's operations page, and parts of it
   { name: 'layout-standard', site: example, page: 'ops', viewport: hd },
@@ -96,6 +97,7 @@ export const themes = {
   site: showcase,
   page: 'bridge',
   width: 1600, // the montage's, five pages to a row
+  quality: 80, // a photo-like montage: lossless is far larger
   gap: 11,
   list: [
     'classic', 'lower-decks', 'lower-decks-padd', 'nemesis-blue',

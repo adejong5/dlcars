@@ -121,7 +121,8 @@ short inert filler blocks so the column keeps its classic rhythm.
 
 ![Button row](https://github.com/adejong5/dlcars/blob/main/docs/img/navbuttons.webp)
 
-A horizontal run of stadium buttons, colored by position. In the page
+Stadium buttons two to a row (one to a row on a screen under 1300px wide),
+colored by position. In the page
 header it carries the page's **quick controls** — the one or two actions you
 would reach for first on this screen, acting on this page's own system (not
 links to other pages):

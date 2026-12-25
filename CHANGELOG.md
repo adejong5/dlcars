@@ -35,6 +35,8 @@ says what a release may change.
   satellites' picture shows it, without darkening.
 - The documentation's components page lists its pictures one under another
   on phones and tablets, at a readable size.
+- The documentation's pictures are sharp on phones and high-resolution
+  screens.
 
 ---
 
