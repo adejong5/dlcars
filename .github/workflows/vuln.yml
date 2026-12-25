@@ -3,8 +3,8 @@ name: Vulnerabilities
 # govulncheck: known vulnerabilities in the Go standard library and the
 # modules, in code the server can reach. It runs on each change and every
 # week, as an advisory can come without one, and with the newest patch
-# release of go.mod's Go, as the images are built (the Dockerfile's Go
-# image, which Dependabot keeps current).
+# release of the Go the images are built with (the Dockerfile's Go image,
+# which Dependabot keeps current; go.mod's toolchain names the same Go).
 on:
   push:
     branches: [main]
@@ -23,7 +23,7 @@ jobs:
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.26"
+          go-version: "1.27"
           check-latest: true
 
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
