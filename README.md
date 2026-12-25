@@ -50,7 +50,8 @@ All the documentation is at <https://lcars.duotronic.dev/>.
 
 ## Contributing
 To report a bug, suggest a feature or send a change, see
-[CONTRIBUTING.md](CONTRIBUTING.md).
+[CONTRIBUTING.md](CONTRIBUTING.md). To report a vulnerability, see [SECURITY.md](SECURITY.md): privately,
+not in an issue.
 
 ## Attributions and Disclaimers
 

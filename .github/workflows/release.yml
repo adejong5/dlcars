@@ -10,13 +10,15 @@ name: Release
 # the beta app's (addon-beta/config.yaml), not the app's.
 # The Dockerfile cross-compiles with Go in a stage on the runner's own
 # platform, so no emulation is needed.
+# Each image gets a signed build provenance attestation, pushed beside it,
+# so anyone can check it was built here from the tag:
+#   gh attestation verify oci://ghcr.io/adejong5/dlcars:X.Y.Z -R adejong5/dlcars
 on:
   push:
     tags: ["v*"]
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   version:
@@ -53,6 +55,11 @@ jobs:
   image:
     needs: version
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # signs the attestation
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -75,7 +82,8 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest,enable=${{ needs.version.outputs.latest }}
 
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      - id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64,linux/arm/v7,linux/arm/v6
@@ -83,9 +91,20 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/adejong5/dlcars
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
   addon:
     needs: version
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # signs the attestation
+      attestations: write
     strategy:
       matrix:
         include:
@@ -106,7 +125,8 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      - id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           target: addon
@@ -120,3 +140,9 @@ jobs:
           tags: |
             ghcr.io/adejong5/${{ matrix.arch }}-dlcars:${{ needs.version.outputs.v }}
             ${{ needs.version.outputs.latest == 'true' && format('ghcr.io/adejong5/{0}-dlcars:latest', matrix.arch) || '' }}
+
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/adejong5/${{ matrix.arch }}-dlcars
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
