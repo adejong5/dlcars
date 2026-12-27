@@ -392,7 +392,7 @@ html[data-lf-theme='picard-blue'] {  /* theme-lcards-picard-blue-accent.css */
   font-size: 13px;
   line-height: 16px;
   text-align: right;
-  color: var(--lf-dark);
+  color: var(--lf-close); /* the main panel's closing block's, under it */
 }
 
 .lf .lf-ship {
