@@ -28,7 +28,7 @@ The settings are Home Assistant's and LCARdS's: a button card's `name`,
 | (the id) | yes | Lower-case letters, digits and `_`. |
 | `name` | yes | The button text, as in Home Assistant and LCARdS. |
 | `entity` | yes | The entity whose state lights it, and that a toggle acts on; or a [template](templates.md#an-entity-written-as-a-template) that names one. |
-| `tap_action` |  | What a press does, as Home Assistant's and LCARdS's `tap_action`: `toggle` (the default), `perform-action` or `none` ([Pressing](#pressing)). A `perform-action`'s settings may be [templates](#templates-in-an-action). |
+| `tap_action` |  | What a press does, as Home Assistant's and LCARdS's `tap_action`: `toggle` (the default), `perform-action` or `none` ([Pressing](#pressing)). A `perform-action`'s settings may be [templates](#templates-in-an-action). `confirmation` asks before it acts ([Asking first](#asking-first)). |
 | `state_classification` |  | When it is lit, as LCARdS's: `{ active, inactive, else }` ([Lit or not](#lit-or-not)); or `{ active: … }`, a [template](templates.md) that gives true or false. |
 | `show_name` |  | `false` hides the name, as Home Assistant's button card; default `true` ([What a button shows](#what-a-button-shows)). |
 | `show_state` |  | `true` shows the state after the name, as Home Assistant's button card; default `false`, or `true` with `state_content`. |
@@ -102,6 +102,54 @@ controls:
 A console can't open Home Assistant's dialogs, so `more-info`, `assist`,
 `url` and `fire-dom-event` are errors, as are `hold_action` and
 `double_tap_action`. A page link is a [panel](pages.md#panels) button.
+
+### Asking first
+
+An action that is hard to undo, or that matters for safety, can ask before
+it runs, with Home Assistant's `confirmation`: a press shows the question
+over the page, with two buttons of one size, CANCEL and one that says what
+it will do (UNLOCK FRONT DOOR). Only that one acts; CANCEL, a tap beside
+the question or Escape leaves things as they are.
+
+```yaml
+controls:
+  front_door:
+    name: Front Door
+    entity: lock.front_door
+    tap_action:
+      action: toggle
+      confirmation: true             # asks "Unlock Front Door?" while it's locked
+  garage:
+    name: Garage
+    entity: cover.garage_door
+    tap_action:
+      action: perform-action
+      perform_action: cover.open_cover
+      target: { entity_id: cover.garage_door }
+      confirmation:
+        text: "Open the garage to the street?"
+        exemptions:
+          - user: 0123456789abcdef0123456789abcdef   # a Home Assistant user's id
+```
+
+- **The button names the call the press would make, and the control:** a
+  toggle's is worked out at the press, so a locked door's says UNLOCK
+  FRONT DOOR and an unlocked one's LOCK FRONT DOOR. `turn_on` is TURN ON,
+  `open_cover` OPEN, `press` PRESS; another action is its name in words
+  (`set_temperature`: SET TEMPERATURE).
+- **`text`** is the question; without it, the question is the button's
+  words (Unlock Front Door?). Quote a question that ends in `?`.
+- **`exemptions`** are the Home Assistant users not asked: a console that
+  stands for one of them (its **User** on the Consoles tab,
+  [Connecting consoles](../getting-started/consoles.md#pairing)) acts at
+  once. A browser that isn't a paired console stands for no one, and is
+  always asked. A user's id is under Settings → People → Users, with
+  advanced mode on.
+- The server decides: it acts only on a press that carries the answer,
+  and answers any other with the question.
+- A control whose action is `none` has nothing to ask about, and a
+  [panel](pages.md#panels) button or a [picture](pictures.md) only opens a
+  page: their `confirmation` is an error.
 
 ### Templates in an action
 

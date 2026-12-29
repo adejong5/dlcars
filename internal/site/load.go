@@ -725,8 +725,52 @@ type actionYAML struct {
 	Data           map[string]any `yaml:"data"`
 	Target         *targetYAML    `yaml:"target"`
 	NavigationPath string         `yaml:"navigation_path"`
+	Confirmation   *confirmYAML   `yaml:"confirmation"`
 	line           int
 	keys           map[string]int
+}
+
+// confirmYAML is a tap_action's confirmation, as Home Assistant takes it:
+// true, false, or { text, exemptions: [{ user }] }.
+type confirmYAML struct {
+	Text       string       `yaml:"text"`
+	Exemptions []exemptYAML `yaml:"exemptions"`
+	on         bool         // true, or written as a mapping
+	line       int
+	keys       map[string]int
+}
+
+func (c *confirmYAML) UnmarshalYAML(n *yaml.Node) error {
+	c.line = n.Line
+	if n.Kind == yaml.ScalarNode {
+		if err := n.Decode(&c.on); err != nil {
+			return lineErr{n.Line, fmt.Sprintf("confirmation %q: true, false, or { text, exemptions }", n.Value)}
+		}
+		return nil
+	}
+	type plain confirmYAML
+	keys, err := strictDecode(n, (*plain)(c), "confirmation")
+	if err != nil {
+		return err
+	}
+	c.keys, c.on = keys, true
+	return nil
+}
+
+// exemptYAML is a confirmation's exemption: a Home Assistant user not
+// asked.
+type exemptYAML struct {
+	User string `yaml:"user"`
+	line int
+}
+
+func (e *exemptYAML) UnmarshalYAML(n *yaml.Node) error {
+	type plain exemptYAML
+	if _, err := strictDecode(n, (*plain)(e), "a confirmation's exemption"); err != nil {
+		return err
+	}
+	e.line = n.Line
+	return nil
 }
 
 // actionKeys are tap_action settings a console can't honor, and Home
@@ -734,7 +778,6 @@ type actionYAML struct {
 var actionKeys = map[string]string{
 	"service":            "write perform_action, Home Assistant's name for it",
 	"service_data":       "write data, Home Assistant's name for it",
-	"confirmation":       "a console doesn't ask before an action",
 	"entity":             "a control's action acts on the control's entity",
 	"navigation_replace": "a console has no browser history to replace",
 	"haptic":             "a console doesn't vibrate",
@@ -1784,6 +1827,7 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 				b.add(l, "%s is for a control's perform-action: a panel button links to a page", k)
 			}
 		}
+		b.noConfirm(a, "a panel button")
 	}
 	if by.Control != "" && by.TapAction != nil {
 		b.add(by.line, "a button is a control or a page link, not both: a control's action is set under controls")
@@ -2019,7 +2063,44 @@ func (b *builder) control(id string, line int, c ctlYAML) Control {
 			b.add(at(a.keys, "action", a.line), "tap_action %q: use toggle, perform-action or none%s", a.Action, suggest(a.Action, toSet(acts)))
 		}
 	}
+	ctl.Confirm = b.confirm(a, ctl.Press)
 	return ctl
+}
+
+// confirm reads a control's tap_action's confirmation; nil when a press
+// acts at once.
+func (b *builder) confirm(a *actionYAML, press Press) *Confirm {
+	cy := a.Confirmation
+	if cy == nil || !cy.on {
+		return nil
+	}
+	if press == PressNone {
+		b.add(cy.line, "confirmation: an action of none does nothing to ask about")
+		return nil
+	}
+	c := &Confirm{Text: strings.TrimSpace(cy.Text)}
+	if _, ok := cy.keys["text"]; ok && c.Text == "" {
+		b.add(at(cy.keys, "text", cy.line), "confirmation text: the question, like Open the garage door?; leave text out for one that names the action")
+	}
+	if _, ok := cy.keys["exemptions"]; ok && len(cy.Exemptions) == 0 {
+		b.add(at(cy.keys, "exemptions", cy.line), "confirmation exemptions: a list of { user: <Home Assistant user id> }")
+	}
+	for _, e := range cy.Exemptions {
+		if strings.TrimSpace(e.User) == "" {
+			b.add(e.line, "a confirmation's exemption needs a user: a Home Assistant user's id (Settings → People → Users)")
+			continue
+		}
+		c.Exempt = append(c.Exempt, strings.TrimSpace(e.User))
+	}
+	return c
+}
+
+// noConfirm refuses a confirmation on a tap_action that only opens a
+// page, what is what has it.
+func (b *builder) noConfirm(a *actionYAML, what string) {
+	if l, ok := a.keys["confirmation"]; ok {
+		b.add(l, "confirmation is for a control's action: %s only opens a page, which asks nothing", what)
+	}
 }
 
 // SectionKinds are the section kinds, in documentation order.

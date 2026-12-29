@@ -412,7 +412,7 @@ var alertBandSettings = []setting{
 var controlSettings = []setting{
 	{"name", true, "The button text, as in Home Assistant and LCARdS.", tStr},
 	{"entity", true, "The entity whose state lights it, and that a toggle acts on; or a [template](templates.md#an-entity-written-as-a-template) that names one.", orTemplate(map[string]any{"type": "string", "pattern": entityRe.String()})},
-	{"tap_action", false, "What a press does, as Home Assistant's and LCARdS's `tap_action`: `toggle` (the default), `perform-action` or `none` ([Pressing](#pressing)). A `perform-action`'s settings may be [templates](#templates-in-an-action).",
+	{"tap_action", false, "What a press does, as Home Assistant's and LCARdS's `tap_action`: `toggle` (the default), `perform-action` or `none` ([Pressing](#pressing)). A `perform-action`'s settings may be [templates](#templates-in-an-action). `confirmation` asks before it acts ([Asking first](#asking-first)).",
 		map[string]any{"$ref": "#/definitions/tap_action"}},
 	{"state_classification", false, "When it is lit, as LCARdS's: `{ active, inactive, else }` ([Lit or not](#lit-or-not)); or `{ active: … }`, a [template](templates.md) that gives true or false.",
 		map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{
@@ -468,6 +468,13 @@ func SchemaJSON() []byte {
 				"target": map[string]any{"type": "object", "additionalProperties": false, "description": "perform-action: what it acts on; any id may be a template, worked out at the press",
 					"properties": map[string]any{"entity_id": map[string]any{"oneOf": []any{tStr, tStrList}}, "device_id": map[string]any{"oneOf": []any{tStr, tStrList}},
 						"area_id": map[string]any{"oneOf": []any{tStr, tStrList}}, "floor_id": map[string]any{"oneOf": []any{tStr, tStrList}}, "label_id": map[string]any{"oneOf": []any{tStr, tStrList}}}},
+				"confirmation": map[string]any{"description": "Ask before acting, as Home Assistant's: true, or { text, exemptions: [{ user }] }",
+					"oneOf": []any{tBool, map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{
+						"text": map[string]any{"type": "string", "minLength": 1, "description": "the question; by default it names the action"},
+						"exemptions": map[string]any{"type": "array", "minItems": 1, "description": "the Home Assistant users not asked",
+							"items": map[string]any{"type": "object", "additionalProperties": false, "required": []string{"user"},
+								"properties": map[string]any{"user": map[string]any{"type": "string", "minLength": 1, "description": "a Home Assistant user's id"}}}},
+					}}}},
 			}},
 		"button": object(buttonSettings),
 		"panel": map[string]any{

@@ -341,3 +341,35 @@
   window.addEventListener('resize', fit);
   window.addEventListener('orientationchange', fit);
 })();
+
+// A control's confirmation (internal/server/confirm.go): the question
+// arrives in #confirm-overlay beside the pressed button, and its cancel
+// button is focused. Cancel, a tap on the dimmed page or Escape takes it
+// away without a request; its answer takes it away once its press is
+// made, or has failed.
+(function () {
+  function overlay() {
+    return document.getElementById('confirm-overlay');
+  }
+  function clear() {
+    var o = overlay();
+    if (o && o.firstChild) {
+      o.innerHTML = '';
+    }
+  }
+  document.addEventListener('htmx:oobAfterSwap', function () {
+    var o = overlay(), b = o && o.querySelector('[autofocus]');
+    if (b && b.focus) b.focus();
+  });
+  document.addEventListener('click', function (e) {
+    var el = e.target;
+    if (el && el.hasAttribute && el.hasAttribute('data-confirm-cancel')) clear();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' || e.key === 'Esc' || e.keyCode === 27) clear();
+  });
+  document.addEventListener('htmx:afterRequest', function (e) {
+    var el = e.detail.elt, o = overlay();
+    if (o && el && o.contains(el)) clear();
+  });
+})();

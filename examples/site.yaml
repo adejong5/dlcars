@@ -31,6 +31,7 @@ controls:
     name: Airlock
     entity: lock.airlock_2
     state_classification: { inactive: [locked], else: active }  # lit while it's open
+    tap_action: { action: toggle, confirmation: true }          # asks first: UNLOCK AIRLOCK
   stations:                    # a press runs an action
     name: Battle Stations
     entity: script.battle_stations

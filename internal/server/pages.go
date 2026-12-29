@@ -1018,7 +1018,9 @@ func attrText(name string, v any) (string, bool) {
 // handleAction presses a control (its tap_action) and returns the updated button
 // (?s=pill returns the pill-toggle variant, ?s=side the side-toggle one). The
 // service set is reflected
-// optimistically; SSE/poll reconcile the real state.
+// optimistically; SSE/poll reconcile the real state. A control whose
+// action has a confirmation is pressed only with ?confirm=1: without it,
+// the answer is the button as it was and the question (confirm.go).
 //
 // Only htmx requests are accepted (HX-Request: true). A cross-site form cannot
 // set that header and a cross-site script that tries triggers a CORS preflight
@@ -1057,6 +1059,11 @@ func (s *Server) handleAction(w http.ResponseWriter, r *http.Request) {
 		pst, _ = s.src.State(pressed.Entity)
 	}
 	call, ok := pressed.Pressed(pst.State)
+	var ask *confirmView
+	if ok && c.Confirm != nil && r.URL.Query().Get("confirm") == "" && !c.Confirm.Exempts(s.consoleUser(r)) {
+		ask = newConfirm(r, c, call, n)
+		ok = false
+	}
 	if ok {
 		if err := s.src.CallService(call.Domain, call.Service, call.Data, call.Target); err != nil {
 			s.log.Error("call service", "entity", pressed.Entity, "err", err)
@@ -1085,6 +1092,12 @@ func (s *Server) handleAction(w http.ResponseWriter, r *http.Request) {
 	if err := s.render.Fragment(w, frag, tv); err != nil {
 		s.log.Error("render toggle", "err", err)
 		http.Error(w, "render error", http.StatusInternalServerError)
+		return
+	}
+	if ask != nil {
+		if err := s.render.Fragment(w, "confirm", ask); err != nil {
+			s.log.Error("render confirmation", "err", err)
+		}
 	}
 }
 

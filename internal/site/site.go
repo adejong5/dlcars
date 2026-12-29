@@ -424,6 +424,22 @@ type Control struct {
 	// out when it is pressed (Resolved): perform_action, data.<path> and
 	// target.<key>.<n>.
 	Call Fields
+	// Confirm is its tap_action's confirmation: a press asks first. nil:
+	// a press acts at once.
+	Confirm *Confirm
+}
+
+// Confirm is a tap_action's confirmation, as Home Assistant's: a press
+// asks before it acts, except on a console that stands for an exempt user.
+type Confirm struct {
+	Text   string   // the question; "" names the action ("Unlock Front Door?")
+	Exempt []string // the Home Assistant user ids not asked
+}
+
+// Exempts reports whether a console that stands for Home Assistant user
+// user ("" for none) is not asked.
+func (c *Confirm) Exempts(user string) bool {
+	return user != "" && contains(c.Exempt, user)
 }
 
 // ButtonLook is what a control button shows, as Home Assistant's button card:
