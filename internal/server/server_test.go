@@ -706,3 +706,14 @@ func TestSecurityHeaders(t *testing.T) {
 		cookie = srv.adminToken(time.Now().Add(time.Hour)) // signed in from here on
 	}
 }
+
+// The site block (01) opens the site's first page, from any of its pages
+// and from the Core when it shows one site.
+func TestSiteBlockLink(t *testing.T) {
+	srv := exampleServer(t)
+	h := srv.Handler()
+	for _, page := range []string{"/ex/ops", "/ex/thermal"} {
+		mustContain(t, get(t, h, page, nil), `<a class="site-block" href="ops">01<span class="block-code">-`)
+	}
+	mustContain(t, get(t, h, "/_/pages", nil), `<a class="site-block" href="ex/ops">01`)
+}

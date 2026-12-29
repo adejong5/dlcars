@@ -64,6 +64,7 @@ says what a release may change.
 ### Fixed
 - A page opened during an alert shows it from the start, as a page open all
   along does, whatever LCARdS's auto switch says.
+- The site block (01) at the top of the sidebar opens the site's first page.
 - Controls that are off read clearly: white text on the default off color, and
   off pills and two-state cells no longer dimmed below a readable contrast.
 - During an alert, control text switches between black and white where it

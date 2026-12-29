@@ -2,7 +2,10 @@
 
 Each page has a block in the frame's sidebar, numbered from 03, and a site
 has as many pages as fit there ([How many pages](#how-many-pages)); or the
-site file writes the sidebar itself ([The sidebar](#the-sidebar)).
+site file writes the sidebar itself ([The sidebar](#the-sidebar)). The
+site block above them, 01 and the site's name, opens the first page:
+make it an overview or the site's primary page
+([The page frame](../design/dashboards.md#tier-1-the-page-frame)).
 
 ```yaml
 pages:

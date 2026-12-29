@@ -352,8 +352,8 @@ N6:
   test: internal/server:TestSiteCellsAndActions
 P1:
   kept: both
-  how: 'Controls are drawn as buttons and items never are; but an entity button, which only shows a state, looks like a control: keep it out of the sidebar.'
-  test: none
+  how: 'Controls are drawn as buttons and items never are, and every block drawn as a link opens a page (the site block, 01, the first); but an entity button, which only shows a state, looks like a control: keep it out of the sidebar.'
+  test: internal/server:TestSiteBlockLink
   settings: [sidebar]
   docs: [docs/site-file/pages.md#entity-buttons]
 P2:

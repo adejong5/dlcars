@@ -33,6 +33,10 @@ parts of the frame are easy to confuse, so be deliberate:
 - **The left panel column is navigation.** It links to the site's *sibling
   pages*, with the current page lit. This is the only place page-to-page
   navigation belongs.
+- **The first page is set apart.** The site block (01, with the site's
+  name) at the top of the sidebar opens the first page, away from the
+  numbered page blocks below it. Make the first page the one to come back
+  to: an overview of the whole site, or its primary page.
 - **The buttons under the banner are for the current page, not
   navigation.** A page's `quick_actions` are its **quick controls**: the one or
   two actions you would reach for first on this screen (arm the alarm,

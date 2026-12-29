@@ -46,6 +46,9 @@ type frameData struct {
 	// status, relative to Base.
 	HomeHref string
 	AtHome   bool // and this is it
+	// SiteHref is the site block's (01) link, relative to Base: the
+	// site's first page; "" draws it as a block that isn't pressed.
+	SiteHref string
 	// ScreenW×ScreenH is the screen a dashboard is laid out for; 0 for the
 	// Core's pages, which fit the window.
 	ScreenW, ScreenH int
@@ -667,7 +670,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 		Title: s.pageTitle(p).Text, Banner: s.pageBanner(ix.site, p).Text, Site: s.siteName(ix.site).Text,
 		SiteSlot: s.liveSlot(ix, siteNameSlot()), BannerSlot: s.liveSlot(ix, bannerSlot(p.Slug)),
 		Theme: s.pageTheme(r.Context(), name, p.Slug), Base: BasePath(r) + "/" + name, Live: true, Page: p.Slug,
-		Home: true, HomeHref: homeHref(r, "../"), Blocks: s.sidebarBlocks(ix, p.Slug), Controls: s.pageControls(ix, p),
+		Home: true, HomeHref: homeHref(r, "../"), SiteHref: ix.site.Pages[0].Slug, Blocks: s.sidebarBlocks(ix, p.Slug), Controls: s.pageControls(ix, p),
 		ScreenW: screen.W, ScreenH: screen.H, SideHeight: strconv.FormatFloat(site.SidebarHeight(screen), 'f', 2, 64),
 		Layout: s.layoutPrint(ix, p.Slug),
 	}, ColWidths: s.colWidths(ix, p), RowWidth: strconv.FormatFloat(site.ColumnsWidth(screen, p.Panels), 'f', 2, 64)}
