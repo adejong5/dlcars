@@ -294,7 +294,7 @@ var sourceSettings = []setting{
 		orTemplate(map[string]any{"type": "string", "pattern": entityRe.String()})},
 	{"preset", false, "One [preset](presets.md) name, or a list applied in order; a preset's `name`, `unit`, `float_precision`, `color` and `states` apply.",
 		map[string]any{"oneOf": []any{tStr, tStrList}}},
-	{"name", false, "Its name in the legend and labels; default the entity's friendly name.", orTemplate(tStr)},
+	{"name", false, "Its name in the legend and labels, drawn in capitals; default the entity's friendly name.", orTemplate(tStr)},
 	{"unit", false, "Its unit; default the entity's.", orTemplate(tStr)},
 	{"float_precision", false, "Decimal places, 0–6.", orTemplate(map[string]any{"type": "integer", "minimum": 0, "maximum": 6})},
 	{"color", false, "Its [color](colors.md); default the next chart color; on a `rangeBar`, every active state's.", tColorT},

@@ -4479,7 +4479,7 @@
               "type": "string"
             }
           ],
-          "description": "Its name in the legend and labels; default the entity's friendly name."
+          "description": "Its name in the legend and labels, drawn in capitals; default the entity's friendly name."
         },
         "opacity": {
           "anyOf": [

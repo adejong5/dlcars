@@ -556,11 +556,11 @@ func TestSiteCharts(t *testing.T) {
 		t.Errorf("a chart over 24h: drawn again after %q seconds, want 288", got)
 	}
 	svg := rec.Body.String()
-	mustContain(t, svg, `<svg width="640" height="240"`, ">Deck 1<", ">Warm<", "url(history#history-chart0-")
+	mustContain(t, svg, `<svg width="640" height="240"`, ">DECK 1<", ">Warm<", "url(history#history-chart0-")
 	if strings.Contains(svg, "url(#") || strings.Contains(svg, `id="zr`) {
 		t.Error("a chart's ids must be its own, and its references go through its page")
 	}
-	mustContain(t, get(t, h, "/ex/_/cells/history-chart3?w=640&h=240", nil), ">Environment<")
+	mustContain(t, get(t, h, "/ex/_/cells/history-chart3?w=640&h=240", nil), ">ENVIRONMENT<")
 	if _, ok := exIndex(srv).elemsByEntity["sensor.warp_core_output"]; ok {
 		t.Error("a chart series is not an SSE swap target")
 	}
@@ -574,8 +574,8 @@ func TestSiteCharts(t *testing.T) {
 	if got := serve(t, srv, httptest.NewRequest("GET", "/ex/_/cells/systems-chart0", nil)).Header().Get("X-Redraw-After"); got != "60" {
 		t.Errorf("a gauge: drawn again after %q seconds, want 60", got)
 	}
-	mustContain(t, get(t, h, "/ex/_/cells/systems-chart0?w=400&h=240", nil), "Core 1: ", "Core 2: ")
-	mustContain(t, get(t, h, "/ex/_/cells/systems-chart1", nil), `<svg width="600" height="200"`, ">Life support<")
+	mustContain(t, get(t, h, "/ex/_/cells/systems-chart0?w=400&h=240", nil), "CORE 1: ", "CORE 2: ")
+	mustContain(t, get(t, h, "/ex/_/cells/systems-chart1", nil), `<svg width="600" height="200"`, ">LIFE SUPPORT<")
 	if ids := exIndex(srv).chartsByEnt["sensor.shield_power"]; len(ids) != 1 || ids[0] != "systems-chart1" {
 		t.Errorf("donut SSE targets %v", ids)
 	}

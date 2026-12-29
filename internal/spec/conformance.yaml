@@ -254,8 +254,9 @@ L5:
   test: internal/server:TestPillCorners
 L6:
   kept: server
-  how: Names, labels, titles and state words are drawn in capitals, in Antonio, which every page loads.
+  how: Names, labels, titles and state words are drawn in capitals, in Antonio, which every page loads; a chart's series names, in its legend and labels, are written in capitals in its SVG (internal/server:TestChartNamesInCapitals), and the units on its axes keep their case.
   test: internal/server:TestStateWordsDrawnInCapitals
+  partly: A chart's own words, its months, AM and PM, its state bands' labels, a rangeBar's states that have no `states` word, and thresholds' labels, are drawn as written.
 L7:
   kept: both
   how: The theme's colors come from its palette; a site file's `color` should be one of the palette's names rather than a code.

@@ -5,6 +5,9 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/adejong5/dlcars/internal/chart"
+	"github.com/adejong5/dlcars/internal/ha"
 )
 
 // wordsSite shows state words in each place a page draws them.
@@ -79,6 +82,24 @@ func TestChartWords(t *testing.T) {
 	got := chartWords(map[string]string{"on": "Open", "off": "Closed"})
 	if got["on"] != "OPEN" || got["off"] != "CLOSED" {
 		t.Errorf("chart words: %v", got)
+	}
+}
+
+// A chart's series names are drawn in capitals, its legend's and its
+// labels', written so in its SVG; the units on its axes keep their case.
+func TestChartNamesInCapitals(t *testing.T) {
+	if got := chartName(chart.Series{Entity: "sensor.demo_power", Label: "Grid"}, ha.State{}); got != "GRID" {
+		t.Errorf("a label: %q", got)
+	}
+	st := ha.State{Attributes: map[string]any{"friendly_name": "Demo power"}}
+	if got := chartName(chart.Series{Entity: "sensor.demo_power"}, st); got != "DEMO POWER" {
+		t.Errorf("a friendly name: %q", got)
+	}
+	srv := exampleServer(t)
+	svg := get(t, srv.Handler(), "/ex/_/cells/history-chart1?w=640&h=240", nil)
+	mustContain(t, svg, ">GRID<", ">LOAD<", " kW<")
+	if strings.Contains(svg, ">Grid<") || strings.Contains(svg, " KW<") {
+		t.Errorf("a legend in its written case, or a unit in capitals: %s", svg)
 	}
 }
 

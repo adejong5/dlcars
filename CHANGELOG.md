@@ -89,6 +89,8 @@ says what a release may change.
   do.
 - The ends of bars and of a meter's segments are half circles at every size,
   not rounded corners or stretched ovals.
+- Charts' legends and labels show series names in capitals, as the rest of
+  the page draws names.
 
 ---
 

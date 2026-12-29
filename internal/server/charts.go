@@ -478,8 +478,15 @@ func (s *Server) chartRequest(ctx context.Context, cs chartSource, sp *chart.Spe
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	value := chart.IsValue(sp.Type)
+	sources, _ := req.Config["sources"].([]any)
 	for i, se := range sp.Series {
 		state(se.Entity)
+		if i < len(sources) {
+			if m, ok := sources[i].(map[string]any); ok {
+				st, _ := cs.src.State(se.Entity)
+				m["name"] = chartName(se, st)
+			}
+		}
 		if len(se.States) > 0 {
 			if req.Words == nil {
 				req.Words = map[string]map[string]string{}
@@ -724,6 +731,22 @@ func (s *Server) resultsPrint(ids []string) string {
 		b.WriteByte(0)
 	}
 	return b.String()
+}
+
+// chartName is a series' name as the chart draws it, in its legend, its
+// tooltips and its labels: its label, else its entity's friendly name,
+// else its entity id, in capitals, as the pages draw names, written in
+// the chart's SVG because the chart sizes its labels by their text. Its
+// unit, apart from it, keeps its case.
+func chartName(se chart.Series, st ha.State) string {
+	name := se.Label
+	if name == "" {
+		name, _ = st.Attributes["friendly_name"].(string)
+	}
+	if name == "" {
+		name = se.Entity
+	}
+	return strings.ToUpper(name)
 }
 
 // chartWords are a rangeBar's state words as its bars draw them: in
