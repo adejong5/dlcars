@@ -17,6 +17,7 @@ import (
 	"github.com/adejong5/dlcars/internal/chart"
 	"github.com/adejong5/dlcars/internal/echarts"
 	"github.com/adejong5/dlcars/internal/ha"
+	"github.com/adejong5/dlcars/internal/render"
 	"github.com/adejong5/dlcars/internal/site"
 	"github.com/adejong5/dlcars/internal/tpl"
 )
@@ -262,7 +263,7 @@ var chartTokens = map[string]any{
 	"components.chart.gridColor":   "var(--chart-grid-color)",
 	"components.chart.axisColor":   "var(--chart-axis-color)",
 	"components.chart.strokeWidth": 2,
-	"components.chart.fontFamily":  "Antonio, sans-serif",
+	"components.chart.fontFamily":  render.ChartFont, // drawn into the page, which defines it
 	"components.chart.fontSize":    12,
 }
 
