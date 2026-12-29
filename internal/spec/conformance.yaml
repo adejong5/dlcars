@@ -398,7 +398,7 @@ T1:
   how: It says how the spec measures text, and asks nothing of a screen.
 T2:
   kept: breaks
-  how: Text is set in Antonio, which every page loads, then Arial Narrow or Avenir Next Condensed; but the last fallback is the browser's sans serif, which isn't condensed.
+  how: Text is set in Antonio, which the server serves and every page waits for, hidden, before drawing text; if it can't load, in a condensed face of the console's system (Arial Narrow, Avenir Next Condensed, Roboto Condensed, Bahnschrift Condensed, Liberation Sans Narrow …), asking the browser's sans serif for its condensed face last. But that last fallback is of normal width on a system with none of them, and ChromeOS's fonts weren't checked. internal/render:TestFontStacksAreCondensed keeps every stack the same.
 T3:
   kept: server
   how: Text in blocks and buttons is sized by the stylesheets for each screen size.

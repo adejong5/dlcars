@@ -136,7 +136,7 @@ func mockPicture(p, ext string, shift int) File {
 		name := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(path.Base(p))
 		svg := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180">` +
 			`<rect x="4" y="4" width="312" height="172" rx="16" fill="none" stroke="#99ccff" stroke-width="4"/>` +
-			`<text x="160" y="98" fill="#ff9900" font-family="sans-serif" font-size="20" text-anchor="middle">` + name + `</text></svg>`
+			`<text x="160" y="98" fill="#ff9900" font-family="Antonio, 'Arial Narrow', 'Avenir Next Condensed', 'Roboto Condensed', sans-serif-condensed, 'Bahnschrift Condensed', 'Liberation Sans Narrow', 'Nimbus Sans Narrow', 'Piboto Condensed', 'Ubuntu Condensed', 'DejaVu Sans Condensed', sans-serif" font-stretch="condensed" font-size="20" text-anchor="middle">` + name + `</text></svg>`
 		return File{Data: []byte(svg), Type: "image/svg+xml"}
 	case ".png", ".jpg", ".jpeg", ".gif":
 	default:

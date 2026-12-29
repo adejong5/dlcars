@@ -1409,7 +1409,7 @@
   background-color: rgba(0, 0, 0, 0.6); cursor: pointer; }
 .alert-symbol-box { position: absolute; left: 20%; top: 25%; width: 60%; height: 50%; }
 .alert-symbol { display: block; width: 100%; height: 100%; overflow: visible; }
-.alert-text { font-family: "Antonio", "Arial Narrow", sans-serif; font-weight: bold; text-transform: uppercase; }
+.alert-text { font-family: "Antonio", "Arial Narrow", "Avenir Next Condensed", "Roboto Condensed", sans-serif-condensed, "Bahnschrift Condensed", "Liberation Sans Narrow", "Nimbus Sans Narrow", "Piboto Condensed", "Ubuntu Condensed", "DejaVu Sans Condensed", sans-serif; font-weight: bold; text-transform: uppercase; }
 .alert-band { position: absolute; left: 0; right: 0; height: 0; }
 .alert-dashes { position: absolute; left: 0; right: 0; background-position: 50% 0; }
 .alert-emblem { position: absolute; left: 50%; top: 0; background-color: black;

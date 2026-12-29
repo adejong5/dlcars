@@ -15,17 +15,34 @@
    this file. */
 
 /* ── Fonts ─────────────────────────────────────────────────── */
-/* Antonio, SIL Open Font License (see LICENSE.md). */
+/* Antonio, SIL Open Font License (see LICENSE.md). font-display: block
+   keeps text hidden while Antonio loads (the first visit; it's cached
+   after), so a page doesn't draw in a fallback and then reflow.
+
+   Text is condensed whatever loads (lcars-spec T2): the stack names a
+   condensed face of each platform consoles run on: Arial Narrow (Windows
+   with Office, macOS), Avenir Next Condensed (macOS, iOS), Roboto
+   Condensed and Android's sans-serif-condensed, Bahnschrift Condensed
+   (Windows 10 and later), Liberation Sans and Nimbus Sans Narrow, Piboto
+   Condensed (Raspberry Pi OS), Ubuntu Condensed and DejaVu Sans Condensed
+   (Linux). font-stretch: condensed asks the generic sans serif at the end
+   for a condensed face, where the browser finds one in that family (Chrome
+   on Linux doesn't: its narrow faces are families of their own, named
+   above); Antonio has one width, which it doesn't change. Every
+   font-family in the stylesheets, SVG pictures and charts is this stack
+   (internal/render: TestFontStacksAreCondensed). */
 @font-face {
   font-family: "Antonio";
   font-weight: normal;
   font-style: normal;
+  font-display: block;
   src: url('Antonio-Regular.woff2') format('woff2'), url('Antonio-Regular.woff') format('woff');
 }
 @font-face {
   font-family: "Antonio";
   font-weight: bold;
   font-style: normal;
+  font-display: block;
   src: url('Antonio-Bold.woff2') format('woff2'), url('Antonio-Bold.woff') format('woff');
 }
 
@@ -170,7 +187,8 @@ body {
   padding: 10px 0 0 5px;
   background-color: #000;
   color: var(--body-ink);
-  font-family: "Antonio", "Arial Narrow", "Avenir Next Condensed", sans-serif;
+  font-family: "Antonio", "Arial Narrow", "Avenir Next Condensed", "Roboto Condensed", sans-serif-condensed, "Bahnschrift Condensed", "Liberation Sans Narrow", "Nimbus Sans Narrow", "Piboto Condensed", "Ubuntu Condensed", "DejaVu Sans Condensed", sans-serif;
+  font-stretch: condensed;
   font-weight: normal;
   line-height: 1.5;
   -webkit-text-size-adjust: 100%;

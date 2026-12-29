@@ -3,5 +3,5 @@
   <rect x="0" y="0" width="320" height="20" fill="#f96"/>
   <rect x="0" y="160" width="220" height="20" fill="#c9f"/>
   <circle cx="160" cy="90" r="34" fill="none" stroke="#9cf" stroke-width="6"/>
-  <text x="160" y="96" fill="#f5f6fa" font-family="sans-serif" font-size="14" text-anchor="middle">LCARS</text>
+  <text x="160" y="96" fill="#f5f6fa" font-family="Antonio, 'Arial Narrow', 'Avenir Next Condensed', 'Roboto Condensed', sans-serif-condensed, 'Bahnschrift Condensed', 'Liberation Sans Narrow', 'Nimbus Sans Narrow', 'Piboto Condensed', 'Ubuntu Condensed', 'DejaVu Sans Condensed', sans-serif" font-stretch="condensed" font-size="14" text-anchor="middle">LCARS</text>
 </svg>

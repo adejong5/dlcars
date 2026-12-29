@@ -69,6 +69,9 @@ says what a release may change.
 - Level colors read from low to high at a glance in every theme: nemesis-blue's
   high is a red (`#cc2233`) apart from its orange medium, and lower-decks-padd's
   medium is gold rather than a second light blue.
+- Text stays condensed when the Antonio font can't load, in a narrow face
+  of the console's system, and is hidden while Antonio loads rather than
+  drawn wide for a moment.
 
 ---
 
