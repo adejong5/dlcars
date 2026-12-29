@@ -205,7 +205,7 @@ real system, and the shape immediately reflects the new state.
 ![Toggle button](https://github.com/adejong5/dlcars/blob/main/docs/img/toggle.webp)
 
 A single large stadium button carrying a device name and its state. Lit in
-the active accent color when on; dimmed when off. Used in the header's quick
+the active accent color when on; a dim color when off. Used in the header's quick
 controls and anywhere one action stands alone.
 
 #### Control cluster — controls, framed

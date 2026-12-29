@@ -11,8 +11,8 @@
 :root {
   --active-color: var(--gold);        /* lit/on controls, default accents */
   --active-text: black;               /* text on --active-color */
-  --inactive-color: #667;             /* off controls (shown dimmed) */
-  --inactive-text: black;             /* text on --inactive-color */
+  --inactive-color: #667;             /* off controls: a dim gray */
+  --inactive-text: white;             /* text on --inactive-color, 5.6:1 */
   --unavailable-color: #2f3749;       /* unavailable or unknown, dimmer than off (LCARdS's gray-dark) */
   --unavailable-text: #ef1d10;        /* text on it (LCARdS's error color, orange-dark) */
   --highlight-color: var(--space-white); /* values and labels on black */
@@ -352,7 +352,7 @@
 .ctl-nav .toggle-slot { margin-top: 0.5rem; }
 .ctl-nav .toggle-slot + .toggle-slot { margin-left: var(--gap-wide); }
 .btn.toggle-on { background-color: var(--active-color); color: var(--active-text, black); }
-.btn.toggle-off { background-color: var(--inactive-color, #667); color: var(--inactive-text, black); }
+.btn.toggle-off { background-color: var(--inactive-color, #667); color: var(--inactive-text, white); }
 .btn.toggle-unavailable { background-color: var(--unavailable-color, #2f3749); color: var(--unavailable-text, #ef1d10); }
 .toggle-slot { display: inline-block; }
 
@@ -417,7 +417,7 @@
   color: black;
 }
 .dash-live .pillbox .pill-toggle.pill-on { background-color: var(--active-color); color: var(--active-text, black); }
-.dash-live .pillbox .pill-toggle.pill-off { background-color: var(--inactive-color, #667); color: var(--inactive-text, black); opacity: 0.7; }
+.dash-live .pillbox .pill-toggle.pill-off { background-color: var(--inactive-color, #667); color: var(--inactive-text, white); }
 .dash-live .pillbox .pill-toggle.pill-unavailable { background-color: var(--unavailable-color, #2f3749); color: var(--unavailable-text, #ef1d10); }
 .dash-live .pill-toggle:hover { filter: brightness(112%); }
 .dash-live .pill-toggle:active { filter: brightness(85%); }
@@ -444,10 +444,11 @@
 .dash-live .pillbox > .toggle-slot.round-r > .pill { border-top-right-radius: 100vmax; border-bottom-right-radius: 100vmax; }
 
 /* Two-state cells (binary sensors: motion, doors, …) take the toggle colors
-   instead of the positional palette: on = active, off = inactive, dimmed. The
+   instead of the positional palette: on = active, off = inactive. The
    cell-lit layer fills the pill beneath its text (z-index -1 inside the
    pill's stacking context), so the pill keeps its shape and swap target. The
-   off color sits at 0.7 over black, matching .pill-toggle.pill-off. */
+   off color is a theme's as it is: its text is chosen to read on it at 4.5:1
+   or more, and dimming it would undo that. */
 .dash-live .pill { position: relative; z-index: 0; }
 .dash-live .cell-lit {
   position: absolute; top: 0; right: 0; bottom: 0; left: 0;
@@ -457,13 +458,12 @@
 }
 .dash-live .cell-lit.lit-on { background-color: var(--active-color); }
 .dash-live .cell-lit.lit-on ~ span { color: var(--active-text, black); }
-.dash-live .cell-lit.lit-off ~ span { color: var(--inactive-text, black); }
+.dash-live .cell-lit.lit-off ~ span { color: var(--inactive-text, white); }
 .dash-live .cell-lit.lit-off:before {
   content: "";
   position: absolute; top: 0; right: 0; bottom: 0; left: 0;
   border-radius: inherit;
   background-color: var(--inactive-color, #667);
-  opacity: 0.7;
 }
 .dash-live .bar-chart { font-size: 0.75rem; }
 
@@ -1124,7 +1124,7 @@
 .site-sidebar a.side-button:hover, .site-sidebar .side-toggle:hover { filter: brightness(115%); }
 .site-sidebar a.side-button.here { background-color: var(--here-color, #f5f6fa) !important; color: var(--here-text, black); }
 .site-sidebar .side-toggle.toggle-on, .site-sidebar .side-state.toggle-on { background-color: var(--active-color); color: var(--active-text, black); }
-.site-sidebar .side-toggle.toggle-off, .site-sidebar .side-state.toggle-off { background-color: var(--inactive-color, #667); color: var(--inactive-text, black); }
+.site-sidebar .side-toggle.toggle-off, .site-sidebar .side-state.toggle-off { background-color: var(--inactive-color, #667); color: var(--inactive-text, white); }
 .site-sidebar .side-toggle.toggle-unavailable, .site-sidebar .side-state.toggle-unavailable { background-color: var(--unavailable-color, #2f3749); color: var(--unavailable-text, #ef1d10); }
 /* The frame's sidebar as the site file writes it: a panel's buttons in
    the page blocks' place, with their gaps. */
