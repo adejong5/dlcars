@@ -56,12 +56,12 @@ func TestCoreStandalone(t *testing.T) {
 		"is loaded, 5 pages",
 		// LCARS, here, is the home block; the other tabs are sidebar blocks.
 		`<a class="home here" href="./">LCARS</a>`,
-		`<a class="block block-3" href="_/consoles">03<span class="block-code">-CONSOLES</span>`,
-		`href="_/pages">04<span class="block-code">-PAGES</span>`,
-		`href="_/components">05<span class="block-code">-COMPONENTS</span>`,
+		`<a class="block block-3" href="_/consoles">03<span class="block-code">-Consoles</span>`,
+		`href="_/pages">04<span class="block-code">-Pages</span>`,
+		`href="_/components">05<span class="block-code">-Components</span>`,
 		"fabricated data",
 	)
-	if strings.Contains(body, "no site file") || strings.Contains(body, "OPERATIONS") {
+	if strings.Contains(body, "no site file") || strings.Contains(body, "-Operations") {
 		t.Error("a loaded site reported missing, or its pages in the tabs")
 	}
 
@@ -146,7 +146,7 @@ func TestCoreAddonConsolePort(t *testing.T) {
 	srv.cfg.AllowedHosts = []string{"example.com"} // httptest's host
 	h := srv.ConsoleHandler()
 	body := get(t, h, "/", nil)
-	mustContain(t, body, "• STATUS", "Home Assistant", `<a class="home here" href="_/status">LCARS</a>`, `href="_/pages">03<span class="block-code">-PAGES</span>`)
+	mustContain(t, body, "• Status", "Home Assistant", `<a class="home here" href="_/status">LCARS</a>`, `href="_/pages">03<span class="block-code">-Pages</span>`)
 	for _, no := range []string{"CONSOLES", "examples/site.yaml", "Editing"} {
 		if strings.Contains(body, no) {
 			t.Errorf("a console's status shows %q", no)

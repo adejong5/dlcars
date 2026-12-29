@@ -399,6 +399,9 @@
   overflow: hidden;
 }
 .dash-live .pill .val { margin-left: 0.5em; }
+/* The label in capitals, written in its own case; the value as it is, so
+   a unit keeps its case (Mb/s). */
+.dash-live .pill > span:not(.val) { text-transform: uppercase; }
 .dash-live .pillbox { grid-gap: var(--gap-wide) var(--gap-narrow); margin: 0.5rem auto; }
 .dash-live .pillbox.pb-1 { grid-template-columns: 1fr; }
 .dash-live .pillbox.pb-3 { grid-template-columns: 1fr 1fr 1fr; }

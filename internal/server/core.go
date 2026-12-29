@@ -39,7 +39,7 @@ const (
 // coreBlocks is the left column of the Core's tabs, here marked.
 func coreBlocks(here string, admin bool) []blockLink {
 	tabs := []struct{ name, href string }{
-		{"CONSOLES", tabConsoles}, {"PAGES", tabPages}, {"COMPONENTS", tabComponents},
+		{"Consoles", tabConsoles}, {"Pages", tabPages}, {"Components", tabComponents},
 	}
 	var ps []blockLink
 	n := 3
@@ -56,16 +56,17 @@ func coreBlocks(here string, admin bool) []blockLink {
 	return ps
 }
 
-// coreFrame is the frame of a Core tab. Its banner names the site of a
-// paired console, or the only site.
-func (s *Server) coreFrame(r *http.Request, tab, title, banner string) frameData {
+// coreFrame is the frame of a Core tab. Its banner is its title after the
+// site of a paired console, or the only site, in their own case (the
+// stylesheet draws the banner in capitals).
+func (s *Server) coreFrame(r *http.Request, tab, title string) frameData {
 	label := "LCARS"
 	if sites := s.visibleSites(r); len(sites) == 1 {
 		if name := s.siteName(sites[0].ix.site).Text; name != "" {
 			label = name
 		}
 	}
-	return frameData{Title: title, Banner: strings.ToUpper(label) + " • " + banner, Site: label,
+	return frameData{Title: title, Banner: label + " • " + title, Site: label,
 		Theme: s.cfg.Theme, Base: BasePath(r), Home: true, HomeHref: homeHref(r, ""), AtHome: tab == tabLCARS || (tab == tabStatus && !isAdmin(r)),
 		Blocks: coreBlocks(tab, isAdmin(r))}
 }
@@ -131,7 +132,7 @@ func (s *Server) handleCore(w http.ResponseWriter, r *http.Request) {
 	}
 	info := s.addon(r)
 	d := coreData{
-		frameData: s.coreFrame(r, tabLCARS, "Duotronic Core", "DUOTRONIC CORE"),
+		frameData: s.coreFrame(r, tabLCARS, "Duotronic Core"),
 		Addon:     s.cfg.Addon,
 		Mock:      s.cfg.Mock,
 		HA:        s.haState(),
@@ -188,7 +189,7 @@ type statusData struct {
 
 func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	d := statusData{
-		frameData: s.coreFrame(r, tabStatus, "Status", "STATUS"),
+		frameData: s.coreFrame(r, tabStatus, "Status"),
 		HA:        s.haState(),
 		HTTPS:     secure(r),
 		Time:      time.Now().Format("2 Jan 2006 15:04"),
@@ -235,7 +236,7 @@ type corePage struct {
 func (s *Server) handlePages(w http.ResponseWriter, r *http.Request) {
 	base := s.consoleBase(r, s.addon(r))
 	d := pagesData{
-		frameData: s.coreFrame(r, tabPages, "Pages", "PAGES"),
+		frameData: s.coreFrame(r, tabPages, "Pages"),
 		Admin:     isAdmin(r),
 		Addon:     s.cfg.Addon,
 		NoPort:    base == "",

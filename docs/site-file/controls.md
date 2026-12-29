@@ -27,6 +27,7 @@ The settings are Home Assistant's and LCARdS's: a button card's `name`,
 |---|---|---|
 | (the id) | yes | Lower-case letters, digits and `_`. |
 | `name` | yes | The button text, as in Home Assistant and LCARdS. |
+| `short_name` |  | A short form the button shows in place of the name where the name doesn't fit; screen readers still get the name ([Short names](#short-names)). |
 | `entity` | yes | The entity whose state lights it, and that a toggle acts on; or a [template](templates.md#an-entity-written-as-a-template) that names one. |
 | `tap_action` |  | What a press does, as Home Assistant's and LCARdS's `tap_action`: `toggle` (the default), `perform-action` or `none` ([Pressing](#pressing)). A `perform-action`'s settings may be [templates](#templates-in-an-action). `confirmation` asks before it acts ([Asking first](#asking-first)). |
 | `state_classification` |  | When it is lit, as LCARdS's: `{ active, inactive, else }` ([Lit or not](#lit-or-not)); or `{ active: … }`, a [template](templates.md) that gives true or false. |
@@ -76,6 +77,30 @@ pages:
 
 In a `controls` section's group, a place also takes `rounded`, for which
 ends of its pill are rounded ([Pill corners](sections.md#pill-corners)).
+
+## Short names
+
+Write every `name` in its normal case, `Main Engineering Lights`: the
+console draws names in capitals, and screen readers read the name as it is
+written. A name that doesn't fit its button, pill or readout can have a
+`short_name`, which the console shows in its place; screen readers, and
+everything else that names the thing, still use `name`.
+
+```yaml
+controls:
+  eng_lights:
+    name: Main Engineering Lights   # what screen readers say
+    short_name: ENG LTS             # what the button shows
+    entity: light.engineering
+```
+
+A button or a page link with a short name tells screen readers both, the
+name and then what it shows (`Main Engineering Lights, ENG LTS`), so
+someone using voice control can say the words they see. `short_name` works
+the same on a sidebar's or panel's buttons ([Panels](pages.md#panels)) and
+on items ([Items](items.md)), and a preset may set it. Without `name`, the
+default name is the full one: a page link's page title, or an entity's
+friendly name. An empty `short_name` is an error.
 
 ## Pressing
 

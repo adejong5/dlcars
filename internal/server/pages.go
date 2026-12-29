@@ -98,6 +98,10 @@ type buttonView struct {
 	LinkSlot  string
 	Label     string
 	LabelSlot slotView // its name's live slot, or its page's title's
+	// Short is a page link's or label's short form, drawn in place of
+	// Label; "" none. With one, the button has no text slots: a name,
+	// short name or title written as a template swaps it whole (LinkSlot).
+	Short     string
 	Color     string
 	TextColor string
 	Href      string
@@ -114,7 +118,7 @@ type blockLink struct {
 	Slot  slotView // the title's live slot, if it has one
 	N     int
 	Color int
-	Code  string // block text, e.g. "04-THERMAL"
+	Code  string // block text, e.g. "04-Thermal"
 	Href  string
 	Here  bool // this is the current page
 }
@@ -409,7 +413,7 @@ func (s *Server) sidebarBlocks(ix *index, current string) []blockLink {
 			Slot:  s.liveSlot(ix, titleSlot(p.Slug)),
 			N:     n,
 			Color: blockColor(n),
-			Code:  fmt.Sprintf("%02d-%s", n, strings.ToUpper(s.pageTitle(p).Text)),
+			Code:  fmt.Sprintf("%02d-%s", n, s.pageTitle(p).Text),
 			Href:  p.Slug,
 			Here:  p.Slug == current,
 		})
@@ -465,7 +469,22 @@ func (s *Server) renderElem(le liveElem) elemView {
 		ev.Tile = view.RenderTile(le.Elem.Tile, st.State, ok)
 		ev.Tile.Waiting = waiting
 	}
+	// A short name stands in for no name: screen readers get the entity's.
+	for _, l := range []struct{ label, short *string }{{&ev.Bar.Label, &ev.Bar.Short}, {&ev.Meter.Label, &ev.Meter.Short},
+		{&ev.Readout.Label, &ev.Readout.Short}, {&ev.Tile.Label, &ev.Tile.Short}} {
+		if *l.short != "" && *l.label == "" {
+			*l.label = friendlyName(le.Elem.Entity, st)
+		}
+	}
 	return ev
+}
+
+// friendlyName is an entity's name: its friendly name, or its id.
+func friendlyName(entity string, st ha.State) string {
+	if fn, ok := st.Attributes["friendly_name"].(string); ok && fn != "" {
+		return fn
+	}
+	return entity
 }
 
 // fragData returns the template data matching an elemView's fragment kind.
@@ -764,7 +783,18 @@ func (s *Server) sidebarButtons(ix *index, p site.Page, buttons []site.Button, p
 		if b.Nav {
 			bv.LinkSlot = s.liveSlot(ix, linkSlot(p.Slug+"-"+id)).ID
 		}
-		if b.Entity == "" && b.Control == "" {
+		switch {
+		case b.Entity != "" || b.Control != "": // drawn as their own toggles, below
+		case hasShort(b):
+			if ps, ok := ix.pageSlots[linkSlot(p.Slug+"-"+id)]; ok && ps.frag != nil {
+				bv.LinkSlot = ps.ID
+			}
+			bv.Label = s.buttonName(ix, id, b).Text
+			if _, ok := b.Fields["name"]; !ok && b.Label != "" {
+				bv.Label = b.Label
+			}
+			bv.Short = s.slotText(id, "short_name", b.Fields, b.Short).Text
+		default:
 			if _, ok := b.Fields["name"]; ok {
 				bv.LabelSlot = s.liveSlot(ix, id)
 				bv.Label = bv.LabelSlot.Text
@@ -867,6 +897,7 @@ type serverToggle struct {
 	ID                  string
 	Look                int
 	Label               string
+	Short               string // its short form, drawn in place of Label; "" none
 	State               string
 	ShowName, ShowState bool
 	On                  bool
@@ -877,6 +908,14 @@ type serverToggle struct {
 	// Entity is a templated entity's: the one it was drawn with, which a
 	// press acts on; "" for a control whose entity is written.
 	Entity string
+}
+
+// Shown is the name a toggle draws: its short form, or its name.
+func (t serverToggle) Shown() string {
+	if t.Short != "" {
+		return t.Short
+	}
+	return t.Label
 }
 
 // lit is a toggle's state as its class names it: on, off or unavailable.
@@ -910,7 +949,7 @@ func newToggle(c site.Control, l site.ButtonLook, n int, st ha.State, on bool) s
 	if gone {
 		state = "UNAVAILABLE"
 	}
-	return serverToggle{ID: c.ID, Look: n, Label: c.Label, State: state,
+	return serverToggle{ID: c.ID, Look: n, Label: c.Label, Short: c.Short, State: state,
 		ShowName: l.ShowName, ShowState: l.ShowState, On: on, Unavailable: gone, Colors: lookColors(l)}
 }
 
@@ -936,16 +975,13 @@ func (s *Server) stateView(b stateButton) serverToggle {
 	}
 	label := b.Label
 	if label == "" {
-		label = b.Entity
-		if fn, ok := st.Attributes["friendly_name"].(string); ok && fn != "" {
-			label = fn
-		}
+		label = friendlyName(b.Entity, st)
 	}
 	l := b.Look
 	if l.Color.Inactive == "" {
 		l.Color.Inactive = b.Off
 	}
-	return serverToggle{ID: b.StateID, Label: label, State: stateContent(l.StateContent, st, word),
+	return serverToggle{ID: b.StateID, Label: label, Short: b.Short, State: stateContent(l.StateContent, st, word),
 		ShowName: l.ShowName, ShowState: l.ShowState, On: on, Unavailable: gone, Waiting: waiting, Colors: lookColors(l)}
 }
 
@@ -1197,7 +1233,7 @@ type indexData struct {
 
 func (s *Server) handleComponents(w http.ResponseWriter, r *http.Request) {
 	data := indexData{
-		frameData: s.coreFrame(r, tabComponents, "Components", "COMPONENTS"),
+		frameData: s.coreFrame(r, tabComponents, "Components"),
 		Palette:   site.Palette,
 		Gauges: []view.Gauge{
 			{Label: "Cold", Display: "58.0°F", Frac: 0.10, OK: true},

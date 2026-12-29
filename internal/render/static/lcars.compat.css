@@ -221,6 +221,21 @@ h2 { font-size: calc(1.1rem + 2.25vw); line-height: 1.1; }
 @media (min-width: 1024px) { h2 { font-size: 2.3rem; } }
 @media (min-width: 1729px) { h1 { font-size: 4rem; } }
 
+/* Text for screen readers only, such as a name whose short form the
+   screen shows: no box, nothing drawn, and in its own case. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  text-transform: none;
+}
+
 button {
   border: none;
   outline: none;

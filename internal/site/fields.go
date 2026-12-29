@@ -354,6 +354,11 @@ func (c Control) Resolve(val Value) Control {
 			c.Label = v
 		}
 	}
+	if t, ok := c.Fields["short_name"]; ok {
+		if v, ok := val("short_name", t, KindText); ok {
+			c.Short = v
+		}
+	}
 	if t, ok := c.Fields["active"]; ok {
 		if v, ok := val("active", t, KindBool); ok {
 			on, _ := Truthy(v)
@@ -412,6 +417,8 @@ func (bt Button) Resolve(val Value) Button {
 			bt.States[word] = v
 		} else if k == "name" {
 			bt.Label = v
+		} else if k == "short_name" {
+			bt.Short = v
 		}
 	}
 	return bt

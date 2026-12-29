@@ -11,6 +11,7 @@ import (
 // treatment), a color-coded chip, and a pill end cap carrying the unit.
 type Readout struct {
 	Label string
+	Short string // its short form, drawn in place of Label; "" none
 	Value string // formatted number or state word (the unit lives in the end cap)
 	Unit  string
 	Frac  float64 // value position in [Min,Max], clamped 0..1
@@ -23,6 +24,7 @@ type Readout struct {
 // ReadoutSpec describes how to present one entity as a Readout.
 type ReadoutSpec struct {
 	Label    string
+	Short    string // its short form, drawn in place of Label; "" none
 	Min, Max float64
 	Unit     string
 	Decimals int
@@ -38,7 +40,7 @@ type ReadoutSpec struct {
 // color for on and off, else the section's; the unit stays. Unknown,
 // unavailable or missing is the placeholder.
 func RenderReadout(sp ReadoutSpec, raw string, known bool) Readout {
-	ro := Readout{Label: sp.Label, Unit: sp.Unit, Value: Placeholder}
+	ro := Readout{Label: sp.Label, Short: sp.Short, Unit: sp.Unit, Value: Placeholder}
 	if len(sp.Colors) > 0 {
 		ro.Color = ColorAt(sp.Colors, sp.Min)
 	}

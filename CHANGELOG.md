@@ -39,6 +39,11 @@ says what a release may change.
   screens.
 - A control can ask before it acts, with Home Assistant's `confirmation`
   on its `tap_action`: [Asking first](https://lcars.duotronic.dev/site-file/controls#asking-first).
+- `short_name` on controls, sidebar and panel buttons and items: the console
+  shows it where the name doesn't fit, and screen readers still get the
+  full name.
+- Names are sent in the case they're written and drawn in capitals, so
+  screen readers read them as words; a cell's name is now in capitals too.
 
 ### Fixed
 - Controls that are off read clearly: white text on the default off color, and

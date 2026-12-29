@@ -651,7 +651,7 @@ pages:
 		t.Errorf("site: %v %q %v", st.Fields, st.Label, st.Named)
 	}
 	a, b := st.Pages[0], st.Pages[1]
-	if _, ok := a.Fields["title"]; !ok || a.Title != "a" || !a.AutoBanner || a.Banner != "LCARS • A" {
+	if _, ok := a.Fields["title"]; !ok || a.Title != "a" || !a.AutoBanner || a.Banner != "LCARS • a" {
 		t.Errorf("page a: %v title %q banner %q auto %v", a.Fields, a.Title, a.Banner, a.AutoBanner)
 	}
 	if _, ok := b.Fields["banner"]; !ok || b.Banner != "" || b.AutoBanner {

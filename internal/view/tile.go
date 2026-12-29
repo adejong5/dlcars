@@ -8,6 +8,7 @@ import (
 // Tile is a single labeled readout — a data-cascade cell or a status pill.
 type Tile struct {
 	Label     string // static label text
+	Short     string // its short form, drawn in place of Label; "" none
 	Value     string // formatted value (+unit), or Placeholder when unavailable
 	Anim      string // the value's animation classes (anim-blink …), or ""
 	AnimStyle string // its inline animation timing, or ""
@@ -20,6 +21,7 @@ type Tile struct {
 // TileSpec describes how to present one entity as a Tile.
 type TileSpec struct {
 	Label  string
+	Short  string // its short form, drawn in place of Label; "" none
 	Unit   string
 	Format Formatter // nil → raw value passthrough
 	// Animations are the item's, in order: the first whose condition
@@ -62,10 +64,10 @@ func animate(anims []Animation, raw string) (class, style string) {
 func RenderTile(sp TileSpec, raw string, known bool) Tile {
 	anim, animStyle := animate(sp.Animations, raw)
 	if !known {
-		return Tile{Label: sp.Label, Value: Placeholder, OK: false}
+		return Tile{Label: sp.Label, Short: sp.Short, Value: Placeholder, OK: false}
 	}
 	if unavailable(raw) {
-		return Tile{Label: sp.Label, Value: Placeholder, Anim: anim, AnimStyle: animStyle, OK: false}
+		return Tile{Label: sp.Label, Short: sp.Short, Value: Placeholder, Anim: anim, AnimStyle: animStyle, OK: false}
 	}
 	val := raw
 	if sp.Format != nil {
@@ -78,5 +80,5 @@ func RenderTile(sp TileSpec, raw string, known bool) Tile {
 	case "on", "off":
 		lit = strings.TrimSpace(raw)
 	}
-	return Tile{Label: sp.Label, Value: val, Anim: anim, AnimStyle: animStyle, Lit: lit, OK: true}
+	return Tile{Label: sp.Label, Short: sp.Short, Value: val, Anim: anim, AnimStyle: animStyle, Lit: lit, OK: true}
 }
