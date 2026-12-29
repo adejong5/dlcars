@@ -23,9 +23,9 @@ Settings a preset makes that the section type doesn't use are ignored, so
 | `room_temp_c` | `min: 10, max: 32, unit: "°C", float_precision: 1, segment_count: 16` |
 | `percent` | `min: 0, max: 100, unit: "%", float_precision: 0, segment_count: 16` |
 | `battery` | `max: 100, unit: "%", float_precision: 0, color: ice` |
-| `opened` | `states: { on: OPEN, off: CLOSED }` |
-| `motion` | `states: { on: MOTION, off: CLEAR }` |
-| `update` | `states: { on: AVAILABLE, off: CURRENT }` |
+| `opened` | `states: { on: Open, off: Closed }` |
+| `motion` | `states: { on: Motion, off: Clear }` |
+| `update` | `states: { on: Available, off: Current }` |
 | `blink_on` | `animations: [{ trigger: on_entity_change, preset: blink, while: { state: "on" } }]` |
 <!-- end generated -->
 

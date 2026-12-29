@@ -260,7 +260,7 @@ func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
 		setCookie(w, r, pairCookie, newID, devices.RequestTTL)
 	}
 	d := pairData{
-		frameData: frameData{Title: "Pairing", Banner: "PAIR THIS CONSOLE", Theme: s.cfg.Theme, Refresh: pairRefresh},
+		frameData: frameData{Title: "Pairing", Banner: "Pair this console", Theme: s.cfg.Theme, Refresh: pairRefresh},
 		Code:      req.Code,
 		Full:      err != nil,
 		Addon:     s.cfg.Addon,

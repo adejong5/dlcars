@@ -30,14 +30,14 @@ helper. A [control](controls.md) can raise one from a console:
 ```yaml
 controls:
   red_alert:
-    name: RED ALERT
+    name: Red alert
     entity: input_select.lcards_alert_mode
     state_classification: { active: [red_alert] }   # lit during a red alert
     tap_action:
       action: perform-action
       perform_action: lcards.red_alert
   all_clear:
-    name: ALL CLEAR
+    name: All clear
     entity: input_select.lcards_alert_mode
     state_classification: { active: [green_alert] }
     tap_action:
@@ -106,7 +106,7 @@ alert_overlay:
 | `auto_dismiss_seconds` |  | Seconds before an auto mode dismisses the alert, at least 1. Without it, an auto mode waits for a tap. |
 | `display` |  | `overlay` (the default): the symbol over the page, dimmed, which a tap anywhere outside the symbol dismisses. `band`: a band of dashes across the page with the symbol in the middle, which leaves the page usable; a tap on the symbol dismisses it. |
 | `band` |  | The band's `position`, `height` and `emblem` ([The band](alerts.md#the-band)). |
-| `alert_button` |  | The symbol's text: `text: { alert_text: { content: … }, sub_text: { content: … } }`. Their defaults are `ALERT` and `CONDITION: RED` (and so on); either may be a template, such as `{{ states('input_text.lcards_alert_message') }}`, LCARdS's alert message helper. |
+| `alert_button` |  | The symbol's text: `text: { alert_text: { content: … }, sub_text: { content: … } }`. Their defaults are `Alert` and `Condition: red` (and so on), and the symbol draws them in capitals; either may be a template, such as `{{ states('input_text.lcards_alert_message') }}`, LCARdS's alert message helper. |
 | `conditions` |  | A condition's own settings, by its mode (`red_alert`, `yellow_alert`, `blue_alert`, `gray_alert`, `black_alert`): any of the settings above but `conditions`, over the overlay's. |
 <!-- end generated -->
 

@@ -82,7 +82,7 @@ func TestPairing(t *testing.T) {
 		t.Fatalf("pairing page: %d %s", rr.Code, rr.Body.String())
 	}
 	code := m[1]
-	mustContain(t, rr.Body.String(), `<meta http-equiv="refresh" content="3">`, "PAIR THIS CONSOLE", `<button class="home">LCARS</button>`)
+	mustContain(t, rr.Body.String(), `<meta http-equiv="refresh" content="3">`, "Pair this console", `<button class="home">LCARS</button>`)
 	if strings.Contains(rr.Body.String(), "-Operations") || strings.Contains(rr.Body.String(), `href="ops"`) {
 		t.Error("the pairing page shows the site's pages")
 	}
@@ -256,7 +256,7 @@ func TestAdminSignIn(t *testing.T) {
 	if rr := console.do("POST", "/_/login", url.Values{"key": {srv.cfg.AdminKey}, "next": {"/"}}, nil); rr.Code != http.StatusNotFound || console.cookies[adminCookie] != admin.cookies[adminCookie] {
 		t.Errorf("sign-in on the consoles' port: %d", rr.Code)
 	}
-	mustContain(t, console.do("GET", "/", nil, nil).Body.String(), "PAIR THIS CONSOLE")
+	mustContain(t, console.do("GET", "/", nil, nil).Body.String(), "Pair this console")
 
 	// Signing out: the admin port asks to sign in again.
 	if rr := admin.do("POST", "/_/logout", nil, nil); rr.Code != http.StatusSeeOther {

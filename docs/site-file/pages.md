@@ -218,7 +218,7 @@ pages:
 | `control` |  | A [control](controls.md) id: the button presses it and shows its name, and its state if the control says so. |
 | `tap_action` |  | A link to a page, as Home Assistant's and LCARdS's: `{ action: navigate, navigation_path: /climate }`. The button is lit on that page. A `navigation_path` [template](templates.md#layout-settings) swaps the button, live. |
 | `entity` |  | An entity whose state the button shows, as a control button shows its own; pressing it does nothing ([Entity buttons](pages.md#entity-buttons)). Or a [template](templates.md#an-entity-written-as-a-template) that names one. |
-| `states` |  | An entity button: words for its states, as an item's: `{ on: MOTION, off: CLEAR }`; default the state, its `_` as spaces. |
+| `states` |  | An entity button: words for its states, as an item's: `{ on: Motion, off: Clear }`; default the state, its `_` as spaces. |
 | `name` |  | The button's text; for a page link, default the page's title, and for an entity button the entity's friendly name. A button with no control, page link or entity shows only its name. A [template](templates.md) shows its result, live. |
 | `short_name` |  | A page link's, label's or entity button's short form, shown in place of its name where the name doesn't fit; screen readers still get the name ([Short names](controls.md#short-names)). A control button shows its control's. A [template](templates.md) shows its result, live. |
 | `color` |  | A page link or label's [color](colors.md); default the sidebar blocks' colors in turn. A control button: its colors here, as the control's `color`; default the control's. An entity button: its colors, as a control's `color`; off, default the sidebar blocks' colors in turn. |
@@ -239,7 +239,7 @@ with no control: `NAME · STATE`, as a control button shows its own.
 Pressing it does nothing.
 
 ```yaml
-      - { entity: binary_sensor.deck_motion, name: Deck 2, states: { "on": MOTION, "off": CLEAR } }
+      - { entity: binary_sensor.deck_motion, name: Deck 2, states: { "on": Motion, "off": Clear } }
 ```
 
 - Its state shows as its `states` word, or as the state with spaces for
@@ -263,8 +263,8 @@ filler was:
 ```yaml
 sidebar:
   - { tap_action: { action: navigate, navigation_path: /main } }   # 03-MAIN, lit on its page
-  - { entity: binary_sensor.sickbay_motion, name: Sickbay, states: { "on": MOTION, "off": CLEAR } }
-  - { entity: binary_sensor.front_door, name: Door, states: { "on": OPEN, "off": CLOSED } }
+  - { entity: binary_sensor.sickbay_motion, name: Sickbay, states: { "on": Motion, "off": Clear } }
+  - { entity: binary_sensor.front_door, name: Door, states: { "on": Open, "off": Closed } }
   - { control: porch }
   - { name: 47-0251 }                                               # fills the rest
 ```

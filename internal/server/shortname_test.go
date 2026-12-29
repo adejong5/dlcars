@@ -51,10 +51,10 @@ func TestShortNames(t *testing.T) {
 	body := get(t, srv.Handler(), "/t/a", nil)
 	mustContain(t, body,
 		// a quick action, a controls section's pill and a panel's control
-		`aria-pressed="true" aria-label="Main Engineering Lights, ENG LTS ON">ENG LTS &middot; ON</button>`,
-		`aria-label="Main Engineering Lights, ENG LTS ON"`+"\n    "+`hx-post="_/action/eng?s=pill&amp;look=`,
-		`>ENG LTS<span class="val">ON</span></button>`,
-		`aria-label="Main Engineering Lights, ENG LTS ON"`+"\n    "+`hx-post="_/action/eng?s=side&amp;look=`,
+		`aria-pressed="true" aria-label="Main Engineering Lights, ENG LTS On">ENG LTS &middot; On</button>`,
+		`aria-label="Main Engineering Lights, ENG LTS On"`+"\n    "+`hx-post="_/action/eng?s=pill&amp;look=`,
+		`>ENG LTS<span class="val">On</span></button>`,
+		`aria-label="Main Engineering Lights, ENG LTS On"`+"\n    "+`hx-post="_/action/eng?s=side&amp;look=`,
 		// a hidden name keeps its aria-label and tooltip
 		`aria-label="Hall" title="Hall">&nbsp;</button>`,
 		// page links, numbered in the frame's sidebar

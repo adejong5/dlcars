@@ -46,10 +46,10 @@ func TestRenderReadoutUnavailable(t *testing.T) {
 // A state that isn't a number shows as it is, or as its word: on and off in
 // the theme's on and off colors, anything else in the section's.
 func TestRenderReadoutStates(t *testing.T) {
-	sp := ReadoutSpec{Label: "Motion", States: map[string]string{"on": "MOTION", "off": "CLEAR"}}
+	sp := ReadoutSpec{Label: "Motion", States: map[string]string{"on": "Motion", "off": "Clear"}}
 	for raw, want := range map[string]Readout{
-		"on":       {Label: "Motion", Value: "MOTION", Color: "var(--active-color)", OK: true},
-		"off":      {Label: "Motion", Value: "CLEAR", Color: "var(--inactive-color)", OK: true},
+		"on":       {Label: "Motion", Value: "Motion", Word: true, Color: "var(--active-color)", OK: true},
+		"off":      {Label: "Motion", Value: "Clear", Word: true, Color: "var(--inactive-color)", OK: true},
 		"home":     {Label: "Motion", Value: "home", OK: true},
 		"not_home": {Label: "Motion", Value: "not home", OK: true},
 		"12.6":     {Label: "Motion", Value: "13", OK: true},

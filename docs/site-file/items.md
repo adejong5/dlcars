@@ -27,7 +27,7 @@ doesn't use is an error. A chart has `sources` instead, in LCARdS's words
 | `segment_count` | | | | ✓ | | Meter segments, 2–64; default 16. |
 | `segments` | | | | ✓ | ✓ | Colors by value, as Home Assistant's gauge card takes them: a list of `{ from, color }`, each [color](colors.md) from its value up to the next one's; default the theme's level colors, spread from `min` to `max`. |
 | `color` | | | ✓ | | | The bar's [color](colors.md). |
-| `states` | ✓ | ✓ | | | ✓ | Display words for states: `{ on: OPEN, off: CLOSED }`. |
+| `states` | ✓ | ✓ | | | ✓ | Display words for states, written in their own case and drawn in capitals: `{ on: Open, off: Closed }`. |
 | `animations` | ✓ | ✓ | | | | LCARdS's [animations](items.md#animations), each played while its condition holds: `[{ trigger: on_entity_change, preset: blink, while: { state: "on" } }]`. They move the value; its colors stay. |
 | `rounded` | ✓ | | | | | Which ends of its pill are rounded: `both`, `none`, `left` or `right`. Default: an end beside another pill in its row is square, the others are rounded or square at random, and a pill alone is rounded at both ([Pill corners](sections.md#pill-corners)). |
 <!-- end generated -->

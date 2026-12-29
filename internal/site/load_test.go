@@ -177,7 +177,7 @@ controls:
 func TestTileFormatting(t *testing.T) {
 	s := loadExample(t)
 	airlock := s.Pages[0].Cols[0][0].Elems[1].Tile
-	if airlock.Format("on") != "OPEN" || anim(airlock, "on") != "anim-blink" || anim(airlock, "off") != "" {
+	if airlock.Format("on") != "Open" || anim(airlock, "on") != "anim-blink" || anim(airlock, "off") != "" {
 		t.Error("opened + blink_on presets not applied")
 	}
 	grid := s.Pages[0].Cols[0][0].Elems[0].Tile
@@ -1220,7 +1220,7 @@ pages:
             - { entity: binary_sensor.door, max: 1 }
 `)
 	els := s.Pages[0].Cols[0][0].Elems
-	if ro := els[0].Readout; ro.States["on"] != "MOTION" || ro.Colors != nil {
+	if ro := els[0].Readout; ro.States["on"] != "Motion" || ro.Colors != nil {
 		t.Errorf("motion: %+v", ro)
 	}
 	if els[2].Readout.Colors == nil {

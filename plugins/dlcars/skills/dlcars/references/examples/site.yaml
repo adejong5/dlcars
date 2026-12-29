@@ -154,7 +154,7 @@ pages:
             - { entity: sensor.fan_speed, name: Fan, unit: " rpm", float_precision: 0 }
             - entity: sensor.hull_status
               name: Hull
-              states: { nominal: OK, breach: BREACH }
+              states: { nominal: OK, breach: Breach }
               animations:            # LCARdS's animations: a strobe while breached
                 - { trigger: on_entity_change, preset: strobe, while: { state: breach }, essential_motion: true }
         # Current values: where the power goes.
@@ -210,7 +210,7 @@ pages:
           sources:
             - { entity: climate.main_deck, name: Environment, min_duration: 30min }
             - { entity: light.bridge, name: Bridge }
-            - { entity: binary_sensor.airlock_2, name: Airlock 2, states: { on: OPEN, off: SEALED } }
+            - { entity: binary_sensor.airlock_2, name: Airlock 2, states: { on: Open, off: Sealed } }
 
   - path: atmosphere
     title: Atmosphere

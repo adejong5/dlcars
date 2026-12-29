@@ -48,7 +48,7 @@ func TestButtonLooks(t *testing.T) {
 		`sse-swap="ctl-bridge-0"><form hx-post="_/action/bridge?look=0"`, `aria-pressed="true">Bridge</button>`,
 		`sse-swap="ctl-bridge-1"><form hx-post="_/action/bridge?look=1"`, `aria-pressed="true" aria-label="Bridge" title="Bridge">&nbsp;</button>`,
 		`sse-swap="side-bridge-2"`, `>Bridge &middot; 60%</button>`,
-		`sse-swap="pill-bridge-3"`, `>Bridge<span class="val">ON</span></button>`)
+		`sse-swap="pill-bridge-3"`, `>Bridge<span class="val">On</span></button>`)
 
 	rr := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(rr, htmxPost("/t/_/action/bridge?s=pill&look=1"))
@@ -78,7 +78,7 @@ func TestButtonLooks(t *testing.T) {
 	}
 }
 
-// A button's state is ON or OFF, or the attributes state_content names.
+// A button's state is On or Off (drawn in capitals), or the attributes state_content names.
 func TestStateContent(t *testing.T) {
 	st := ha.State{State: "on", Attributes: map[string]any{"brightness": 255.0, "effect": "colorloop", "color_temp_kelvin": 3000.4, "rgb_color": []any{255.0, 128.0, 0.0}}}
 	for _, c := range []struct {
@@ -86,14 +86,14 @@ func TestStateContent(t *testing.T) {
 		on      bool
 		want    string
 	}{
-		{nil, true, "ON"},
-		{nil, false, "OFF"},
-		{[]string{"state"}, false, "OFF"},
+		{nil, true, "On"},
+		{nil, false, "Off"},
+		{[]string{"state"}, false, "Off"},
 		{[]string{"brightness"}, true, "100%"},
-		{[]string{"brightness", "state"}, true, "100% · ON"},
+		{[]string{"brightness", "state"}, true, "100% · On"},
 		{[]string{"effect", "color_temp_kelvin"}, true, "colorloop · 3000.4"},
 		{[]string{"rgb_color"}, true, "255, 128, 0"},
-		{[]string{"hs_color"}, false, "OFF"}, // none it has
+		{[]string{"hs_color"}, false, "Off"}, // none it has
 	} {
 		if got := stateContent(c.content, st, onoff(c.on)); got != c.want {
 			t.Errorf("%v: %q, want %q", c.content, got, c.want)
@@ -144,6 +144,6 @@ pages:
 		if err != nil {
 			t.Fatal(err)
 		}
-		mustContain(t, frag, `class="btn toggle-unavailable" style="--unavailable-color:#111111" aria-pressed="false">Gone &middot; UNAVAILABLE</button>`)
+		mustContain(t, frag, `class="btn toggle-unavailable" style="--unavailable-color:#111111" aria-pressed="false">Gone &middot; Unavailable</button>`)
 	}
 }
