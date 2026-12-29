@@ -51,7 +51,7 @@ type MeterBlock struct {
 func RenderMeterBlock(sp MeterSpec, raw string, known bool) MeterBlock {
 	f, ok := Num(raw)
 	if !known || !ok {
-		return MeterBlock{Meter: RenderMeter(sp.Min, sp.Min, sp.Max, sp.Segments, 3, sp.Colors), Label: sp.Label, Short: sp.Short, Display: Placeholder}
+		return MeterBlock{Meter: RenderMeter(sp.Min, sp.Min, sp.Max, sp.Segments, 3, sp.Colors), Label: sp.Label, Short: sp.Short, Display: Placeholder + sp.Unit}
 	}
 	disp := strconv.FormatFloat(f, 'f', sp.Decimals, 64) + sp.Unit
 	return MeterBlock{Meter: RenderMeter(f, sp.Min, sp.Max, sp.Segments, 3, sp.Colors), Label: sp.Label, Short: sp.Short, Display: disp, OK: true}

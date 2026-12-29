@@ -130,7 +130,7 @@ for what changed since, so charts on several consoles share one read.
 
 Numbers arrive as strings; parse them with `view.Num`, which rejects
 `unknown`, `unavailable` and non-numeric input. Missing or unavailable values
-render as `----` (`view.Placeholder`).
+render as `----` (`view.Placeholder`) followed by the item's unit.
 
 ## The site
 

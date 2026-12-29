@@ -47,8 +47,9 @@ A5:
   how: Every page of a site that follows LCARdS's alert mode changes when the mode does, and a page opened during an alert shows it.
   test: internal/server:TestAlertFollow
 A6:
-  kept: breaks
-  how: A missing value shows dashes, never zero or the last value, and a readout keeps its unit; but cells, bars and meters show the dashes without the unit.
+  kept: server
+  how: A missing or unavailable value shows `----` in place of the number, never zero or the last value, beside its name and followed by its unit, in cells, readouts, bars and meters alike.
+  test: internal/view:TestMissingValueKeepsNameAndUnit
 A7:
   kept: breaks
   how: A page whose stream from the server is lost says nothing; it keeps the last values until the stream comes back.

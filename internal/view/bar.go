@@ -10,7 +10,7 @@ import (
 type Bar struct {
 	Label   string
 	Short   string  // its short form, drawn in place of Label; "" none
-	Display string  // formatted value + unit, or Placeholder
+	Display string  // formatted value + unit, or Placeholder + unit
 	Frac    float64 // value / max, clamped to 0..1
 	Color   string  // CSS color for the fill
 	// Waiting: a text shows a Jinja2 template's own text, for want of a result: dimmed.
@@ -31,7 +31,7 @@ type BarSpec struct {
 func RenderBar(sp BarSpec, raw string, known bool) Bar {
 	f, ok := Num(raw)
 	if !known || !ok {
-		return Bar{Label: sp.Label, Short: sp.Short, Display: Placeholder, Color: sp.Color}
+		return Bar{Label: sp.Label, Short: sp.Short, Display: Placeholder + sp.Unit, Color: sp.Color}
 	}
 	frac := 0.0
 	if sp.Max > 0 {

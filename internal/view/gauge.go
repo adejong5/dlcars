@@ -9,7 +9,7 @@ import (
 // gauge.
 type Gauge struct {
 	Label   string
-	Display string  // formatted value + unit, or Placeholder when unavailable
+	Display string  // formatted value + unit, or Placeholder + unit when unavailable
 	Frac    float64 // position of the value within [Min,Max], clamped to 0..1
 	OK      bool    // false when the state is missing/unavailable/non-numeric
 }
@@ -26,7 +26,7 @@ type GaugeSpec struct {
 func RenderGauge(sp GaugeSpec, raw string, known bool) Gauge {
 	f, ok := Num(raw)
 	if !known || !ok {
-		return Gauge{Label: sp.Label, Display: Placeholder, OK: false}
+		return Gauge{Label: sp.Label, Display: Placeholder + sp.Unit, OK: false}
 	}
 	frac := 0.0
 	if sp.Max > sp.Min {
