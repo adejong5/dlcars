@@ -145,12 +145,13 @@ func sortProblems(ps []Problem) {
 const defaultLabel = "LCARS"
 
 // DefaultBanner is the banner of a page whose site file gives none: its
-// title, after the site's name when the site file gives one.
+// title, after the site's name when the site file gives one, in their own
+// case (the stylesheet draws the banner in capitals).
 func DefaultBanner(site, title string) string {
 	if site == "" {
-		return strings.ToUpper(title)
+		return title
 	}
-	return strings.ToUpper(site) + " • " + strings.ToUpper(title)
+	return site + " • " + title
 }
 
 // ── file schema ─────────────────────────────────────────────
@@ -538,6 +539,7 @@ type itemYAML struct {
 	Entity         string            `yaml:"entity"`
 	Preset         stringList        `yaml:"preset"`
 	Name           *string           `yaml:"name"`
+	ShortName      *string           `yaml:"short_name"`
 	Unit           *string           `yaml:"unit"`
 	FloatPrecision *int              `yaml:"float_precision"`
 	Min            *float64          `yaml:"min"`
@@ -568,10 +570,11 @@ type itemYAML struct {
 
 // itemTemplates are the item settings that may be templates; states'
 // words, segments' from and color, and animations' while may be too.
-var itemTemplates = []string{"name", "unit", "float_precision", "min", "max", "segment_count", "color"}
+var itemTemplates = []string{"name", "short_name", "unit", "float_precision", "min", "max", "segment_count", "color"}
 
 type ctlYAML struct {
 	Name                string          `yaml:"name"`
+	ShortName           *string         `yaml:"short_name"`
 	Entity              string          `yaml:"entity"`
 	TapAction           *actionYAML     `yaml:"tap_action"`
 	StateClassification *classYAML      `yaml:"state_classification"`
@@ -582,7 +585,7 @@ type ctlYAML struct {
 	TextColor           *stateColorYAML `yaml:"text_color"`
 	line                int
 	keys                map[string]int
-	tpls                map[string]rawTemplate // its name's template
+	tpls                map[string]rawTemplate // its name's and short name's templates
 	entityTpl           *Template              // its entity's, read by control
 }
 
@@ -1202,7 +1205,7 @@ func (c *ctlYAML) UnmarshalYAML(n *yaml.Node) error {
 	if err := hint(n, controlKeys); err != nil {
 		return err
 	}
-	tpls := takeTemplates(n, "", "name")
+	tpls := takeTemplates(n, "", "name", "short_name")
 	keys, err := strictDecode(n, (*plain)(c), "a control")
 	if err != nil {
 		return err
@@ -1479,6 +1482,7 @@ func (c *columnYAML) UnmarshalYAML(n *yaml.Node) error {
 // buttonYAML is one button of a sidebar panel.
 type buttonYAML struct {
 	Name         *string           `yaml:"name"`
+	ShortName    *string           `yaml:"short_name"`
 	Control      string            `yaml:"control"`
 	ShowName     *bool             `yaml:"show_name"`
 	ShowState    *bool             `yaml:"show_state"`
@@ -1490,14 +1494,14 @@ type buttonYAML struct {
 	States       map[string]string `yaml:"states"`
 	line         int
 	keys         map[string]int
-	tpls         map[string]rawTemplate // its name's and its states' words' templates
+	tpls         map[string]rawTemplate // its name's, short name's and states' words' templates
 }
 
 func (bt *buttonYAML) UnmarshalYAML(n *yaml.Node) error {
 	type plain buttonYAML
 	var tpls map[string]rawTemplate
 	if n.Kind == yaml.MappingNode {
-		tpls = takeTemplates(n, "", "name")
+		tpls = takeTemplates(n, "", "name", "short_name")
 		if st := valueAt(n, "states"); st != nil && st.Kind == yaml.MappingNode {
 			var words []string
 			for i := 0; i+1 < len(st.Content); i += 2 {
@@ -1563,6 +1567,7 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 		case p.Entity != "" || len(p.Preset) > 0:
 			b.add(p.line, "preset %q: a preset cannot set entity or preset", k)
 		}
+		b.shortName(p.ShortName, at(p.keys, "short_name", p.line))
 		b.presets[k] = p
 	}
 
@@ -1811,6 +1816,7 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 	if by.Name != nil {
 		bt.Label = *by.Name
 	}
+	bt.Short = b.shortName(by.ShortName, at(by.keys, "short_name", by.line))
 	if a := by.TapAction; a != nil {
 		switch a.Action {
 		case "navigate":
@@ -1832,8 +1838,10 @@ func (b *builder) button(by buttonYAML, ctlIDs map[string]bool) Button {
 	if by.Control != "" && by.TapAction != nil {
 		b.add(by.line, "a button is a control or a page link, not both: a control's action is set under controls")
 	}
-	if line, ok := by.keys["name"]; ok && by.Control != "" {
-		b.add(line, "a control button shows its control's name; set it under controls")
+	for _, k := range []string{"name", "short_name"} {
+		if line, ok := by.keys[k]; ok && by.Control != "" {
+			b.add(line, "a control button shows its control's %s; set it under controls", strings.ReplaceAll(k, "_", " "))
+		}
 	}
 	if by.Entity != "" {
 		if by.Control != "" || by.TapAction != nil {
@@ -1905,6 +1913,18 @@ func (b *builder) rounded(v string, line int) string {
 	return v
 }
 
+// shortName checks a short name written at line: a short name that is
+// empty is an error. It is the short name, or "" for none.
+func (b *builder) shortName(v *string, line int) string {
+	if v == nil {
+		return ""
+	}
+	if strings.TrimSpace(*v) == "" {
+		b.add(line, "short_name is empty: write the short form the console shows in place of the name, such as ENG LTS, or leave short_name out")
+	}
+	return *v
+}
+
 // timeContent are Home Assistant's tile card's state_content times.
 var timeContent = map[string]bool{"last_changed": true, "last-changed": true, "last_updated": true, "last-updated": true}
 
@@ -1964,6 +1984,7 @@ func (b *builder) control(id string, line int, c ctlYAML) Control {
 		c.Entity, c.entityTpl, entityOK = b.entity(c.Entity, at(c.keys, "entity", c.line))
 	}
 	ctl := Control{Line: line, ID: id, Label: c.Name, Entity: c.Entity, EntityTpl: c.entityTpl}
+	ctl.Short = b.shortName(c.ShortName, at(c.keys, "short_name", c.line))
 	if !idRe.MatchString(id) {
 		b.add(line, "control id %q: use lower-case letters, digits and _", id)
 	}
@@ -2123,11 +2144,11 @@ var sectionFields = map[string][]string{
 // itemFields are the item settings each section kind uses: for a chart, its
 // sources' (sourceYAML), by their item names.
 var itemFields = map[string][]string{
-	KindCells:    {"name", "unit", "float_precision", "states", "animations", "rounded"},
+	KindCells:    {"name", "short_name", "unit", "float_precision", "states", "animations", "rounded"},
 	KindCascade:  {"unit", "float_precision", "states", "animations"},
-	KindBars:     {"name", "max", "unit", "float_precision", "color"},
-	KindMeters:   {"name", "min", "max", "unit", "float_precision", "segment_count", "segments"},
-	KindReadouts: {"name", "min", "max", "unit", "float_precision", "segments", "states"},
+	KindBars:     {"name", "short_name", "max", "unit", "float_precision", "color"},
+	KindMeters:   {"name", "short_name", "min", "max", "unit", "float_precision", "segment_count", "segments"},
+	KindReadouts: {"name", "short_name", "min", "max", "unit", "float_precision", "segments", "states"},
 	KindChart: {"name", "unit", "float_precision", "color", "type", "curve", "stroke_width", "stroke_dash", "opacity",
 		"statistics", "group_by", "states", "min_duration", "yaxis_id", "path", "feeds", "part_of"},
 }
@@ -2810,6 +2831,9 @@ func (b *builder) elem(kind string, it itemYAML) Elem {
 			b.add(line, "%q does not apply to a %s item (it uses: %s)", k, kind, strings.Join(itemFields[kind], ", "))
 		}
 	}
+	if !b.resolving {
+		b.shortName(it.ShortName, at(it.keys, "short_name", it.line))
+	}
 	var m itemYAML
 	for _, name := range it.Preset {
 		p, ok := b.presets[name]
@@ -2867,7 +2891,7 @@ func (b *builder) elem(kind string, it itemYAML) Elem {
 	case KindBars:
 		e.Kind = ElemBar
 		needRange()
-		e.Bar = view.BarSpec{Label: str(m.Name), Max: num(m.Max), Unit: str(m.Unit), Decimals: dec}
+		e.Bar = view.BarSpec{Label: str(m.Name), Short: str(m.ShortName), Max: num(m.Max), Unit: str(m.Unit), Decimals: dec}
 		if m.Color != nil {
 			e.Bar.Color = b.color(it.line, *m.Color)
 		}
@@ -2881,12 +2905,12 @@ func (b *builder) elem(kind string, it itemYAML) Elem {
 				b.add(it.line, "segment_count must be 2–64")
 			}
 		}
-		e.Meter = view.MeterSpec{Label: str(m.Name), Min: num(m.Min), Max: num(m.Max), Unit: str(m.Unit), Decimals: dec, Segments: seg,
+		e.Meter = view.MeterSpec{Label: str(m.Name), Short: str(m.ShortName), Min: num(m.Min), Max: num(m.Max), Unit: str(m.Unit), Decimals: dec, Segments: seg,
 			Colors: b.levels(it.line, m, num(m.Min), num(m.Max))}
 	case KindReadouts:
 		// A readout shows any state; max (or segments) colors a number.
 		e.Kind = ElemReadout
-		e.Readout = view.ReadoutSpec{Label: str(m.Name), Min: num(m.Min), Max: num(m.Max), Unit: str(m.Unit), Decimals: dec, States: m.States}
+		e.Readout = view.ReadoutSpec{Label: str(m.Name), Short: str(m.ShortName), Min: num(m.Min), Max: num(m.Max), Unit: str(m.Unit), Decimals: dec, States: m.States}
 		switch {
 		case m.Max != nil || has("max"):
 			needRange()
@@ -2902,9 +2926,9 @@ func (b *builder) elem(kind string, it itemYAML) Elem {
 		e.Series = b.series(it.Entity, it.line, m)
 	default: // cells, cascade
 		e.Kind = ElemTile
-		e.Tile = view.TileSpec{Label: str(m.Name), Unit: str(m.Unit), Format: formatter(m), Animations: b.animations(it.Entity, m)}
+		e.Tile = view.TileSpec{Label: str(m.Name), Short: str(m.ShortName), Unit: str(m.Unit), Format: formatter(m), Animations: b.animations(it.Entity, m)}
 		if kind == KindCascade {
-			e.Tile.Label = ""
+			e.Tile.Label, e.Tile.Short = "", ""
 		}
 	}
 	if !b.resolving {
@@ -2979,6 +3003,11 @@ func setItem(m *itemYAML, key string, v string) {
 	switch parts[0] {
 	case "name":
 		m.Name = &v
+	case "short_name":
+		m.ShortName = nil // a template that gives nothing: the name shows
+		if v != "" {
+			m.ShortName = &v
+		}
 	case "unit":
 		m.Unit = &v
 	case "float_precision":
@@ -3285,6 +3314,9 @@ func overlay(base, top itemYAML) itemYAML {
 	}
 	if top.Name != nil {
 		base.Name = top.Name
+	}
+	if top.ShortName != nil {
+		base.ShortName = top.ShortName
 	}
 	if top.Unit != nil {
 		base.Unit = top.Unit

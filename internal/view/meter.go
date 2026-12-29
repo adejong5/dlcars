@@ -27,6 +27,7 @@ type MeterSeg struct {
 // MeterSpec describes how to present one entity as a labeled segmented meter.
 type MeterSpec struct {
 	Label    string
+	Short    string // its short form, drawn in place of Label; "" none
 	Min, Max float64
 	Unit     string
 	Decimals int
@@ -39,6 +40,7 @@ type MeterSpec struct {
 type MeterBlock struct {
 	Meter   Meter
 	Label   string
+	Short   string // its short form, drawn in place of Label; "" none
 	Display string
 	OK      bool
 	// Waiting: a text shows a Jinja2 template's own text, for want of a result: dimmed.
@@ -49,10 +51,10 @@ type MeterBlock struct {
 func RenderMeterBlock(sp MeterSpec, raw string, known bool) MeterBlock {
 	f, ok := Num(raw)
 	if !known || !ok {
-		return MeterBlock{Meter: RenderMeter(sp.Min, sp.Min, sp.Max, sp.Segments, 3, sp.Colors), Label: sp.Label, Display: Placeholder}
+		return MeterBlock{Meter: RenderMeter(sp.Min, sp.Min, sp.Max, sp.Segments, 3, sp.Colors), Label: sp.Label, Short: sp.Short, Display: Placeholder}
 	}
 	disp := strconv.FormatFloat(f, 'f', sp.Decimals, 64) + sp.Unit
-	return MeterBlock{Meter: RenderMeter(f, sp.Min, sp.Max, sp.Segments, 3, sp.Colors), Label: sp.Label, Display: disp, OK: true}
+	return MeterBlock{Meter: RenderMeter(f, sp.Min, sp.Max, sp.Segments, 3, sp.Colors), Label: sp.Label, Short: sp.Short, Display: disp, OK: true}
 }
 
 // RenderMeter computes a Meter for value within [min,max], with the given

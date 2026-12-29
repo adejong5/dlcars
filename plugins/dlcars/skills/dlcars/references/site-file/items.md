@@ -21,6 +21,7 @@ doesn't use is an error. A chart has `sources` instead, in LCARdS's words
 | `entity` | ✓ | ✓ | ✓ | ✓ | ✓ | The Home Assistant entity id, like `sensor.outside_temp`, or a [template](templates.md#an-entity-written-as-a-template) that names one. |
 | `preset` | ✓ | ✓ | ✓ | ✓ | ✓ | One [preset](presets.md) name, or a list applied in order. |
 | `name` | ✓ | | ✓ | ✓ | ✓ | The caption, as in Home Assistant and LCARdS. |
+| `short_name` | ✓ | | ✓ | ✓ | ✓ | A short form shown in place of the name where the name doesn't fit; screen readers still get the name, or without one the entity's friendly name ([Short names](controls.md#short-names)). |
 | `unit` | ✓ | ✓ | ✓ | ✓ | ✓ | Appended to the value; write `" ms"` for a space. |
 | `float_precision` | ✓ | ✓ | ✓ | ✓ | ✓ | Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state. |
 | `min` | | | | ✓ | ✓ | The bottom of the scale; default 0. |
@@ -35,6 +36,10 @@ doesn't use is an error. A chart has `sources` instead, in LCARdS's words
 
 Most of an item's settings may be [templates](templates.md), whose
 results show in their place: `max: "{states.climate.bridge.attributes.temperature}"`.
+
+A `name` too long for its cell, bar, meter or readout can have a
+`short_name` the console shows in its place, while screen readers still
+read the name ([Short names](controls.md#short-names)).
 
 ## How values show
 

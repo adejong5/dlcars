@@ -33,7 +33,7 @@ func TestExampleSite(t *testing.T) {
 		t.Fatalf("label %q, %d pages", s.Label, len(s.Pages))
 	}
 	ops := s.Pages[0]
-	if ops.Banner != "EXAMPLE • OPERATIONS" {
+	if ops.Banner != "EXAMPLE • Operations" {
 		t.Errorf("default banner = %q", ops.Banner)
 	}
 	if ops.Screen != DefaultScreen {

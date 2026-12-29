@@ -438,7 +438,7 @@ func (s *Server) places(sites []namedIndex, d devices.Device) []placeView {
 
 func (s *Server) consolesView(r *http.Request) consolesData {
 	d := consolesData{
-		frameData: s.coreFrame(r, tabConsoles, "Consoles", "CONSOLES"),
+		frameData: s.coreFrame(r, tabConsoles, "Consoles"),
 		Pairing:   s.devices != nil,
 	}
 	if s.devices == nil {

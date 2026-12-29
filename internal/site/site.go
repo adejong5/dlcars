@@ -95,8 +95,11 @@ type Panel struct {
 // has a Label and Color ("" = the page's title, the sidebar blocks' colors
 // in turn); a control shows its own label and state.
 type Button struct {
-	Line    int
-	Label   string
+	Line  int
+	Label string
+	// Short is the short form drawn in place of the name (short_name);
+	// "" the name.
+	Short   string
 	Control string
 	// Look is a control button's, or an entity button's.
 	Look  ButtonLook
@@ -114,8 +117,8 @@ type Button struct {
 	// template's mirror (Template.ID), which shows the entity it names.
 	EntityTpl *Template
 	// Fields are a button's settings written as templates: an entity
-	// button's name and its states' words (states.on), a page link's or
-	// a label's name (a live slot), a page link's navigation_path (a
+	// button's name, short name and its states' words (states.on), a page
+	// link's or a label's name and short name (live slots), a page link's navigation_path (a
 	// layout template, whose new result reloads every page; Page is then
 	// "" until it has one, and Nav is set).
 	Fields Fields
@@ -400,9 +403,12 @@ type Elem struct {
 // Control is a stateful button bound to an entity: lit while its entity is
 // active, and pressing it does its tap_action.
 type Control struct {
-	Line   int    // where the control is in the site file
-	ID     string // action id (URL) and element identity
-	Label  string
+	Line  int    // where the control is in the site file
+	ID    string // action id (URL) and element identity
+	Label string
+	// Short is the short form drawn in place of the name (short_name);
+	// "" the name.
+	Short  string
 	Entity string
 	// EntityTpl is its entity written as a template: Entity is then the
 	// template's mirror (Template.ID), which shows the entity it names, and
@@ -417,8 +423,8 @@ type Control struct {
 	ActiveWhen func(state string) bool
 	// Look is how its buttons show it, unless a place sets its own.
 	Look ButtonLook
-	// Fields are its settings written as templates: name, and active
-	// (state_classification's), which gives true or false.
+	// Fields are its settings written as templates: name, short_name,
+	// and active (state_classification's), which gives true or false.
 	Fields Fields
 	// Call are its perform-action's settings written as templates, worked
 	// out when it is pressed (Resolved): perform_action, data.<path> and

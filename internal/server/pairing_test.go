@@ -83,7 +83,7 @@ func TestPairing(t *testing.T) {
 	}
 	code := m[1]
 	mustContain(t, rr.Body.String(), `<meta http-equiv="refresh" content="3">`, "PAIR THIS CONSOLE", `<button class="home">LCARS</button>`)
-	if strings.Contains(rr.Body.String(), "OPERATIONS") || strings.Contains(rr.Body.String(), `href="ops"`) {
+	if strings.Contains(rr.Body.String(), "-Operations") || strings.Contains(rr.Body.String(), `href="ops"`) {
 		t.Error("the pairing page shows the site's pages")
 	}
 	pc := rr.Result().Cookies()[0]
@@ -144,12 +144,12 @@ func TestPairing(t *testing.T) {
 	if _, ok := kiosk.cookies[pairCookie]; ok {
 		t.Error("pair cookie kept after pairing")
 	}
-	mustContain(t, kiosk.do("GET", "/ex/ops", nil, nil).Body.String(), "OPERATIONS", `sse-connect="_/sse?boot=`+render.BootID()+`&amp;page=ops&amp;theme="`)
+	mustContain(t, kiosk.do("GET", "/ex/ops", nil, nil).Body.String(), "-Operations", `sse-connect="_/sse?boot=`+render.BootID()+`&amp;page=ops&amp;theme="`)
 	// / takes it to its page; its LCARS tab is its status, with its name.
 	if rr := kiosk.do("GET", "/", nil, nil); rr.Code != http.StatusSeeOther || rr.Header().Get("Location") != "/ex/ops" {
 		t.Errorf("a paired console's /: %d %s", rr.Code, rr.Header().Get("Location"))
 	}
-	mustContain(t, kiosk.do("GET", "/_/status", nil, nil).Body.String(), "• STATUS", "Hall, paired", "ex, 5 pages", "HTTPS")
+	mustContain(t, kiosk.do("GET", "/_/status", nil, nil).Body.String(), "• Status", "Hall, paired", "ex, 5 pages", "HTTPS")
 	if rr := kiosk.do("GET", "/ex/_/cells/ops-cell0", nil, hx); rr.Code == http.StatusUnauthorized {
 		t.Error("a paired console's poll was refused")
 	}
@@ -226,7 +226,7 @@ func TestAdminSignIn(t *testing.T) {
 
 	// Signed in: the admin page, and the Core's tabs at /.
 	mustContain(t, admin.do("GET", "/_/consoles", nil, nil).Body.String(), "Pair a console", "Sign out")
-	mustContain(t, admin.do("GET", "/", nil, nil).Body.String(), "• DUOTRONIC CORE", "-CONSOLES")
+	mustContain(t, admin.do("GET", "/", nil, nil).Body.String(), "• Duotronic Core", "-Consoles")
 
 	// A forged or expired session is nobody's; another ADMIN_KEY ends them all.
 	for name, v := range map[string]string{
@@ -366,7 +366,7 @@ func TestConsolePlaces(t *testing.T) {
 	if rr := kiosk.do("GET", "/deck/_/goto", nil, hx); rr.Header().Get("HX-Redirect") != "/ex/thermal" {
 		t.Errorf("goto → %q", rr.Header().Get("HX-Redirect"))
 	}
-	mustContain(t, kiosk.do("GET", "/ex/thermal", nil, nil).Body.String(), "EXAMPLE • THERMAL")
+	mustContain(t, kiosk.do("GET", "/ex/thermal", nil, nil).Body.String(), "EXAMPLE • Thermal")
 	if l := location("/deck/one"); l != "/" {
 		t.Errorf("its old site's page → %s", l)
 	}
@@ -565,7 +565,7 @@ func TestAdminPort(t *testing.T) {
 	admin.do("POST", "/_/login", url.Values{"key": {srv.cfg.AdminKey}, "next": {"/"}}, nil)
 	body := admin.do("GET", "/_/consoles", nil, nil).Body.String()
 	mustContain(t, body, "http://example.com:8080/", "serves plain HTTP")
-	mustContain(t, admin.do("GET", "/ex/ops", nil, nil).Body.String(), "OPERATIONS")
+	mustContain(t, admin.do("GET", "/ex/ops", nil, nil).Body.String(), "-Operations")
 
 	// A console is told where to approve it.
 	kiosk := &exchange{t: t, h: srv.ConsoleHandler(), cookies: map[string]string{}}

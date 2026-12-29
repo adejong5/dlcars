@@ -46,7 +46,7 @@ func TestPageSlots(t *testing.T) {
 	}
 	a := serve(t, srv, httptest.NewRequest("GET", "/t/a", nil)).Body.String()
 	mustContain(t, a, `<span sse-swap="slot-site">Enterprise</span>`)
-	mustContain(t, a, `<span sse-swap="slot-banner-a">ENTERPRISE • BRIDGE</span>`)
+	mustContain(t, a, `<span sse-swap="slot-banner-a">Enterprise • Bridge</span>`)
 	mustContain(t, a, `<span sse-swap="slot-side-0">Bridge link</span>`)
 	mustContain(t, a, `<h4><span sse-swap="a-sec0-head">Helm</span></h4>`)
 	mustContain(t, a, `<div class="dash-sec" id="a-sec0">`)
@@ -96,7 +96,7 @@ pages:
 	if v := srv.pageTitle(p); !v.Waiting || !strings.Contains(v.Text, "input_text.title") {
 		t.Errorf("title %+v", v)
 	}
-	if v := srv.pageBanner(ix.site, p); !v.Waiting || !strings.HasPrefix(v.Text, "{{ STATES") {
+	if v := srv.pageBanner(ix.site, p); !v.Waiting || !strings.HasPrefix(v.Text, "{{ states") {
 		t.Errorf("banner %+v", v)
 	}
 	if p.Title != "a" || ix.site.Label != "LCARS" {
@@ -137,7 +137,7 @@ func TestPageSlotStream(t *testing.T) {
 			got[ev] = strings.TrimSpace(strings.TrimPrefix(data, "data: "))
 		}
 	}
-	if got["slot-title-a"] != "Engineering" || got["slot-banner-a"] != "ENTERPRISE • ENGINEERING" {
+	if got["slot-title-a"] != "Engineering" || got["slot-banner-a"] != "Enterprise • Engineering" {
 		t.Errorf("events %v", got)
 	}
 }

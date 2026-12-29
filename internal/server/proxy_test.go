@@ -122,7 +122,7 @@ func TestConsoleTokenSwap(t *testing.T) {
 		if swapped := second != first; swapped == overTLS {
 			t.Errorf("TLS %v: token swapped %v", overTLS, swapped)
 		}
-		if rr := console.do("GET", "/ex/ops", nil, nil); rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), "OPERATIONS") {
+		if rr := console.do("GET", "/ex/ops", nil, nil); rr.Code != http.StatusOK || !strings.Contains(rr.Body.String(), "-Operations") {
 			t.Errorf("TLS %v: the console's page after the swap: %d", overTLS, rr.Code)
 		}
 		devs, _ := store2.Devices()

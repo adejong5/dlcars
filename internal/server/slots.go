@@ -127,6 +127,13 @@ func (s *Server) buttonName(ix *index, owner string, b site.Button) slotView {
 	return s.slotText(owner, "name", b.Fields, def.Text)
 }
 
+// hasShort reports whether a page link or label has a short name, written
+// out or as a template.
+func hasShort(b site.Button) bool {
+	_, ok := b.Fields["short_name"]
+	return ok || b.Short != ""
+}
+
 // liveSlot is the live slot id as a page draws it, or none (zero) when the
 // site has no such slot: the page draws the setting as written.
 func (s *Server) liveSlot(ix *index, id string) slotView {
@@ -245,10 +252,20 @@ func (ix *index) indexSlots(st *site.Site) {
 				continue
 			}
 			id := fmt.Sprintf("%s-%d", buttonsSlot(panel), i)
-			add(pageSlot{ID: id, Tids: ids(b.Fields, "name"), value: func(s *Server) slotView { return s.buttonName(ix, id, b) }})
-			// A link written as a template: the whole button, on each page.
+			// A link written as a template, or a button with a short name
+			// whose names are: the whole button, on each page, so its
+			// screen readers' name follows them.
+			whole := ids(b.Fields, "navigation_path")
+			if hasShort(b) {
+				whole = append(whole, ids(b.Fields, "name", "short_name")...)
+				if tp, ok := ix.pageBySlug[b.Page]; ok && b.Label == "" {
+					whole = append(whole, ids(tp.Fields, "title")...)
+				}
+			} else {
+				add(pageSlot{ID: id, Tids: ids(b.Fields, "name"), value: func(s *Server) slotView { return s.buttonName(ix, id, b) }})
+			}
 			for _, p := range st.Pages {
-				add(pageSlot{ID: linkSlot(p.Slug + "-" + id), Page: p.Slug, Tids: ids(b.Fields, "navigation_path"), frag: func(s *Server) (string, error) {
+				add(pageSlot{ID: linkSlot(p.Slug + "-" + id), Page: p.Slug, Tids: whole, frag: func(s *Server) (string, error) {
 					bs := st.Sidebar
 					if panel >= 0 {
 						bs = p.Panels[panel].Buttons
