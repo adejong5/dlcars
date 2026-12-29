@@ -117,7 +117,7 @@ The component roles, with their defaults in `components.compat.css`:
 | `--inactive-color`, `--inactive-text` | Controls and two-state cells that are off: a dim color, with text that reads on it at 4.5:1 or more |
 | `--unavailable-color`, `--unavailable-text` | Controls whose entity is unavailable or unknown: dimmer than off, as LCARdS draws them (its gray-dark, with its error color for text); under HA-LCARS, the theme's `--lcars-card-button-unavailable` where it has one |
 | `--here-color`, `--here-text` | The current page's sidebar block |
-| `--nav-text` | Text on the sidebar blocks |
+| `--nav-text` | Text on the sidebar blocks, where it reads on them |
 | `--highlight-color` | Values and labels on black |
 | `--bar-fill-color` | Bar fills when the site file sets no color |
 | `--bezel-top-color`, `--bezel-mid-color`, `--bezel-bottom-color` | The pieces of a control cluster's bezel when the site file sets no color |
@@ -128,3 +128,15 @@ The component roles, with their defaults in `components.compat.css`:
 | `--chart-threshold-color` | Threshold lines that set no color |
 | `--chart-value-color` | The value in the middle of a gauge |
 | `--chart-inactive-color`, `--chart-inactive-text` | Inactive states on a timeline |
+
+A theme sets fills; the text on them stays readable without its help. For
+each theme the server works out the text on the frame's fills (the elbows,
+the home block, the sidebar blocks), the status pills and the palette
+colors, and on every fill that has its own text color (`--active-text`,
+`--lcars-ui-secondary-text`, …): the theme's text where it reaches a
+contrast of 4.5:1 on the fill, else black or white, whichever reads better
+([C8](https://github.com/adejong5/lcars-spec/blob/cf899ac9207a8cd7c08d6d08f48d4af08943ef76/spec/color.md#c8-usable-controls-have-a-contrast-of-at-least-45-to-1)).
+The page has them after the theme's stylesheet, as `--block-4-text`,
+`--home-text`, `--orange-text` and so on (`render.ThemeText`). An alert
+works them out again on its own colors. `TestTextContrast`, in
+`internal/server`, checks every theme, normally and in each alert.

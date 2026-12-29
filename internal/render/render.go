@@ -32,6 +32,7 @@ var funcs = template.FuncMap{
 	"css":         func(s string) template.CSS { return template.CSS(s) },
 	"bootid":      BootID,
 	"themesheets": ThemeSheets,
+	"themetext":   ThemeTextCSS,
 	"sizeddir":    SizedDir,
 	"staticdir":   StaticDir,
 }

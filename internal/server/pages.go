@@ -440,16 +440,17 @@ func blockColor(n int) int {
 func blockFill(i int) string { return fmt.Sprintf("var(--block-%d-fill)", 4+i%5) }
 
 // fillText is the text color for a button whose fill is css, a resolved
-// color, and whose text the site file leaves out: on a fill an alert
-// recolors (alertTextFills), the text the alert gives that fill, falling
-// back to def; "" for other fills, which no alert changes, or the theme's.
+// color, and whose text the site file leaves out: on one of
+// render.TextFills, the text that reads on that fill in the theme or the
+// alert shown (render.ThemeText, alertCSS), falling back to def; "" for
+// other fills, which no alert changes, or the theme's.
 func fillText(css, def string) string {
 	name, ok := strings.CutPrefix(css, "var(")
 	if !ok {
 		return ""
 	}
 	name, ok = strings.CutSuffix(name, ")")
-	if !ok || !slices.Contains(alertTextFills, name) {
+	if !ok || !slices.Contains(render.TextFills, name) {
 		return ""
 	}
 	return "var(" + render.TextVar(name) + ", " + def + ")"
@@ -1016,8 +1017,8 @@ func unavailable(state string) bool { return state == "unavailable" || state == 
 
 // lookColors sets a look's colors as the theme's variables, which every
 // kind of button reads: a quick control, a controls section's, a panel's.
-// A fill an alert recolors, given without its text, takes the text the
-// alert gives it (fillText), else the theme's.
+// A fill given without its text takes the text that reads on it
+// (fillText), else the theme's.
 func lookColors(l site.ButtonLook) string {
 	activeText, inactiveText := l.Text.Active, l.Text.Inactive
 	if activeText == "" && l.Color.Active != "" {

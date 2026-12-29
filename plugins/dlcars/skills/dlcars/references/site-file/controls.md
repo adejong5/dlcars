@@ -277,11 +277,12 @@ controls:
 They apply wherever the control's button is placed, and a place can change
 them as it can the other settings ([What a button shows](#what-a-button-shows)):
 `{ control: floods, color: sunflower }`. A sidebar panel's page link or
-label takes one `color` and one `text_color`. In an alert, a palette name
-or a theme variable changes with the theme's other colors, and a hex
-value, a CSS color or a named color such as `var(--lcars-red)` stays as it
-is, and the text on a palette color, unless `text_color` sets it, turns
-black or white where it would no longer read
+label takes one `color` and one `text_color`. The text on a palette color,
+unless `text_color` sets it, is black, or white where black doesn't reach a
+contrast of 4.5:1. In an alert, a palette name or a theme variable changes
+with the theme's other colors, and a hex value, a CSS color or a named
+color such as `var(--lcars-red)` stays as it is, and the text on a palette
+color turns black or white where it would no longer read
 ([How the pages change](alerts.md#how-the-pages-change)).
 
 ## Which entities

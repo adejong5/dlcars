@@ -1,7 +1,6 @@
 package server
 
 import (
-	"fmt"
 	"html/template"
 	"net/http"
 	"sort"
@@ -43,21 +42,6 @@ const (
 	evAlert    = "alert"
 	evAlertLab = "alert-lab"
 )
-
-// alertTextFills are the fills, besides the controls' own, that a control's
-// text sits on and that an alert recolors: the sidebar's blocks, the elbow
-// under blocks 03 and 09, the home block, and the palette's colors, which
-// a site file may give a control or a sidebar button. Each gets a text
-// color that reads on it in an alert (render.ReadableText); a button's
-// text reads it as var(--orange-text …).
-var alertTextFills = func() []string {
-	fs := []string{"--home-fill", "--elbow-lower", "--block-4-fill", "--block-5-fill", "--block-6-fill",
-		"--block-7-fill", "--block-8-fill", "--block-10-fill"}
-	for _, p := range site.Palette {
-		fs = append(fs, "--"+p)
-	}
-	return fs
-}()
 
 // alertColors caches each theme's recolored variables in each mode, for
 // the Alert Mode Lab settings they were worked out with.
@@ -130,7 +114,7 @@ func (s *Server) alertChanged(theme, mode string) map[string]string {
 		s.log.Error("alert colors", "theme", theme, "mode", mode, "err", err)
 		return nil
 	}
-	render.ReadableText(vars, changed, alertTextFills)
+	render.ReadableText(vars, changed, render.TextFills)
 	s.alert.vars[theme+"|"+mode] = alertVars{lab: key, changed: changed}
 	return changed
 }
@@ -138,38 +122,18 @@ func (s *Server) alertChanged(theme, mode string) map[string]string {
 // alertCSS is the stylesheet that recolors a page under theme for mode:
 // the theme's variables it changes, on the root element; empty for normal.
 func (s *Server) alertCSS(theme, mode string) template.CSS {
-	changed := s.alertChanged(theme, mode)
-	if len(changed) == 0 {
-		return ""
-	}
-	names := make([]string, 0, len(changed))
-	for n := range changed {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	var b strings.Builder
-	b.WriteString(":root {")
-	for _, n := range names {
-		fmt.Fprintf(&b, " %s: %s;", n, changed[n])
-	}
-	b.WriteString(" }")
-	return template.CSS(b.String())
+	return render.RootCSS(s.alertChanged(theme, mode))
 }
 
 // alertVarsFor is theme's variables in mode's colors, for drawings
 // (charts and sliders) made outside the page's stylesheets.
 func (s *Server) alertVarsFor(theme, mode string) map[string]string {
 	vars := render.ThemeVars(theme)
-	changed := s.alertChanged(theme, mode)
-	if len(changed) == 0 {
-		return vars
-	}
 	out := make(map[string]string, len(vars))
-	for k, v := range vars {
-		out[k] = v
-	}
-	for k, v := range changed {
-		out[k] = v
+	for _, vs := range []map[string]string{vars, render.ThemeText(theme), s.alertChanged(theme, mode)} {
+		for k, v := range vs {
+			out[k] = v
+		}
 	}
 	return out
 }
