@@ -66,6 +66,9 @@ says what a release may change.
   would no longer read, so it stays readable.
 - A missing or unavailable value in a cell, bar or meter keeps its unit:
   `---- Mb/s`, as a readout shows it.
+- Level colors read from low to high at a glance in every theme: nemesis-blue's
+  high is a red (`#cc2233`) apart from its orange medium, and lower-decks-padd's
+  medium is gold rather than a second light blue.
 
 ---
 

@@ -25,9 +25,12 @@
   --theme-active-text: var(--active-text);
   --theme-inactive-text: var(--inactive-text);
   --bar-fill-color: var(--active-color); /* bar chart fill when no color is set */
-  --level-low: var(--ice);            /* gauge gradient: low → */
-  --level-mid: var(--gold);           /*                  mid → */
-  --level-high: var(--mars);          /*                  high/danger */
+  /* Meters', readouts' and gauges' colors for low, medium and high. A theme
+     may set its own, in an order read at a glance: cool to hot, or dark to
+     light (render: TestLevelColorsReadInOrder). */
+  --level-low: var(--ice);
+  --level-mid: var(--gold);
+  --level-high: var(--mars);
   /* History charts: the series colors in order (LCARdS's: orange, blue,
      yellow, green, light orange, light blue), the grid, the axis labels,
      threshold lines, and inactive states on a timeline. */
@@ -94,7 +97,8 @@
 .pill-gauge .fill {
   position: absolute;
   top: 0; right: 0; bottom: 0; left: 0;
-  background: linear-gradient(90deg, var(--level-low), var(--level-mid) 65%, var(--level-high));
+  /* flat steps, where a meter's colors change: a quarter and three quarters */
+  background: linear-gradient(90deg, var(--level-low) 25%, var(--level-mid) 25%, var(--level-mid) 75%, var(--level-high) 75%);
   transition: clip-path 800ms;
 }
 .pill-gauge .text {

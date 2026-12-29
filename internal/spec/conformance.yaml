@@ -110,10 +110,11 @@ C5:
   settings: [color, preset]
   docs: [docs/site-file/controls.md#colors, docs/site-file/presets.md]
 C6:
-  kept: breaks
-  how: 'The nemesis-blue theme''s medium and high level colors (#ff8833, #ff7744) can''t be told apart at a glance, and the lower-decks-padd theme''s low and medium ones (#66ccff, #88ffff) are close. Elsewhere a meter''s segments and a readout''s chip change in flat steps of the theme''s three level colors, or of the site file''s `segments`, which should be three colors in a clear order. The component library''s pill gauge, shown only on the component demo page, fills with a gradient.'
+  kept: both
+  how: Every theme's three level colors are told apart and read in order, from cool to hot or from dark to light, and a meter's segments, a readout's chip and the component library's pill gauge change between them in flat steps. The site file's `segments` replace them, and should be three colors in a clear order too.
+  test: internal/render:TestLevelColorsReadInOrder
   settings: [segments]
-  docs: [docs/site-file/items.md#meter-and-readout-colors]
+  docs: [docs/site-file/items.md#meter-and-readout-colors, docs/design/themes.md]
 C7:
   kept: both
   how: A cell or readout shows the state as a word or the value as a number beside its color; give a two-state entity `states` words rather than a color alone.
