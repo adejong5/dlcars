@@ -1,6 +1,7 @@
 # 0021 — Sites follow LCARdS's alert mode, recolored by LCARdS's own transform
 
-- **Status:** Accepted
+- **Status:** Accepted; a page opened during an alert following the auto
+  switch is superseded by [0031](0031-alert-shows-on-open.md)
 - **Date:** 2026-12-09
 - **Builds on:** [0011](0011-ha-lcars-themes.md), [0017](0017-lcards-sliders-in-quickjs.md),
   [0019](0019-settings-follow-ha-ha-lcars-and-lcards.md), [0020](0020-several-sites-and-console-places.md)

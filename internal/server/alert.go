@@ -23,11 +23,10 @@ import (
 // with it off keeps the theme's colors until the mode next changes, as
 // LCARdS's do; the server's own reloads and moves keep what a page shows.
 const (
-	alertEntity     = "input_select.lcards_alert_mode"
-	alertAutoSwitch = "input_boolean.lcards_alert_mode_auto_switch"
-	alertLabPrefix  = "input_number.lcards_alert_lab_"
-	alertCookie     = "dlcars_alert"
-	alertGreen      = "green_alert" // normal: the theme's own colors
+	alertEntity    = "input_select.lcards_alert_mode"
+	alertLabPrefix = "input_number.lcards_alert_lab_"
+	alertCookie    = "dlcars_alert"
+	alertGreen     = "green_alert" // normal: the theme's own colors
 )
 
 // alertModes are the modes LCARdS's helper takes.
@@ -65,13 +64,6 @@ func (s *Server) currentAlert(r *http.Request) string {
 		}
 	}
 	return s.helperAlert()
-}
-
-// alertAutoSwitchOn reports whether LCARdS's auto switch is on: a page
-// opened during an alert shows it from the start.
-func (s *Server) alertAutoSwitchOn() bool {
-	st, ok := s.src.State(alertAutoSwitch)
-	return ok && st.State == "on"
 }
 
 // alertLab is the Alert Mode Lab's helpers Home Assistant has, by their
@@ -153,18 +145,15 @@ func (s *Server) shownAlert(r *http.Request, siteName string) string {
 	return alertGreen
 }
 
-// openAlert is the mode a site's page being opened shows: what the browser
-// shows, or with LCARdS's auto switch on, the current mode. The browser
-// takes it.
+// openAlert is the mode a site's page being opened shows: the current one,
+// as a page open all along shows it (lcars-spec A5), whatever LCARdS's
+// auto switch says. The browser takes it.
 func (s *Server) openAlert(w http.ResponseWriter, r *http.Request, siteName string) string {
 	ix, ok := s.siteIndex(siteName)
 	if !ok || !ix.site.Follows() {
 		return alertGreen
 	}
-	mode := s.shownAlert(r, siteName)
-	if mode == alertGreen && s.alertAutoSwitchOn() {
-		mode = s.currentAlert(r)
-	}
+	mode := s.currentAlert(r)
 	takeAlert(w, r, mode)
 	return mode
 }

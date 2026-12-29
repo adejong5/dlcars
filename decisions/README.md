@@ -32,7 +32,7 @@ provisional default we agreed to start with but expect to revisit) ·
 | [0018](0018-our-own-lcars-stylesheet.md) | Our own LCARS stylesheet, written from a design specification | Accepted |
 | [0019](0019-settings-follow-ha-ha-lcars-and-lcards.md) | Site file settings follow Home Assistant, HA-LCARS and LCARdS | Accepted |
 | [0020](0020-several-sites-and-console-places.md) | Several sites on one server; each console belongs to one and has a place in it | Accepted |
-| [0021](0021-follow-lcards-alert-mode.md) | Sites follow LCARdS's alert mode, recolored by LCARdS's own transform | Accepted |
+| [0021](0021-follow-lcards-alert-mode.md) | Sites follow LCARdS's alert mode, recolored by LCARdS's own transform | Accepted; a page opened during an alert superseded by [0031](0031-alert-shows-on-open.md) |
 | [0022](0022-item-animations-follow-lcards.md) | An item's animations are LCARdS's, drawn in CSS | Accepted |
 | [0023](0023-admin-port-always-https.md) | The admin on a port of its own, always HTTPS; consoles' tokens swapped daily over plain HTTP | Accepted |
 | [0024](0024-scripts-only-from-files.md) | Pages run scripts only from the server's own files | Accepted |
@@ -42,6 +42,7 @@ provisional default we agreed to start with but expect to revisit) ·
 | [0028](0028-templated-entities-are-mirrors.md) | A templated entity is a mirror state; a press acts on the entity drawn | Accepted |
 | [0029](0029-compatibility-promise.md) | What 1.x keeps working, and how a setting is retired | Accepted |
 | [0030](0030-lcars-spec-is-the-design-authority.md) | The LCARS specification is the authority on design; Duotronic LCARS owns only its side of each rule | Accepted |
+| [0031](0031-alert-shows-on-open.md) | A page opened during an alert shows it | Accepted |
 
 Related: [the documentation](../docs/README.md), including
 [designing dashboards](../docs/design/dashboards.md),
