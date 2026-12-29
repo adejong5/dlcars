@@ -278,7 +278,9 @@ them as it can the other settings ([What a button shows](#what-a-button-shows)):
 label takes one `color` and one `text_color`. In an alert, a palette name
 or a theme variable changes with the theme's other colors, and a hex
 value, a CSS color or a named color such as `var(--lcars-red)` stays as it
-is ([How the pages change](alerts.md#how-the-pages-change)).
+is, and the text on a palette color, unless `text_color` sets it, turns
+black or white where it would no longer read
+([How the pages change](alerts.md#how-the-pages-change)).
 
 ## Which entities
 

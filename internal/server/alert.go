@@ -44,6 +44,21 @@ const (
 	evAlertLab = "alert-lab"
 )
 
+// alertTextFills are the fills, besides the controls' own, that a control's
+// text sits on and that an alert recolors: the sidebar's blocks, the elbow
+// under blocks 03 and 09, the home block, and the palette's colors, which
+// a site file may give a control or a sidebar button. Each gets a text
+// color that reads on it in an alert (render.ReadableText); a button's
+// text reads it as var(--orange-text …).
+var alertTextFills = func() []string {
+	fs := []string{"--home-fill", "--elbow-lower", "--block-4-fill", "--block-5-fill", "--block-6-fill",
+		"--block-7-fill", "--block-8-fill", "--block-10-fill"}
+	for _, p := range site.Palette {
+		fs = append(fs, "--"+p)
+	}
+	return fs
+}()
+
 // alertColors caches each theme's recolored variables in each mode, for
 // the Alert Mode Lab settings they were worked out with.
 type alertColors struct {
@@ -109,11 +124,13 @@ func (s *Server) alertChanged(theme, mode string) map[string]string {
 	if av, ok := s.alert.vars[theme+"|"+mode]; ok && av.lab == key {
 		return av.changed
 	}
-	changed, err := s.sliders.AlertVars(render.ThemeVars(theme), mode, lab)
+	vars := render.ThemeVars(theme)
+	changed, err := s.sliders.AlertVars(vars, mode, lab)
 	if err != nil {
 		s.log.Error("alert colors", "theme", theme, "mode", mode, "err", err)
 		return nil
 	}
+	render.ReadableText(vars, changed, alertTextFills)
 	s.alert.vars[theme+"|"+mode] = alertVars{lab: key, changed: changed}
 	return changed
 }

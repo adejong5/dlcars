@@ -628,8 +628,8 @@ pages:
 		`id="a-0" sse-swap="a-0"`, // the panel's cell, numbered first
 		`id="a-1" sse-swap="a-1"`, // then the page's own
 		`<section class="site-panel site-sidebar">`,
-		`<div class="side-button side-label" style="background-color:var(--block-4-fill)">11-1524</div>`,
-		`<a class="side-button" href="b" style="background-color:var(--block-5-fill)">Bee</a>`,
+		`<div class="side-button side-label" style="background-color:var(--block-4-fill);color:var(--block-4-text, black)">11-1524</div>`,
+		`<a class="side-button" href="b" style="background-color:var(--block-5-fill);color:var(--block-5-text, black)">Bee</a>`,
 		`<span class="side-slot" sse-swap="side-shields-0">`,
 		`hx-post="_/action/shields?s=side&amp;look=0"`,
 	)

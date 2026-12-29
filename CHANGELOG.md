@@ -62,6 +62,8 @@ says what a release may change.
 ### Fixed
 - Controls that are off read clearly: white text on the default off color, and
   off pills and two-state cells no longer dimmed below a readable contrast.
+- During an alert, control text switches between black and white where it
+  would no longer read, so it stays readable.
 
 ---
 

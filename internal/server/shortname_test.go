@@ -58,7 +58,7 @@ func TestShortNames(t *testing.T) {
 		// a hidden name keeps its aria-label and tooltip
 		`aria-label="Hall" title="Hall">&nbsp;</button>`,
 		// page links, numbered in the frame's sidebar
-		`href="b" style="background-color:var(--block-5-fill)" aria-label="Main Engineering, ENG">ENG</a>`,
+		`href="b" style="background-color:var(--block-5-fill);color:var(--block-5-text, black)" aria-label="Main Engineering, ENG">ENG</a>`,
 		`aria-label="03-Operations Page, OPS">03<span class="block-code">-OPS</span></a>`,
 		// a label and an entity button
 		`><span aria-hidden="true">DP</span><span class="sr-only">Deck Plan</span></div>`,

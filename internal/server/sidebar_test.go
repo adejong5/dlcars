@@ -50,15 +50,15 @@ pages:
 	mustContain(t, page,
 		`<div class="blocks site-sidebar side-blocks" data-side="579.00">`,
 		`<a class="side-button here" href="a" style="background-color:var(--block-4-fill)">03<span class="block-code">-A</span></a>`,
-		`<span class="side-slot" sse-swap="state-1"><div class="side-button side-state toggle-off" style="--inactive-color:var(--block-5-fill)">Lights &middot; DARK</div></span>`,
-		`href="b" style="background-color:var(--block-6-fill)">04<span class="block-code">-Deck</span></a>`,
+		`<span class="side-slot" sse-swap="state-1"><div class="side-button side-state toggle-off" style="--inactive-color:var(--block-5-fill);--inactive-text:var(--block-5-text, var(--theme-inactive-text))">Lights &middot; DARK</div></span>`,
+		`href="b" style="background-color:var(--block-6-fill);color:var(--block-6-text, black)">04<span class="block-code">-Deck</span></a>`,
 		// Unavailable, in its own colors; its name hidden but read out.
-		`<div class="side-button side-state toggle-unavailable" style="--active-color:var(--red);--inactive-color:var(--block-7-fill);--unavailable-color:#111111" aria-label="input_select.deck Unavailable" title="input_select.deck">Unavailable</div>`,
+		`<div class="side-button side-state toggle-unavailable" style="--active-color:var(--red);--active-text:var(--red-text, var(--theme-active-text));--inactive-color:var(--block-7-fill);--inactive-text:var(--block-7-text, var(--theme-inactive-text));--unavailable-color:#111111" aria-label="input_select.deck Unavailable" title="input_select.deck">Unavailable</div>`,
 		// Neither on nor off: off, its state's words spaced, under the
 		// entity's name (its id, with no friendly name).
-		`<div class="side-button side-state toggle-off" style="--inactive-color:var(--block-8-fill)">input_select.crew &middot; not home</div>`,
+		`<div class="side-button side-state toggle-off" style="--inactive-color:var(--block-8-fill);--inactive-text:var(--block-8-text, var(--theme-inactive-text))">input_select.crew &middot; not home</div>`,
 		`sse-swap="side-bridge-0"`,
-		`<div class="side-button side-label" style="background-color:var(--block-5-fill)">47-0251</div>`,
+		`<div class="side-button side-label" style="background-color:var(--block-5-fill);color:var(--block-5-text, black)">47-0251</div>`,
 		`<div class="block block-10">10</div>`,
 		// In the panel, unnumbered.
 		`sse-swap="state-0"`, `>Panel &middot; off</div>`)
@@ -86,7 +86,7 @@ pages:
 		}
 		if strings.TrimSpace(line) == "event: state-1" {
 			data, _ := rd.ReadString('\n')
-			if !strings.Contains(data, `<div class="side-button side-state toggle-on" style="--inactive-color:var(--block-5-fill)">Lights &middot; LIT</div>`) {
+			if !strings.Contains(data, `<div class="side-button side-state toggle-on" style="--inactive-color:var(--block-5-fill);--inactive-text:var(--block-5-text, var(--theme-inactive-text))">Lights &middot; LIT</div>`) {
 				t.Errorf("state-1: %s", data)
 			}
 			return
