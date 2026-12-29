@@ -202,6 +202,7 @@ export default defineConfig({
           { text: 'Components', link: '/design/components' },
           { text: 'Themes', link: '/design/themes' },
           { text: 'The LCARS design language', link: '/design/lcars' },
+          { text: 'Checking against the spec', link: '/design/spec-check' },
         ],
       },
       {

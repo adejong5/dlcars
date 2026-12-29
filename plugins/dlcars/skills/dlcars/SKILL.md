@@ -41,7 +41,8 @@ an error, and there is no templating, scripting or `!include`.
 - **References** (in this skill's folder): `references/site-file/` (the
   format, one page per part, and `site.schema.json`), `references/design/`
   (`dashboards.md`: what goes where; `lcars.md`: the design language;
-  `components.md`), `references/examples/site.yaml` (every feature), and
+  `components.md`; `spec-check.md`: the LCARS specification's rules a
+  site file decides), `references/examples/site.yaml` (every feature), and
   `references/getting-started/`.
 
 ## Workflow
@@ -101,8 +102,16 @@ everything needed; then use sensible defaults and say what you chose.
    lists the problems and warnings with their lines, and its Pages tab
    (`/_/pages`) the pages' addresses; `/healthz` has them as
    JSON (each of `sites` with its `errors` and `warnings`).
-7. **Hand it over:** which pages exist and their URLs, any placeholder
-   entities to replace, and two or three ideas for later.
+7. **Check it against the spec.** Go through
+   `references/design/spec-check.md` with each page's screenshot and the
+   site file: the rules of the LCARS specification that a site file
+   decides (a dangerous control asks first, a control's colors reach 4.5:1,
+   names shortened rather than cut, density, one main display …). Fix what
+   misses; a rule left needs a reason (the user wants it, or the site file
+   can't express it).
+8. **Hand it over:** which pages exist and their URLs, any placeholder
+   entities to replace, each spec rule as met, fixed or left with its
+   reason, and two or three ideas for later.
 
 ## Rules
 
