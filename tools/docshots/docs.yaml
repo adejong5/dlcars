@@ -4,7 +4,7 @@
 # scenes.mjs). Made-up entities, served with mock data. No panels, so each
 # page's columns have the whole width beside the sidebar.
 
-title: EXAMPLE
+title: Example
 
 controls:
   shields:   { name: Shields, entity: switch.shields }
@@ -52,7 +52,7 @@ pages:
           sources:
             - { entity: climate.main_deck, name: Environment, min_duration: 30min }
             - { entity: light.bridge, name: Bridge }
-            - { entity: binary_sensor.airlock_2, name: Airlock 2, states: { on: OPEN, off: SEALED } }
+            - { entity: binary_sensor.airlock_2, name: Airlock 2, states: { on: Open, off: Sealed } }
 
   # docs/img/value-charts.webp: a gauge and a donut of values now.
   - path: values

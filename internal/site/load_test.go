@@ -29,11 +29,11 @@ func loadExample(t *testing.T) *Site {
 
 func TestExampleSite(t *testing.T) {
 	s := loadExample(t)
-	if s.Label != "EXAMPLE" || len(s.Pages) != 5 {
+	if s.Label != "Example" || len(s.Pages) != 5 {
 		t.Fatalf("label %q, %d pages", s.Label, len(s.Pages))
 	}
 	ops := s.Pages[0]
-	if ops.Banner != "EXAMPLE • Operations" {
+	if ops.Banner != "Example • Operations" {
 		t.Errorf("default banner = %q", ops.Banner)
 	}
 	if ops.Screen != DefaultScreen {
@@ -1249,7 +1249,7 @@ panels:
       - { tap_action: { action: navigate, navigation_path: /c } }
 sidebar:
   - { tap_action: { action: navigate, navigation_path: /a } }
-  - { entity: binary_sensor.motion, name: Motion, states: { "on": MOTION }, show_name: false, color: { active: red }, text_color: white }
+  - { entity: binary_sensor.motion, name: Motion, states: { "on": Motion }, show_name: false, color: { active: red }, text_color: white }
   - { control: porch }
   - { name: 47-0251 }
 pages:
@@ -1267,7 +1267,7 @@ pages:
 		t.Fatalf("sidebar: %+v", s.Sidebar)
 	}
 	motion := s.Sidebar[1]
-	if motion.StateID != "state-1" || motion.States["on"] != "MOTION" || motion.Label != "Motion" ||
+	if motion.StateID != "state-1" || motion.States["on"] != "Motion" || motion.Label != "Motion" ||
 		motion.Look.ShowName || !motion.Look.ShowState || motion.Look.Color != (StateColors{Active: "var(--red)"}) || motion.Look.Text != (StateColors{"white", "white", "white"}) {
 		t.Errorf("motion: %+v", motion)
 	}

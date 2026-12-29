@@ -56,22 +56,53 @@ func designWarnings(f *fileYAML, s *Site) []Problem {
 		}
 	}
 
-	// X5: names are written in their own case; the screen draws capitals.
+	// X5: names, titles and states words are written in their own case;
+	// the screen draws capitals.
 	shouting := func(line int, what, name string) {
 		if allCaps(name) {
 			warn(line, "X5", "%s %q is written in capitals: write it as it is said, acronyms in capitals, and the screen draws it in capitals", what, name)
 		}
 	}
+	words := func(line int, states map[string]string) {
+		for _, k := range sortedKeys(states) {
+			shouting(line, "the states word", states[k])
+		}
+	}
+	shouting(at(f.keys, "title", f.line), "the site title", f.Title)
+	for _, id := range f.Presets.Keys {
+		pr := f.Presets.Vals[id]
+		if pr.Name != nil {
+			shouting(at(pr.keys, "name", pr.line), "preset "+strconv.Quote(id)+"'s name", *pr.Name)
+		}
+		words(at(pr.keys, "states", pr.line), pr.States)
+	}
 	for _, id := range f.Controls.Keys {
 		c := f.Controls.Vals[id]
 		shouting(at(c.keys, "name", c.line), "control "+strconv.Quote(id)+"'s name", c.Name)
 	}
-	items := func(secs []sectionYAML) {
+	// P3: alert and level colors aren't decoration. A section's color is
+	// its frame's or its readout shell's, and a label's or page link's is
+	// its own: none of them shows a state.
+	decoration := func(line int, what, color string) {
+		if c := strings.TrimSpace(color); stateColor(c) {
+			warn(line, "P3", "%s has color %s, which tells a level or an alert, on what shows neither: give it another color, such as lilac, or leave color out", what, c)
+		}
+	}
+	sections := func(secs []sectionYAML) {
 		for _, sec := range secs {
+			name := "a " + sec.Type + " section"
+			if sec.Heading != "" {
+				name = "section " + strconv.Quote(sec.Heading)
+			}
+			decoration(at(sec.keys, "color", sec.line), name, sec.Color)
 			for _, it := range sec.Items {
 				if it.Name != nil {
 					shouting(at(it.keys, "name", it.line), "the item name", *it.Name)
 				}
+				words(at(it.keys, "states", it.line), it.States)
+			}
+			for _, src := range sec.Sources {
+				words(at(src.keys, "states", src.line), src.States.words)
 			}
 		}
 	}
@@ -80,17 +111,34 @@ func designWarnings(f *fileYAML, s *Site) []Problem {
 			if bt.Name != nil {
 				shouting(at(bt.keys, "name", bt.line), "the button name", *bt.Name)
 			}
+			words(at(bt.keys, "states", bt.line), bt.States)
+			if bt.Control == "" && bt.Entity == "" && bt.Color != nil {
+				what := "a label"
+				if bt.TapAction != nil {
+					what = "a page link"
+				}
+				if bt.Name != nil {
+					what += " " + strconv.Quote(*bt.Name)
+				}
+				for _, c := range []*string{bt.Color.one, bt.Color.Active, bt.Color.Inactive} {
+					if c != nil && stateColor(strings.TrimSpace(*c)) {
+						decoration(at(bt.keys, "color", bt.line), what, *c)
+						break
+					}
+				}
+			}
 		}
 	}
 	for _, pn := range f.Panels {
-		items(pn.Sections)
+		sections(pn.Sections)
 		buttons(pn.Buttons)
 	}
 	buttons(f.Sidebar)
 	for _, p := range f.Pages {
 		shouting(at(p.keys, "title", p.line), "the page title", p.Title)
+		shouting(at(p.keys, "banner", p.line), "the banner", p.Banner)
 		for _, col := range p.Columns {
-			items(col.Sections)
+			sections(col.Sections)
 		}
 		// I3: one to four quick controls.
 		if n := len(p.QuickActions); n > 4 {
@@ -111,6 +159,19 @@ func designWarnings(f *fileYAML, s *Site) []Problem {
 }
 
 func isLink(b Button) bool { return b.Page != "" || b.Nav }
+
+// stateColor reports whether a color, as the site file writes it, is one
+// that tells a level or an alert: mars, the high level's color unless a
+// theme sets its own, red, or a level's variable. The other default level
+// colors, ice and gold, are frame colors too, so they don't warn.
+func stateColor(c string) bool {
+	switch c {
+	case "mars", "red", "var(--mars)", "var(--red)",
+		"var(--level-low)", "var(--level-mid)", "var(--level-high)":
+		return true
+	}
+	return false
+}
 
 func pageName(p pageYAML) string {
 	if p.Path != "" {

@@ -11,7 +11,7 @@
 #
 #   go run ./cmd/dlcars check examples/site.yaml
 
-title: EXAMPLE
+title: Example
 alert: follow                  # recolor for LCARdS's alert mode (the default); ignore keeps the colors
 alert_overlay:                 # LCARdS's alert overlay card's settings; false shows no symbol
   conditions:

@@ -366,7 +366,7 @@ func TestConsolePlaces(t *testing.T) {
 	if rr := kiosk.do("GET", "/deck/_/goto", nil, hx); rr.Header().Get("HX-Redirect") != "/ex/thermal" {
 		t.Errorf("goto → %q", rr.Header().Get("HX-Redirect"))
 	}
-	mustContain(t, kiosk.do("GET", "/ex/thermal", nil, nil).Body.String(), "EXAMPLE • Thermal")
+	mustContain(t, kiosk.do("GET", "/ex/thermal", nil, nil).Body.String(), "Example • Thermal")
 	if l := location("/deck/one"); l != "/" {
 		t.Errorf("its old site's page → %s", l)
 	}

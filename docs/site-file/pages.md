@@ -8,7 +8,7 @@ site file writes the sidebar itself ([The sidebar](#the-sidebar)).
 pages:
   - path: climate            # URL path; lower-case letters, digits, -
     title: Climate           # sidebar block and banner
-    banner: CUSTOM BANNER    # optional; default "<SITE> • <TITLE>"
+    banner: Custom Banner    # optional; default "<SITE> • <TITLE>"
     quick_actions: [hvac]         # ctl-nav: this page's quick actions
     columns:                 # a list of columns, each a list of sections
       - - heading: Temperatures
