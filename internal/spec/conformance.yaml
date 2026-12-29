@@ -48,7 +48,7 @@ A5:
   test: internal/server:TestAlertFollow
 A6:
   kept: server
-  how: A missing or unavailable value shows `----` in place of the number, never zero or the last value, beside its name and followed by its unit, in cells, readouts, bars and meters alike.
+  how: A missing or unavailable value shows `----` in place of the number, never zero or the last value, beside its name and followed by its unit, in cells, readouts, bars and meters alike; a weather section's alert whose entity is unknown or unavailable shows `----` in the unavailable color, never "No alerts".
   test: internal/view:TestMissingValueKeepsNameAndUnit
 A7:
   kept: breaks

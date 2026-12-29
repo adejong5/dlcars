@@ -818,6 +818,10 @@
   overflow: hidden;
 }
 .wx-alert-title { margin-left: var(--gap-wide); overflow: hidden; text-overflow: ellipsis; }
+/* The alert entity is unknown or unavailable: dashes, in the unavailable
+   color, as a control's. */
+.wx-missing { --wx-level: var(--unavailable-color, #2f3749); }
+.wx-missing .wx-alert-bar { color: var(--unavailable-text, #ef1d10); }
 .wx-lv4 .wx-beacon { animation: wx-blink 1.2s ease-in-out infinite alternate; }
 @keyframes wx-blink { from { opacity: 1; } to { opacity: 0.3; } }
 @media (prefers-reduced-motion: reduce) {
@@ -918,6 +922,8 @@
   line-height: 1.1;
   text-transform: uppercase;
 }
+.wx-sky-alert.wx-missing { --wx-level: var(--unavailable-color, #2f3749); }
+.wx-sky-alert.wx-missing .wx-sky-text { color: var(--unavailable-text, #ef1d10); }
 .wx-sky-text .wx-alert-title { margin-left: 0; color: var(--body-ink); font-weight: normal; font-size: 0.9rem; }
 .wx-gauges { display: flex; flex: none; margin-left: var(--gap-wide); }
 .wx-gauge { margin-left: var(--gap-wide); }

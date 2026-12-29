@@ -78,6 +78,8 @@ says what a release may change.
 - Text stays condensed when the Antonio font can't load, in a narrow face
   of the console's system, and is hidden while Antonio loads rather than
   drawn wide for a moment.
+- A weather section's alert shows `----` in the unavailable color while its
+  entity is unknown or unavailable, not NO ALERTS.
 
 ---
 
