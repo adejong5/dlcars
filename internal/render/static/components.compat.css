@@ -102,13 +102,14 @@
   background: linear-gradient(90deg, var(--level-low) 25%, var(--level-mid) 25%, var(--level-mid) 75%, var(--level-high) 75%);
   transition: clip-path 800ms;
 }
+/* The label in capitals; the value as it is, so its unit keeps its case. */
 .pill-gauge .text {
   position: relative;
   font-weight: bold;
-  text-transform: uppercase;
   color: var(--highlight-color, #f5f6fa);
   white-space: nowrap;
 }
+.pill-gauge .pg-label { text-transform: uppercase; }
 
 /* ── Bar chart ─────────────────────────────────────────────── */
 .bar-chart {
@@ -203,12 +204,13 @@
   color: var(--ro-text, var(--active-text, black));
   font-weight: bold;
   line-height: 1;
-  text-transform: uppercase;
   white-space: nowrap;
   overflow: hidden;
 }
+/* The label in capitals; the unit in its own case (Mb/s, hPa). */
 .ro-label {
   flex: 1 1 var(--ro-label-w, 7rem);
+  text-transform: uppercase;
   min-width: 5rem;
   /* a line, not a flex box, so a label too long ends in an ellipsis and
      keeps its start */
@@ -870,10 +872,11 @@
   color: black;
   font-weight: bold;
   line-height: 1.6rem;
-  text-transform: uppercase;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+/* The name in capitals; the value in its own case, with its unit. */
+.wx-pill > span:first-child { text-transform: uppercase; }
 .wx-pill:first-child { margin-left: 0; border-radius: 100vmax 0 0 100vmax; padding-left: 0.8rem; }
 .wx-pill:last-child { border-radius: 0 100vmax 100vmax 0; padding-right: 0.8rem; }
 .wx-pill:first-child:last-child { border-radius: 100vmax; }

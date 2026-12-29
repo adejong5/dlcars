@@ -20,7 +20,7 @@
      Data: view.Gauge {Label, Display, Frac, OK}. */}}
 {{define "pill-gauge"}}<div class="pill-gauge">
   <div class="fill" style="{{clipinset .Frac}}"></div>
-  <span class="text">{{.Label}}</span>
+  <span class="text pg-label">{{.Label}}</span>
   <span class="text">{{.Display}}</span>
 </div>{{end}}
 

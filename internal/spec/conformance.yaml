@@ -431,8 +431,8 @@ T8:
   docs: [docs/site-file/controls.md#short-names]
 T9:
   kept: server
-  how: Units are drawn in their own case, after a value or a state word.
-  test: internal/server:TestStateWordsInTheirOwnCase
+  how: Units are drawn in their own case, after a value or a state word, in cells, readouts' end caps, bars, meters, gauges, weather pills and charts' axes; no stylesheet draws an element that holds a unit in capitals.
+  test: internal/render:TestUnitsKeepTheirCase
 T10:
   kept: server
   how: Section titles sit in a break in their bar, on black; labels on bars are smaller.
