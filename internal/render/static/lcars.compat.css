@@ -48,6 +48,9 @@
 
 /* ── Palette and color slots ──────────────────────────────── */
 :root {
+  /* the font stack for text drawn outside these rules: charts
+     (render.ChartFont) */
+  --font-stack: "Antonio", "Arial Narrow", "Avenir Next Condensed", "Roboto Condensed", sans-serif-condensed, "Bahnschrift Condensed", "Liberation Sans Narrow", "Nimbus Sans Narrow", "Piboto Condensed", "Ubuntu Condensed", "DejaVu Sans Condensed", sans-serif;
   /* The palette: public names (the font-, background-, button- and bullet-
      utilities below). A theme never changes them; it may add its own. */
   --african-violet: #cc99ff;

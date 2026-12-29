@@ -64,8 +64,15 @@ func TestFontStacksAreCondensed(t *testing.T) {
 		for _, m := range cssDecl.FindAllStringSubmatch(fontFace.ReplaceAllString(s, ""), -1) {
 			check(p, m[1])
 		}
-		if filepath.Base(p) == "lcars.compat.css" && !stretch.MatchString(s) {
-			t.Errorf("%s: body has no font-stretch: condensed", p)
+		if filepath.Base(p) == "lcars.compat.css" {
+			if !stretch.MatchString(s) {
+				t.Errorf("%s: body has no font-stretch: condensed", p)
+			}
+			if m := regexp.MustCompile(`--font-stack:\s*([^;]+);`).FindStringSubmatch(s); m == nil {
+				t.Errorf("%s: no --font-stack for %s", p, ChartFont)
+			} else {
+				check(p+" --font-stack", m[1])
+			}
 		}
 	}
 	if faces == 0 {

@@ -263,7 +263,7 @@ var chartTokens = map[string]any{
 	"components.chart.gridColor":   "var(--chart-grid-color)",
 	"components.chart.axisColor":   "var(--chart-axis-color)",
 	"components.chart.strokeWidth": 2,
-	"components.chart.fontFamily":  render.FontFamily, // its SVG text inherits the page's font-stretch
+	"components.chart.fontFamily":  render.ChartFont, // drawn into the page, which defines it
 	"components.chart.fontSize":    12,
 }
 

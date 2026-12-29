@@ -10,3 +10,8 @@ package render
 const FontFamily = "Antonio, 'Arial Narrow', 'Avenir Next Condensed', 'Roboto Condensed', sans-serif-condensed, " +
 	"'Bahnschrift Condensed', 'Liberation Sans Narrow', 'Nimbus Sans Narrow', 'Piboto Condensed', " +
 	"'Ubuntu Condensed', 'DejaVu Sans Condensed', sans-serif"
+
+// ChartFont is the charts' font: the stylesheets' --font-stack. A chart
+// is drawn into the page, so its text takes the stack from there, and its
+// SVG names the stack once rather than on every label.
+const ChartFont = "var(--font-stack)"

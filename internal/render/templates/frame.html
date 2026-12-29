@@ -21,6 +21,11 @@
   {{- /* A dashboard is laid out for its page's screen size: its stylesheets
        come resolved for that size (render/sized.go), and the page is drawn
        at exactly that size and scaled to the window (static/page.js). */}}
+  {{- /* The stylesheets wait for Antonio before drawing text
+       (font-display: block): fetch it at once. crossorigin, as a font
+       is fetched, or it is fetched twice. */}}
+  <link rel="preload" href="{{staticdir}}Antonio-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{{staticdir}}Antonio-Bold.woff2" as="font" type="font/woff2" crossorigin>
   {{$css := staticdir}}{{if .ScreenW}}{{$css = sizeddir .ScreenW .ScreenH}}{{end}}
   <link rel="stylesheet" href="{{$css}}lcars.compat.css">
   <link rel="stylesheet" href="{{$css}}components.compat.css">
