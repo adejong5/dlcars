@@ -1157,6 +1157,7 @@
 .side-slot > .side-button { flex: 1 1 auto; }
 .site-sidebar a.side-button, .site-sidebar .side-toggle { cursor: pointer; }
 .site-sidebar a.side-button:hover, .site-sidebar .side-toggle:hover { filter: brightness(115%); }
+.site-sidebar a.side-button:active, .site-sidebar .side-toggle:active { filter: brightness(85%); }
 .site-sidebar a.side-button.here { background-color: var(--here-color, #f5f6fa) !important; color: var(--here-text, black); }
 .site-sidebar .side-toggle.toggle-on, .site-sidebar .side-state.toggle-on { background-color: var(--active-color); color: var(--active-text, black); }
 .site-sidebar .side-toggle.toggle-off, .site-sidebar .side-state.toggle-off { background-color: var(--inactive-color, #667); color: var(--inactive-text, white); }

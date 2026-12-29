@@ -85,6 +85,8 @@ says what a release may change.
   else.
 - Units keep their written case in readouts, gauges and weather pills: `ms`,
   `km/h` and `hPa`, not `MS`, `KM/H` and `HPA`.
+- A panel's page links and buttons darken while pressed, as other buttons
+  do.
 
 ---
 

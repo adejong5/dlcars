@@ -308,8 +308,9 @@ M8:
   test: none
 M9:
   kept: server
-  how: A control darkens the moment it is pressed, and returns when it is let go.
-  test: none
+  how: Every pressable part, buttons, pills, page blocks, the home block and panels' links and controls, darkens the moment it is pressed, with no fade, over any hover brightening.
+  test: internal/render:TestPressShows
+  partly: It returns the moment it is let go, not over 120 to 150 milliseconds.
 M10:
   kept: server
   how: An alert recolors the whole page at once, by swapping its theme's variables.
