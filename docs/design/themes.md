@@ -60,7 +60,7 @@ same job:
 | `ui-primary` | The header bar and the sidebar background | The elbows of the shell | The frame: both elbows, the sidebar and the bars leaving the elbows |
 | `ui-secondary` | Sidebar items | | Page panels in the sidebar; body text; the data cascade |
 | `ui-tertiary` | Home Assistant's primary color: switches that are on, sliders, links; the selected sidebar item; the header clock | A button that is on; lines | Lit controls and two-state cells that are on; the current page's panel; the banner; links; one header accent |
-| `ui-quaternary` | The secondary background, tooltips | The shell's second elbow segment | Controls and two-state cells that are off (dimmed); unused sidebar positions; header segments |
+| `ui-quaternary` | The secondary background, tooltips | The shell's second elbow segment | Controls and two-state cells that are off; unused sidebar positions; header segments |
 | `card-top-color` | The header elbow above a group of cards | An elbow's header | The top bezel piece of a control cluster; section heading bars; cells |
 | `card-mid-color` | The side bars beside a group of cards | | Middle bezel pieces; the caps of section heading bars; cells |
 | `card-bottom-color` | The footer elbow below a group of cards | An elbow's footer | The bottom bezel piece; a header segment |
@@ -105,7 +105,7 @@ The component roles, with their defaults in `components.compat.css`:
 | Role | Colors |
 |---|---|
 | `--active-color`, `--active-text` | Controls and two-state cells that are on; the readout shell when the site file sets no color |
-| `--inactive-color`, `--inactive-text` | Controls and two-state cells that are off (drawn dimmed) |
+| `--inactive-color`, `--inactive-text` | Controls and two-state cells that are off: a dim color, with text that reads on it at 4.5:1 or more |
 | `--unavailable-color`, `--unavailable-text` | Controls whose entity is unavailable or unknown: dimmer than off, as LCARdS draws them (its gray-dark, with its error color for text); under HA-LCARS, the theme's `--lcars-card-button-unavailable` where it has one |
 | `--here-color`, `--here-text` | The current page's sidebar block |
 | `--nav-text` | Text on the sidebar blocks |

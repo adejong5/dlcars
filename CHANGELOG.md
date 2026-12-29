@@ -38,6 +38,10 @@ says what a release may change.
 - The documentation's pictures are sharp on phones and high-resolution
   screens.
 
+### Fixed
+- Controls that are off read clearly: white text on the default off color, and
+  off pills and two-state cells no longer dimmed below a readable contrast.
+
 ---
 
 Releases up to 0.6.0 are described in their
