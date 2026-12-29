@@ -1355,13 +1355,13 @@
           "anyOf": [
             {
               "$ref": "#/definitions/tap_action",
-              "description": "What a press does, as Home Assistant's and LCARdS's tap_action: toggle (the default), perform-action or none (Pressing). A perform-action's settings may be templates."
+              "description": "What a press does, as Home Assistant's and LCARdS's tap_action: toggle (the default), perform-action or none (Pressing). A perform-action's settings may be templates. confirmation asks before it acts (Asking first)."
             },
             {
               "$ref": "#/definitions/template"
             }
           ],
-          "description": "What a press does, as Home Assistant's and LCARdS's tap_action: toggle (the default), perform-action or none (Pressing). A perform-action's settings may be templates."
+          "description": "What a press does, as Home Assistant's and LCARdS's tap_action: toggle (the default), perform-action or none (Pressing). A perform-action's settings may be templates. confirmation asks before it acts (Asking first)."
         },
         "text_color": {
           "anyOf": [
@@ -4650,6 +4650,83 @@
               "$ref": "#/definitions/template"
             }
           ]
+        },
+        "confirmation": {
+          "anyOf": [
+            {
+              "description": "Ask before acting, as Home Assistant's: true, or { text, exemptions: [{ user }] }",
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exemptions": {
+                      "anyOf": [
+                        {
+                          "description": "the Home Assistant users not asked",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "user": {
+                                    "anyOf": [
+                                      {
+                                        "description": "a Home Assistant user's id",
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      {
+                                        "$ref": "#/definitions/template"
+                                      }
+                                    ],
+                                    "description": "a Home Assistant user's id"
+                                  }
+                                },
+                                "required": [
+                                  "user"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "$ref": "#/definitions/template"
+                              }
+                            ]
+                          },
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        {
+                          "$ref": "#/definitions/template"
+                        }
+                      ],
+                      "description": "the Home Assistant users not asked"
+                    },
+                    "text": {
+                      "anyOf": [
+                        {
+                          "description": "the question; by default it names the action",
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        {
+                          "$ref": "#/definitions/template"
+                        }
+                      ],
+                      "description": "the question; by default it names the action"
+                    }
+                  },
+                  "type": "object"
+                }
+              ]
+            },
+            {
+              "$ref": "#/definitions/template"
+            }
+          ],
+          "description": "Ask before acting, as Home Assistant's: true, or { text, exemptions: [{ user }] }"
         },
         "data": {
           "anyOf": [

@@ -294,6 +294,7 @@ func (b *builder) picture(sy sectionYAML, layout *Fields) *Picture {
 				b.add(l, "%s is for a control's perform-action: a picture links to a page", k)
 			}
 		}
+		b.noConfirm(a, "a picture")
 	}
 	if line, ok := sy.keys["frame"]; ok {
 		if contains(PictureFrames, sy.Frame) {

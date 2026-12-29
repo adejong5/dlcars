@@ -41,7 +41,7 @@ each a set of columns of [sections](sections.md), and
 | `segments` | Colors by value, `{ from, color }` (Home Assistant's gauge card) |
 | `columns` | A pill grid's columns (Home Assistant's grid card) |
 | `fit_mode` | How a picture fills its box: `cover`, `contain`, `fill` (Home Assistant's picture cards) |
-| `tap_action` | `action`, `perform_action`, `data`, `target`, `navigation_path` (Home Assistant, LCARdS) |
+| `tap_action` | `action`, `perform_action`, `data`, `target`, `navigation_path`, `confirmation` (Home Assistant, LCARdS) |
 | `state_classification` | `active`, `inactive`, `else` (LCARdS) |
 | `animations` | `preset`, `trigger`, `while`, `duration`, `essential_motion` (LCARdS's card animations: [Items](items.md#animations)) |
 | Colors | `var(--lcars-…)` (HA-LCARS), `var(--lcards-…)` (LCARdS), CSS colors ([Colors](colors.md)) |

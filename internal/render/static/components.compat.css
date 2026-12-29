@@ -1343,6 +1343,45 @@
 .consoles-revoke { background-color: var(--red); }
 
 /* ---------------------------------------------------------------------------
+   A control's confirmation (internal/server/confirm.go): the question over a
+   dimmed page, and under it two buttons of one size, cancel in the frame's
+   neutral color and the answer, which names what it does, in the active
+   color. Under an alert overlay, which may arrive while it waits. */
+.confirm { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 999; }
+.confirm-backdrop { position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  background-color: rgba(0, 0, 0, 0.7); cursor: pointer; }
+.confirm-box {
+  position: absolute; left: 50%; top: 50%;
+  width: 36rem; margin-left: -18rem;
+  -webkit-transform: translateY(-50%); transform: translateY(-50%);
+  padding: 1.5rem 2rem 2rem;
+  border: 0.5rem solid var(--active-color);
+  border-radius: 2rem;
+  background-color: black;
+}
+.confirm-question {
+  margin: 0 0 1.5rem;
+  color: var(--highlight-color);
+  font-size: 1.75rem; line-height: 1.2;
+  text-transform: uppercase;
+}
+.confirm-buttons { display: -webkit-box; display: flex; }
+.confirm-buttons button {
+  display: block;
+  -webkit-box-flex: 1; flex: 1 1 0; width: 0;
+  min-height: 4.5rem;
+  padding: 0.5rem 1.5rem;
+  border: 0; border-radius: 100vmax;
+  font: inherit; font-size: 1.25rem; font-weight: bold; line-height: 1.175;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.confirm-buttons button + button { margin-left: var(--gap-wide); }
+.confirm-cancel { background-color: var(--here-color); color: var(--here-text, black); }
+.confirm-answer { background-color: var(--active-color); color: var(--active-text, black); }
+.confirm-buttons button:active { filter: brightness(85%); }
+
+/* ---------------------------------------------------------------------------
    The alert overlay (internal/server/overlay.go): LCARdS's alert symbol over
    a dimmed page, or in a band of dashes across it (.alert-banded), in each
    condition's colors from LCARdS's alert component presets. The body is the

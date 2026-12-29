@@ -37,6 +37,8 @@ says what a release may change.
   on phones and tablets, at a readable size.
 - The documentation's pictures are sharp on phones and high-resolution
   screens.
+- A control can ask before it acts, with Home Assistant's `confirmation`
+  on its `tap_action`: [Asking first](https://lcars.duotronic.dev/site-file/controls#asking-first).
 
 ### Fixed
 - Controls that are off read clearly: white text on the default off color, and

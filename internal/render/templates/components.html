@@ -632,6 +632,25 @@
      LCARdS alert mode recolors; swapped whole when the mode changes. */}}
 {{define "alert-colors"}}<style id="alert-colors">{{.}}</style>{{end}}
 
+{{- /* confirm: the question a control with a confirmation asks when it is
+     pressed (internal/server/confirm.go), over a dimmed page, swapped into
+     the page's #confirm-overlay beside the button its press answers with.
+     Its answer posts the press again, confirmed, and puts the button in the
+     pressed one's slot; cancel, a tap on the dimmed page or Escape takes
+     the question away (static/page.js). Data: confirmView. */}}
+{{define "confirm"}}<div id="confirm-overlay" hx-swap-oob="true">
+  <div class="confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-question">
+    <div class="confirm-backdrop" data-confirm-cancel></div>
+    <div class="confirm-box">
+      <p class="confirm-question" id="confirm-question">{{.Question}}</p>
+      <div class="confirm-buttons">
+        <button type="button" class="confirm-cancel" data-confirm-cancel autofocus>Cancel</button>
+        <button type="button" class="confirm-answer" hx-post="{{.URL}}" hx-target="{{.Target}}" hx-swap="innerHTML">{{.Answer}}</button>
+      </div>
+    </div>
+  </div>
+</div>{{end}}
+
 {{- /* The alert overlay (internal/server/overlay.go): LCARdS's alert symbol
      over a dimmed page, or in a band of dashes across it. A tap on the
      dimmed page, or on the band's symbol, dismisses it; so does a timer. */}}
