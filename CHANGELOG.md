@@ -44,6 +44,8 @@ says what a release may change.
   full name.
 - Names are sent in the case they're written and drawn in capitals, so
   screen readers read them as words; a cell's name is now in capitals too.
+- The dlcars skill checks the pages it designs against the LCARS
+  specification's rules: [Checking against the spec](https://lcars.duotronic.dev/design/spec-check).
 
 ### Fixed
 - Controls that are off read clearly: white text on the default off color, and
