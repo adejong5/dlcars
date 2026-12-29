@@ -128,9 +128,9 @@ pages:
 	srv.src.CallService("light", "turn_on", nil, map[string]any{"entity_id": "light.bridge"})
 	srv.SetSite("t", "t.yaml", st)
 	mustContain(t, get(t, srv.Handler(), "/t/a", nil),
-		`class="btn toggle-on" style="--active-color:var(--red)"`,
+		`class="btn toggle-on" style="--active-color:var(--red);--active-text:var(--red-text, var(--theme-active-text))"`,
 		`style="--active-color:var(--mars);--active-text:white;--inactive-color:#334455;--inactive-text:white;--unavailable-text:white"`,
-		`class="side-button side-toggle toggle-on" style="--active-color:var(--red);--inactive-color:var(--gray)"`,
+		`class="side-button side-toggle toggle-on" style="--active-color:var(--red);--active-text:var(--red-text, var(--theme-active-text));--inactive-color:var(--gray);--inactive-text:var(--gray-text, var(--theme-inactive-text))"`,
 		`class="pill pill-toggle pill-on" style="--active-color:var(--sunflower);--active-text:white;--inactive-color:#334455;--inactive-text:white;--unavailable-text:white"`,
 		`;color:var(--ice)">Label</div>`,
 		// Its own colors give the panel's floods a look, and live slots,

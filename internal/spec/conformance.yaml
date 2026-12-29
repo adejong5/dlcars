@@ -128,8 +128,11 @@ C8:
   warns: true
   partly: 'Other text should reach 4.5:1 too, and a weather section''s "No alerts" is gray on black, 3.82:1.'
 C9:
-  kept: breaks
-  how: LCARdS's transform moves every theme's fills toward the alert's color, but not the text on them, and a control's text can fall far under 4.5:1 (black on dark gray in a black alert, in every theme).
+  kept: both
+  how: LCARdS's transform recolors the theme; the server then gives the text on each control's, sidebar block's and palette color's alert fill the alert's own text color where that reaches 4.5:1, else black or white, whichever contrasts more. A site file's fixed colors don't change in an alert, so C8's warning covers them.
+  test: internal/server:TestAlertTextContrast
+  settings: [color, text_color]
+  docs: [docs/site-file/alerts.md, docs/site-file/controls.md#colors]
 C10:
   kept: server
   how: A site that follows LCARdS's alert mode has all five alerts and the normal state, in LCARdS's colors.

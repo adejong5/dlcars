@@ -310,7 +310,7 @@ button:active { filter: brightness(85%); }
   border-bottom: var(--gap-line);
   border-radius: 0;
   background-color: var(--home-fill);
-  color: #000;
+  color: var(--home-text, #000);
   font: inherit;
   text-align: right;
   text-decoration: none;
@@ -434,6 +434,15 @@ button:active { filter: brightness(85%); }
 a.block:hover, a.home:hover { filter: brightness(115%); }
 a.block:active, a.home:active { filter: brightness(80%); }
 .block-3 { border-top: var(--gap-line); }
+/* A block's text in an alert, where the server gives its fill a text color
+   that reads on it (--block-4-text on --block-4-fill …); else --nav-text. */
+.block-3, .block-9 { color: var(--elbow-lower-text, var(--nav-text, #000)); }
+.block-4 { color: var(--block-4-text, var(--nav-text, #000)); }
+.block-5 { color: var(--block-5-text, var(--nav-text, #000)); }
+.block-6 { color: var(--block-6-text, var(--nav-text, #000)); }
+.block-7 { color: var(--block-7-text, var(--nav-text, #000)); }
+.block-8 { color: var(--block-8-text, var(--nav-text, #000)); }
+.block-10 { color: var(--block-10-text, var(--nav-text, #000)); }
 .block-4 {
   display: flex;
   justify-content: flex-end;

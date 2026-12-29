@@ -16,6 +16,7 @@ import (
 
 	"github.com/adejong5/dlcars/internal/chart"
 	"github.com/adejong5/dlcars/internal/ha"
+	"github.com/adejong5/dlcars/internal/render"
 	"github.com/adejong5/dlcars/internal/site"
 	"github.com/adejong5/dlcars/internal/tpl"
 	"github.com/adejong5/dlcars/internal/view"
@@ -438,6 +439,22 @@ func blockColor(n int) int {
 // or an entity button's while not lit: the sidebar blocks' colors in turn.
 func blockFill(i int) string { return fmt.Sprintf("var(--block-%d-fill)", 4+i%5) }
 
+// fillText is the text color for a button whose fill is css, a resolved
+// color, and whose text the site file leaves out: on a fill an alert
+// recolors (alertTextFills), the text the alert gives that fill, falling
+// back to def; "" for other fills, which no alert changes, or the theme's.
+func fillText(css, def string) string {
+	name, ok := strings.CutPrefix(css, "var(")
+	if !ok {
+		return ""
+	}
+	name, ok = strings.CutSuffix(name, ")")
+	if !ok || !slices.Contains(alertTextFills, name) {
+		return ""
+	}
+	return "var(" + render.TextVar(name) + ", " + def + ")"
+}
+
 // elemView carries one rendered element to the dash template; Kind picks the
 // block, and the matching field is populated.
 type elemView struct {
@@ -831,6 +848,9 @@ func (s *Server) sidebarButtons(ix *index, p site.Page, buttons []site.Button, p
 		case b.Nav && numbered:
 			n++ // a link with no page yet keeps its number
 		}
+		if bv.TextColor == "" && !bv.Here {
+			bv.TextColor = fillText(bv.Color, "black") // the current page's is --here-text
+		}
 		bs = append(bs, bv)
 	}
 	return bs
@@ -996,11 +1016,20 @@ func unavailable(state string) bool { return state == "unavailable" || state == 
 
 // lookColors sets a look's colors as the theme's variables, which every
 // kind of button reads: a quick control, a controls section's, a panel's.
+// A fill an alert recolors, given without its text, takes the text the
+// alert gives it (fillText), else the theme's.
 func lookColors(l site.ButtonLook) string {
+	activeText, inactiveText := l.Text.Active, l.Text.Inactive
+	if activeText == "" && l.Color.Active != "" {
+		activeText = fillText(l.Color.Active, "var(--theme-active-text)")
+	}
+	if inactiveText == "" && l.Color.Inactive != "" {
+		inactiveText = fillText(l.Color.Inactive, "var(--theme-inactive-text)")
+	}
 	var vs []string
 	for _, v := range [][2]string{
-		{"--active-color", l.Color.Active}, {"--active-text", l.Text.Active},
-		{"--inactive-color", l.Color.Inactive}, {"--inactive-text", l.Text.Inactive},
+		{"--active-color", l.Color.Active}, {"--active-text", activeText},
+		{"--inactive-color", l.Color.Inactive}, {"--inactive-text", inactiveText},
 		{"--unavailable-color", l.Color.Unavailable}, {"--unavailable-text", l.Text.Unavailable},
 	} {
 		if v[1] != "" {

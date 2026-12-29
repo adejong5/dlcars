@@ -138,7 +138,7 @@
 
 /* Page blocks take ui-secondary wherever they sit in the sidebar (the base
    colors blocks by position); the current page's rule outranks this one. */
-.sidebar a.block { background-color: var(--lcars-ui-secondary); }
+.sidebar a.block { background-color: var(--lcars-ui-secondary); color: var(--lcars-ui-secondary-text); }
 
 /* Text on the frame's own fills takes the role's text color: some themes'
    frame colors are too dark for the base's black. */

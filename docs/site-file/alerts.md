@@ -61,6 +61,12 @@ controls:
   palette name or a theme variable. A color it gives as a hex value, a CSS
   color, or an HA-LCARS or LCARdS named color (`var(--lcars-orange)`,
   `var(--lcards-blue-light)`) stays as it is.
+- **Control text stays readable.** Where the alert's own text color would
+  read under 4.5:1 on a control's new color, it is black or white instead,
+  whichever reads better: on and off controls, the sidebar's blocks and
+  links, the confirmation's buttons, and a control or sidebar button the
+  site file colors with a palette name. A `text_color` the site file sets
+  is kept as it is.
 - **The Alert Mode Lab's tuning applies.** Colors saved with LCARdS's Alert
   Mode Lab (its `input_number.lcards_alert_lab_*` helpers) recolor the
   consoles too.
