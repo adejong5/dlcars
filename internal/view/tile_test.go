@@ -38,7 +38,8 @@ func TestRenderTileUnavailable(t *testing.T) {
 }
 
 // Two-state entities (binary sensors, switches shown read-only) report on/off
-// so the cell is colored like a toggle; other states don't.
+// so the cell is colored like a toggle; other states don't; a missing one,
+// of any kind, is unavailable, as a toggle is.
 func TestRenderTileLit(t *testing.T) {
 	words := map[string]string{"on": "Motion", "off": "Clear"}
 	motion := TileSpec{Label: "Hall", Format: Map(words), States: words}
@@ -48,10 +49,18 @@ func TestRenderTileLit(t *testing.T) {
 	if tl := RenderTile(motion, "off", true); tl.Lit != "off" {
 		t.Fatalf("off: %+v", tl)
 	}
-	for _, raw := range []string{"heat_cool", "42", "unavailable"} {
+	for _, raw := range []string{"heat_cool", "42"} {
 		if tl := RenderTile(motion, raw, true); tl.Lit != "" {
 			t.Fatalf("%q lit as %q", raw, tl.Lit)
 		}
+	}
+	for _, raw := range []string{"unavailable", "unknown", ""} {
+		if tl := RenderTile(motion, raw, true); tl.Lit != "unavailable" {
+			t.Fatalf("%q lit as %q, want unavailable", raw, tl.Lit)
+		}
+	}
+	if tl := RenderTile(TileSpec{Label: "Hull"}, "", false); tl.Lit != "unavailable" {
+		t.Fatalf("missing entity lit as %q, want unavailable", tl.Lit)
 	}
 }
 

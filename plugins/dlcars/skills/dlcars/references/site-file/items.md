@@ -52,7 +52,8 @@ read the name ([Short names](controls.md#short-names)).
 - **Animations** move the value while a condition holds; its colors stay.
   Use them sparingly: a dashboard that always blinks draws no one's eye.
 - **Missing or unavailable** values show as `----`, with their unit
-  (`---- Mb/s`).
+  (`---- Mb/s`). A cell, or a readout's value and chip, then takes the
+  theme's unavailable colors, as a control does.
 
 ## Animations
 

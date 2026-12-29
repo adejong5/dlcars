@@ -11,6 +11,7 @@ import (
 
 	"github.com/adejong5/dlcars/internal/ha"
 	"github.com/adejong5/dlcars/internal/site"
+	"github.com/adejong5/dlcars/internal/view"
 )
 
 // lookSite places one control four ways: on its own settings, without its
@@ -146,4 +147,33 @@ pages:
 		}
 		mustContain(t, frag, `class="btn toggle-unavailable" style="--unavailable-color:#111111" aria-pressed="false">Gone &middot; Unavailable</button>`)
 	}
+}
+
+// A cell or readout whose entity is unavailable or unknown takes the
+// theme's unavailable colors, as a button does, never a positional color,
+// a state's or a level's.
+func TestMissingTakesUnavailableColor(t *testing.T) {
+	srv := exampleServer(t)
+	for _, raw := range []string{"unavailable", "unknown"} {
+		cell, err := srv.render.FragmentHTML("cell", view.RenderTile(view.TileSpec{Label: "Hull"}, raw, true))
+		if err != nil {
+			t.Fatal(err)
+		}
+		mustContain(t, cell, `<span class="cell-lit lit-unavailable"></span>`)
+		ro, err := srv.render.FragmentHTML("readout", view.RenderReadout(view.ReadoutSpec{Label: "Power", Max: 100, Unit: "W",
+			Colors: view.EvenColors([]string{"var(--level-low)", "var(--level-high)"}, 0, 100)}, raw, true))
+		if err != nil {
+			t.Fatal(err)
+		}
+		mustContain(t, ro, `class="ro-value ro-missing">----<`, `class="ro-chip ro-missing">`)
+		if strings.Contains(ro, "level-") {
+			t.Errorf("a missing readout takes a level color: %s", ro)
+		}
+	}
+	css := get(t, srv.Handler(), "/_/static/components.compat.css", nil)
+	mustContain(t, css,
+		`.dash-live .cell-lit.lit-unavailable { background-color: var(--unavailable-color`,
+		`.dash-live .cell-lit.lit-unavailable ~ span { color: var(--unavailable-text`,
+		`.ro-value.ro-missing { color: var(--unavailable-text`,
+		`.ro-chip.ro-missing { background: var(--unavailable-color`)
 }

@@ -17,7 +17,7 @@ type Readout struct {
 	Unit  string
 	Frac  float64 // value position in [Min,Max], clamped 0..1
 	Color string  // coded color for the value and chip; "" the section's
-	OK    bool
+	OK    bool    // false when the state is missing/unavailable: the value and chip take the unavailable colors
 	// Waiting: a text shows a Jinja2 template's own text, for want of a result: dimmed.
 	Waiting bool
 }
@@ -42,12 +42,12 @@ type ReadoutSpec struct {
 // unavailable or missing is the placeholder.
 func RenderReadout(sp ReadoutSpec, raw string, known bool) Readout {
 	ro := Readout{Label: sp.Label, Short: sp.Short, Unit: sp.Unit, Value: Placeholder}
-	if len(sp.Colors) > 0 {
-		ro.Color = ColorAt(sp.Colors, sp.Min)
-	}
 	s := strings.TrimSpace(raw)
 	if !known || unavailable(s) {
 		return ro
+	}
+	if len(sp.Colors) > 0 {
+		ro.Color = ColorAt(sp.Colors, sp.Min)
 	}
 	ro.OK = true
 	f, num := Num(s)

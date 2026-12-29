@@ -105,8 +105,8 @@ C4:
   test: internal/server:TestButtonColors
 C5:
   kept: both
-  how: Controls and two-state cells take the theme's on and off colors on every page; a site file that gives one control its own `color` should give every control of its kind the same, as a preset does.
-  test: internal/server:TestTwoStateCell
+  how: Controls and two-state cells take the theme's on and off colors on every page, and a control, cell or readout whose entity is unavailable or unknown takes the theme's unavailable colors, never a positional, state or level color; a control's `color` for `unavailable` wins. A site file that gives one control its own `color` should give every control of its kind the same, as a preset does.
+  test: internal/server:TestMissingTakesUnavailableColor
   settings: [color, preset]
   docs: [docs/site-file/controls.md#colors, docs/site-file/presets.md]
 C6:

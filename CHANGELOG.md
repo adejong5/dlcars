@@ -80,6 +80,9 @@ says what a release may change.
   drawn wide for a moment.
 - A weather section's alert shows `----` in the unavailable color while its
   entity is unknown or unavailable, not NO ALERTS.
+- A cell or readout whose entity is unavailable or unknown takes the theme's
+  unavailable colors, as a control does, not a color that means something
+  else.
 
 ---
 

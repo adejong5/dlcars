@@ -34,7 +34,7 @@
      in capitals, any other value in its own case. Data: view.Readout.
      Single line — also used as SSE event data, swapped into its .readout
      wrapper. */}}
-{{define "readout"}}<span class="ro-cap"></span><span class="ro-label">{{template "item-name" .}}</span><span class="ro-value{{if .Word}} ro-word{{end}}"{{if .Color}} style="{{css (printf "color:%s" .Color)}}"{{end}}>{{.Value}}</span><span class="ro-chip"{{if .Color}} style="{{css (printf "background:%s" .Color)}}"{{end}}></span><span class="ro-unit">{{.Unit}}</span>{{if .Waiting}}<i class="tpl-wait" aria-hidden="true"></i>{{end}}{{end}}
+{{define "readout"}}<span class="ro-cap"></span><span class="ro-label">{{template "item-name" .}}</span><span class="ro-value{{if .Word}} ro-word{{end}}{{if not .OK}} ro-missing{{end}}"{{if .Color}} style="{{css (printf "color:%s" .Color)}}"{{end}}>{{.Value}}</span><span class="ro-chip{{if not .OK}} ro-missing{{end}}"{{if .Color}} style="{{css (printf "background:%s" .Color)}}"{{end}}></span><span class="ro-unit">{{.Unit}}</span>{{if .Waiting}}<i class="tpl-wait" aria-hidden="true"></i>{{end}}{{end}}
 
 {{/* readout-stack: a vertical stack of readouts sharing section widths. The
      stack owns the layout: per-section widths come from --ro-label-w /

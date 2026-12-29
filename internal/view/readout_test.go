@@ -34,8 +34,8 @@ func TestRenderReadoutUnavailable(t *testing.T) {
 		if ro.OK || ro.Value != Placeholder {
 			t.Fatalf("RenderReadout(%q) = %+v, want placeholder", raw, ro)
 		}
-		if ro.Color != "var(--ice)" {
-			t.Fatalf("unavailable color = %q, want the first stop", ro.Color)
+		if ro.Color != "" {
+			t.Fatalf("unavailable color = %q, want none: the unavailable color, not a level's", ro.Color)
 		}
 	}
 	if ro := RenderReadout(sp, "50", false); ro.OK {

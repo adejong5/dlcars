@@ -240,6 +240,10 @@
   margin-right: var(--gap-narrow); /* gap before the end cap */
   background: var(--ro-color, var(--active-color));
 }
+/* A missing value's dashes and chip take the unavailable colors, as a
+   control's, never a level's or the shell's. */
+.ro-value.ro-missing { color: var(--unavailable-text, #ef1d10); }
+.ro-chip.ro-missing { background: var(--unavailable-color, #2f3749); }
 .ro-unit {
   width: var(--ro-unit-w, 2.75rem);
   justify-content: center;
@@ -461,7 +465,8 @@
 .dash-live .pillbox > .toggle-slot.round-r > .pill { border-top-right-radius: 100vmax; border-bottom-right-radius: 100vmax; }
 
 /* Two-state cells (binary sensors: motion, doors, …) take the toggle colors
-   instead of the positional palette: on = active, off = inactive. The
+   instead of the positional palette: on = active, off = inactive, and any
+   cell whose entity is missing the unavailable color. The
    cell-lit layer fills the pill beneath its text (z-index -1 inside the
    pill's stacking context), so the pill keeps its shape and swap target. The
    off color is a theme's as it is: its text is chosen to read on it at 4.5:1
@@ -482,6 +487,10 @@
   border-radius: inherit;
   background-color: var(--inactive-color, #667);
 }
+/* A cell whose entity is unavailable or unknown takes the unavailable
+   colors, as a control's, never a positional or a state's. */
+.dash-live .cell-lit.lit-unavailable { background-color: var(--unavailable-color, #2f3749); }
+.dash-live .cell-lit.lit-unavailable ~ span { color: var(--unavailable-text, #ef1d10); }
 .dash-live .bar-chart { font-size: 0.75rem; }
 
 /* An element showing a Jinja2 template's own text, for want of a result
