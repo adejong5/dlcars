@@ -139,6 +139,10 @@ controls:
   FRONT DOOR and an unlocked one's LOCK FRONT DOOR. `turn_on` is TURN ON,
   `open_cover` OPEN, `press` PRESS; another action is its name in words
   (`set_temperature`: SET TEMPERATURE).
+- **The answer does what the button said, or asks again:** if the press
+  would make another call by the time it's answered (the door was locked
+  from elsewhere, or a template's result changed), nothing happens and
+  the question comes back, naming the new call.
 - **`text`** is the question; without it, the question is the button's
   words (Unlock Front Door?). Quote a question that ends in `?`.
 - **`exemptions`** are the Home Assistant users not asked: a console that
