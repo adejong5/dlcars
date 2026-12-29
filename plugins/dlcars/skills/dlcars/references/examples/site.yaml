@@ -56,10 +56,10 @@ panels:
       items:
         - { entity: sensor.crew_aboard, name: Aboard }
         - { entity: binary_sensor.shuttle_bay, name: Shuttle Bay, preset: opened }
-  - buttons:                   # a second sidebar
-      - { control: red_alert }
+  - buttons:                   # a second sidebar: links, then a label, then controls
       - { name: History, tap_action: { action: navigate, navigation_path: /history } }
-      - { name: 47-0251 }      # a label only
+      - { name: 47-0251 }      # a label only, between the links and the controls
+      - { control: red_alert }
 
 pages:
   - path: ops
