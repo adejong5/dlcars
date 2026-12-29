@@ -1,7 +1,9 @@
 // Command sitedocs regenerates the site file reference: the JSON Schema, the
-// generated tables in docs/site-file/, and the agent skill's copy of the docs
+// generated tables in docs/site-file/, the LCARS specification's tables and
+// conformance statement in docs/design/ (from third_party/lcars-spec/ and
+// internal/spec/conformance.yaml), and the agent skill's copy of the docs
 // (plugins/dlcars/skills/dlcars/references/). Run it from the repository
-// root after changing a setting or a copied doc:
+// root after changing a setting, the mapping or a copied doc:
 //
 //	go run ./tools/sitedocs
 package main
@@ -12,6 +14,7 @@ import (
 	"path/filepath"
 
 	"github.com/adejong5/dlcars/internal/site"
+	"github.com/adejong5/dlcars/internal/spec"
 )
 
 func main() {
@@ -22,6 +25,11 @@ func main() {
 		return os.WriteFile(path, data, 0o644)
 	}
 	changed, err := site.WriteReference(".", write)
+	if err == nil {
+		var more []string
+		more, err = spec.WriteDocs(".", write)
+		changed = append(changed, more...)
+	}
 	if err == nil {
 		var more []string
 		more, err = syncSkill(".", write)

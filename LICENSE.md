@@ -35,6 +35,14 @@ SIL Open Font License, Version 1.1. Its license is in
 [`internal/render/static/OFL.txt`](internal/render/static/OFL.txt), which the
 container images carry as `/licenses/Antonio-OFL.txt`.
 
+## The LCARS specification
+
+[`third_party/lcars-spec/`](third_party/lcars-spec/) holds the conformance
+checklist of the [LCARS specification](https://github.com/adejong5/lcars-spec)
+and an index of its rules made from it, Copyright (c) 2026 Andrew DeJong,
+under the MIT License in
+[`third_party/lcars-spec/LICENSE`](third_party/lcars-spec/LICENSE).
+
 ## HA-LCARS colors
 
 The `ha-lcars-*` themes (`internal/render/static/theme-ha-lcars-*.css`)

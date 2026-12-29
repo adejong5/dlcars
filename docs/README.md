@@ -56,8 +56,9 @@ as many sites as you have files.
 - [Components](design/components.md): what each part looks like and how to get
   it
 - [Themes](design/themes.md): the color themes, and writing your own
-- [The LCARS design language](design/lcars.md): layouts, components and layout
-  strategies, independent of any implementation
+- [The LCARS design language](design/lcars.md): Duotronic LCARS's layouts,
+  components, palette and animations, the LCARS specification it follows,
+  and layout strategies
 
 ## Development
 

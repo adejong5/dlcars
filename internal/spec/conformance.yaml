@@ -1,0 +1,497 @@
+# How Duotronic LCARS meets each rule of the LCARS specification, at the
+# commit pinned in third_party/lcars-spec/rules.json. One entry per rule id;
+# the rule's words are the spec's, and are never restated here: each entry
+# says only how Duotronic LCARS's side of it is met.
+#
+#   kept:     server  the server keeps it, whatever the site file says
+#             site    the site file decides it
+#             both    the server provides it, and the site file can break it
+#             breaks  Duotronic LCARS doesn't meet it
+#             n/a     it doesn't apply to a dashboard the server draws
+#   how:      for server and both, how the code keeps it; for site, what to
+#             do in the site file; for breaks and n/a, why. Our words, short.
+#   test:     for server and both, the test that proves it, as
+#             package:TestName, or none.
+#   settings: the site file settings that decide it.
+#   docs:     the documentation that explains them, from the repository root.
+#   warns:    true when dlcars check warns about it (Design warnings).
+#   partly:   what isn't met, for a rule kept in its must but not wholly.
+#   issue:    the issue that tracks a break, if there is one.
+#   unsure:   what wasn't verified in the code; the page says so.
+#
+# go run ./tools/sitedocs regenerates docs/design/spec-check.md from this
+# file; go test ./internal/spec fails while a rule of the pinned index is
+# missing here, or this file names one it doesn't have.
+
+A1:
+  kept: site
+  how: Show one part's trouble on the part, with an item's `max`, `segments` or an animation `while` it holds; raise an alert only from automations, for the house as a whole, never for a low battery.
+  settings: [max, segments, animations]
+  docs: [docs/site-file/items.md#animations, docs/site-file/alerts.md]
+A2:
+  kept: site
+  how: The automations that raise each alert; a comment in the site file for what blue, gray and black mean there.
+  docs: [docs/site-file/alerts.md]
+A3:
+  kept: both
+  how: The overlay shows LCARdS's alert symbol, which names the alert; the site file's overlay text gives its cause.
+  test: internal/server:TestAlertOverlay
+  settings: [alert_overlay]
+  docs: [docs/site-file/alerts.md#the-overlay]
+A4:
+  kept: server
+  how: A tap, or a timer, puts the overlay away on that screen only; the band leaves the controls free to press, and the colors stay until the alert ends.
+  test: internal/server:TestAlertOverlay
+A5:
+  kept: server
+  how: Every page of a site that follows LCARdS's alert mode changes when the mode does, and a page opened during an alert shows it.
+  test: internal/server:TestAlertFollow
+A6:
+  kept: breaks
+  how: A missing value shows dashes, never zero or the last value, and a readout keeps its unit; but cells, bars and meters show the dashes without the unit.
+A7:
+  kept: breaks
+  how: A page whose stream from the server is lost says nothing; it keeps the last values until the stream comes back.
+A8:
+  kept: breaks
+  how: A value that hasn't changed for a long time is drawn like any other.
+B1:
+  kept: server
+  how: A control is drawn on, off or unavailable in the theme's colors (or the site file's, state by state), and brightens or darkens while pressed.
+  test: internal/server:TestButtonColors
+  unsure: An unavailable control still sends its call when pressed.
+B2:
+  kept: both
+  how: A button shows its name, and its state only by its color, unless the site file asks for the state as text.
+  test: internal/site:TestButtonLooks
+  settings: [show_state, state_content]
+  docs: [docs/site-file/controls.md#what-a-button-shows]
+B3:
+  kept: both
+  how: A `controls` section is drawn in a bezel, its title on the top piece; put controls that belong together in one, a group per bezel piece.
+  test: none
+  settings: [groups]
+  docs: [docs/site-file/sections.md#controls-sections]
+B4:
+  kept: both
+  how: Controls are drawn only in `controls` sections, the quick controls and the sidebar, each with its name; keep entity buttons, which only show a state, out of the sidebar.
+  test: none
+  settings: [sidebar, quick_actions]
+  docs: [docs/site-file/pages.md#entity-buttons, docs/site-file/pages.md#the-sidebar]
+B5:
+  kept: site
+  how: Each control at least 8 mm each way on the console; the sidebar's blocks share its height down to 44 px each, so on a small, sharp screen give it fewer pages or a larger `screen`.
+  settings: [screen, sidebar]
+  docs: [docs/design/spec-check.md#touch-size, docs/site-file/pages.md#screen-size]
+C1:
+  kept: server
+  how: Every theme sets the frame, sidebar, accent, data, text, on, off, unavailable and level colors, and LCARdS's transform makes the alert colors from them.
+  test: none
+C2:
+  kept: site
+  how: Leave the accent to what is on, selected or needs attention; don't give it to a section, button or label for looks.
+  settings: [color]
+  docs: [docs/site-file/colors.md]
+C3:
+  kept: both
+  how: Values on black take the theme's data color, of another family than its frame; a site file's own `color` on an item can break it.
+  test: none
+  settings: [color]
+  docs: [docs/site-file/colors.md]
+C4:
+  kept: server
+  how: On takes the accent, off a dim color, and unavailable a darker one with its own text color, in every theme.
+  test: internal/server:TestButtonColors
+C5:
+  kept: both
+  how: Controls and two-state cells take the theme's on and off colors on every page; a site file that gives one control its own `color` should give every control of its kind the same, as a preset does.
+  test: internal/server:TestTwoStateCell
+  settings: [color, preset]
+  docs: [docs/site-file/controls.md#colors, docs/site-file/presets.md]
+C6:
+  kept: breaks
+  how: 'The nemesis-blue theme''s medium and high level colors (#ff8833, #ff7744) can''t be told apart at a glance, and the lower-decks-padd theme''s low and medium ones (#66ccff, #88ffff) are close. Elsewhere a meter''s segments and a readout''s chip change in flat steps of the theme''s three level colors, or of the site file''s `segments`, which should be three colors in a clear order. The component library''s pill gauge, shown only on the component demo page, fills with a gradient.'
+  settings: [segments]
+  docs: [docs/site-file/items.md#meter-and-readout-colors]
+C7:
+  kept: both
+  how: A cell or readout shows the state as a word or the value as a number beside its color; give a two-state entity `states` words rather than a color alone.
+  test: internal/view:TestRenderReadoutStates
+  settings: [states]
+  docs: [docs/site-file/items.md#readouts-of-any-state]
+C8:
+  kept: both
+  how: Every theme's controls, on and off, reach 4.5:1; a site file's own `color` and `text_color` must too, state by state. `dlcars check` warns where it can work them out.
+  test: internal/render:TestControlTextContrast
+  settings: [color, text_color]
+  docs: [docs/site-file/controls.md#colors, docs/design/spec-check.md#contrast]
+  warns: true
+  partly: 'Other text should reach 4.5:1 too, and a weather section''s "No alerts" is gray on black, 3.82:1.'
+C9:
+  kept: breaks
+  how: LCARdS's transform moves every theme's fills toward the alert's color, but not the text on them, and a control's text can fall far under 4.5:1 (black on dark gray in a black alert, in every theme).
+C10:
+  kept: server
+  how: A site that follows LCARdS's alert mode has all five alerts and the normal state, in LCARdS's colors.
+  test: internal/server:TestAlertFollow
+G1:
+  kept: server
+  how: The frame is sized from its bar width and bar height for each screen size; its curves follow from them.
+  test: none
+G2:
+  kept: server
+  how: The elbows' curves are circular, the outer one 0.56 to 0.67 of the bar width at each screen size.
+  test: none
+G3:
+  kept: server
+  how: The inner curve is 0.38 to 0.43 of the outer one at each screen size.
+  test: none
+  partly: The inner curve is a little under half the outer one.
+G4:
+  kept: n/a
+  how: No elbow Duotronic LCARS draws has two equally thin parts.
+  unsure: A bezel's thin pieces weren't measured.
+G5:
+  kept: server
+  how: The upper and lower elbows share one outer and one inner curve.
+  test: none
+G6:
+  kept: server
+  how: A pill's or bar's free end is a half circle of half its height.
+  test: internal/server:TestPillCorners
+G7:
+  kept: server
+  how: Each page has a fixed screen size, and the frame's sizes are set for it; the content area takes the rest.
+  test: internal/render:TestResolveCSS
+G8:
+  kept: server
+  how: The bars are 16 to 28 px thick, by screen size, for the classic look.
+  test: none
+  unsure: Not compared with the looks' share of the screen.
+G9:
+  kept: server
+  how: An elbow's bar width is 7.5 to 9 times its bar height at each screen size.
+  test: none
+I1:
+  kept: site
+  how: Page titles that read as one list, by place or by system; the other order sorts the sections inside a page.
+  settings: [pages]
+  docs: [docs/site-file/pages.md#how-many-pages]
+I2:
+  kept: site
+  how: A `readouts` section beside the `controls` section of the same system, on the same page.
+  docs: [docs/site-file/sections.md]
+I3:
+  kept: site
+  how: The one to four controls used most as the page's `quick_actions`; the most important reading in the widest column. `dlcars check` warns about more than four.
+  settings: [quick_actions, columns]
+  docs: [docs/site-file/pages.md#column-widths]
+  warns: true
+I4:
+  kept: site
+  how: A color that marks a system marks it on every page, and its name says it too; never an alert or level color.
+  settings: [color]
+  docs: [docs/site-file/colors.md]
+I5:
+  kept: site
+  how: What the reader should change is a control; everything else an item.
+  docs: [docs/site-file/controls.md#which-entities]
+I6:
+  kept: site
+  how: Fill the page's columns so black shows only as gaps; count it on the screenshot.
+  settings: [columns]
+  docs: [docs/site-file/pages.md#column-widths]
+I7:
+  kept: site
+  how: Fill an empty area with more readings first, and a `cascade` last; not with larger sections.
+  docs: [docs/site-file/sections.md#data-cascade]
+K1:
+  kept: server
+  how: A theme sets colors and nothing else.
+  test: internal/render:TestThemesHaveTheirSheets
+K2:
+  kept: both
+  how: Every page draws the classic look; LCARdS's Picard slider presets bring the Picard look into it, so a page should use them in a Picard theme only, or not at all.
+  test: none
+  settings: [preset]
+  docs: [docs/site-file/sliders.md#presets]
+K3:
+  kept: site
+  how: Count the blocks, pills and bars on the screenshot, and the largest empty area.
+  docs: [docs/design/dashboards.md]
+K4:
+  kept: server
+  how: Duotronic LCARS draws the classic look; its Picard themes are colors on it.
+  test: none
+K5:
+  kept: server
+  how: Each theme sets the frame's colors.
+  test: none
+  unsure: Whether every Picard theme keeps its frame to a few dark tones.
+L1:
+  kept: server
+  how: Every page is drawn on black, and sections have no colored panels.
+  test: none
+L2:
+  kept: server
+  how: Every page's frame has an upper and a lower elbow.
+  test: none
+L3:
+  kept: server
+  how: Black gaps part every block, segment and pill.
+  test: none
+L4:
+  kept: server
+  how: Every part is drawn in flat color; charts' areas are flat too.
+  test: none
+  partly: The component library's pill gauge, shown only on the component demo page, fills with a gradient.
+L5:
+  kept: server
+  how: An end beside another pill in its row is square, a free end round.
+  test: internal/server:TestPillCorners
+L6:
+  kept: server
+  how: Names, labels, titles and state words are drawn in capitals, in Antonio, which every page loads.
+  test: internal/server:TestStateWordsDrawnInCapitals
+L7:
+  kept: both
+  how: The theme's colors come from its palette; a site file's `color` should be one of the palette's names rather than a code.
+  test: none
+  settings: [color]
+  docs: [docs/site-file/colors.md]
+L8:
+  kept: site
+  how: One wide column for the main section, and cells, meters and readouts in narrow columns around it.
+  settings: [columns]
+  docs: [docs/site-file/pages.md#column-widths]
+M1:
+  kept: site
+  how: Animations play only `while` something needs a look; at most one cascade on a page.
+  settings: [animations]
+  docs: [docs/site-file/items.md#animations]
+M2:
+  kept: server
+  how: An item's blink fades to 30% and back, at 0.4 Hz, and so does a weather alert's beacon.
+  test: internal/view:TestRenderTileAnimations
+  partly: The component library's .blink classes, which no site file reaches, cut to nothing and back.
+M3:
+  kept: both
+  how: An item's strobe runs at 5 Hz; the site file decides which items strobe, and they should be small.
+  test: internal/view:TestRenderTileAnimations
+  settings: [animations]
+  docs: [docs/site-file/items.md#animations]
+M4:
+  kept: server
+  how: An item's pulse rises to 140% brightness and grows by 15%, at 0.4 Hz.
+  test: none
+  partly: The component library's .pulse classes, which no site file reaches, dim to 55% instead.
+M5:
+  kept: both
+  how: Only a strobe and a storm's lightning on a weather planet flash fast, both small; the site file decides how many items strobe at once.
+  test: none
+  settings: [animations]
+  docs: [docs/site-file/items.md#animations]
+M6:
+  kept: server
+  how: A value is swapped whole when it changes; a bar's fill glides to its place in 0.7 to 1 s.
+  test: none
+M7:
+  kept: server
+  how: A data cascade's cells change color on a six-second cycle.
+  test: internal/server:TestCascadePhase
+M8:
+  kept: server
+  how: A page has no opening animation.
+  test: none
+M9:
+  kept: server
+  how: A control darkens the moment it is pressed, and returns when it is let go.
+  test: none
+M10:
+  kept: server
+  how: An alert recolors the whole page at once, by swapping its theme's variables.
+  test: internal/server:TestAlertFollow
+M11:
+  kept: server
+  how: No reading is shown by motion alone. A device set to reduce motion stills items' animations (unless marked essential), the weather planet and the alert symbol.
+  test: none
+  partly: The data cascade keeps cycling when a device asks for less motion.
+N1:
+  kept: server
+  how: A control shows the press at once, and the server answers with its new state.
+  test: internal/server:TestSiteCellsAndActions
+N2:
+  kept: site
+  how: '`confirmation: true` on the `tap_action` of every control that is hard to undo or affects safety; the answer button names the call by itself (UNLOCK FRONT DOOR). `dlcars check` warns about locks, alarm panels and garage doors without it.'
+  settings: [tap_action.confirmation]
+  docs: [docs/site-file/controls.md#asking-first]
+  warns: true
+N3:
+  kept: both
+  how: The sidebar is on every page, the current page's block lit; link every page from it. Loading warns about a page no button links to.
+  test: internal/server:TestCustomSidebar
+  settings: [sidebar]
+  docs: [docs/site-file/pages.md#the-sidebar]
+N4:
+  kept: site
+  how: More pages than the sidebar holds become several sites, one per console's job.
+  docs: [docs/getting-started/consoles.md]
+N5:
+  kept: server
+  how: A slider sends where the finger is, at most five times a second, and the server redraws it there.
+  test: internal/server:TestSliderSets
+  unsure: Whether the fill follows the finger while it moves, for an entity other than a light.
+N6:
+  kept: server
+  how: A control acts on one press, unless it asks first.
+  test: internal/server:TestSiteCellsAndActions
+P1:
+  kept: both
+  how: 'Controls are drawn as buttons and items never are; but an entity button, which only shows a state, looks like a control: keep it out of the sidebar.'
+  test: none
+  settings: [sidebar]
+  docs: [docs/site-file/pages.md#entity-buttons]
+P2:
+  kept: both
+  how: Text is sized for the page's screen; choose a `screen` that suits the console and the distance it is read from.
+  test: none
+  settings: [screen]
+  docs: [docs/site-file/pages.md#screen-size]
+P3:
+  kept: site
+  how: No `red`, `mars` or alert color as a section's, button's or label's color for looks.
+  settings: [color]
+  docs: [docs/site-file/colors.md]
+P4:
+  kept: site
+  how: Animations only `while` a condition needs attention.
+  settings: [animations]
+  docs: [docs/site-file/items.md#animations]
+P5:
+  kept: site
+  how: One system or question per page, fitting its `screen`; split a page that does two jobs.
+  docs: [docs/site-file/pages.md#how-many-pages]
+S1:
+  kept: server
+  how: Two gaps, 0.25 rem and 0.5 rem.
+  test: none
+S2:
+  kept: server
+  how: The content area starts beyond the elbows' inner curves.
+  test: none
+  unsure: Not measured at every screen size.
+S3:
+  kept: server
+  how: The sidebar's closing block takes the height that is left.
+  test: internal/server:TestManyPages
+S4:
+  kept: server
+  how: A readout stack's rows share one set of column widths.
+  test: internal/server:TestReadoutValueWidth
+T1:
+  kept: n/a
+  how: It says how the spec measures text, and asks nothing of a screen.
+T2:
+  kept: breaks
+  how: Text is set in Antonio, which every page loads, then Arial Narrow or Avenir Next Condensed; but the last fallback is the browser's sans serif, which isn't condensed.
+T3:
+  kept: server
+  how: Text in blocks and buttons is sized by the stylesheets for each screen size.
+  test: none
+  unsure: Not measured against the cap heights.
+T4:
+  kept: server
+  how: The banner, top right, is the largest text on a page.
+  test: none
+T5:
+  kept: site
+  how: A `screen` whose text the console's readers can see from where they stand.
+  settings: [screen]
+  docs: [docs/site-file/pages.md#screen-size]
+T6:
+  kept: both
+  how: Values in columns are right-aligned, in digits of one width; give a column's items the same `float_precision`.
+  test: none
+  settings: [float_precision]
+  docs: [docs/site-file/items.md#how-values-show]
+T7:
+  kept: server
+  how: The banner is at the top right, and text in blocks is right-aligned.
+  test: none
+  unsure: Not checked for every kind of button.
+T8:
+  kept: both
+  how: A name that doesn't fit keeps its size and ends in an ellipsis; give it a `short_name` first.
+  test: internal/server:TestShortNames
+  settings: [short_name]
+  docs: [docs/site-file/controls.md#short-names]
+T9:
+  kept: server
+  how: Units are drawn in their own case, after a value or a state word.
+  test: internal/server:TestStateWordsInTheirOwnCase
+T10:
+  kept: server
+  how: Section titles sit in a break in their bar, on black; labels on bars are smaller.
+  test: none
+  unsure: Not measured against the bar heights.
+T11:
+  kept: server
+  how: The stylesheets use a title, a large, a small and a tiny size.
+  test: none
+  unsure: Not counted on every kind of section.
+U1:
+  kept: server
+  how: A console plays only LCARdS's alert sounds, one for each alert and its all-clear.
+  test: internal/server:TestAlertSound
+U2:
+  kept: server
+  how: Every sound comes with the alert it announces, on the screen.
+  test: internal/server:TestAlertSound
+U4:
+  kept: server
+  how: A console plays the alert sounds only; presses and pages are silent.
+  test: none
+U5:
+  kept: server
+  how: Sliders, presses and changing values make no sound.
+  test: none
+U6:
+  kept: both
+  how: A console sounds once when an alert starts and once when it clears; a smoke alarm stays a smoke alarm.
+  test: internal/server:TestAlertSound
+  docs: [docs/site-file/alerts.md#sound]
+X5:
+  kept: site
+  how: Names, `states` words, titles and alert texts written the way they're said; the screen draws them in capitals. `dlcars check` warns about a name all in capitals.
+  settings: [name, states, title]
+  docs: [docs/site-file/controls.md#short-names]
+  warns: true
+X6:
+  kept: server
+  how: The current page's sidebar block is lit, and a control brightens under the finger.
+  test: internal/server:TestCustomSidebar
+  unsure: A control a keyboard moves to isn't marked; on a touch console, the current control is the one under the finger.
+Y1:
+  kept: both
+  how: Every page has its frame and its banner; give one section clearly the most room.
+  test: none
+  settings: [columns]
+  docs: [docs/site-file/pages.md#column-widths]
+Y2:
+  kept: server
+  how: Every page of a site has the same frame, banner and sidebar; only the content changes.
+  test: none
+Y3:
+  kept: server
+  how: Each page is laid out for its own screen size, with the frame's parts at fixed sizes for it.
+  test: internal/render:TestResolveCSS
+Y4:
+  kept: site
+  how: 'In the sidebar and its panels, the page links first, then a filler block (`{ name: 47-0251 }`), then the controls. `dlcars check` warns where a link and a control touch.'
+  settings: [sidebar, panels]
+  docs: [docs/site-file/pages.md#the-sidebar]
+  warns: true
+Y5:
+  kept: server
+  how: Only `controls` sections are framed in a bezel; the others are headed by a text bar.
+  test: none

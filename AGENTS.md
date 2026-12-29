@@ -48,6 +48,12 @@ are writing their site file, not changing the code.
   tables between `<!-- generated: … -->` markers, and the skill's
   `references/`. Never edit generated text by hand; the tests fail when it is
   stale.
+- **The LCARS specification** is the authority on design
+  ([ADR 0030](decisions/0030-lcars-spec-is-the-design-authority.md)).
+  When a change affects how one of its rules is met, update
+  `internal/spec/conformance.yaml` (never restate a rule) and run
+  `go run ./tools/sitedocs`. `go run ./tools/specsync` moves the pin; then
+  map each new rule until `go test ./internal/spec` passes.
 - **Documentation pages** in `docs/` are also the website (VitePress,
   [Releasing](docs/development/releasing.md#the-documentation-website)):
   give a new page a sidebar entry in `docs/.vitepress/config.mts`, and if

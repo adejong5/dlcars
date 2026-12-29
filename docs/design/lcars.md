@@ -1,43 +1,41 @@
 # LCARS — dashboard design language
 
-This document describes how an LCARS dashboard is put together: the layouts,
-the components that fill them, and the strategies for organizing real systems
-onto screens. It is deliberately **implementation-agnostic** — everything here
-is described graphically and physically, so it applies whether the dashboard
-is rendered by Duotronic LCARS or built in any other technology. For how
-Duotronic LCARS builds dashboards, see [Designing dashboards](dashboards.md) and the
+LCARS ("Library Computer Access/Retrieval System") is the fictional Star
+Trek computer interface. Its design language is written down in the
+[LCARS specification](https://github.com/adejong5/lcars-spec), which
+Duotronic LCARS follows. This page covers what is Duotronic LCARS's own:
+its layouts, its components, its palette and animations, and how to sort a
+home onto pages. For how to build them, see
+[Designing dashboards](dashboards.md) and the
 [site file reference](../site-file/README.md).
+
+<!-- generated: spec-statement -->
+> **Duotronic LCARS follows [lcars-spec](https://github.com/adejong5/lcars-spec), Console level, as of 29 December 2026 ([`cf899ac`](https://github.com/adejong5/lcars-spec/tree/cf899ac9207a8cd7c08d6d08f48d4af08943ef76)). Classic look, in each of its themes. Except A6, C6, C9 and T2.**
+>
+> [What it doesn't meet](spec-check.md#what-it-doesnt-meet) says why; [what the site file decides](spec-check.md#what-the-site-file-decides) is up to each dashboard.
+<!-- end generated -->
 
 ---
 
-## 1. What LCARS is
+## 1. The specification
 
-LCARS ("Library Computer Access/Retrieval System") is the fictional Star Trek
-computer interface. Visually it is defined by a few strong conventions, and a
-good dashboard leans into all of them:
+The rules of the look are the spec's, and Duotronic LCARS doesn't restate
+them. Its chapters on the design language:
 
-- **Framing elbows.** Content sits inside rounded "elbow" frames — a thick
-  colored bar runs along an edge and bends 90° into a side bar. The bend is
-  the signature shape.
-- **Flat, saturated color blocks.** No gradients on the chrome, no drop
-  shadows. Color is used categorically — a color *means* something — and is
-  drawn from a fixed, named palette per theme. Themes change which palette
-  color plays which role; the roles themselves are constant.
-- **Dense, labeled readouts.** Numbers everywhere, in tight columns, often
-  with cryptic alphanumeric tags. Information density is part of the
-  aesthetic.
-- **Rounded pill shapes.** Controls are stadium-shaped pills; bars end in
-  half-round caps; meters are built from discrete segments. Straight cuts
-  between segments are separated by thin black gaps at two fixed widths — a
-  narrow gap between the parts of a component, a wider gap between rows of
-  controls.
-- **Black is the canvas.** The background is pure black; every shape floats
-  on it. Text sits either directly on black or as black-on-color inside a
-  filled shape.
+<!-- generated: spec-pages -->
 
-The job of a dashboard is to take live home/ship telemetry and present it in
-this idiom: grouped into framed regions, color-coded by meaning, with the
-things you can *act on* clearly distinct from the things you only *read*.
+- [Principles](https://github.com/adejong5/lcars-spec/blob/cf899ac9207a8cd7c08d6d08f48d4af08943ef76/spec/principles.md): what makes a screen LCARS: the black background, the elbows, flat color, condensed capitals.
+- [Color](https://github.com/adejong5/lcars-spec/blob/cf899ac9207a8cd7c08d6d08f48d4af08943ef76/spec/color.md): the roles a theme fills, states, levels, contrast and the five alerts.
+- [Typography](https://github.com/adejong5/lcars-spec/blob/cf899ac9207a8cd7c08d6d08f48d4af08943ef76/spec/typography.md): the typeface, text sizes, numbers and long labels.
+- [Motion](https://github.com/adejong5/lcars-spec/blob/cf899ac9207a8cd7c08d6d08f48d4af08943ef76/spec/motion.md): blink, strobe and pulse, flashing limits, presses and the calmer form.
+- [Layouts](https://github.com/adejong5/lcars-spec/blob/cf899ac9207a8cd7c08d6d08f48d4af08943ef76/spec/layouts/README.md): regions, the sidebar and the layouts a screen starts from.
+- [Components](https://github.com/adejong5/lcars-spec/blob/cf899ac9207a8cd7c08d6d08f48d4af08943ef76/spec/components/README.md): the parts of a screen, and the rules for every control.
+- [Conformance](https://github.com/adejong5/lcars-spec/blob/cf899ac9207a8cd7c08d6d08f48d4af08943ef76/spec/conformance.md): the checklist of musts, and how a design says it follows the spec.
+
+<!-- end generated -->
+
+[Checking a design against the spec](spec-check.md) says, rule by rule,
+which ones the server keeps and which a site file decides.
 
 ---
 
@@ -76,9 +74,10 @@ a single column. Use for touch devices carried around rather than mounted.
 
 ## 3. Components
 
-The pieces that fill a layout's content area. Each entry notes what kind of
-data it presents: **read-only** (display only), **control** (touching it acts
-on the real system), or **structure** (organizes other components).
+Duotronic LCARS's pieces that fill a layout's content area. Each entry
+notes what kind of data it presents: **read-only** (display only),
+**control** (touching it acts on the real system), or **structure**
+(organizes other components).
 
 ### Structure and navigation
 
@@ -180,9 +179,10 @@ temperature, capacity, load. Meters sit side by side in a labeled row:
 ![Pill gauge](../img/pillgauge.webp)
 
 A single value shown as one stadium pill whose fill sweeps from left to
-right, revealing a cool-to-alert gradient up to the value's position. A
-softer, larger-format alternative to the level meter when one number deserves
-its own shape.
+right, revealing a cool-to-alert gradient up to the value's position. It is
+the component library's, shown on the component demo page; no site file
+setting draws it, and its gradient is against the spec's flat color
+([What it doesn't meet](spec-check.md#what-it-doesnt-meet)).
 
 #### Data cascade — read-only
 
@@ -291,70 +291,43 @@ and LCARdS's "segmented" elbow is two elbows one inside the other: here
 
 ![Colors](../img/colors.webp)
 
-Every theme exposes a fixed set of **named colors** (the decorative
-vocabulary) and a set of **roles** — which name plays the frame, the text,
-the active accent, the alert, the gauge gradient. Components reference roles;
-authors may reach for a named color deliberately, as decoration. The names
-are immutable across themes; the role assignments are what a theme changes.
+Every theme exposes a fixed set of **named colors** (the palette: `gold`,
+`ice`, `mars` and the rest, [Colors](../site-file/colors.md)) and a set of
+**roles**: which name plays the frame, the text, the active accent, the
+alert, the levels. Components reference roles; a site file may reach for a
+named color, but never an alert or level color for looks. The names are
+the same in every theme; the role assignments are what a theme changes
+([Themes](themes.md)).
 
 #### Animations
 
 ![Animations](../img/animations.webp)
 
 A value that needs eyes on it moves. A site file's items take LCARdS's
-**blink**, **strobe** and **pulse** ([Items](../site-file/items.md#animations));
-the component library has **blink** (hard on/off) and **pulse** (brightness
-breathing), each in three rates. Reserve them for conditions that genuinely
-need attention — an alarm, a failed system. A dashboard that always blinks
-draws no one's eye.
+**blink** (a fade to 30% and back), **strobe** and **pulse** (brighter and
+a little larger) ([Items](../site-file/items.md#animations)), which a device
+set to reduce motion stills unless an item marks one essential. The
+component library, which no site file reaches, has its own **blink** (hard
+on/off) and **pulse** (brightness breathing), each in three rates. Reserve
+animations for conditions that need attention: an alarm, a failed system.
 
 ---
 
 ## 4. Layout strategies
 
-How to organize a real home or ship onto pages. Two base strategies, usually
-mixed.
+How to organize a home onto pages. The spec's rule I1
+([Should](spec-check.md#should)) names the two orders, by place (a page per floor, room or zone) and by
+system (all lighting, all climate, all security), and when each suits. In
+Duotronic LCARS:
 
-### Area layout
-
-Sort every entity by physical location, and make each area a group: a page
-(or bezel) per floor, room, or zone. Each area group mixes data kinds — the
-kitchen group holds its temperature, its motion, its lights.
-
-- **Reads naturally for people moving through the space** — "show me the
-  kitchen" is one glance.
-- Suits **presence-centric** screens: occupancy boards, per-room comfort.
-- Weakness: like controls scatter — turning off *all* lights means visiting
-  every area group.
-
-### Functional layout
-
-Group by system, regardless of location: all lighting together, all HVAC
-together, all security, all network. Each page owns one function, pairing
-that function's telemetry (read-only sections) with its switches (a control
-cluster) on the same screen.
-
-- **Reads naturally for operating a system** — the thermal page shows every
-  temperature *and* the switches that change them.
-- Suits **wall consoles and kiosk screens** dedicated to running the house:
-  one page per subsystem, sidebar navigation between them (Operations /
-  Thermal / Network / Engineering).
-- Weakness: answering "what is happening in the galley" spans pages.
-
-### Choosing and mixing
-
-- **Match the strategy to the question the screen answers.** A hallway
-  console people walk past favors areas; an engineering console favors
-  functions.
-- The common hybrid: functional pages, with **area-ordered groups inside
-  them** — the lighting cluster splits interior/exterior, the temperature
-  row orders rooms by deck.
-- **Keep the read/act distinction stronger than the grouping.** Whatever the
-  strategy, actionable pills belong inside bezel-framed clusters and
-  read-only data in bar-headed sections, so the hand always knows where it's
-  allowed.
-- **One screen, one job, no scrolling.** Size each page to its console; if a
-  page needs to scroll on its intended mount, it holds too much — split it.
-- **Color before position.** A category color (security red, network blue)
-  carried consistently across pages does more wayfinding than any amount of
-  layout.
+- **A console people walk past** favors places; **a console for running
+  the house** favors systems: a page per system, with the sidebar between
+  them (Operations, Thermal, Network, Engineering).
+- **The common hybrid:** pages by system, with sections in the order of
+  places inside them: the lighting controls split interior and exterior,
+  the temperature readouts ordered by deck.
+- **Keep the read and act groups apart whatever the order.** Controls go in
+  a `controls` section, framed by a bezel; readings in sections headed by a
+  text bar, beside it.
+- **Consoles with different jobs** can each have a site of their own
+  ([Designing dashboards](dashboards.md)).

@@ -41,7 +41,9 @@ provisional default we agreed to start with but expect to revisit) ·
 | [0027](0027-templates-are-states.md) | Templates run on the server, each result a state of its own | Accepted |
 | [0028](0028-templated-entities-are-mirrors.md) | A templated entity is a mirror state; a press acts on the entity drawn | Accepted |
 | [0029](0029-compatibility-promise.md) | What 1.x keeps working, and how a setting is retired | Accepted |
+| [0030](0030-lcars-spec-is-the-design-authority.md) | The LCARS specification is the authority on design; Duotronic LCARS owns only its side of each rule | Accepted |
 
 Related: [the documentation](../docs/README.md), including
-[designing dashboards](../docs/design/dashboards.md) and
-[the LCARS design language](../docs/design/lcars.md).
+[designing dashboards](../docs/design/dashboards.md),
+[the LCARS design language](../docs/design/lcars.md) and
+[checking a design against the spec](../docs/design/spec-check.md).

@@ -237,3 +237,7 @@ A browser that can't play the file (no MP3, or no audio at all) shows *no
 sound* on the Consoles tab.
 
 Screen transitions of LCARdS's aren't part of this.
+
+A console is no smoke alarm: a browser that blocks sound, a console
+that's asleep or a lost connection keeps it quiet. Keep the alarms that
+wake people, and let the consoles' alerts add to them.
