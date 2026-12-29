@@ -51,7 +51,8 @@ read the name ([Short names](controls.md#short-names)).
   position in the pillbox.
 - **Animations** move the value while a condition holds; its colors stay.
   Use them sparingly: a dashboard that always blinks draws no one's eye.
-- **Missing or unavailable** values show as `----`.
+- **Missing or unavailable** values show as `----`, with their unit
+  (`---- Mb/s`).
 
 ## Animations
 

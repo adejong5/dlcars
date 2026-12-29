@@ -9,7 +9,7 @@ import (
 type Tile struct {
 	Label     string // static label text
 	Short     string // its short form, drawn in place of Label; "" none
-	Value     string // formatted value (+unit), or Placeholder when unavailable; a Word without its unit
+	Value     string // formatted value (+unit), or Placeholder (+unit) when unavailable; a Word without its unit
 	Unit      string // a Word's unit, drawn after it in its own case; "" otherwise
 	Anim      string // the value's animation classes (anim-blink …), or ""
 	AnimStyle string // its inline animation timing, or ""
@@ -69,10 +69,10 @@ func animate(anims []Animation, raw string) (class, style string) {
 func RenderTile(sp TileSpec, raw string, known bool) Tile {
 	anim, animStyle := animate(sp.Animations, raw)
 	if !known {
-		return Tile{Label: sp.Label, Short: sp.Short, Value: Placeholder, OK: false}
+		return Tile{Label: sp.Label, Short: sp.Short, Value: Placeholder + sp.Unit, OK: false}
 	}
 	if unavailable(raw) {
-		return Tile{Label: sp.Label, Short: sp.Short, Value: Placeholder, Anim: anim, AnimStyle: animStyle, OK: false}
+		return Tile{Label: sp.Label, Short: sp.Short, Value: Placeholder + sp.Unit, Anim: anim, AnimStyle: animStyle, OK: false}
 	}
 	val := raw
 	if sp.Format != nil {

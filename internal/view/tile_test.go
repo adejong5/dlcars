@@ -27,13 +27,13 @@ func TestRenderTileUnavailable(t *testing.T) {
 	sp := TileSpec{Label: "CPU", Unit: "%", Format: Round}
 	for _, raw := range []string{"", "unknown", "unavailable"} {
 		tile := RenderTile(sp, raw, true)
-		if tile.OK || tile.Value != Placeholder {
-			t.Fatalf("RenderTile(%q) = %+v, want placeholder", raw, tile)
+		if tile.OK || tile.Value != Placeholder+"%" {
+			t.Fatalf("RenderTile(%q) = %+v, want placeholder and unit", raw, tile)
 		}
 	}
 	// unknown entity (not in store)
-	if tile := RenderTile(sp, "90", false); tile.OK || tile.Value != Placeholder {
-		t.Fatalf("unknown entity = %+v, want placeholder", tile)
+	if tile := RenderTile(sp, "90", false); tile.OK || tile.Value != Placeholder+"%" {
+		t.Fatalf("unknown entity = %+v, want placeholder and unit", tile)
 	}
 }
 

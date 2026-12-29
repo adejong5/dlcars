@@ -9,8 +9,8 @@ import (
 	"strings"
 )
 
-// Placeholder is shown when a value is missing or unavailable (matches the
-// original dashboards' "----").
+// Placeholder is shown in place of the number when a value is missing or
+// unavailable; the value's name and unit stay (lcars-spec A6).
 const Placeholder = "----"
 
 // Formatter turns a raw state string into display text.
