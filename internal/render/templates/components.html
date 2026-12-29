@@ -114,12 +114,10 @@
      keeps the space before the dot. Data: serverToggle. */}}
 {{define "side-state"}}<div class="side-button side-state toggle-{{.Lit}}{{if .Waiting}} tpl-waiting{{end}}"{{with .Colors}} style="{{css .}}"{{end}}{{if not .ShowName}} aria-label="{{.Label}}{{if .ShowState}} {{.State}}{{end}}" title="{{.Label}}"{{end}}>{{if and .ShowName .Short}}<span>{{template "item-name" .}}{{if .ShowState}} &middot; {{.State}}{{end}}</span>{{else}}{{template "toggle-text" .}}{{end}}</div>{{end}}
 
-{{/* level-meter: segmented vertical gauge (inline SVG, geometry precomputed).
-     Lit segments use solid per-segment colors: a gradient's url(#id) breaks
-     under <base href> on any non-base page. Data: view.Meter. */}}
-{{define "level-meter"}}<svg class="level-meter" viewBox="0 0 {{.VW}} {{.VH}}" preserveAspectRatio="none" role="meter">
-  {{$w := .RectW}}{{range .Segs}}<rect x="2" y="{{.Y}}" width="{{$w}}" height="{{.H}}" rx="{{.R}}" ry="{{.R}}" {{if .Lit}}style="{{css (printf "fill:%s" .Color)}}"{{else}}fill="rgba(255,255,255,0.06)"{{end}}/>{{end}}
-</svg>{{end}}
+{{/* level-meter: segmented vertical gauge, a box per segment, its ends
+     half circles at any size. Lit segments carry solid per-segment
+     colors. Data: view.Meter. */}}
+{{define "level-meter"}}<div class="level-meter" role="meter"{{if .Gap}} style="--lm-gap:{{.Gap}}px"{{end}}>{{range .Segs}}<i{{if .Lit}} style="{{css (printf "background-color:%s" .Color)}}"{{end}}></i>{{end}}</div>{{end}}
 
 {{/* meter-block: a labeled segmented gauge's inner fragment (level-meter +
      value + label). Data: view.MeterBlock. Also used as SSE event data,

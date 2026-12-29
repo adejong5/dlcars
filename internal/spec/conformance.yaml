@@ -162,8 +162,8 @@ G5:
   test: none
 G6:
   kept: server
-  how: A pill's or bar's free end is a half circle of half its height.
-  test: internal/server:TestPillCorners
+  how: The free ends of pills, bars' tracks and fills, readouts and a meter's segments are rounded by 100vmax, which the browser draws as a half circle of half the part's height at any size; a meter's segments are boxes, not a stretched drawing.
+  test: internal/render:TestCapsAreHalfCircles
 G7:
   kept: server
   how: Each page has a fixed screen size, and the frame's sizes are set for it; the content area takes the rest.

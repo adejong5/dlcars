@@ -1289,9 +1289,9 @@ func (s *Server) handleComponents(w http.ResponseWriter, r *http.Request) {
 			view.RenderReadout(view.ReadoutSpec{Label: "Aux", Min: 0, Max: 100, Unit: "%", Decimals: 0, Colors: view.EvenColors(site.LevelStops, 0, 100)}, "unknown", true),
 		},
 		Meters: []view.Meter{
-			view.RenderMeter(25, 0, 100, 16, 3, view.EvenColors(site.LevelStops, 0, 100)),
-			view.RenderMeter(60, 0, 100, 16, 3, view.EvenColors(site.LevelStops, 0, 100)),
-			view.RenderMeter(90, 0, 100, 12, 4, view.EvenColors(site.LevelStops, 0, 100)),
+			view.RenderMeter(25, 0, 100, 16, 2, view.EvenColors(site.LevelStops, 0, 100)),
+			view.RenderMeter(60, 0, 100, 16, 2, view.EvenColors(site.LevelStops, 0, 100)),
+			view.RenderMeter(90, 0, 100, 12, 3, view.EvenColors(site.LevelStops, 0, 100)),
 		},
 		Chart:    chartView{ID: demoChartID},
 		Cascade:  demoCascade(),

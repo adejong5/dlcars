@@ -87,6 +87,8 @@ says what a release may change.
   `km/h` and `hPa`, not `MS`, `KM/H` and `HPA`.
 - A panel's page links and buttons darken while pressed, as other buttons
   do.
+- The ends of bars and of a meter's segments are half circles at every size,
+  not rounded corners or stretched ovals.
 
 ---
 
