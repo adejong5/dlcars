@@ -1,7 +1,9 @@
 package server
 
 import (
+	"html"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -76,9 +78,20 @@ func TestConfirmation(t *testing.T) {
 		`role="alertdialog"`,
 		`<p class="confirm-question" id="confirm-question">Unlock Front Door?</p>`,
 		`data-confirm-cancel autofocus>Cancel</button>`,
-		`hx-post="_/action/door?confirm=1&amp;look=0" hx-target="[sse-swap=&#34;ctl-door-0&#34;]" hx-swap="innerHTML">Unlock Front Door</button>`)
+		`hx-target="[sse-swap=&#34;ctl-door-0&#34;]" hx-swap="innerHTML">Unlock Front Door</button>`)
+	answer := answerURL(t, body)
+	if !strings.Contains(answer, "confirm=") || strings.Contains(answer, "confirm=1&") {
+		t.Errorf("the answer doesn't name its call: %s", answer)
+	}
+	// Without the call's key, or with another's, a press asks again.
+	for _, q := range []string{"confirm=1", "confirm=x"} {
+		mustContain(t, press(t, srv, "/t/_/action/door?"+q+"&look=0"), `>Unlock Front Door?</p>`)
+	}
+	if stateOf(srv, "lock.front_door") != "locked" {
+		t.Fatal("a guessed answer unlocked the door")
+	}
 
-	body = press(t, srv, "/t/_/action/door?confirm=1&look=0")
+	body = press(t, srv, answer)
 	if stateOf(srv, "lock.front_door") != "unlocked" {
 		t.Fatalf("the answer didn't unlock the door: %s", stateOf(srv, "lock.front_door"))
 	}
@@ -104,6 +117,38 @@ func TestConfirmation(t *testing.T) {
 	srv.src.CallService("light", "turn_off", nil, map[string]any{"entity_id": "light.lamp"})
 	if body := press(t, srv, "/t/_/action/lamp?look=0"); strings.Contains(body, "confirm") || stateOf(srv, "light.lamp") != "on" {
 		t.Errorf("the lamp asked or didn't turn on: %s", body)
+	}
+}
+
+// answerURL is the address a question's answer posts, from the server's
+// side.
+func answerURL(t *testing.T, body string) string {
+	t.Helper()
+	m := regexp.MustCompile(`class="confirm-answer" hx-post="([^"]+)"`).FindStringSubmatch(body)
+	if m == nil {
+		t.Fatalf("no answer in %s", body)
+	}
+	return "/t/" + html.UnescapeString(m[1])
+}
+
+// An answer acts only on the call its question named: a door unlocked
+// from elsewhere while UNLOCK FRONT DOOR is shown isn't locked by it, and
+// the press asks again, about locking it.
+func TestConfirmationStale(t *testing.T) {
+	srv := confirmServer(t)
+	door := map[string]any{"entity_id": "lock.front_door"}
+	srv.src.CallService("lock", "lock", nil, door)
+	answer := answerURL(t, press(t, srv, "/t/_/action/door?look=0")) // UNLOCK FRONT DOOR
+	srv.src.CallService("lock", "unlock", nil, door)                 // from elsewhere
+	body := press(t, srv, answer)
+	if stateOf(srv, "lock.front_door") != "unlocked" {
+		t.Fatal("an answer to UNLOCK locked the door")
+	}
+	mustContain(t, body, `>Lock Front Door?</p>`, `>Lock Front Door</button>`)
+	// That question's answer locks it.
+	press(t, srv, answerURL(t, body))
+	if stateOf(srv, "lock.front_door") != "locked" {
+		t.Errorf("the new answer didn't lock the door: %s", stateOf(srv, "lock.front_door"))
 	}
 }
 

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"crypto/hmac"
 	"fmt"
 	"hash/fnv"
 	"html/template"
@@ -1019,8 +1020,9 @@ func attrText(name string, v any) (string, bool) {
 // (?s=pill returns the pill-toggle variant, ?s=side the side-toggle one). The
 // service set is reflected
 // optimistically; SSE/poll reconcile the real state. A control whose
-// action has a confirmation is pressed only with ?confirm=1: without it,
-// the answer is the button as it was and the question (confirm.go).
+// action has a confirmation is pressed only with ?confirm= the key of the
+// call the press makes (callKey): otherwise the answer is the button as it
+// was and the question, naming that call (confirm.go).
 //
 // Only htmx requests are accepted (HX-Request: true). A cross-site form cannot
 // set that header and a cross-site script that tries triggers a CORS preflight
@@ -1060,9 +1062,13 @@ func (s *Server) handleAction(w http.ResponseWriter, r *http.Request) {
 	}
 	call, ok := pressed.Pressed(pst.State)
 	var ask *confirmView
-	if ok && c.Confirm != nil && r.URL.Query().Get("confirm") == "" && !c.Confirm.Exempts(s.consoleUser(r)) {
-		ask = newConfirm(r, c, call, n)
-		ok = false
+	if ok && c.Confirm != nil && !c.Confirm.Exempts(s.consoleUser(r)) {
+		if key := r.URL.Query().Get("confirm"); key == "" || !hmac.Equal([]byte(key), []byte(callKey(call))) {
+			// not asked yet, or asked about another call than this press
+			// would make now: ask (again), naming this one
+			ask = newConfirm(r, c, call, n)
+			ok = false
+		}
 	}
 	if ok {
 		if err := s.src.CallService(call.Domain, call.Service, call.Data, call.Target); err != nil {

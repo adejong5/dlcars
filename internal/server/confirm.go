@@ -1,6 +1,11 @@
 package server
 
 import (
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -10,8 +15,9 @@ import (
 
 // confirmView is the question a press of a control with a confirmation
 // asks (the confirm fragment), over the page: Question, and two buttons,
-// Answer, which posts the press again to URL with ?confirm=1 and puts the
-// button it answers with in Target, the pressed button's slot, and Cancel.
+// Answer, which posts the press again to URL with ?confirm= the key of
+// the call it names (callKey) and puts the button it answers with in
+// Target, the pressed button's slot, and Cancel.
 type confirmView struct {
 	Question, Answer string
 	URL, Target      string
@@ -27,7 +33,7 @@ func newConfirm(r *http.Request, c site.Control, call site.Call, n int) *confirm
 		q = answer + "?"
 	}
 	v := r.URL.Query()
-	v.Set("confirm", "1")
+	v.Set("confirm", callKey(call))
 	prefix := "ctl-"
 	switch v.Get("s") {
 	case "pill":
@@ -74,3 +80,25 @@ func (s *Server) consoleUser(r *http.Request) string {
 	}
 	return d.User
 }
+
+// callKey names a call, its domain, service, data and target, for a
+// confirmation's answer: the press is made only while the call it would
+// make has the key the question named, so a state or template that
+// changed while the question was open (a door locked from elsewhere,
+// which turns LOCK into UNLOCK) asks again instead of acting. It's keyed
+// with a secret of the process's, so the address doesn't give away the
+// call's data, such as a lock's code.
+func callKey(c site.Call) string {
+	b, _ := json.Marshal(struct {
+		Domain, Service string
+		Data, Target    map[string]any
+	}{c.Domain, c.Service, c.Data, c.Target}) // maps marshal in key order
+	h := hmac.New(sha256.New, callSecret[:])
+	h.Write(b)
+	return base64.RawURLEncoding.EncodeToString(h.Sum(nil)[:16])
+}
+
+var callSecret = func() (k [32]byte) {
+	_, _ = rand.Read(k[:]) // never fails (crypto/rand)
+	return k
+}()
