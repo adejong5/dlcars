@@ -400,8 +400,12 @@
 }
 .dash-live .pill .val { margin-left: 0.5em; }
 /* The label in capitals, written in its own case; the value as it is, so
-   a unit keeps its case (Mb/s). */
+   a unit keeps its case (Mb/s), unless it is one of the item's state words
+   (.val-word, in a cell or a cascade; .ro-word, in a readout), whose unit
+   keeps its case (.val-unit). */
 .dash-live .pill > span:not(.val) { text-transform: uppercase; }
+.val-word, .ro-word { text-transform: uppercase; }
+.val-word .val-unit { text-transform: none; }
 .dash-live .pillbox { grid-gap: var(--gap-wide) var(--gap-narrow); margin: 0.5rem auto; }
 .dash-live .pillbox.pb-1 { grid-template-columns: 1fr; }
 .dash-live .pillbox.pb-3 { grid-template-columns: 1fr 1fr 1fr; }
@@ -1396,7 +1400,7 @@
   background-color: rgba(0, 0, 0, 0.6); cursor: pointer; }
 .alert-symbol-box { position: absolute; left: 20%; top: 25%; width: 60%; height: 50%; }
 .alert-symbol { display: block; width: 100%; height: 100%; overflow: visible; }
-.alert-text { font-family: "Antonio", "Arial Narrow", sans-serif; font-weight: bold; }
+.alert-text { font-family: "Antonio", "Arial Narrow", sans-serif; font-weight: bold; text-transform: uppercase; }
 .alert-band { position: absolute; left: 0; right: 0; height: 0; }
 .alert-dashes { position: absolute; left: 0; right: 0; background-position: 50% 0; }
 .alert-emblem { position: absolute; left: 50%; top: 0; background-color: black;

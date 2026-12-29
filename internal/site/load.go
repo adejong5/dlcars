@@ -2926,7 +2926,7 @@ func (b *builder) elem(kind string, it itemYAML) Elem {
 		e.Series = b.series(it.Entity, it.line, m)
 	default: // cells, cascade
 		e.Kind = ElemTile
-		e.Tile = view.TileSpec{Label: str(m.Name), Short: str(m.ShortName), Unit: str(m.Unit), Format: formatter(m), Animations: b.animations(it.Entity, m)}
+		e.Tile = view.TileSpec{Label: str(m.Name), Short: str(m.ShortName), Unit: str(m.Unit), Format: formatter(m), States: m.States, Animations: b.animations(it.Entity, m)}
 		if kind == KindCascade {
 			e.Tile.Label, e.Tile.Short = "", ""
 		}

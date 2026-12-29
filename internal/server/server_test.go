@@ -500,7 +500,7 @@ func TestTwoStateCell(t *testing.T) {
 	rr := httptest.NewRecorder()
 	h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/ex/_/cells/ops-3", nil))
 	body := rr.Body.String()
-	for _, s := range []string{`class="cell-lit lit-on"`, `class="val anim-blink">OPEN`} {
+	for _, s := range []string{`class="cell-lit lit-on"`, `class="val val-word anim-blink">Open`} {
 		if !strings.Contains(body, s) {
 			t.Fatalf("airlock cell missing %q: %s", s, body)
 		}

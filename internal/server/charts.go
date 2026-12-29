@@ -483,7 +483,7 @@ func (s *Server) chartRequest(ctx context.Context, cs chartSource, sp *chart.Spe
 			if req.Words == nil {
 				req.Words = map[string]map[string]string{}
 			}
-			req.Words[se.Entity] = se.States
+			req.Words[se.Entity] = chartWords(se.States)
 		}
 		switch {
 		case value && se.Stats == nil && se.Group == nil:
@@ -723,4 +723,15 @@ func (s *Server) resultsPrint(ids []string) string {
 		b.WriteByte(0)
 	}
 	return b.String()
+}
+
+// chartWords are a rangeBar's state words as its bars draw them: in
+// capitals, as the pages draw state words, written in the chart's SVG
+// because the chart sizes its labels by their text.
+func chartWords(states map[string]string) map[string]string {
+	out := make(map[string]string, len(states))
+	for k, w := range states {
+		out[k] = strings.ToUpper(w)
+	}
+	return out
 }

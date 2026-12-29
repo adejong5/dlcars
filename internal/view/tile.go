@@ -9,10 +9,12 @@ import (
 type Tile struct {
 	Label     string // static label text
 	Short     string // its short form, drawn in place of Label; "" none
-	Value     string // formatted value (+unit), or Placeholder when unavailable
+	Value     string // formatted value (+unit), or Placeholder when unavailable; a Word without its unit
+	Unit      string // a Word's unit, drawn after it in its own case; "" otherwise
 	Anim      string // the value's animation classes (anim-blink …), or ""
 	AnimStyle string // its inline animation timing, or ""
 	Lit       string // "on" or "off" for a two-state entity (colored like a toggle); "" otherwise
+	Word      bool   // Value is one of the item's state words, drawn in capitals
 	OK        bool   // false when the state is missing/unavailable
 	// Waiting: a text shows a Jinja2 template's own text, for want of a result: dimmed.
 	Waiting bool
@@ -24,6 +26,9 @@ type TileSpec struct {
 	Short  string // its short form, drawn in place of Label; "" none
 	Unit   string
 	Format Formatter // nil → raw value passthrough
+	// States are the item's words for states, which Format writes: a
+	// value that is one is a Word.
+	States map[string]string
 	// Animations are the item's, in order: the first whose condition
 	// holds plays.
 	Animations []Animation
@@ -73,12 +78,18 @@ func RenderTile(sp TileSpec, raw string, known bool) Tile {
 	if sp.Format != nil {
 		val = sp.Format(raw)
 	}
-	val += sp.Unit
+	_, word := sp.States[strings.TrimSpace(raw)]
+	unit := ""
+	if word {
+		unit = sp.Unit
+	} else {
+		val += sp.Unit
+	}
 
 	lit := ""
 	switch strings.TrimSpace(raw) {
 	case "on", "off":
 		lit = strings.TrimSpace(raw)
 	}
-	return Tile{Label: sp.Label, Short: sp.Short, Value: val, Anim: anim, AnimStyle: animStyle, Lit: lit, OK: true}
+	return Tile{Label: sp.Label, Short: sp.Short, Value: val, Unit: unit, Anim: anim, AnimStyle: animStyle, Lit: lit, Word: word, OK: true}
 }

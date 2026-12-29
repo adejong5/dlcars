@@ -138,7 +138,7 @@ everything needed; then use sensible defaults and say what you chose.
   - `cells` for states and short values, `columns: 1` for long names.
   - `meters` for one number against a range (`max` required).
   - `readouts` for a labeled value: a number, or any state (`home`, `open`,
-    a `states` word such as MOTION). `max` is optional; on a number it sets
+    a `states` word such as `Motion`). `max` is optional; on a number it sets
     the colors.
   - `bars` for a few values against a maximum.
   - `cascade` for many numbers, in threes per column, without labels.

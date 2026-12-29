@@ -24,4 +24,4 @@ pages:
           type: cells
           columns: 1
           items:
-            - { entity: sun.sun, name: Sun, states: { above_horizon: DAY, below_horizon: NIGHT } }
+            - { entity: sun.sun, name: Sun, states: { above_horizon: Day, below_horizon: Night } }

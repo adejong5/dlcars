@@ -53,7 +53,7 @@ pages:
 		`<span class="side-slot" sse-swap="state-1"><div class="side-button side-state toggle-off" style="--inactive-color:var(--block-5-fill)">Lights &middot; DARK</div></span>`,
 		`href="b" style="background-color:var(--block-6-fill)">04<span class="block-code">-Deck</span></a>`,
 		// Unavailable, in its own colors; its name hidden but read out.
-		`<div class="side-button side-state toggle-unavailable" style="--active-color:var(--red);--inactive-color:var(--block-7-fill);--unavailable-color:#111111" aria-label="input_select.deck UNAVAILABLE" title="input_select.deck">UNAVAILABLE</div>`,
+		`<div class="side-button side-state toggle-unavailable" style="--active-color:var(--red);--inactive-color:var(--block-7-fill);--unavailable-color:#111111" aria-label="input_select.deck Unavailable" title="input_select.deck">Unavailable</div>`,
 		// Neither on nor off: off, its state's words spaced, under the
 		// entity's name (its id, with no friendly name).
 		`<div class="side-button side-state toggle-off" style="--inactive-color:var(--block-8-fill)">input_select.crew &middot; not home</div>`,

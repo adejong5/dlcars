@@ -13,6 +13,7 @@ type Readout struct {
 	Label string
 	Short string // its short form, drawn in place of Label; "" none
 	Value string // formatted number or state word (the unit lives in the end cap)
+	Word  bool   // Value is one of the item's state words, drawn in capitals
 	Unit  string
 	Frac  float64 // value position in [Min,Max], clamped 0..1
 	Color string  // coded color for the value and chip; "" the section's
@@ -75,7 +76,7 @@ func RenderReadout(sp ReadoutSpec, raw string, known bool) Readout {
 		}
 	}
 	if w, ok := sp.States[s]; ok {
-		ro.Value = w
+		ro.Value, ro.Word = w, true
 	}
 	return ro
 }
@@ -115,5 +116,5 @@ func textCh(s string) float64 {
 
 // StateText is a state as words: Home Assistant's state value with its
 // underscores as spaces (not_home is "not home", above_horizon "above
-// horizon"), as the page's capitals show it.
+// horizon").
 func StateText(state string) string { return strings.ReplaceAll(state, "_", " ") }

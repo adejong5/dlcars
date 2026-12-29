@@ -54,7 +54,7 @@
           "anyOf": [
             {
               "additionalProperties": false,
-              "description": "The symbol's text: text: { alert_text: { content: … }, sub_text: { content: … } }. Their defaults are ALERT and CONDITION: RED (and so on); either may be a template, such as {{ states('input_text.lcards_alert_message') }}, LCARdS's alert message helper.",
+              "description": "The symbol's text: text: { alert_text: { content: … }, sub_text: { content: … } }. Their defaults are Alert and Condition: red (and so on), and the symbol draws them in capitals; either may be a template, such as {{ states('input_text.lcards_alert_message') }}, LCARdS's alert message helper.",
               "properties": {
                 "text": {
                   "anyOf": [
@@ -122,7 +122,7 @@
               "$ref": "#/definitions/template"
             }
           ],
-          "description": "The symbol's text: text: { alert_text: { content: … }, sub_text: { content: … } }. Their defaults are ALERT and CONDITION: RED (and so on); either may be a template, such as {{ states('input_text.lcards_alert_message') }}, LCARdS's alert message helper."
+          "description": "The symbol's text: text: { alert_text: { content: … }, sub_text: { content: … } }. Their defaults are Alert and Condition: red (and so on), and the symbol draws them in capitals; either may be a template, such as {{ states('input_text.lcards_alert_message') }}, LCARdS's alert message helper."
         },
         "auto_dismiss_seconds": {
           "anyOf": [
@@ -191,7 +191,7 @@
           "anyOf": [
             {
               "additionalProperties": false,
-              "description": "The symbol's text: text: { alert_text: { content: … }, sub_text: { content: … } }. Their defaults are ALERT and CONDITION: RED (and so on); either may be a template, such as {{ states('input_text.lcards_alert_message') }}, LCARdS's alert message helper.",
+              "description": "The symbol's text: text: { alert_text: { content: … }, sub_text: { content: … } }. Their defaults are Alert and Condition: red (and so on), and the symbol draws them in capitals; either may be a template, such as {{ states('input_text.lcards_alert_message') }}, LCARdS's alert message helper.",
               "properties": {
                 "text": {
                   "anyOf": [
@@ -259,7 +259,7 @@
               "$ref": "#/definitions/template"
             }
           ],
-          "description": "The symbol's text: text: { alert_text: { content: … }, sub_text: { content: … } }. Their defaults are ALERT and CONDITION: RED (and so on); either may be a template, such as {{ states('input_text.lcards_alert_message') }}, LCARdS's alert message helper."
+          "description": "The symbol's text: text: { alert_text: { content: … }, sub_text: { content: … } }. Their defaults are Alert and Condition: red (and so on), and the symbol draws them in capitals; either may be a template, such as {{ states('input_text.lcards_alert_message') }}, LCARdS's alert message helper."
         },
         "auto_dismiss_seconds": {
           "anyOf": [
@@ -762,14 +762,14 @@
               "additionalProperties": {
                 "type": "string"
               },
-              "description": "An entity button: words for its states, as an item's: { on: MOTION, off: CLEAR }; default the state, its _ as spaces.",
+              "description": "An entity button: words for its states, as an item's: { on: Motion, off: Clear }; default the state, its _ as spaces.",
               "type": "object"
             },
             {
               "$ref": "#/definitions/template"
             }
           ],
-          "description": "An entity button: words for its states, as an item's: { on: MOTION, off: CLEAR }; default the state, its _ as spaces."
+          "description": "An entity button: words for its states, as an item's: { on: Motion, off: Clear }; default the state, its _ as spaces."
         },
         "tap_action": {
           "anyOf": [
@@ -1869,14 +1869,14 @@
               "additionalProperties": {
                 "type": "string"
               },
-              "description": "Display words for states: { on: OPEN, off: CLOSED }.",
+              "description": "Display words for states, written in their own case and drawn in capitals: { on: Open, off: Closed }.",
               "type": "object"
             },
             {
               "$ref": "#/definitions/template"
             }
           ],
-          "description": "Display words for states: { on: OPEN, off: CLOSED }."
+          "description": "Display words for states, written in their own case and drawn in capitals: { on: Open, off: Closed }."
         },
         "unit": {
           "anyOf": [
@@ -2024,14 +2024,14 @@
               "additionalProperties": {
                 "type": "string"
               },
-              "description": "Display words for states: { on: OPEN, off: CLOSED }.",
+              "description": "Display words for states, written in their own case and drawn in capitals: { on: Open, off: Closed }.",
               "type": "object"
             },
             {
               "$ref": "#/definitions/template"
             }
           ],
-          "description": "Display words for states: { on: OPEN, off: CLOSED }."
+          "description": "Display words for states, written in their own case and drawn in capitals: { on: Open, off: Closed }."
         },
         "unit": {
           "anyOf": [
@@ -2407,14 +2407,14 @@
               "additionalProperties": {
                 "type": "string"
               },
-              "description": "Display words for states: { on: OPEN, off: CLOSED }.",
+              "description": "Display words for states, written in their own case and drawn in capitals: { on: Open, off: Closed }.",
               "type": "object"
             },
             {
               "$ref": "#/definitions/template"
             }
           ],
-          "description": "Display words for states: { on: OPEN, off: CLOSED }."
+          "description": "Display words for states, written in their own case and drawn in capitals: { on: Open, off: Closed }."
         },
         "unit": {
           "anyOf": [
@@ -2954,14 +2954,14 @@
               "additionalProperties": {
                 "type": "string"
               },
-              "description": "Display words for states: { on: OPEN, off: CLOSED }.",
+              "description": "Display words for states, written in their own case and drawn in capitals: { on: Open, off: Closed }.",
               "type": "object"
             },
             {
               "$ref": "#/definitions/template"
             }
           ],
-          "description": "Display words for states: { on: OPEN, off: CLOSED }."
+          "description": "Display words for states, written in their own case and drawn in capitals: { on: Open, off: Closed }."
         },
         "unit": {
           "anyOf": [
@@ -4561,7 +4561,7 @@
         "states": {
           "anyOf": [
             {
-              "description": "rangeBar: the states to draw, a list of exact states and active, inactive, unavailable, above:N, between:N:M; default every state. A mapping gives the words on their bars too: { on: OPEN, off: CLOSED }.",
+              "description": "rangeBar: the states to draw, a list of exact states and active, inactive, unavailable, above:N, between:N:M; default every state. A mapping gives the words on their bars too, drawn in capitals: { on: Open, off: Closed }.",
               "oneOf": [
                 {
                   "type": "string"
@@ -4591,7 +4591,7 @@
               "$ref": "#/definitions/template"
             }
           ],
-          "description": "rangeBar: the states to draw, a list of exact states and active, inactive, unavailable, above:N, between:N:M; default every state. A mapping gives the words on their bars too: { on: OPEN, off: CLOSED }."
+          "description": "rangeBar: the states to draw, a list of exact states and active, inactive, unavailable, above:N, between:N:M; default every state. A mapping gives the words on their bars too, drawn in capitals: { on: Open, off: Closed }."
         },
         "statistics": {
           "anyOf": [

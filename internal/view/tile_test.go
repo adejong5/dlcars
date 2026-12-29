@@ -40,8 +40,9 @@ func TestRenderTileUnavailable(t *testing.T) {
 // Two-state entities (binary sensors, switches shown read-only) report on/off
 // so the cell is colored like a toggle; other states don't.
 func TestRenderTileLit(t *testing.T) {
-	motion := TileSpec{Label: "Hall", Format: Map(map[string]string{"on": "MOTION", "off": "CLEAR"})}
-	if tl := RenderTile(motion, "on", true); tl.Lit != "on" || tl.Value != "MOTION" {
+	words := map[string]string{"on": "Motion", "off": "Clear"}
+	motion := TileSpec{Label: "Hall", Format: Map(words), States: words}
+	if tl := RenderTile(motion, "on", true); tl.Lit != "on" || tl.Value != "Motion" || !tl.Word {
 		t.Fatalf("on: %+v", tl)
 	}
 	if tl := RenderTile(motion, "off", true); tl.Lit != "off" {
@@ -80,5 +81,20 @@ func TestRenderTileAnimations(t *testing.T) {
 	}
 	if tl := RenderTile(TileSpec{Animations: []Animation{{Preset: "blink"}}}, "12", true); tl.Anim != "anim-blink" {
 		t.Fatalf("always: %+v", tl)
+	}
+}
+
+// A value that is one of the item's state words is a Word, its unit apart
+// to keep its own case; the page draws the word in capitals. A number with
+// its unit, or a state with no word, isn't one.
+func TestRenderTileWord(t *testing.T) {
+	sp := TileSpec{Unit: " Mb/s", Format: Map(map[string]string{"off": "Offline"}), States: map[string]string{"off": "Offline"}}
+	if tl := RenderTile(sp, "off", true); !tl.Word || tl.Value != "Offline" || tl.Unit != " Mb/s" {
+		t.Errorf("word: %+v", tl)
+	}
+	for _, raw := range []string{"12.4", "standby"} {
+		if tl := RenderTile(sp, raw, true); tl.Word {
+			t.Errorf("%s: %+v", raw, tl)
+		}
 	}
 }

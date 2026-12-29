@@ -512,10 +512,15 @@ func (s *Server) renderCascade(id string, elems []site.Elem) [][]cascadeCell {
 			e, waiting := s.resolveElem(fmt.Sprintf("%s.%d", id, j), elems[j])
 			st, ok := s.src.State(e.Entity)
 			t := view.RenderTile(e.Tile, st.State, ok)
-			c := cascadeCell{Row: (i/cascadeRows+j-i)%7 + 1, Text: t.Value, Anim: t.Anim, AnimStyle: t.AnimStyle, Delay: phase}
-			if waiting {
-				c.Cls = "tpl-waiting"
+			c := cascadeCell{Row: (i/cascadeRows+j-i)%7 + 1, Text: t.Value, Unit: t.Unit, Anim: t.Anim, AnimStyle: t.AnimStyle, Delay: phase}
+			var cls []string
+			if t.Word {
+				cls = append(cls, "val-word")
 			}
+			if waiting {
+				cls = append(cls, "tpl-waiting")
+			}
+			c.Cls = strings.Join(cls, " ")
 			col = append(col, c)
 		}
 		cols = append(cols, col)
@@ -947,7 +952,7 @@ func newToggle(c site.Control, l site.ButtonLook, n int, st ha.State, on bool) s
 	gone := !on && unavailable(st.State)
 	state := stateContent(l.StateContent, st, onoff(on))
 	if gone {
-		state = "UNAVAILABLE"
+		state = "Unavailable"
 	}
 	return serverToggle{ID: c.ID, Look: n, Label: c.Label, Short: c.Short, State: state,
 		ShowName: l.ShowName, ShowState: l.ShowState, On: on, Unavailable: gone, Colors: lookColors(l)}
@@ -969,7 +974,7 @@ func (s *Server) stateView(b stateButton) serverToggle {
 	switch {
 	case ok:
 	case gone:
-		word = "UNAVAILABLE"
+		word = "Unavailable"
 	default:
 		word = view.StateText(st.State)
 	}
@@ -1177,11 +1182,13 @@ func demoToggle(on bool) serverToggle {
 	return serverToggle{ID: demoToggleID, Label: "Demo", State: onoff(on), ShowName: true, ShowState: true, On: on}
 }
 
+// onoff is a two-state word as the server writes it, in its own case; the
+// stylesheet draws it in capitals.
 func onoff(on bool) string {
 	if on {
-		return "ON"
+		return "On"
 	}
-	return "OFF"
+	return "Off"
 }
 
 // ── Component demo (/components) ───────────────────────────────────
@@ -1189,6 +1196,7 @@ func onoff(on bool) string {
 type cascadeCell struct {
 	Row       int
 	Text      string
+	Unit      string // a state word's unit (view.Tile.Unit), in its own case
 	Cls       string // extra classes for the cell
 	Anim      string // the value's animation classes (view.Tile.Anim)
 	AnimStyle string // and its timing

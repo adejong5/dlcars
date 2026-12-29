@@ -22,12 +22,13 @@ const (
 	evAlertMessage = "alert-message"
 )
 
-// conditionText is each condition's text under ALERT on LCARdS's alert
-// symbol. Its colors, from LCARdS's alert component presets, are in
+// conditionText is each condition's text under "Alert" on LCARdS's alert
+// symbol, in its own case: the stylesheet draws the symbol's texts in
+// capitals. Its colors, from LCARdS's alert component presets, are in
 // components.compat.css.
 var conditionText = map[string]string{
-	"red_alert": "CONDITION: RED", "yellow_alert": "CONDITION: YELLOW", "blue_alert": "CONDITION: BLUE",
-	"gray_alert": "CONDITION: GRAY", "black_alert": "CONDITION: BLACK",
+	"red_alert": "Condition: red", "yellow_alert": "Condition: yellow", "blue_alert": "Condition: blue",
+	"gray_alert": "Condition: gray", "black_alert": "Condition: black",
 }
 
 // overlayView is the overlay a page shows: nothing unless Mode is set.
@@ -146,7 +147,7 @@ func (s *Server) overlayFor(r *http.Request, ix *index, mode string) overlayView
 		return overlayView{}
 	}
 	l := s.resolveOverlay(ov.For(mode), mode)
-	v := overlayView{Mode: mode, AlertText: "ALERT", SubText: text,
+	v := overlayView{Mode: mode, AlertText: "Alert", SubText: text,
 		Band: l.Display == "band", BandH: 32, Emblem: !l.NoEmblem,
 		Reset: l.DismissMode == "reset" || l.DismissMode == "auto-reset"}
 	if l.DismissMode == "auto-dismiss" || l.DismissMode == "auto-reset" {

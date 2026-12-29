@@ -216,7 +216,7 @@ but `off`.
   sources:
     - { entity: climate.hall, name: Hall, min_duration: 10min }
     - { entity: media_player.lounge, name: Lounge, states: [active] }
-    - { entity: binary_sensor.front_door, name: Door, states: { on: OPEN, off: CLOSED } }
+    - { entity: binary_sensor.front_door, name: Door, states: { on: Open, off: Closed } }
 ```
 
 `min_duration` folds a state shorter than it into the one before, so a
@@ -429,7 +429,7 @@ Each source is one series:
 | `opacity` |  | Fill opacity, 0–1; default 0.7. |
 | `statistics` |  | Plot long-term statistics: `{ type, period }`, type `mean`, `min`, `max`, `sum`, `state`, `change` (default `mean`), period `5minute`, `hour`, `day`, `week`, `month` (default `hour`). |
 | `group_by` |  | Combine readings into time buckets: `{ duration, func, fill }`, func `avg`, `min`, `max`, `median`, `sum`, `first`, `last`, `delta`, `diff`, `minmax`, `ohlc`, `box` (default `avg`; `minmax`, `ohlc` and `box` are for `rangeArea`, `candlestick` and `boxPlot`), fill `last`, `null`, `zero` (default `last`). |
-| `states` |  | `rangeBar`: the states to draw, a list of exact states and `active`, `inactive`, `unavailable`, `above:N`, `between:N:M`; default every state. A mapping gives the words on their bars too: `{ on: OPEN, off: CLOSED }`. |
+| `states` |  | `rangeBar`: the states to draw, a list of exact states and `active`, `inactive`, `unavailable`, `above:N`, `between:N:M`; default every state. A mapping gives the words on their bars too, drawn in capitals: `{ on: Open, off: Closed }`. |
 | `min_duration` |  | `rangeBar`: states shorter than this join the one before, like `10min`. |
 | `yaxis_id` |  | Plot it on the `yaxis` with this `id`; default the first. |
 | `path` |  | `sunburst`: the rings it sits in, from the middle out, like `[Deck 1, Bridge]`. |

@@ -78,7 +78,7 @@ func TestAlertOverlay(t *testing.T) {
 	rr := serve(t, srv, cookieReq("GET", "/t/_/alert", nil, alertCookie, alertGreen))
 	body := rr.Body.String()
 	mustContain(t, body, `<div id="alert-overlay" hx-swap-oob="true">`, `class="alert-overlay alert-red_alert"`,
-		">ALERT</text>", ">CONDITION: RED</text>", `class="alert-backdrop" hx-post="_/alert/dismiss" hx-vals='{"mode":"red_alert"}'`)
+		">Alert</text>", ">Condition: red</text>", `class="alert-backdrop" hx-post="_/alert/dismiss" hx-vals='{"mode":"red_alert"}'`)
 	if strings.Contains(body, "load delay") {
 		t.Error("dismiss mode starts a timer")
 	}
@@ -103,7 +103,7 @@ func TestAlertOverlay(t *testing.T) {
 	// A new mode shows again, and forgets the dismiss.
 	setAlertMode(t, srv, "yellow_alert")
 	rr = serve(t, srv, cookieReq("GET", "/t/_/alert", nil, alertCookie, "red_alert", alertDismissed, "red_alert"))
-	mustContain(t, rr.Body.String(), `class="alert-overlay alert-yellow_alert"`, "CONDITION: YELLOW")
+	mustContain(t, rr.Body.String(), `class="alert-overlay alert-yellow_alert"`, "Condition: yellow")
 	if c, ok := cookie(rr, alertDismissed); !ok || c.MaxAge >= 0 {
 		t.Error("a new mode keeps the dismiss")
 	}
@@ -152,11 +152,11 @@ func TestAlertOverlaySettings(t *testing.T) {
 	setAlertMode(t, srv, "red_alert")
 	body := serve(t, srv, cookieReq("GET", "/t/a", nil, alertCookie, "red_alert")).Body.String()
 	mustContain(t, body, `alert-red_alert alert-banded`, `class="alert-band" style="top: 70%"`,
-		`style="height: 40px; margin-top: -20px"`, `width: 217px; height: 160px`, ">RED ALERT</text>", ">CONDITION: RED</text>")
+		`style="height: 40px; margin-top: -20px"`, `width: 217px; height: 160px`, ">RED ALERT</text>", ">Condition: red</text>")
 
 	setAlertMode(t, srv, "blue_alert")
 	body = serve(t, srv, cookieReq("GET", "/t/a", nil, alertCookie, "blue_alert")).Body.String()
-	mustContain(t, body, `class="alert-backdrop"`, ">CONDITION: BLUE</text>") // the helper empty
+	mustContain(t, body, `class="alert-backdrop"`, ">Condition: blue</text>") // the helper empty
 	srv.src.CallService("input_text", "set_value", map[string]any{"value": "SECURITY LOCKDOWN"}, map[string]any{"entity_id": "input_text.lcards_alert_message"})
 	srv.tpl.Settle()
 	ix, _ := srv.siteIndex("t")
@@ -215,5 +215,5 @@ func TestAlertOverlayTemplateProblem(t *testing.T) {
 	}
 	setAlertMode(t, srv, "red_alert")
 	body := serve(t, srv, cookieReq("GET", "/t/a", nil, alertCookie, "red_alert")).Body.String()
-	mustContain(t, body, ">CONDITION: RED</text>") // its default
+	mustContain(t, body, ">Condition: red</text>") // its default
 }
