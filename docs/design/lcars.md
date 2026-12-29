@@ -10,7 +10,7 @@ home onto pages. For how to build them, see
 [site file reference](../site-file/README.md).
 
 <!-- generated: spec-statement -->
-> **Duotronic LCARS follows [lcars-spec](https://github.com/adejong5/lcars-spec), Console level, as of 29 December 2026 ([`cf899ac`](https://github.com/adejong5/lcars-spec/tree/cf899ac9207a8cd7c08d6d08f48d4af08943ef76)). Classic look, in each of its themes. Except C6 and T2.**
+> **Duotronic LCARS follows [lcars-spec](https://github.com/adejong5/lcars-spec), Console level, as of 29 December 2026 ([`cf899ac`](https://github.com/adejong5/lcars-spec/tree/cf899ac9207a8cd7c08d6d08f48d4af08943ef76)). Classic look, in each of its themes. Except T2.**
 >
 > [What it doesn't meet](spec-check.md#what-it-doesnt-meet) says why; [what the site file decides](spec-check.md#what-the-site-file-decides) is up to each dashboard.
 <!-- end generated -->
@@ -297,7 +297,8 @@ Every theme exposes a fixed set of **named colors** (the palette: `gold`,
 alert, the levels. Components reference roles; a site file may reach for a
 named color, but never an alert or level color for looks. The names are
 the same in every theme; the role assignments are what a theme changes
-([Themes](themes.md)).
+([Themes](themes.md)), the level colors included, so long as they still
+read from low to high at a glance.
 
 #### Animations
 

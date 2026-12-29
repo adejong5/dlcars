@@ -77,10 +77,19 @@ orange and light blue for the series, HA-LCARS's gray for the grid, its
 light gray for the labels and its orange for a gauge's value. HA-LCARS keeps
 these in its shared palette, so they are the same in every theme.
 
-Three things don't change with the theme, because their color carries a
-meaning: the **level colors** of meters and readouts (cool, warm, alert),
-the **alert red**, and any color the **site file** sets. HA-LCARS's own
-status colors don't fit the first two: its error color is a near-black red
+Two things don't change with the theme, because their color carries a
+meaning: the **alert red**, and any color the **site file** sets.
+
+The **level colors**, the low, medium and high of meters, readouts and
+gauges, carry a meaning too, but in their order, not in the colors
+themselves. A theme may set its own, as long as they read from low to high
+at a glance, as the LCARS specification's
+[C6](https://github.com/adejong5/lcars-spec/blob/cf899ac9207a8cd7c08d6d08f48d4af08943ef76/spec/color.md#c6-levels-read-as-low-medium-and-high-at-a-glance)
+asks: from cool to hot (a blue, a yellow or orange, a red) or from dark to
+light, each a plain step from the next. `TestLevelColorsReadInOrder`, in
+`internal/render`, checks every theme's three. A theme that sets none
+keeps `ice`, `gold` and `mars`, as the HA-LCARS themes do: HA-LCARS's own
+status colors don't read in order, and its error color is a near-black red
 in most themes.
 
 ## Writing a theme
@@ -113,7 +122,7 @@ The component roles, with their defaults in `components.compat.css`:
 | `--bar-fill-color` | Bar fills when the site file sets no color |
 | `--bezel-top-color`, `--bezel-mid-color`, `--bezel-bottom-color` | The pieces of a control cluster's bezel when the site file sets no color |
 | `--pill-1-color` … `--pill-6-color`, `--pill-1-text` … | Status cells, by position |
-| `--level-low`, `--level-mid`, `--level-high` | The default meter and readout colors |
+| `--level-low`, `--level-mid`, `--level-high` | The default meter, readout and gauge colors, low to high, in an order read at a glance |
 | `--chart-1-color` … `--chart-6-color` | [Chart](../site-file/charts.md) series, in order, when the site file sets no color |
 | `--chart-grid-color`, `--chart-axis-color` | A chart's grid lines and its axis labels |
 | `--chart-threshold-color` | Threshold lines that set no color |

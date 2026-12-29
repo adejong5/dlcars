@@ -16,7 +16,7 @@
      Single line — also used as SSE event data. */}}
 {{define "cell"}}{{if .Lit}}<span class="cell-lit lit-{{.Lit}}"></span>{{end}}<span>{{template "item-name" .}}</span><span class="val{{if .Word}} val-word{{end}}{{with .Anim}} {{.}}{{end}}"{{with .AnimStyle}} style="{{css .}}"{{end}}>{{.Value}}{{with .Unit}}<span class="val-unit">{{.}}</span>{{end}}</span>{{if .Waiting}}<i class="tpl-wait" aria-hidden="true"></i>{{end}}{{end}}
 
-{{/* pill-gauge: a value against a range, gradient fill clipped to Frac.
+{{/* pill-gauge: a value against a range, its level colors in steps, clipped to Frac.
      Data: view.Gauge {Label, Display, Frac, OK}. */}}
 {{define "pill-gauge"}}<div class="pill-gauge">
   <div class="fill" style="{{clipinset .Frac}}"></div>
