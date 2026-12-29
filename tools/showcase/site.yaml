@@ -18,6 +18,7 @@ controls:
     name: Airlock
     entity: lock.airlock_2
     state_classification: { inactive: [locked], else: active }
+    tap_action: { action: toggle, confirmation: true }
   deflector:   { name: Deflector, entity: switch.deflector }
   tractor:     { name: Tractor, entity: switch.tractor_beam }
   transporter: { name: Transporter, entity: switch.transporter }

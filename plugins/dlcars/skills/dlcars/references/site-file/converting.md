@@ -94,7 +94,7 @@ controls:
   front_door:
     name: Front Door
     entity: lock.front_door
-    tap_action: { action: toggle }
+    tap_action: { action: toggle, confirmation: true }   # a lock asks first
     state_classification: { inactive: [locked], else: active }
 
 pages:

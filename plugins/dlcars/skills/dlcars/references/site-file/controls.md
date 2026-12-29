@@ -10,7 +10,10 @@ buttons under the banner), in a `controls` section's `groups`
 ```yaml
 controls:
   porch: { name: Porch, entity: light.porch }   # a press toggles it
-  front_door: { name: Front Door, entity: lock.front_door }
+  front_door:                                   # a press asks first: UNLOCK FRONT DOOR
+    name: Front Door
+    entity: lock.front_door
+    tap_action: { action: toggle, confirmation: true }
   evening:
     name: Evening
     entity: scene.evening
@@ -228,6 +231,7 @@ controls:
   front_door:
     name: Front Door
     entity: lock.front_door
+    tap_action: { action: toggle, confirmation: true }
     state_classification: { inactive: [locked], else: active }
 ```
 

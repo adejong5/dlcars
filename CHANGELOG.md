@@ -50,6 +50,14 @@ says what a release may change.
   capitals, so screen readers read them as words: On, Off, Unavailable, the
   presets' words and the alert symbol's texts; a site file's `states` words
   and alert texts show in capitals whatever their case.
+- `dlcars check` and the Core warn about a lock, alarm panel or garage door
+  that doesn't ask first, a control's colors under 4.5:1, a name written in
+  capitals, a page link beside a control in the sidebar and more than four
+  quick actions, each citing the LCARS specification's rule:
+  [Design warnings](https://lcars.duotronic.dev/site-file/#design-warnings).
+- The documentation states which rules of the LCARS specification Duotronic
+  LCARS follows, at a pinned commit, which the server keeps and which a site
+  file decides: [Checking against the spec](https://lcars.duotronic.dev/design/spec-check).
 
 ### Fixed
 - Controls that are off read clearly: white text on the default off color, and

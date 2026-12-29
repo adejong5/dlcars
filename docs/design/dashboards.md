@@ -2,9 +2,10 @@
 
 How to design a Duotronic LCARS page: structuring information, picking a
 component for each kind of data, and deciding what is a read-only display and
-what is a control. The visual vocabulary is described in
-[the LCARS design language](lcars.md); this page applies it to Duotronic LCARS and
-its [site file](../site-file/README.md).
+what is a control. The visual vocabulary is the
+[LCARS specification](spec-check.md)'s, with Duotronic LCARS's own parts in
+[the LCARS design language](lcars.md); this page applies them to its
+[site file](../site-file/README.md).
 
 ## The information hierarchy
 

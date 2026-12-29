@@ -85,6 +85,26 @@ its site's `warnings` in `/healthz`. `check` exits with status 0 when the file
 loads (`-strict` makes warnings count), 1 when it has problems, and 2 when it
 can't run; `-offline` skips Home Assistant.
 
+### Design warnings
+
+Loading the file, with or without Home Assistant, also warns about a few
+rules of the [LCARS specification](../design/spec-check.md) that a site
+file can be seen to miss. Each warning ends with the rule's id, and each
+looks only for a clear miss, so a site that follows the rule another way
+isn't told it doesn't:
+
+| Warns about | Rule |
+|---|---|
+| A control that locks or unlocks a lock, arms or disarms an alarm panel (`toggle`, or `lock.unlock`, `lock.open`, `alarm_control_panel.alarm_disarm`), or opens a cover whose id says it is a garage door or a gate (`cover.garage_door`, `cover.front_gate`: `toggle`, `cover.open_cover`, `cover.toggle`), with no `confirmation` | N2 |
+| A control whose own `color` and `text_color`, on or off, have a contrast under 4.5:1; only colors the site file fixes (`#hex`, `rgb()`, `black`, `white`, a palette name), not a theme's variable or a color without its text color | C8 |
+| A control's or item's `name`, a button's `name` or a page's `title` written all in capitals with a word of five letters or more (ALL CLEAR, not HVAC or NCC-1701); `short_name` is exempt | X5 |
+| A page link and a control side by side in the `sidebar` or a sidebar panel, with no label or entity button between them | Y4 |
+| A page with more than four `quick_actions` | I3 |
+
+```
+home.yaml:12: warning: control "front_door" locks and unlocks lock.front_door without asking first: add confirmation: true to its tap_action (lcars-spec N2)
+```
+
 The file is plain YAML. Home Assistant's `!include` is not supported; keep
 the whole site in one file.
 

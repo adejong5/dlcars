@@ -1,0 +1,868 @@
+{
+  "source": "https://github.com/adejong5/lcars-spec",
+  "commit": "cf899ac9207a8cd7c08d6d08f48d4af08943ef76",
+  "date": "2026-12-29",
+  "rules": [
+    {
+      "id": "A1",
+      "title": "The size of the sign matches the size of the trouble",
+      "page": "spec/alerts.md",
+      "anchor": "a1-the-size-of-the-sign-matches-the-size-of-the-trouble",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "A2",
+      "title": "Red means act now, and yellow means be ready",
+      "page": "spec/alerts.md",
+      "anchor": "a2-red-means-act-now-and-yellow-means-be-ready",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "A3",
+      "title": "An alert says what it is in words",
+      "page": "spec/alerts.md",
+      "anchor": "a3-an-alert-says-what-it-is-in-words",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "A4",
+      "title": "An alert does not hide the way to act on it",
+      "page": "spec/alerts.md",
+      "anchor": "a4-an-alert-does-not-hide-the-way-to-act-on-it",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "A5",
+      "title": "An alert shows on every screen",
+      "page": "spec/alerts.md",
+      "anchor": "a5-an-alert-shows-on-every-screen",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "A6",
+      "title": "A missing value shows dashes",
+      "page": "spec/alerts.md",
+      "anchor": "a6-a-missing-value-shows-dashes",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "A7",
+      "title": "A screen that has lost its source says so",
+      "page": "spec/alerts.md",
+      "anchor": "a7-a-screen-that-has-lost-its-source-says-so",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "A8",
+      "title": "An old value is marked",
+      "page": "spec/alerts.md",
+      "anchor": "a8-an-old-value-is-marked",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "B1",
+      "title": "States",
+      "page": "spec/components/README.md",
+      "anchor": "states",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "B2",
+      "title": "Showing the state",
+      "page": "spec/components/README.md",
+      "anchor": "showing-the-state",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "B3",
+      "title": "Groups of controls",
+      "page": "spec/components/README.md",
+      "anchor": "groups-of-controls",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "B4",
+      "title": "Control or readout",
+      "page": "spec/components/README.md",
+      "anchor": "control-or-readout",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "B5",
+      "title": "Size to press",
+      "page": "spec/components/README.md",
+      "anchor": "size-to-press",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "C1",
+      "title": "A theme fills these roles",
+      "page": "spec/color.md",
+      "anchor": "c1-a-theme-fills-these-roles",
+      "strength": "must",
+      "level": "look",
+      "standing": "Adopted"
+    },
+    {
+      "id": "C2",
+      "title": "The accent is rare",
+      "page": "spec/color.md",
+      "anchor": "c2-the-accent-is-rare",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "C3",
+      "title": "Data stands apart from the frame",
+      "page": "spec/color.md",
+      "anchor": "c3-data-stands-apart-from-the-frame",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "C4",
+      "title": "On, off and unavailable look different",
+      "page": "spec/color.md",
+      "anchor": "c4-on-off-and-unavailable-look-different",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "C5",
+      "title": "Parts that show a state take its color",
+      "page": "spec/color.md",
+      "anchor": "c5-parts-that-show-a-state-take-its-color",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "C6",
+      "title": "Levels read as low, medium and high at a glance",
+      "page": "spec/color.md",
+      "anchor": "c6-levels-read-as-low-medium-and-high-at-a-glance",
+      "strength": "must",
+      "level": "look",
+      "standing": "Adopted"
+    },
+    {
+      "id": "C7",
+      "title": "On a readout, color is never the only sign",
+      "page": "spec/color.md",
+      "anchor": "c7-on-a-readout-color-is-never-the-only-sign",
+      "strength": "must",
+      "level": "look",
+      "standing": "Adopted"
+    },
+    {
+      "id": "C8",
+      "title": "Usable controls have a contrast of at least 4.5 to 1",
+      "page": "spec/color.md",
+      "anchor": "c8-usable-controls-have-a-contrast-of-at-least-45-to-1",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "C9",
+      "title": "An alert recolors the whole theme",
+      "page": "spec/color.md",
+      "anchor": "c9-an-alert-recolors-the-whole-theme",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "C10",
+      "title": "There are five alerts",
+      "page": "spec/color.md",
+      "anchor": "c10-there-are-five-alerts",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "G1",
+      "title": "Two measures set the frame",
+      "page": "spec/geometry.md",
+      "anchor": "g1-two-measures-set-the-frame",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "G2",
+      "title": "The outer curve is a third to two thirds of the bar width",
+      "page": "spec/geometry.md",
+      "anchor": "g2-the-outer-curve-is-a-third-to-two-thirds-of-the-bar-width",
+      "strength": "must",
+      "level": "look",
+      "standing": "Adopted"
+    },
+    {
+      "id": "G3",
+      "title": "The inner curve is about half the outer curve",
+      "page": "spec/geometry.md",
+      "anchor": "g3-the-inner-curve-is-about-half-the-outer-curve",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "G4",
+      "title": "A thin band keeps its width round the bend",
+      "page": "spec/geometry.md",
+      "anchor": "g4-a-thin-band-keeps-its-width-round-the-bend",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "G5",
+      "title": "Matching elbows match exactly",
+      "page": "spec/geometry.md",
+      "anchor": "g5-matching-elbows-match-exactly",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "G6",
+      "title": "A cap is half a circle",
+      "page": "spec/geometry.md",
+      "anchor": "g6-a-cap-is-half-a-circle",
+      "strength": "must",
+      "level": "look",
+      "standing": "Adopted"
+    },
+    {
+      "id": "G7",
+      "title": "The frame keeps its size",
+      "page": "spec/geometry.md",
+      "anchor": "g7-the-frame-keeps-its-size",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "G8",
+      "title": "The look decides how thick the frame is",
+      "page": "spec/geometry.md",
+      "anchor": "g8-the-look-decides-how-thick-the-frame-is",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "G9",
+      "title": "An elbow is two to nine times as wide as its bar is high",
+      "page": "spec/geometry.md",
+      "anchor": "g9-an-elbow-is-two-to-nine-times-as-wide-as-its-bar-is-high",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "I1",
+      "title": "A set of screens is sorted by place or by system",
+      "page": "spec/information.md",
+      "anchor": "i1-a-set-of-screens-is-sorted-by-place-or-by-system",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "I2",
+      "title": "Readings and controls of one system share a screen",
+      "page": "spec/information.md",
+      "anchor": "i2-readings-and-controls-of-one-system-share-a-screen",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "I3",
+      "title": "The most used comes first",
+      "page": "spec/information.md",
+      "anchor": "i3-the-most-used-comes-first",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "I4",
+      "title": "A color keeps its meaning across screens",
+      "page": "spec/information.md",
+      "anchor": "i4-a-color-keeps-its-meaning-across-screens",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "I5",
+      "title": "What can be changed is a control, and what cannot is a readout",
+      "page": "spec/information.md",
+      "anchor": "i5-what-can-be-changed-is-a-control-and-what-cannot-is-a-readout",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "I6",
+      "title": "A screen is mostly parts, with a little black between",
+      "page": "spec/information.md",
+      "anchor": "i6-a-screen-is-mostly-parts-with-a-little-black-between",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "I7",
+      "title": "An empty area is filled in this order",
+      "page": "spec/information.md",
+      "anchor": "i7-an-empty-area-is-filled-in-this-order",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "K1",
+      "title": "A theme changes color, a look changes more",
+      "page": "spec/looks.md",
+      "anchor": "k1-a-theme-changes-color-a-look-changes-more",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "K2",
+      "title": "A screen keeps to one look",
+      "page": "spec/looks.md",
+      "anchor": "k2-a-screen-keeps-to-one-look",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "K3",
+      "title": "A screen is dense, in either look",
+      "page": "spec/looks.md",
+      "anchor": "k3-a-screen-is-dense-in-either-look",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "K4",
+      "title": "There are two looks",
+      "page": "spec/looks.md",
+      "anchor": "k4-there-are-two-looks",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "K5",
+      "title": "The look sets how many colors a frame has",
+      "page": "spec/looks.md",
+      "anchor": "k5-the-look-sets-how-many-colors-a-frame-has",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "L1",
+      "title": "The background is black",
+      "page": "spec/principles.md",
+      "anchor": "l1-the-background-is-black",
+      "strength": "must",
+      "level": "look",
+      "standing": "Adopted"
+    },
+    {
+      "id": "L2",
+      "title": "Elbows make the frame",
+      "page": "spec/principles.md",
+      "anchor": "l2-elbows-make-the-frame",
+      "strength": "must",
+      "level": "look",
+      "standing": "Adopted"
+    },
+    {
+      "id": "L3",
+      "title": "Black gaps part the pieces",
+      "page": "spec/principles.md",
+      "anchor": "l3-black-gaps-part-the-pieces",
+      "strength": "must",
+      "level": "look",
+      "standing": "Adopted"
+    },
+    {
+      "id": "L4",
+      "title": "Color is flat",
+      "page": "spec/principles.md",
+      "anchor": "l4-color-is-flat",
+      "strength": "must",
+      "level": "look",
+      "standing": "Adopted"
+    },
+    {
+      "id": "L5",
+      "title": "Free ends are round, joined ends are square",
+      "page": "spec/principles.md",
+      "anchor": "l5-free-ends-are-round-joined-ends-are-square",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "L6",
+      "title": "Text is condensed capitals",
+      "page": "spec/principles.md",
+      "anchor": "l6-text-is-condensed-capitals",
+      "strength": "must",
+      "level": "look",
+      "standing": "Adopted"
+    },
+    {
+      "id": "L7",
+      "title": "Colors come from one named palette",
+      "page": "spec/principles.md",
+      "anchor": "l7-colors-come-from-one-named-palette",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "L8",
+      "title": "Many small parts surround one large one",
+      "page": "spec/principles.md",
+      "anchor": "l8-many-small-parts-surround-one-large-one",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "M1",
+      "title": "At rest, only small parts move",
+      "page": "spec/motion.md",
+      "anchor": "m1-at-rest-only-small-parts-move",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "M2",
+      "title": "A blink stays readable while dim",
+      "page": "spec/motion.md",
+      "anchor": "m2-a-blink-stays-readable-while-dim",
+      "strength": "must",
+      "level": "look",
+      "standing": "Adopted"
+    },
+    {
+      "id": "M3",
+      "title": "A strobe is fast, and small",
+      "page": "spec/motion.md",
+      "anchor": "m3-a-strobe-is-fast-and-small",
+      "strength": "must",
+      "level": "look",
+      "standing": "Adopted"
+    },
+    {
+      "id": "M4",
+      "title": "A pulse gets brighter",
+      "page": "spec/motion.md",
+      "anchor": "m4-a-pulse-gets-brighter",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "M5",
+      "title": "Fast flashing has a size limit",
+      "page": "spec/motion.md",
+      "anchor": "m5-fast-flashing-has-a-size-limit",
+      "strength": "must",
+      "level": "look",
+      "standing": "Adopted"
+    },
+    {
+      "id": "M6",
+      "title": "Numbers change at once",
+      "page": "spec/motion.md",
+      "anchor": "m6-numbers-change-at-once",
+      "strength": "must",
+      "level": "look",
+      "standing": "Adopted"
+    },
+    {
+      "id": "M7",
+      "title": "Decorative data moves slowly or in small pieces",
+      "page": "spec/motion.md",
+      "anchor": "m7-decorative-data-moves-slowly-or-in-small-pieces",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "M8",
+      "title": "A screen builds outward from its elbows, once",
+      "page": "spec/motion.md",
+      "anchor": "m8-a-screen-builds-outward-from-its-elbows-once",
+      "strength": "must",
+      "level": "look",
+      "standing": "Adopted"
+    },
+    {
+      "id": "M9",
+      "title": "A press shows at once",
+      "page": "spec/motion.md",
+      "anchor": "m9-a-press-shows-at-once",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "M10",
+      "title": "An alert changes the whole screen in one step",
+      "page": "spec/motion.md",
+      "anchor": "m10-an-alert-changes-the-whole-screen-in-one-step",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "M11",
+      "title": "A calmer screen keeps every reading",
+      "page": "spec/motion.md",
+      "anchor": "m11-a-calmer-screen-keeps-every-reading",
+      "strength": "must",
+      "level": "look",
+      "standing": "Adopted"
+    },
+    {
+      "id": "N1",
+      "title": "A press is answered at once",
+      "page": "spec/interaction.md",
+      "anchor": "n1-a-press-is-answered-at-once",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "N2",
+      "title": "A dangerous action asks first",
+      "page": "spec/interaction.md",
+      "anchor": "n2-a-dangerous-action-asks-first",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "N3",
+      "title": "Every screen can be reached from every other",
+      "page": "spec/interaction.md",
+      "anchor": "n3-every-screen-can-be-reached-from-every-other",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "N4",
+      "title": "A large set is split by the job of the console",
+      "page": "spec/interaction.md",
+      "anchor": "n4-a-large-set-is-split-by-the-job-of-the-console",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "N5",
+      "title": "A slider follows the finger",
+      "page": "spec/interaction.md",
+      "anchor": "n5-a-slider-follows-the-finger",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "N6",
+      "title": "The main action is a single press",
+      "page": "spec/interaction.md",
+      "anchor": "n6-the-main-action-is-a-single-press",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "P1",
+      "title": "A control never looks like a readout",
+      "page": "spec/principles.md",
+      "anchor": "p1-a-control-never-looks-like-a-readout",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "P2",
+      "title": "A screen can be read from where it is used",
+      "page": "spec/principles.md",
+      "anchor": "p2-a-screen-can-be-read-from-where-it-is-used",
+      "strength": "must",
+      "level": "look",
+      "standing": "Adopted"
+    },
+    {
+      "id": "P3",
+      "title": "Color is assigned by role",
+      "page": "spec/principles.md",
+      "anchor": "p3-color-is-assigned-by-role",
+      "strength": "must",
+      "level": "look",
+      "standing": "Adopted"
+    },
+    {
+      "id": "P4",
+      "title": "Motion is kept for what needs attention",
+      "page": "spec/principles.md",
+      "anchor": "p4-motion-is-kept-for-what-needs-attention",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "P5",
+      "title": "One screen does one job",
+      "page": "spec/principles.md",
+      "anchor": "p5-one-screen-does-one-job",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "S1",
+      "title": "Two gap sizes, narrow and wide",
+      "page": "spec/spacing.md",
+      "anchor": "s1-two-gap-sizes-narrow-and-wide",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "S2",
+      "title": "Content clears the inner curve",
+      "page": "spec/spacing.md",
+      "anchor": "s2-content-clears-the-inner-curve",
+      "strength": "must",
+      "level": "look",
+      "standing": "Adopted"
+    },
+    {
+      "id": "S3",
+      "title": "One part takes what is left",
+      "page": "spec/spacing.md",
+      "anchor": "s3-one-part-takes-what-is-left",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "S4",
+      "title": "Things read together line up",
+      "page": "spec/spacing.md",
+      "anchor": "s4-things-read-together-line-up",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "T1",
+      "title": "A text height is its cap height",
+      "page": "spec/typography.md",
+      "anchor": "t1-a-text-height-is-its-cap-height",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "T2",
+      "title": "The typeface is a condensed sans",
+      "page": "spec/typography.md",
+      "anchor": "t2-the-typeface-is-a-condensed-sans",
+      "strength": "must",
+      "level": "look",
+      "standing": "Adopted"
+    },
+    {
+      "id": "T3",
+      "title": "Text is sized to its block or button",
+      "page": "spec/typography.md",
+      "anchor": "t3-text-is-sized-to-its-block-or-button",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "T4",
+      "title": "A screen has one large title",
+      "page": "spec/typography.md",
+      "anchor": "t4-a-screen-has-one-large-title",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "T5",
+      "title": "Text is never smaller than its reader can see",
+      "page": "spec/typography.md",
+      "anchor": "t5-text-is-never-smaller-than-its-reader-can-see",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "T6",
+      "title": "Numbers line up on the right",
+      "page": "spec/typography.md",
+      "anchor": "t6-numbers-line-up-on-the-right",
+      "strength": "must",
+      "level": "look",
+      "standing": "Adopted"
+    },
+    {
+      "id": "T7",
+      "title": "Text sits on the right",
+      "page": "spec/typography.md",
+      "anchor": "t7-text-sits-on-the-right",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "T8",
+      "title": "Long labels are shortened, never shrunk",
+      "page": "spec/typography.md",
+      "anchor": "t8-long-labels-are-shortened-never-shrunk",
+      "strength": "must",
+      "level": "look",
+      "standing": "Adopted"
+    },
+    {
+      "id": "T9",
+      "title": "Units keep their written case",
+      "page": "spec/typography.md",
+      "anchor": "t9-units-keep-their-written-case",
+      "strength": "must",
+      "level": "look",
+      "standing": "Adopted"
+    },
+    {
+      "id": "T10",
+      "title": "Text in a bar is sized by its job",
+      "page": "spec/typography.md",
+      "anchor": "t10-text-in-a-bar-is-sized-by-its-job",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "T11",
+      "title": "A screen uses four text sizes at most",
+      "page": "spec/typography.md",
+      "anchor": "t11-a-screen-uses-four-text-sizes-at-most",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "U1",
+      "title": "Sounds are short, clean and few",
+      "page": "spec/sound.md",
+      "anchor": "u1-sounds-are-short-clean-and-few",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "U2",
+      "title": "A sound is never the only sign",
+      "page": "spec/sound.md",
+      "anchor": "u2-a-sound-is-never-the-only-sign",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "U4",
+      "title": "These events have sounds",
+      "page": "spec/sound.md",
+      "anchor": "u4-these-events-have-sounds",
+      "strength": "may",
+      "standing": "Adopted"
+    },
+    {
+      "id": "U5",
+      "title": "Dragging, hovering and changing values are silent",
+      "page": "spec/sound.md",
+      "anchor": "u5-dragging-hovering-and-changing-values-are-silent",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "U6",
+      "title": "An alert sounds when it starts, and then lets people think",
+      "page": "spec/sound.md",
+      "anchor": "u6-an-alert-sounds-when-it-starts-and-then-lets-people-think",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "X5",
+      "title": "Text is stored in normal case and drawn in capitals",
+      "page": "spec/accessibility.md",
+      "anchor": "x5-text-is-stored-in-normal-case-and-drawn-in-capitals",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "X6",
+      "title": "The current control and page stand out",
+      "page": "spec/accessibility.md",
+      "anchor": "x6-the-current-control-and-page-stand-out",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "Y1",
+      "title": "Regions",
+      "page": "spec/layouts/README.md",
+      "anchor": "regions",
+      "strength": "must",
+      "level": "look",
+      "standing": "Adopted"
+    },
+    {
+      "id": "Y2",
+      "title": "The frame stays",
+      "page": "spec/layouts/README.md",
+      "anchor": "the-frame-stays",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "Y3",
+      "title": "Larger and smaller screens",
+      "page": "spec/layouts/README.md",
+      "anchor": "larger-and-smaller-screens",
+      "strength": "should",
+      "standing": "Adopted"
+    },
+    {
+      "id": "Y4",
+      "title": "The sidebar",
+      "page": "spec/layouts/README.md",
+      "anchor": "the-sidebar",
+      "strength": "must",
+      "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "Y5",
+      "title": "Frames inside the frame",
+      "page": "spec/layouts/README.md",
+      "anchor": "frames-inside-the-frame",
+      "strength": "should",
+      "standing": "Adopted"
+    }
+  ]
+}

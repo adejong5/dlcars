@@ -1778,7 +1778,7 @@ func build(f *fileYAML, errs *Errors, img *imageFiles) *Site {
 			b.add(pc.Line, "picture: navigation_path /%s is not one of the pages%s", pc.Page, suggest(pc.Page, pageSlugs))
 		}
 	}
-	s.Warnings = b.warns
+	s.Warnings = append(b.warns, designWarnings(f, s)...)
 	if len(img.byName) > 0 {
 		s.Images = img.byName
 	}
