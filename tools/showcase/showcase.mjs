@@ -17,7 +17,7 @@ const out = join(root, 'docs', 'img', 'showcase.gif');
 
 // Each frame: a theme, a page, how long it shows (seconds, a still each
 // second), and how many of panels.yaml's panels its site has (every frame of
-// a theme the same; the bridge's three columns leave no room for one). A frame with a viewport other than 1920×1080 shows its
+// a theme the same; the bridge's columns leave no room for one). A frame with a viewport other than 1920×1080 shows its
 // page laid out for that screen size, centered on black. A frame with an
 // alert shows the page for `before` seconds, then raises that LCARdS alert
 // (lcards.<alert>) over it, and clears it after. A frame with `on` turns

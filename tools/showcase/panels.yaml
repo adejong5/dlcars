@@ -39,7 +39,7 @@
       columns: 1
       items:
         - { entity: sensor.contacts, name: Contacts, float_precision: 0 }
-        - { entity: sensor.scan_range, name: Range, unit: " ly", float_precision: 1 }
+        - { entity: sensor.scan_range, name: Range, unit: " ly", float_precision: 0 }
         - { entity: sensor.scan_bearing, name: Bearing, unit: "°", float_precision: 0 }
     - heading: Sensor Power
       type: bars
@@ -56,20 +56,20 @@
         - { entity: sensor.contacts_hostile, name: Hostile, float_precision: 0,
             animations: [{ trigger: on_entity_change, preset: blink, while: { at_least: 3 } }] }
         - { entity: sensor.contacts_stellar, name: Stellar, float_precision: 0 }
-        - { entity: binary_sensor.probe_1, name: Probe 1, states: { on: AWAY, off: STOWED } }
-        - { entity: binary_sensor.probe_2, name: Probe 2, states: { on: AWAY, off: STOWED } }
+        - { entity: binary_sensor.probe_1, name: Probe 1, states: { on: Away, off: Stowed } }
+        - { entity: binary_sensor.probe_2, name: Probe 2, states: { on: Away, off: Stowed } }
 
-  # A second sidebar: names, controls and page links.
+  # A second sidebar: page links, then a name between them and the controls.
   - buttons:
       - { name: 47-1701 }
+      - { name: Diagnostics, tap_action: { action: navigate, navigation_path: /systems } }
+      - { name: Warp Core, tap_action: { action: navigate, navigation_path: /engineering } }
+      - { name: 22-0905, color: butterscotch }
       - { control: red_alert }
       - { control: shields }
       - { control: deflector }
       - { control: tractor }
       - { control: transporter }
-      - { name: 22-0905, color: mars }
       - { control: replicators }
       - { control: cloak }
-      - { name: Diagnostics, tap_action: { action: navigate, navigation_path: /systems } }
-      - { name: Warp Core, tap_action: { action: navigate, navigation_path: /engineering } }
       - { name: 03-4410 }
