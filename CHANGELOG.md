@@ -62,6 +62,7 @@ says what a release may change.
   file decides: [Checking against the spec](https://lcars.duotronic.dev/design/spec-check).
 
 ### Fixed
+- Page content starts where the frame's inside curve ends, below the bar and out from the sidebar, so the first section no longer crowds the elbow. Rows of columns are up to 50px narrower: `dlcars check` warns about a page whose columns no longer fit.
 - A page opened during an alert shows it from the start, as a page open all
   along does, whatever LCARdS's auto switch says.
 - The site block (01) at the top of the sidebar opens the site's first page.
