@@ -33,6 +33,7 @@ import { PNG } from 'pngjs';
 import { chromium } from 'playwright';
 import { browsers, executable, here } from './browsers.mjs';
 import { launch } from './cdp.mjs';
+import { track, trackDir } from './children.mjs';
 
 const root = join(here, '..', '..');
 const tolerance = Number(process.env.OLDCHECK_TOLERANCE || 2);
@@ -106,10 +107,10 @@ async function startServer(bin, dir, size) {
     .replace(/^( {2}- slug: \S+)$/gm, `$1\n    screen: ${size}`);
   const file = join(dir, `site-${size}.yaml`);
   writeFileSync(file, site);
-  const proc = spawn(bin, [], {
+  const proc = track(spawn(bin, [], {
     cwd: dir, stdio: 'ignore',
     env: { PATH: process.env.PATH, HOME: dir, MOCK: 'true', PAIRING: 'false', PORT: String(serverPort), SITE: file },
-  });
+  }));
   for (let i = 0; i < 100; i++) {
     try {
       if ((await fetch(`http://127.0.0.1:${serverPort}/healthz`)).ok) return proc;
@@ -271,7 +272,7 @@ async function check(base, path, w, h) {
   }
 }
 
-const tmp = mkdtempSync(join(tmpdir(), 'oldcheck-site-'));
+const tmp = trackDir(mkdtempSync(join(tmpdir(), 'oldcheck-site-')));
 try {
   if (process.env.OLDCHECK_URL) {
     const proxy = await startProxy(process.env.OLDCHECK_URL);

@@ -5,14 +5,15 @@ import { spawn } from 'child_process';
 import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import { track, trackDir } from './children.mjs';
 
 export async function launch(executable) {
-  const profile = mkdtempSync(join(tmpdir(), 'oldcheck-'));
-  const proc = spawn(executable, [
+  const profile = trackDir(mkdtempSync(join(tmpdir(), 'oldcheck-')));
+  const proc = track(spawn(executable, [
     '--headless', '--no-sandbox', '--disable-gpu', '--hide-scrollbars',
     '--font-render-hinting=none', '--no-first-run', '--mute-audio',
     `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank',
-  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  ], { stdio: ['ignore', 'ignore', 'pipe'] }));
   const port = await new Promise((resolve, reject) => {
     let err = '';
     proc.stderr.on('data', (d) => {
