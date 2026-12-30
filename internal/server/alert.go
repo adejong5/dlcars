@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/adejong5/dlcars/internal/ha"
 	"github.com/adejong5/dlcars/internal/render"
 	"github.com/adejong5/dlcars/internal/site"
 	"github.com/adejong5/dlcars/internal/tpl"
@@ -48,10 +49,9 @@ type alertColors struct {
 	mu   sync.Mutex
 	vars map[string]alertVars // theme|mode → its colors
 
-	// The Lab's settings and their key, read at version labVer of the
-	// states, so a page drawn while nothing has changed skips the scan.
-	labOK  bool
-	labVer uint64
+	// The Lab's settings and their key: read from every state once, then
+	// kept up to date from labSub, which follows only the Lab's helpers.
+	labSub *ha.Changes
 	lab    map[string]string
 	labKey string
 }
@@ -85,6 +85,35 @@ func (s *Server) alertLab() map[string]string {
 	return lab
 }
 
+// followLab brings s.alert.lab and its key up to date; s.alert.mu is held.
+func (s *Server) followLab() {
+	a := &s.alert
+	if a.labSub == nil {
+		a.labSub, _ = s.src.Subscribe(func(id string) bool { return strings.HasPrefix(id, alertLabPrefix) })
+		a.lab = s.alertLab()
+	} else {
+		select {
+		case <-a.labSub.C:
+		default:
+			return
+		}
+		for _, id := range a.labSub.Take() {
+			name := strings.TrimPrefix(id, "input_number.lcards_")
+			if st, ok := s.src.State(id); ok {
+				a.lab[name] = st.State
+			} else {
+				delete(a.lab, name)
+			}
+		}
+	}
+	keys := make([]string, 0, len(a.lab))
+	for k, v := range a.lab {
+		keys = append(keys, k+"="+v)
+	}
+	sort.Strings(keys)
+	a.labKey = strings.Join(keys, ";")
+}
+
 // alertChanged is the variables of theme that mode recolors, with their
 // alert colors; nil for normal, or when they can't be worked out.
 func (s *Server) alertChanged(theme, mode string) map[string]string {
@@ -96,16 +125,7 @@ func (s *Server) alertChanged(theme, mode string) map[string]string {
 	if s.alert.vars == nil {
 		s.alert.vars = map[string]alertVars{}
 	}
-	if v := s.src.Version(); !s.alert.labOK || s.alert.labVer != v {
-		lab := s.alertLab()
-		keys := make([]string, 0, len(lab))
-		for k, v := range lab {
-			keys = append(keys, k+"="+v)
-		}
-		sort.Strings(keys)
-		s.alert.lab, s.alert.labKey = lab, strings.Join(keys, ";")
-		s.alert.labOK, s.alert.labVer = true, v
-	}
+	s.followLab()
 	lab, key := s.alert.lab, s.alert.labKey
 	if av, ok := s.alert.vars[theme+"|"+mode]; ok && av.lab == key {
 		return av.changed
