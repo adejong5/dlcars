@@ -35,7 +35,8 @@ It shows, top to bottom:
 - **Today's low and high**, from the entity's forecast, with a marker where
   the temperature is between them.
 - **The alert**: a beacon and a bar in the alert's color, its level and its
-  title; NO ALERTS in gray while there is none.
+  title; NO ALERTS in gray while there is none, and `----` in the
+  unavailable color while the alert entity is unknown or unavailable.
 
 <!-- generated: weather-section -->
 | Setting | Required | Meaning |
@@ -208,7 +209,7 @@ state or an attribute.
 <!-- generated: weather-alert -->
 | Setting | Required | Meaning |
 |---|---|---|
-| `entity` | yes | A sensor or binary sensor that says whether there is an alert: its state `off`, `none`, `0`, `unknown` or `unavailable` is none, any other an alert. |
+| `entity` | yes | A sensor or binary sensor that says whether there is an alert: its state `off`, `none` or `0` is none, `unknown` or `unavailable` shows `----`, any other an alert. |
 | `severity_attribute` |  | The attribute that gives the alert's severity, or a path into one ([Alerts inside an attribute](#alerts-inside-an-attribute)); default its state. `minor`, `moderate`, `severe` or `extreme`, or Meteoalarm's `green`, `yellow`, `orange` or `red`, anywhere in it set the level; an alert whose severity names none is `moderate`. |
 | `title_attribute` |  | The attribute whose text names the alert, like `Wind Advisory`, shown beside its level, or a path into one; default none. |
 <!-- end generated -->

@@ -38,11 +38,14 @@ type Sky struct {
 var WeatherGlyphs = []string{"sun", "moon", "partly", "cloud", "fog", "rain", "pour", "snow", "sleet", "hail", "bolt", "storm", "wind", "alert"}
 
 // Alert is a weather alert: its level, 0 none to 4 extreme, the level's
-// word, and its title, if the entity names it.
+// word, and its title, if the entity names it. Missing is true while the
+// alert entity is unknown or unavailable: Word is then Placeholder, as
+// for any value that is missing.
 type Alert struct {
-	Level int
-	Word  string
-	Title string
+	Level   int
+	Word    string
+	Title   string
+	Missing bool
 }
 
 // AlertLevels are the alert levels' words, by Level, as the Common Alerting
@@ -234,13 +237,17 @@ var alertWords = []struct {
 	{"red", 4}, {"orange", 3}, {"yellow", 2}, {"green", 1},
 }
 
-// alertOf is the alert the alert entity shows: none while its state is
-// quiet, unknown or unavailable; else its level from its severity (its
-// state, or the severity attribute), moderate for a severity that names
-// none, as an alert of a level the entity doesn't say.
+// alertOf is the alert the alert entity shows: missing while the entity
+// is absent, unknown or unavailable; none while its state is quiet; else
+// its level from its severity (its state, or the severity attribute),
+// moderate for a severity that names none, as an alert of a level the
+// entity doesn't say.
 func alertOf(in WeatherIn) Alert {
 	st := strings.ToLower(strings.TrimSpace(in.AlertState))
-	if !in.AlertKnown || unavailable(st) || quiet[st] {
+	if !in.AlertKnown || st == "unknown" || st == "unavailable" {
+		return Alert{Word: Placeholder, Missing: true}
+	}
+	if quiet[st] {
 		return Alert{Word: "No alerts"}
 	}
 	sev := st

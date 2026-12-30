@@ -252,7 +252,7 @@ var weatherSettings = []setting{
 
 // weatherAlertSettings are a weather section's alert's settings.
 var weatherAlertSettings = []setting{
-	{"entity", true, "A sensor or binary sensor that says whether there is an alert: its state `off`, `none`, `0`, `unknown` or `unavailable` is none, any other an alert.",
+	{"entity", true, "A sensor or binary sensor that says whether there is an alert: its state `off`, `none` or `0` is none, `unknown` or `unavailable` shows `----`, any other an alert.",
 		map[string]any{"type": "string", "pattern": entityRe.String()}},
 	{"severity_attribute", false, "The attribute that gives the alert's severity, or a path into one ([Alerts inside an attribute](#alerts-inside-an-attribute)); default its state. `minor`, `moderate`, `severe` or `extreme`, or Meteoalarm's `green`, `yellow`, `orange` or `red`, anywhere in it set the level; an alert whose severity names none is `moderate`.", tStr},
 	{"title_attribute", false, "The attribute whose text names the alert, like `Wind Advisory`, shown beside its level, or a path into one; default none.", tStr},
@@ -294,7 +294,7 @@ var sourceSettings = []setting{
 		orTemplate(map[string]any{"type": "string", "pattern": entityRe.String()})},
 	{"preset", false, "One [preset](presets.md) name, or a list applied in order; a preset's `name`, `unit`, `float_precision`, `color` and `states` apply.",
 		map[string]any{"oneOf": []any{tStr, tStrList}}},
-	{"name", false, "Its name in the legend and labels; default the entity's friendly name.", orTemplate(tStr)},
+	{"name", false, "Its name in the legend and labels, drawn in capitals; default the entity's friendly name.", orTemplate(tStr)},
 	{"unit", false, "Its unit; default the entity's.", orTemplate(tStr)},
 	{"float_precision", false, "Decimal places, 0–6.", orTemplate(map[string]any{"type": "integer", "minimum": 0, "maximum": 6})},
 	{"color", false, "Its [color](colors.md); default the next chart color; on a `rangeBar`, every active state's.", tColorT},

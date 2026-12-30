@@ -40,4 +40,20 @@ func TestMissingValueKeepsNameAndUnit(t *testing.T) {
 			}
 		}
 	}
+	// A weather alert whose entity is missing, unknown or unavailable is
+	// dashes, never "No alerts", which is a reading.
+	for _, in := range []WeatherIn{
+		{HasAlert: true},
+		{HasAlert: true, AlertKnown: true, AlertState: "unavailable"},
+		{HasAlert: true, AlertKnown: true, AlertState: "unknown"},
+	} {
+		if a := alertOf(in); a.Word != Placeholder || !a.Missing || a.Level != 0 {
+			t.Errorf("weather alert %+v = %+v, want ----", in, a)
+		}
+	}
+	for _, st := range []string{"off", "none", "0", ""} {
+		if a := alertOf(WeatherIn{HasAlert: true, AlertKnown: true, AlertState: st}); a.Word != "No alerts" || a.Missing {
+			t.Errorf("weather alert %q = %+v, want No alerts", st, a)
+		}
+	}
 }

@@ -115,7 +115,7 @@ The component roles, with their defaults in `components.compat.css`:
 |---|---|
 | `--active-color`, `--active-text` | Controls and two-state cells that are on; the readout shell when the site file sets no color |
 | `--inactive-color`, `--inactive-text` | Controls and two-state cells that are off: a dim color, with text that reads on it at 4.5:1 or more |
-| `--unavailable-color`, `--unavailable-text` | Controls whose entity is unavailable or unknown: dimmer than off, as LCARdS draws them (its gray-dark, with its error color for text); under HA-LCARS, the theme's `--lcars-card-button-unavailable` where it has one |
+| `--unavailable-color`, `--unavailable-text` | Controls, cells and readouts whose entity is unavailable or unknown, and a weather alert's: dimmer than off, as LCARdS draws them (its gray-dark, with its error color for text); under HA-LCARS, the theme's `--lcars-card-button-unavailable` where it has one |
 | `--here-color`, `--here-text` | The current page's sidebar block |
 | `--nav-text` | Text on the sidebar blocks, where it reads on them |
 | `--highlight-color` | Values and labels on black |

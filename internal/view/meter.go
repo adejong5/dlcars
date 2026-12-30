@@ -5,23 +5,21 @@ import (
 	"strconv"
 )
 
-// Meter is the precomputed geometry for a level meter: a vertical stack of
-// pill segments that light from the bottom up, each colored by its height in
-// the scale. Geometry is computed here so the template just draws it.
+// Meter is a level meter: a vertical stack of pill segments, Gap px
+// apart, that light from the bottom up, each colored by its height in the
+// scale. The page draws each segment as a box whose ends are half circles
+// of its height, at any size the stylesheet gives the meter.
 type Meter struct {
-	VW, VH float64
-	RectW  float64
-	Segs   []MeterSeg
+	Gap  int
+	Segs []MeterSeg
 }
 
-// MeterSeg is one pill segment. Lit segments carry their own solid color (the
-// color step for the value at their height): an SVG gradient would need a
-// url(#id) reference, which <base href> re-roots and breaks on every page
-// that isn't the base.
+// MeterSeg is one segment, top first. Lit segments carry their own solid
+// color (the color step for the value at their height): the stylesheet
+// colors the rest as empty.
 type MeterSeg struct {
-	Y, H, R float64
-	Lit     bool
-	Color   string
+	Lit   bool
+	Color string
 }
 
 // MeterSpec describes how to present one entity as a labeled segmented meter.
@@ -51,18 +49,16 @@ type MeterBlock struct {
 func RenderMeterBlock(sp MeterSpec, raw string, known bool) MeterBlock {
 	f, ok := Num(raw)
 	if !known || !ok {
-		return MeterBlock{Meter: RenderMeter(sp.Min, sp.Min, sp.Max, sp.Segments, 3, sp.Colors), Label: sp.Label, Short: sp.Short, Display: Placeholder + sp.Unit}
+		return MeterBlock{Meter: RenderMeter(sp.Min, sp.Min, sp.Max, sp.Segments, 2, sp.Colors), Label: sp.Label, Short: sp.Short, Display: Placeholder + sp.Unit}
 	}
 	disp := strconv.FormatFloat(f, 'f', sp.Decimals, 64) + sp.Unit
-	return MeterBlock{Meter: RenderMeter(f, sp.Min, sp.Max, sp.Segments, 3, sp.Colors), Label: sp.Label, Short: sp.Short, Display: disp, OK: true}
+	return MeterBlock{Meter: RenderMeter(f, sp.Min, sp.Max, sp.Segments, 2, sp.Colors), Label: sp.Label, Short: sp.Short, Display: disp, OK: true}
 }
 
 // RenderMeter computes a Meter for value within [min,max], with the given
-// segment count, inter-segment gap, and colors: each segment takes the
-// color for the value at its height.
+// segment count, gap between segments in px, and colors: each segment
+// takes the color for the value at its height.
 func RenderMeter(value, min, max float64, segments, gap int, colors []ColorStep) Meter {
-	const vw, vh = 40.0, 280.0
-
 	frac := 0.0
 	if max > min {
 		frac = (value - min) / (max - min)
@@ -74,8 +70,6 @@ func RenderMeter(value, min, max float64, segments, gap int, colors []ColorStep)
 	}
 	lit := int(frac*float64(segments) + 0.5) // round to nearest segment
 
-	segH := (vh - float64(segments-1)*float64(gap)) / float64(segments)
-	r := segH / 2
 	segs := make([]MeterSeg, segments)
 	for i := 0; i < segments; i++ {
 		fromBottom := segments - 1 - i
@@ -83,11 +77,9 @@ func RenderMeter(value, min, max float64, segments, gap int, colors []ColorStep)
 		if segments > 1 {
 			pos = float64(fromBottom) / float64(segments-1)
 		}
-		color := ColorAt(colors, min+pos*(max-min))
-		segs[i] = MeterSeg{Y: float64(i) * (segH + float64(gap)), H: segH, R: r, Lit: fromBottom < lit, Color: color}
+		segs[i] = MeterSeg{Lit: fromBottom < lit, Color: ColorAt(colors, min+pos*(max-min))}
 	}
-
-	return Meter{VW: vw, VH: vh, RectW: vw - 4, Segs: segs}
+	return Meter{Gap: gap, Segs: segs}
 }
 
 // ColorStep is a color from a value up, as in a segment of Home Assistant's

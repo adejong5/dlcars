@@ -418,7 +418,7 @@ Each source is one series:
 |---|---|---|
 | `entity` | yes | The Home Assistant entity id, like `sensor.outside_temp`, or a [template](templates.md#an-entity-written-as-a-template) that names one. |
 | `preset` |  | One [preset](presets.md) name, or a list applied in order; a preset's `name`, `unit`, `float_precision`, `color` and `states` apply. |
-| `name` |  | Its name in the legend and labels; default the entity's friendly name. |
+| `name` |  | Its name in the legend and labels, drawn in capitals; default the entity's friendly name. |
 | `unit` |  | Its unit; default the entity's. |
 | `float_precision` |  | Decimal places, 0–6. |
 | `color` |  | Its [color](colors.md); default the next chart color; on a `rangeBar`, every active state's. |

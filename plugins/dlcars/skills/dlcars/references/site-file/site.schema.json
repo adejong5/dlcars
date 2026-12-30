@@ -4479,7 +4479,7 @@
               "type": "string"
             }
           ],
-          "description": "Its name in the legend and labels; default the entity's friendly name."
+          "description": "Its name in the legend and labels, drawn in capitals; default the entity's friendly name."
         },
         "opacity": {
           "anyOf": [
@@ -5003,7 +5003,7 @@
         "entity": {
           "anyOf": [
             {
-              "description": "A sensor or binary sensor that says whether there is an alert: its state off, none, 0, unknown or unavailable is none, any other an alert.",
+              "description": "A sensor or binary sensor that says whether there is an alert: its state off, none or 0 is none, unknown or unavailable shows ----, any other an alert.",
               "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$",
               "type": "string"
             },
@@ -5011,7 +5011,7 @@
               "$ref": "#/definitions/template"
             }
           ],
-          "description": "A sensor or binary sensor that says whether there is an alert: its state off, none, 0, unknown or unavailable is none, any other an alert."
+          "description": "A sensor or binary sensor that says whether there is an alert: its state off, none or 0 is none, unknown or unavailable shows ----, any other an alert."
         },
         "severity_attribute": {
           "anyOf": [

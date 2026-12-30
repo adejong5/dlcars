@@ -20,6 +20,7 @@ import (
 	"github.com/adejong5/dlcars/internal/globe"
 	"github.com/adejong5/dlcars/internal/render"
 	"github.com/adejong5/dlcars/internal/site"
+	"github.com/adejong5/dlcars/internal/view"
 )
 
 const weatherSite = `
@@ -393,4 +394,19 @@ func TestKeyFollowsCloudMap(t *testing.T) {
 	if globeKey(p) == globeKey(q) {
 		t.Error("the key doesn't change with the view")
 	}
+}
+
+// A missing alert's dashes are drawn in the unavailable color, not the
+// quiet gray of "No alerts".
+func TestWeatherAlertMissing(t *testing.T) {
+	srv := weatherServer(t)
+	data := map[string]any{"Weather": view.RenderWeather(view.WeatherIn{HasAlert: true})}
+	frag, err := srv.render.FragmentHTML("wx-alert", data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, frag, `class="wx-alert wx-lv0 wx-missing"`, `<span class="wx-alert-word">----</span>`)
+	css := get(t, srv.Handler(), "/_/static/components.compat.css", nil)
+	mustContain(t, css, `.wx-missing { --wx-level: var(--unavailable-color`,
+		`.wx-missing .wx-alert-bar { color: var(--unavailable-text`)
 }

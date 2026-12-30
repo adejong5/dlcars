@@ -20,7 +20,7 @@
      Data: view.Gauge {Label, Display, Frac, OK}. */}}
 {{define "pill-gauge"}}<div class="pill-gauge">
   <div class="fill" style="{{clipinset .Frac}}"></div>
-  <span class="text">{{.Label}}</span>
+  <span class="text pg-label">{{.Label}}</span>
   <span class="text">{{.Display}}</span>
 </div>{{end}}
 
@@ -34,7 +34,7 @@
      in capitals, any other value in its own case. Data: view.Readout.
      Single line — also used as SSE event data, swapped into its .readout
      wrapper. */}}
-{{define "readout"}}<span class="ro-cap"></span><span class="ro-label">{{template "item-name" .}}</span><span class="ro-value{{if .Word}} ro-word{{end}}"{{if .Color}} style="{{css (printf "color:%s" .Color)}}"{{end}}>{{.Value}}</span><span class="ro-chip"{{if .Color}} style="{{css (printf "background:%s" .Color)}}"{{end}}></span><span class="ro-unit">{{.Unit}}</span>{{if .Waiting}}<i class="tpl-wait" aria-hidden="true"></i>{{end}}{{end}}
+{{define "readout"}}<span class="ro-cap"></span><span class="ro-label">{{template "item-name" .}}</span><span class="ro-value{{if .Word}} ro-word{{end}}{{if not .OK}} ro-missing{{end}}"{{if .Color}} style="{{css (printf "color:%s" .Color)}}"{{end}}>{{.Value}}</span><span class="ro-chip{{if not .OK}} ro-missing{{end}}"{{if .Color}} style="{{css (printf "background:%s" .Color)}}"{{end}}></span><span class="ro-unit">{{.Unit}}</span>{{if .Waiting}}<i class="tpl-wait" aria-hidden="true"></i>{{end}}{{end}}
 
 {{/* readout-stack: a vertical stack of readouts sharing section widths. The
      stack owns the layout: per-section widths come from --ro-label-w /
@@ -114,12 +114,10 @@
      keeps the space before the dot. Data: serverToggle. */}}
 {{define "side-state"}}<div class="side-button side-state toggle-{{.Lit}}{{if .Waiting}} tpl-waiting{{end}}"{{with .Colors}} style="{{css .}}"{{end}}{{if not .ShowName}} aria-label="{{.Label}}{{if .ShowState}} {{.State}}{{end}}" title="{{.Label}}"{{end}}>{{if and .ShowName .Short}}<span>{{template "item-name" .}}{{if .ShowState}} &middot; {{.State}}{{end}}</span>{{else}}{{template "toggle-text" .}}{{end}}</div>{{end}}
 
-{{/* level-meter: segmented vertical gauge (inline SVG, geometry precomputed).
-     Lit segments use solid per-segment colors: a gradient's url(#id) breaks
-     under <base href> on any non-base page. Data: view.Meter. */}}
-{{define "level-meter"}}<svg class="level-meter" viewBox="0 0 {{.VW}} {{.VH}}" preserveAspectRatio="none" role="meter">
-  {{$w := .RectW}}{{range .Segs}}<rect x="2" y="{{.Y}}" width="{{$w}}" height="{{.H}}" rx="{{.R}}" ry="{{.R}}" {{if .Lit}}style="{{css (printf "fill:%s" .Color)}}"{{else}}fill="rgba(255,255,255,0.06)"{{end}}/>{{end}}
-</svg>{{end}}
+{{/* level-meter: segmented vertical gauge, a box per segment, its ends
+     half circles at any size. Lit segments carry solid per-segment
+     colors. Data: view.Meter. */}}
+{{define "level-meter"}}<div class="level-meter" role="meter"{{if .Gap}} style="--lm-gap:{{.Gap}}px"{{end}}>{{range .Segs}}<i{{if .Lit}} style="{{css (printf "background-color:%s" .Color)}}"{{end}}></i>{{end}}</div>{{end}}
 
 {{/* meter-block: a labeled segmented gauge's inner fragment (level-meter +
      value + label). Data: view.MeterBlock. Also used as SSE event data,
@@ -529,7 +527,7 @@
     </svg>
     {{if .ShowWord}}<div class="wx-limb-word">Local · {{.Word}}</div>{{end}}
     {{- if .ShowAlert}}
-    <div class="wx-sky-alert wx-lv{{.Weather.Alert.Level}}" role="status">
+    <div class="wx-sky-alert wx-lv{{.Weather.Alert.Level}}{{if .Weather.Alert.Missing}} wx-missing{{end}}" role="status">
       <svg class="wx-beacon" viewBox="0 0 52 52" aria-hidden="true"><polygon points="26,4 49,46 3,46"/><rect x="23.5" y="17" width="5" height="16" rx="2"/><circle cx="26" cy="39" r="3"/></svg>
       <span class="wx-sky-text"><span class="wx-alert-word">{{.Weather.Alert.Word}}</span>{{with .Weather.Alert.Title}}<span class="wx-alert-title">{{.}}</span>{{end}}</span>
     </div>
@@ -625,7 +623,7 @@
 </div>{{end}}
 
 {{/* wx-alert: a weather section's alert, its beacon and its bar. */}}
-{{define "wx-alert"}}<div class="wx-alert wx-lv{{.Weather.Alert.Level}}" role="status">
+{{define "wx-alert"}}<div class="wx-alert wx-lv{{.Weather.Alert.Level}}{{if .Weather.Alert.Missing}} wx-missing{{end}}" role="status">
     <svg class="wx-beacon" viewBox="0 0 52 52" aria-hidden="true"><polygon points="26,4 49,46 3,46"/><rect x="23.5" y="17" width="5" height="16" rx="2"/><circle cx="26" cy="39" r="3"/></svg>
     <span class="wx-alert-bar"><span class="wx-alert-word">{{.Weather.Alert.Word}}</span>{{with .Weather.Alert.Title}}<span class="wx-alert-title">{{.}}</span>{{end}}</span>
   </div>{{end}}

@@ -78,6 +78,19 @@ says what a release may change.
 - Text stays condensed when the Antonio font can't load, in a narrow face
   of the console's system, and is hidden while Antonio loads rather than
   drawn wide for a moment.
+- A weather section's alert shows `----` in the unavailable color while its
+  entity is unknown or unavailable, not NO ALERTS.
+- A cell or readout whose entity is unavailable or unknown takes the theme's
+  unavailable colors, as a control does, not a color that means something
+  else.
+- Units keep their written case in readouts, gauges and weather pills: `ms`,
+  `km/h` and `hPa`, not `MS`, `KM/H` and `HPA`.
+- A panel's page links and buttons darken while pressed, as other buttons
+  do.
+- The ends of bars and of a meter's segments are half circles at every size,
+  not rounded corners or stretched ovals.
+- Charts' legends and labels show series names in capitals, as the rest of
+  the page draws names.
 
 ---
 

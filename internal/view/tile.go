@@ -13,7 +13,7 @@ type Tile struct {
 	Unit      string // a Word's unit, drawn after it in its own case; "" otherwise
 	Anim      string // the value's animation classes (anim-blink …), or ""
 	AnimStyle string // its inline animation timing, or ""
-	Lit       string // "on" or "off" for a two-state entity (colored like a toggle); "" otherwise
+	Lit       string // "on" or "off" for a two-state entity, "unavailable" for a missing one (colored like a toggle); "" otherwise
 	Word      bool   // Value is one of the item's state words, drawn in capitals
 	OK        bool   // false when the state is missing/unavailable
 	// Waiting: a text shows a Jinja2 template's own text, for want of a result: dimmed.
@@ -69,10 +69,10 @@ func animate(anims []Animation, raw string) (class, style string) {
 func RenderTile(sp TileSpec, raw string, known bool) Tile {
 	anim, animStyle := animate(sp.Animations, raw)
 	if !known {
-		return Tile{Label: sp.Label, Short: sp.Short, Value: Placeholder + sp.Unit, OK: false}
+		return Tile{Label: sp.Label, Short: sp.Short, Value: Placeholder + sp.Unit, Lit: "unavailable", OK: false}
 	}
 	if unavailable(raw) {
-		return Tile{Label: sp.Label, Short: sp.Short, Value: Placeholder + sp.Unit, Anim: anim, AnimStyle: animStyle, OK: false}
+		return Tile{Label: sp.Label, Short: sp.Short, Value: Placeholder + sp.Unit, Anim: anim, AnimStyle: animStyle, Lit: "unavailable", OK: false}
 	}
 	val := raw
 	if sp.Format != nil {

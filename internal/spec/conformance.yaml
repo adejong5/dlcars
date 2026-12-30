@@ -48,7 +48,7 @@ A5:
   test: internal/server:TestAlertFollow
 A6:
   kept: server
-  how: A missing or unavailable value shows `----` in place of the number, never zero or the last value, beside its name and followed by its unit, in cells, readouts, bars and meters alike.
+  how: A missing or unavailable value shows `----` in place of the number, never zero or the last value, beside its name and followed by its unit, in cells, readouts, bars and meters alike; a weather section's alert whose entity is unknown or unavailable shows `----` in the unavailable color, never "No alerts".
   test: internal/view:TestMissingValueKeepsNameAndUnit
 A7:
   kept: breaks
@@ -105,8 +105,8 @@ C4:
   test: internal/server:TestButtonColors
 C5:
   kept: both
-  how: Controls and two-state cells take the theme's on and off colors on every page; a site file that gives one control its own `color` should give every control of its kind the same, as a preset does.
-  test: internal/server:TestTwoStateCell
+  how: Controls and two-state cells take the theme's on and off colors on every page, and a control, cell or readout whose entity is unavailable or unknown takes the theme's unavailable colors, never a positional, state or level color; a control's `color` for `unavailable` wins. A site file that gives one control its own `color` should give every control of its kind the same, as a preset does.
+  test: internal/server:TestMissingTakesUnavailableColor
   settings: [color, preset]
   docs: [docs/site-file/controls.md#colors, docs/site-file/presets.md]
 C6:
@@ -162,8 +162,8 @@ G5:
   test: none
 G6:
   kept: server
-  how: A pill's or bar's free end is a half circle of half its height.
-  test: internal/server:TestPillCorners
+  how: The free ends of pills, bars' tracks and fills, readouts and a meter's segments are rounded by 100vmax, which the browser draws as a half circle of half the part's height at any size; a meter's segments are boxes, not a stretched drawing.
+  test: internal/render:TestCapsAreHalfCircles
 G7:
   kept: server
   how: Each page has a fixed screen size, and the frame's sizes are set for it; the content area takes the rest.
@@ -254,8 +254,9 @@ L5:
   test: internal/server:TestPillCorners
 L6:
   kept: server
-  how: Names, labels, titles and state words are drawn in capitals, in Antonio, which every page loads.
+  how: Names, labels, titles and state words are drawn in capitals, in Antonio, which every page loads; a chart's series names, in its legend and labels, are written in capitals in its SVG (internal/server:TestChartNamesInCapitals), and the units on its axes keep their case.
   test: internal/server:TestStateWordsDrawnInCapitals
+  partly: A chart's own words, its months, AM and PM, its state bands' labels, a rangeBar's states that have no `states` word, and thresholds' labels, are drawn as written.
 L7:
   kept: both
   how: The theme's colors come from its palette; a site file's `color` should be one of the palette's names rather than a code.
@@ -308,8 +309,9 @@ M8:
   test: none
 M9:
   kept: server
-  how: A control darkens the moment it is pressed, and returns when it is let go.
-  test: none
+  how: Every pressable part, buttons, pills, page blocks, the home block and panels' links and controls, darkens the moment it is pressed, with no fade, over any hover brightening.
+  test: internal/render:TestPressShows
+  partly: It returns the moment it is let go, not over 120 to 150 milliseconds.
 M10:
   kept: server
   how: An alert recolors the whole page at once, by swapping its theme's variables.
@@ -431,8 +433,8 @@ T8:
   docs: [docs/site-file/controls.md#short-names]
 T9:
   kept: server
-  how: Units are drawn in their own case, after a value or a state word.
-  test: internal/server:TestStateWordsInTheirOwnCase
+  how: Units are drawn in their own case, after a value or a state word, in cells, readouts' end caps, bars, meters, gauges, weather pills and charts' axes; no stylesheet draws an element that holds a unit in capitals.
+  test: internal/render:TestUnitsKeepTheirCase
 T10:
   kept: server
   how: Section titles sit in a break in their bar, on black; labels on bars are smaller.

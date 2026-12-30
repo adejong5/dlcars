@@ -102,13 +102,14 @@
   background: linear-gradient(90deg, var(--level-low) 25%, var(--level-mid) 25%, var(--level-mid) 75%, var(--level-high) 75%);
   transition: clip-path 800ms;
 }
+/* The label in capitals; the value as it is, so its unit keeps its case. */
 .pill-gauge .text {
   position: relative;
   font-weight: bold;
-  text-transform: uppercase;
   color: var(--highlight-color, #f5f6fa);
   white-space: nowrap;
 }
+.pill-gauge .pg-label { text-transform: uppercase; }
 
 /* ── Bar chart ─────────────────────────────────────────────── */
 .bar-chart {
@@ -137,16 +138,18 @@
   white-space: nowrap;
   opacity: 0.85;
 }
+/* The track's and fill's ends are half circles of their height
+   (lcars-spec G6). */
 .bar-track {
   height: 1.2em;
   background: rgba(255, 255, 255, 0.1);
-  border-radius: 0.5em;
+  border-radius: 100vmax;
   overflow: hidden;
   min-width: 0;
 }
 .bar-fill {
   height: 100%;
-  border-radius: 0.5em;
+  border-radius: 100vmax;
   background-color: var(--bar-fill-color, #fa0); /* an item's color: overrides */
   transition: width 0.7s ease;
 }
@@ -203,12 +206,13 @@
   color: var(--ro-text, var(--active-text, black));
   font-weight: bold;
   line-height: 1;
-  text-transform: uppercase;
   white-space: nowrap;
   overflow: hidden;
 }
+/* The label in capitals; the unit in its own case (Mb/s, hPa). */
 .ro-label {
   flex: 1 1 var(--ro-label-w, 7rem);
+  text-transform: uppercase;
   min-width: 5rem;
   /* a line, not a flex box, so a label too long ends in an ellipsis and
      keeps its start */
@@ -240,6 +244,10 @@
   margin-right: var(--gap-narrow); /* gap before the end cap */
   background: var(--ro-color, var(--active-color));
 }
+/* A missing value's dashes and chip take the unavailable colors, as a
+   control's, never a level's or the shell's. */
+.ro-value.ro-missing { color: var(--unavailable-text, #ef1d10); }
+.ro-chip.ro-missing { background: var(--unavailable-color, #2f3749); }
 .ro-unit {
   width: var(--ro-unit-w, 2.75rem);
   justify-content: center;
@@ -289,7 +297,17 @@
 .bottom-bezel.bezel--both  > .bezel-content { border-bottom-right-radius: 30px; }
 
 /* ── Level meter ───────────────────────────────────────────── */
-.level-meter { display: block; width: 100%; height: 100%; }
+/* A column of segments, --lm-gap apart, each a pill: its ends are half
+   circles of its height (lcars-spec G6), whatever size the meter is. */
+.level-meter { display: flex; flex-direction: column; width: 100%; height: 100%; }
+.level-meter > i {
+  display: block;
+  flex: 1 1 0;
+  min-height: 0;
+  border-radius: 100vmax;
+  background-color: rgba(255, 255, 255, 0.06);
+}
+.level-meter > i + i { margin-top: var(--lm-gap, 2px); }
 
 /* ── Accordion (native <details>, no JS) ───────────────────── */
 .accordion .acc-body { padding: 0.75rem 1rem; background: rgba(255, 255, 255, 0.04); }
@@ -461,7 +479,8 @@
 .dash-live .pillbox > .toggle-slot.round-r > .pill { border-top-right-radius: 100vmax; border-bottom-right-radius: 100vmax; }
 
 /* Two-state cells (binary sensors: motion, doors, …) take the toggle colors
-   instead of the positional palette: on = active, off = inactive. The
+   instead of the positional palette: on = active, off = inactive, and any
+   cell whose entity is missing the unavailable color. The
    cell-lit layer fills the pill beneath its text (z-index -1 inside the
    pill's stacking context), so the pill keeps its shape and swap target. The
    off color is a theme's as it is: its text is chosen to read on it at 4.5:1
@@ -482,6 +501,10 @@
   border-radius: inherit;
   background-color: var(--inactive-color, #667);
 }
+/* A cell whose entity is unavailable or unknown takes the unavailable
+   colors, as a control's, never a positional or a state's. */
+.dash-live .cell-lit.lit-unavailable { background-color: var(--unavailable-color, #2f3749); }
+.dash-live .cell-lit.lit-unavailable ~ span { color: var(--unavailable-text, #ef1d10); }
 .dash-live .bar-chart { font-size: 0.75rem; }
 
 /* An element showing a Jinja2 template's own text, for want of a result
@@ -818,6 +841,10 @@
   overflow: hidden;
 }
 .wx-alert-title { margin-left: var(--gap-wide); overflow: hidden; text-overflow: ellipsis; }
+/* The alert entity is unknown or unavailable: dashes, in the unavailable
+   color, as a control's. */
+.wx-missing { --wx-level: var(--unavailable-color, #2f3749); }
+.wx-missing .wx-alert-bar { color: var(--unavailable-text, #ef1d10); }
 .wx-lv4 .wx-beacon { animation: wx-blink 1.2s ease-in-out infinite alternate; }
 @keyframes wx-blink { from { opacity: 1; } to { opacity: 0.3; } }
 @media (prefers-reduced-motion: reduce) {
@@ -857,10 +884,11 @@
   color: black;
   font-weight: bold;
   line-height: 1.6rem;
-  text-transform: uppercase;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+/* The name in capitals; the value in its own case, with its unit. */
+.wx-pill > span:first-child { text-transform: uppercase; }
 .wx-pill:first-child { margin-left: 0; border-radius: 100vmax 0 0 100vmax; padding-left: 0.8rem; }
 .wx-pill:last-child { border-radius: 0 100vmax 100vmax 0; padding-right: 0.8rem; }
 .wx-pill:first-child:last-child { border-radius: 100vmax; }
@@ -918,6 +946,8 @@
   line-height: 1.1;
   text-transform: uppercase;
 }
+.wx-sky-alert.wx-missing { --wx-level: var(--unavailable-color, #2f3749); }
+.wx-sky-alert.wx-missing .wx-sky-text { color: var(--unavailable-text, #ef1d10); }
 .wx-sky-text .wx-alert-title { margin-left: 0; color: var(--body-ink); font-weight: normal; font-size: 0.9rem; }
 .wx-gauges { display: flex; flex: none; margin-left: var(--gap-wide); }
 .wx-gauge { margin-left: var(--gap-wide); }
@@ -1139,6 +1169,7 @@
 .side-slot > .side-button { flex: 1 1 auto; }
 .site-sidebar a.side-button, .site-sidebar .side-toggle { cursor: pointer; }
 .site-sidebar a.side-button:hover, .site-sidebar .side-toggle:hover { filter: brightness(115%); }
+.site-sidebar a.side-button:active, .site-sidebar .side-toggle:active { filter: brightness(85%); }
 .site-sidebar a.side-button.here { background-color: var(--here-color, #f5f6fa) !important; color: var(--here-text, black); }
 .site-sidebar .side-toggle.toggle-on, .site-sidebar .side-state.toggle-on { background-color: var(--active-color); color: var(--active-text, black); }
 .site-sidebar .side-toggle.toggle-off, .site-sidebar .side-state.toggle-off { background-color: var(--inactive-color, #667); color: var(--inactive-text, white); }
