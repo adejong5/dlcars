@@ -92,3 +92,24 @@ func topFields(v string) []string {
 	}
 	return parts
 }
+
+// A section's heading sits as far from its content as from the section
+// above: the gap under a bar heading is the gap between sections.
+func TestHeadingGapsMatch(t *testing.T) {
+	b, err := os.ReadFile("static/components.compat.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	css := regexp.MustCompile(`(?s)/\*.*?\*/`).ReplaceAllString(string(b), "")
+	for sel, want := range map[string]string{
+		".dash-sec": "var(--gap-layout)",
+		".dash-live .dash-sec:not(.bezel-box) > .text-bar": "var(--gap-layout)",
+	} {
+		m := regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(sel) + `\s*\{[^}]*margin-bottom:\s*([^;]+);`).FindStringSubmatch(css)
+		if m == nil {
+			t.Errorf("no margin-bottom for %s", sel)
+		} else if m[1] != want {
+			t.Errorf("%s { margin-bottom: %s }, want %s", sel, m[1], want)
+		}
+	}
+}
