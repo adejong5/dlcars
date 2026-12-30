@@ -76,10 +76,12 @@ check fails with the page and both widths.
   separates the parts of a component (sidebar buttons, bezel pieces, readout
   notches, pill columns); `var(--gap-wide)` (0.5rem) separates rows of buttons
   and pills. Every gap in a new component should be one of the two.
-  Between a dashboard's parts (panels, the frame's sidebar, columns across
-  and down, and the sections stacked in them) there is one gap,
-  `var(--gap-layout)` (10px), which `site.LayoutGap` repeats for the width
-  arithmetic.
+  Between a dashboard's parts (panels, columns across and down, and the
+  sections stacked in them) there is one gap, `var(--gap-layout)` (10px),
+  which `site.LayoutGap` repeats for the width arithmetic. The content
+  starts `var(--inner-curve)` below the lower bar and out from the sidebar,
+  where the elbow's inside corner ends; `site.ColumnsWidth` reckons with
+  it too.
 - **Palette names are fixed; themes remap roles.** The palette names
   (`--gold`, `--mars`, …) are fixed vocabulary: a theme never overwrites them,
   though it may add its own (`--tangerine`). Themes work by re-pointing role

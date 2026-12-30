@@ -93,7 +93,7 @@ pages:
           - heading: Deck Temperatures
             type: chart
             graph_span: 12h
-            height: 14rem
+            height: 13rem
             state_bands:
               - { entity: climate.main_deck, attribute: hvac_action, states: [heating, cooling] }
             style:
@@ -201,7 +201,7 @@ pages:
             type: chart
             chart_type: area
             graph_span: 6h
-            height: 14rem
+            height: 13rem
             sources:
               - { entity: sensor.warp_output, name: Warp, unit: "%", float_precision: 0 }
               - { entity: sensor.impulse_output, name: Impulse, unit: "%", float_precision: 0 }
@@ -219,7 +219,6 @@ pages:
             items:
               - { entity: sensor.warp_core_temperature, name: Core, min: 0, max: 200, unit: "°C", float_precision: 0 }
               - { entity: sensor.plasma_flow, name: Plasma, preset: percent }
-              - { entity: sensor.dilithium_matrix, name: Dilithium, preset: percent }
           - heading: Status
             type: cells
             columns: 2
@@ -275,7 +274,7 @@ pages:
             - { entity: sensor.rain_sector_4, name: West, preset: percent }
         - heading: Shuttle Bay
           type: cells
-          columns: 1
+          columns: 2
           items:
             - { entity: binary_sensor.shuttle_bay_doors, name: Bay Doors, states: { on: Open, off: Sealed } }
             - { entity: binary_sensor.landing_clearance, name: Landing, states: { on: Clear, off: Hold } }

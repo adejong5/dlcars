@@ -506,18 +506,14 @@ a.block:active, a.home:active, a.site-block:active { filter: brightness(80%); }
   flex-direction: column;
   flex: 1 1 0;
 }
-/* The content: its top padding 4vw (between 1rem and 30px), its left 3vw
-   (between 20px and 50px). */
+/* The content starts where the lower elbow's inside corner ends, both
+   below the bar and out from the sidebar, so nothing sits in the bend. */
 main {
   display: block;
   position: relative;
   z-index: 1; /* over the lower inside corner */
-  padding: 30px 0 0.5rem 3vw;
+  padding: var(--inner-curve) 0 0.5rem var(--inner-curve);
 }
-@media (max-width: 749px) { main { padding-top: 4vw; } }
-@media (max-width: 480px) { main { padding-top: 1rem; } }
-@media (max-width: 666px) { main { padding-left: 20px; } }
-@media (min-width: 1667px) { main { padding-left: 50px; } }
 @media (max-width: 525px) { main { overflow: auto; } }
 main > :first-child { margin-top: 0; }
 

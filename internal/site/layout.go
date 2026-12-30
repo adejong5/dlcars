@@ -1,6 +1,7 @@
 package site
 
 import (
+	"math"
 	"strconv"
 	"strings"
 )
@@ -52,6 +53,29 @@ func barWidth(sc Screen) float64 {
 // stacked in them.
 const LayoutGap = 10.0
 
+// innerCurve is --inner-curve, an elbow's inside corner: the smaller of
+// the look's value for the screen's width and the step's for its height
+// (components.compat.css, "Short screens").
+func innerCurve(sc Screen) float64 {
+	w := 60.0
+	switch {
+	case sc.W <= 750:
+		w = 34
+	case sc.W <= 1300:
+		w = 40
+	}
+	h := w
+	switch {
+	case sc.H <= 600:
+		h = 28
+	case sc.H <= 800:
+		h = 34
+	case sc.H <= 1079:
+		h = 40
+	}
+	return math.Min(w, h)
+}
+
 // panelWidth is a panel's width and the gap right of it.
 func panelWidth(sc Screen, sidebar bool) float64 {
 	gap := LayoutGap
@@ -74,11 +98,12 @@ func ColumnGap(sc Screen) float64 { return LayoutGap }
 
 // ColumnsWidth is the width of a page's row of columns: the screen less the
 // body's and the frame's padding (none on its left beside a panel), the
-// sidebar, the panels and main's left padding, plus the gap after the last
-// column, which the row reaches into (.flexbox's negative margin). Columns are laid out in it, each its width
-// and a gap, and wrap when they don't fit. On a small screen, content whose
-// least width is more than that narrows the sidebar to make room, and the
-// row is wider: this is the least it can be.
+// sidebar, the panels and main's left padding (the inner curve), plus the
+// gap after the last column, which the row reaches into (.flexbox's
+// negative margin). Columns are laid out in it, each its width and a gap,
+// and wrap when they don't fit. On a small screen, content whose least
+// width is more than that narrows the sidebar to make room, and the row is
+// wider: this is the least it can be.
 func ColumnsWidth(sc Screen, panels []Panel) float64 {
 	w := float64(sc.W) - 5 // body's left padding
 	switch {
@@ -93,7 +118,7 @@ func ColumnsWidth(sc Screen, panels []Panel) float64 {
 	for _, p := range panels {
 		w -= panelWidth(sc, p.Buttons != nil)
 	}
-	w -= LayoutGap // main's left padding
+	w -= innerCurve(sc) // main's left padding: where the inside corner ends
 	return w + ColumnGap(sc)
 }
 

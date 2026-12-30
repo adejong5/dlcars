@@ -395,8 +395,6 @@
    below the section. */
 .dash-live .dash-sec:not(.bezel-box) > * { margin-top: 0; margin-bottom: 0; }
 .dash-live .dash-sec:not(.bezel-box) > .text-bar { margin-bottom: 0.75rem; }
-/* The content beside the frame's sidebar, --gap-layout from it. */
-.dash-frame main { padding-left: var(--gap-layout); }
 
 /* Control-cluster bezel: a segmented top+middle*+bottom elbow frame. The top
    piece holds the h1 header; each middle and the bottom piece holds a content
@@ -1202,7 +1200,7 @@
 /* Content: main takes the leftover height; slight excess clips instead of
    scrolling the kiosk. */
 .dash-frame .body-main { min-height: 0; }
-.dash-frame main { flex: 1 1 auto; min-height: 0; overflow: hidden; padding-top: 0.75rem; margin-bottom: 0.5rem; }
+.dash-frame main { flex: 1 1 auto; min-height: 0; overflow: hidden; margin-bottom: 0.5rem; }
 
 /* Short screens. The look sizes its frame by width alone; a page for a
    screen under 1080px tall gets a smaller frame in three steps, by height,
@@ -1314,7 +1312,6 @@
   /* Fillers lose their padding so they, not the page blocks, give way. */
   .dash-frame .blocks > div.block { padding-top: 0; padding-bottom: 0; }
   .dash-frame .block-10 { height: 37px; padding-top: 0.1rem; }
-  .dash-frame main { padding-top: 0.25rem; }
 }
 
 /* Core page (/): the site's status, pages and console addresses. */

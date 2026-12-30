@@ -383,9 +383,8 @@ S1:
   test: none
 S2:
   kept: server
-  how: The content area starts beyond the elbows' inner curves.
-  test: none
-  unsure: Not measured at every screen size.
+  how: The content starts where the lower elbow's inner curve ends, both below the bar and out from the sidebar, as in the show's panels, at every screen size.
+  test: internal/render:TestContentClearsInnerCurve
 S3:
   kept: server
   how: The sidebar's closing block takes the height that is left.
