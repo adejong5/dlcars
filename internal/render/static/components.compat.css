@@ -391,10 +391,11 @@
 .dash-sec:last-child { margin-bottom: 0; }
 .dash-sec .text-bar { margin-top: 0.75rem; margin-bottom: 0.75rem; }
 /* Sections stack --gap-layout apart: in a bar-headed section only the
-   heading spaces what is under it, and nothing inside puts space above or
-   below the section. */
+   heading spaces what is under it, by the same gap, so a heading sits as far
+   from its content as from the section above, and nothing inside puts space
+   above or below the section. */
 .dash-live .dash-sec:not(.bezel-box) > * { margin-top: 0; margin-bottom: 0; }
-.dash-live .dash-sec:not(.bezel-box) > .text-bar { margin-bottom: 0.75rem; }
+.dash-live .dash-sec:not(.bezel-box) > .text-bar { margin-bottom: var(--gap-layout); }
 
 /* Control-cluster bezel: a segmented top+middle*+bottom elbow frame. The top
    piece holds the h1 header; each middle and the bottom piece holds a content
