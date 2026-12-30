@@ -70,7 +70,9 @@ everything needed; then use sensible defaults and say what you chose.
    whole site, "Layout strategies" in `references/design/lcars.md`. Offer one
    or two plans: the pages (a few, each answering one question, and no
    more than the sidebar holds on the console's screen: "How many pages" in
-   `references/site-file/pages.md`), and per page its columns and sections
+   `references/site-file/pages.md`; the first opens from the site block,
+   01, set apart from the other page blocks, so make it an overview of the
+   site or its primary page), and per page its columns and sections
    as a small text sketch, naming each section's type and its entities,
    plus the page's one or two quick controls. Say which you recommend and why.
 4. **Write the site file.** Start from the user's file if there is one (keep

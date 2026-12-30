@@ -338,9 +338,12 @@ button:active { filter: brightness(85%); }
   text-decoration: none;
 }
 .site-block {
+  display: block;
   flex: none;
   height: var(--site-h);
   padding: 0.75rem;
+  color: inherit;
+  text-decoration: none;
 }
 
 .head-main {
@@ -453,8 +456,8 @@ button:active { filter: brightness(85%); }
 /* A page link's label sits at the top; a filler's placement shows only
    where a theme writes in it. */
 .sidebar a.block { display: block; }
-a.block:hover, a.home:hover { filter: brightness(115%); }
-a.block:active, a.home:active { filter: brightness(80%); }
+a.block:hover, a.home:hover, a.site-block:hover { filter: brightness(115%); }
+a.block:active, a.home:active, a.site-block:active { filter: brightness(80%); }
 .block-3 { border-top: var(--gap-line); }
 /* A block's text: the color the server gives its fill, which reads on it
    in the theme and in an alert (--block-4-text on --block-4-fill …:

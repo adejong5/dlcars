@@ -60,13 +60,16 @@ func coreBlocks(here string, admin bool) []blockLink {
 // site of a paired console, or the only site, in their own case (the
 // stylesheet draws the banner in capitals).
 func (s *Server) coreFrame(r *http.Request, tab, title string) frameData {
-	label := "LCARS"
+	label, href := "LCARS", ""
 	if sites := s.visibleSites(r); len(sites) == 1 {
 		if name := s.siteName(sites[0].ix.site).Text; name != "" {
 			label = name
 		}
+		if pages := sites[0].ix.site.Pages; len(pages) > 0 {
+			href = sites[0].name + "/" + pages[0].Slug
+		}
 	}
-	return frameData{Title: title, Banner: label + " • " + title, Site: label,
+	return frameData{Title: title, Banner: label + " • " + title, Site: label, SiteHref: href,
 		Theme: s.cfg.Theme, Base: BasePath(r), Home: true, HomeHref: homeHref(r, ""), AtHome: tab == tabLCARS || (tab == tabStatus && !isAdmin(r)),
 		Blocks: coreBlocks(tab, isAdmin(r))}
 }

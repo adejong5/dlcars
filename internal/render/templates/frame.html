@@ -74,7 +74,8 @@
     <div class="frame-head">
       <div class="sidebar-head">
         {{if .Home}}<a class="home{{if .AtHome}} here{{end}}" href="{{.HomeHref}}">LCARS</a>{{else}}<button class="home">LCARS</button>{{end}}
-        <div class="site-block">01<span class="block-code">-{{if .SiteSlot.ID}}{{template "slot" .SiteSlot}}{{else}}{{.Site}}{{end}}</span></div>
+        {{- /* The site block opens the site's first page. */}}
+        {{if .SiteHref}}<a class="site-block" href="{{.SiteHref}}">{{else}}<div class="site-block">{{end}}01<span class="block-code">-{{if .SiteSlot.ID}}{{template "slot" .SiteSlot}}{{else}}{{.Site}}{{end}}</span>{{if .SiteHref}}</a>{{else}}</div>{{end}}
       </div>
       <div class="head-main">
         <div class="banner">{{if .BannerSlot.ID}}{{template "slot" .BannerSlot}}{{else}}{{.Banner}}{{end}}</div>
