@@ -2,13 +2,100 @@ package render
 
 import (
 	"fmt"
+	"html/template"
 	"math"
+	"sort"
 	"strings"
+	"sync"
 )
 
 // MinContrast is the contrast a usable control's text needs on its fill
 // (lcars-spec C8): 4.5:1.
 const MinContrast = 4.5
+
+// Palette is the theme's color vocabulary: each name is a --<name> variable
+// and a font-/background-/button-/bullet- utility class family in
+// lcars.compat.css. A site file may write a palette name wherever it takes
+// a color (site.Palette).
+var Palette = []string{
+	"african-violet", "almond", "almond-creme", "blue", "bluey", "butterscotch",
+	"gold", "golden-orange", "gray", "green", "ice", "lilac", "lima-bean",
+	"magenta", "mars", "moonlit-violet", "orange", "peach", "red", "sky",
+	"space-white", "sunflower", "tomato", "violet-creme",
+}
+
+// TextFills are the fills, besides the theme's own pairs of a fill and its
+// text, that text sits on and whose text the stylesheets read from the
+// fill's TextVar: the upper elbow (the site block), the lower elbow
+// (blocks 03 and 09), the home block, the sidebar's blocks, the status
+// pills, and the palette's colors, which a site file may give a control or
+// a sidebar button (a button's text then reads var(--orange-text …)).
+var TextFills = func() []string {
+	fs := []string{"--elbow-upper", "--elbow-lower", "--home-fill", "--block-4-fill", "--block-5-fill",
+		"--block-6-fill", "--block-7-fill", "--block-8-fill", "--block-10-fill"}
+	for n := 1; n <= 6; n++ {
+		fs = append(fs, fmt.Sprintf("--pill-%d-color", n))
+	}
+	for _, p := range Palette {
+		fs = append(fs, "--"+p)
+	}
+	return fs
+}()
+
+// ThemeText is the text colors that make theme's text readable on its
+// fills (TextFills, and the theme's own pairs): ReadableText's choice with
+// no alert, wherever it differs from the theme's. The theme's own text
+// stays where it reaches MinContrast; elsewhere black or white, whichever
+// contrasts more. The fills keep the theme's colors.
+func ThemeText(theme string) map[string]string {
+	themeTextMu.Lock()
+	defer themeTextMu.Unlock()
+	if t, ok := themeText[theme]; ok {
+		return t
+	}
+	vars := ThemeVars(theme)
+	readable := map[string]string{}
+	ReadableText(vars, readable, TextFills)
+	for k, v := range readable {
+		if vars[k] == v {
+			delete(readable, k)
+		}
+	}
+	themeText[theme] = readable
+	return readable
+}
+
+var (
+	themeTextMu sync.Mutex
+	themeText   = map[string]map[string]string{}
+)
+
+// ThemeTextCSS is ThemeText as a stylesheet: the variables on the root
+// element, which a page loads after its theme's stylesheets; empty where
+// the theme's text reads everywhere.
+func ThemeTextCSS(theme string) template.CSS {
+	return RootCSS(ThemeText(theme))
+}
+
+// RootCSS is a stylesheet that sets vars on the root element, by name;
+// empty for none.
+func RootCSS(vars map[string]string) template.CSS {
+	if len(vars) == 0 {
+		return ""
+	}
+	names := make([]string, 0, len(vars))
+	for n := range vars {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	var b strings.Builder
+	b.WriteString(":root {")
+	for _, n := range names {
+		fmt.Fprintf(&b, " %s: %s;", n, vars[n])
+	}
+	b.WriteString(" }")
+	return template.CSS(b.String())
+}
 
 // TextVar is the variable that holds the text color on a fill variable:
 // --active-color's is --active-text, --block-4-fill's --block-4-text, and
@@ -23,8 +110,8 @@ func TextVar(fill string) string {
 }
 
 // ReadableText adds to changed, the variables an alert recolors in a theme
-// whose variables are vars, the text colors that keep the text on fills
-// readable. Each fill (fills, and every variable whose TextVar the theme
+// whose variables are vars (none, for the theme's own colors: ThemeText),
+// the text colors that keep the text on fills readable. Each fill (fills, and every variable whose TextVar the theme
 // has: --active-color, --inactive-color, --here-color …) gets its TextVar:
 // the text the alert gives it (its TextVar's, or black where the theme has
 // none) where that reaches MinContrast on the fill's alert color, else

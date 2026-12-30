@@ -11,6 +11,7 @@ import (
 
 import (
 	"github.com/adejong5/dlcars/internal/chart"
+	"github.com/adejong5/dlcars/internal/render"
 	"github.com/adejong5/dlcars/internal/view"
 	"maps"
 )
@@ -525,12 +526,7 @@ func (c Control) Active(state string) bool {
 // and a font-/background-/button-/bullet- utility class family in
 // lcars.compat.css. Other themes may restyle them; the names are the API.
 // A site file may write a palette name wherever it takes a color.
-var Palette = []string{
-	"african-violet", "almond", "almond-creme", "blue", "bluey", "butterscotch",
-	"gold", "golden-orange", "gray", "green", "ice", "lilac", "lima-bean",
-	"magenta", "mars", "moonlit-violet", "orange", "peach", "red", "sky",
-	"space-white", "sunflower", "tomato", "violet-creme",
-}
+var Palette = render.Palette
 
 // LevelStops are the default meter/readout colors, low to high (theme roles).
 var LevelStops = []string{"var(--level-low)", "var(--level-mid)", "var(--level-high)"}

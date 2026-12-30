@@ -31,6 +31,10 @@
   <link rel="stylesheet" href="{{$css}}components.compat.css">
   {{range themesheets .Theme}}<link rel="stylesheet" href="{{$css}}{{.}}">
   {{end}}
+  {{- /* The text colors that read on the theme's fills where its own
+       don't (render.ThemeText); an alert's colors follow and override. */}}
+  {{- with themetext .Theme}}
+  <style>{{.}}</style>{{end}}
   {{- if .Alert}}{{template "alert-colors" .AlertCSS}}{{end}}
   {{- if .ScreenW}}
   <style>

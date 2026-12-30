@@ -79,7 +79,8 @@ func TestComponentDemoRenders(t *testing.T) {
 }
 
 // TestThemeOverlay: THEME adds the color overlay stylesheet after the base
-// pair; unset serves the classic base only.
+// pair, then the text colors that read on its fills; unset serves the
+// classic base only.
 func TestThemeOverlay(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	rnd, err := render.New(false)
@@ -89,8 +90,14 @@ func TestThemeOverlay(t *testing.T) {
 	h := New(config.Config{Mock: true, Theme: "nemesis-blue"}, log, ha.NewMock(), rnd).Handler()
 	rr := httptest.NewRecorder()
 	h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/", nil))
-	if !strings.Contains(rr.Body.String(), `href="`+render.StaticDir()+`theme-nemesis-blue.css"`) {
+	body := rr.Body.String()
+	sheet := strings.Index(body, `href="`+render.StaticDir()+`theme-nemesis-blue.css"`)
+	if sheet < 0 {
 		t.Fatal("theme overlay link missing")
+	}
+	// and after it the text colors that read on the theme's fills
+	if text := strings.Index(body, "<style>"+string(render.ThemeTextCSS("nemesis-blue"))+"</style>"); text < sheet {
+		t.Fatal("the theme's text colors don't follow its stylesheet")
 	}
 
 	rr = httptest.NewRecorder()

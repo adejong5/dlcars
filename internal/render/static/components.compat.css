@@ -19,9 +19,10 @@
   --here-color: var(--highlight-color); /* the current page's sidebar block */
   --here-text: black;
   --nav-text: black;                  /* text on the sidebar blocks */
-  /* The theme's text on controls, for a button whose own fill an alert
-     recolors: it reads var(--orange-text, var(--theme-active-text)), the
-     first set only during an alert (internal/server/alert.go). */
+  /* The theme's text on controls, for a button whose own fill the site
+     file gives without its text: it reads var(--orange-text,
+     var(--theme-active-text)), the first set by the server where it
+     knows the fill (render.ThemeText, and an alert's colors). */
   --theme-active-text: var(--active-text);
   --theme-inactive-text: var(--inactive-text);
   --bar-fill-color: var(--active-color); /* bar chart fill when no color is set */

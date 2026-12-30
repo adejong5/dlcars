@@ -64,6 +64,8 @@ says what a release may change.
   off pills and two-state cells no longer dimmed below a readable contrast.
 - During an alert, control text switches between black and white where it
   would no longer read, so it stays readable.
+- Sidebar and page-block text is readable in every theme: black or white
+  where the theme's own text is too faint on its fill.
 - A missing or unavailable value in a cell, bar or meter keeps its unit:
   `---- Mb/s`, as a readout shows it.
 - Level colors read from low to high at a glance in every theme: nemesis-blue's
