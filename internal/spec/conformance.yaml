@@ -44,7 +44,7 @@ A4:
   test: internal/server:TestAlertOverlay
 A5:
   kept: server
-  how: Every page of a site that follows LCARdS's alert mode changes when the mode does, and a page opened during an alert shows it.
+  how: Every page of a site that follows LCARdS's alert mode changes when the mode does, and a page opened during an alert shows it from the start, whatever LCARdS's auto switch says.
   test: internal/server:TestAlertFollow
 A6:
   kept: server
@@ -246,10 +246,8 @@ L3:
   how: Black gaps part every block, segment and pill.
   test: none
 L4:
-  kept: server
-  how: Every part is drawn in flat color; charts' areas are flat too.
-  test: none
-  partly: The component library's pill gauge, shown only on the component demo page, fills with a gradient.
+  kept: breaks
+  how: Every part is drawn in flat color, and charts' areas are flat too; but a weather section's planet is a shaded satellite picture of the real sky, kept as it is.
 L5:
   kept: server
   how: An end beside another pill in its row is square, a free end round.

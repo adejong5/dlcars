@@ -89,25 +89,21 @@ func TestAlertFollow(t *testing.T) {
 		t.Errorf("chart colors in red alert: --orange %s", v)
 	}
 
-	// Reloaded, it stays in red alert; opened afresh with the auto switch
-	// off (LCARdS's default), it keeps the theme's colors.
+	// Reloaded, it stays in red alert; opened afresh, it shows the alert
+	// as a page open all along does, with LCARdS's auto switch off (its
+	// default) or on.
 	mustContain(t, alertGet(t, srv, "/ex/ops", "red_alert").Body.String(), "--orange: #e61800;")
-	rr = alertGet(t, srv, "/ex/ops", "")
-	mustContain(t, rr.Body.String(), `<style id="alert-colors"></style>`)
-	if m := taken(rr); m != alertGreen {
-		t.Errorf("opened afresh, took %q", m)
+	for _, sw := range []string{"turn_off", "turn_on"} {
+		srv.src.CallService("input_boolean", sw, nil, map[string]any{"entity_id": "input_boolean.lcards_alert_mode_auto_switch"})
+		rr = alertGet(t, srv, "/ex/ops", "")
+		mustContain(t, rr.Body.String(), "--orange: #e61800;")
+		if m := taken(rr); m != "red_alert" {
+			t.Errorf("opened afresh, auto switch %s: took %q", sw, m)
+		}
 	}
-	// The Lab's colors changing leaves such a page as it is.
+	// The Lab's colors changing leaves a page in normal colors as it is.
 	if body := alertGet(t, srv, "/ex/_/alert?lab=1", alertGreen).Body.String(); body != normalAnswer {
 		t.Errorf("Lab change on a page in normal colors: %s", body)
-	}
-
-	// With the auto switch on, a page opened afresh shows the alert.
-	srv.src.CallService("input_boolean", "turn_on", nil, map[string]any{"entity_id": alertAutoSwitch})
-	rr = alertGet(t, srv, "/ex/ops", "")
-	mustContain(t, rr.Body.String(), "--orange: #e61800;")
-	if m := taken(rr); m != "red_alert" {
-		t.Errorf("auto switch on, took %q", m)
 	}
 
 	// Cleared, every page goes back to the theme's colors.

@@ -70,12 +70,10 @@ controls:
 - **The Alert Mode Lab's tuning applies.** Colors saved with LCARdS's Alert
   Mode Lab (its `input_number.lcards_alert_lab_*` helpers) recolor the
   consoles too.
-- **A page opened during an alert** follows LCARdS's
-  `input_boolean.lcards_alert_mode_auto_switch`: with it on, the page shows
-  the alert from the start; with it off (LCARdS's default), it keeps the
-  theme's colors until the alert mode next changes. A page the server
-  reloads itself, after a change to the site file or when a console is
-  moved, keeps what it showed.
+- **A page opened during an alert shows it** from the start, as a page
+  open all along does, whatever LCARdS's
+  `input_boolean.lcards_alert_mode_auto_switch` says. An alert dismissed
+  on a console stays dismissed on its pages until the mode changes.
 
 ## The overlay
 

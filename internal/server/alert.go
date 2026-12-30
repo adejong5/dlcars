@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/adejong5/dlcars/internal/ha"
 	"github.com/adejong5/dlcars/internal/render"
 	"github.com/adejong5/dlcars/internal/site"
 	"github.com/adejong5/dlcars/internal/tpl"
@@ -23,11 +24,10 @@ import (
 // with it off keeps the theme's colors until the mode next changes, as
 // LCARdS's do; the server's own reloads and moves keep what a page shows.
 const (
-	alertEntity     = "input_select.lcards_alert_mode"
-	alertAutoSwitch = "input_boolean.lcards_alert_mode_auto_switch"
-	alertLabPrefix  = "input_number.lcards_alert_lab_"
-	alertCookie     = "dlcars_alert"
-	alertGreen      = "green_alert" // normal: the theme's own colors
+	alertEntity    = "input_select.lcards_alert_mode"
+	alertLabPrefix = "input_number.lcards_alert_lab_"
+	alertCookie    = "dlcars_alert"
+	alertGreen     = "green_alert" // normal: the theme's own colors
 )
 
 // alertModes are the modes LCARdS's helper takes.
@@ -48,6 +48,12 @@ const (
 type alertColors struct {
 	mu   sync.Mutex
 	vars map[string]alertVars // theme|mode → its colors
+
+	// The Lab's settings and their key: read from every state once, then
+	// kept up to date from labSub, which follows only the Lab's helpers.
+	labSub *ha.Changes
+	lab    map[string]string
+	labKey string
 }
 
 type alertVars struct {
@@ -67,13 +73,6 @@ func (s *Server) currentAlert(r *http.Request) string {
 	return s.helperAlert()
 }
 
-// alertAutoSwitchOn reports whether LCARdS's auto switch is on: a page
-// opened during an alert shows it from the start.
-func (s *Server) alertAutoSwitchOn() bool {
-	st, ok := s.src.State(alertAutoSwitch)
-	return ok && st.State == "on"
-}
-
 // alertLab is the Alert Mode Lab's helpers Home Assistant has, by their
 // names less "input_number.lcards_", as LCARdS reads them.
 func (s *Server) alertLab() map[string]string {
@@ -86,25 +85,48 @@ func (s *Server) alertLab() map[string]string {
 	return lab
 }
 
+// followLab brings s.alert.lab and its key up to date; s.alert.mu is held.
+func (s *Server) followLab() {
+	a := &s.alert
+	if a.labSub == nil {
+		a.labSub, _ = s.src.Subscribe(func(id string) bool { return strings.HasPrefix(id, alertLabPrefix) })
+		a.lab = s.alertLab()
+	} else {
+		select {
+		case <-a.labSub.C:
+		default:
+			return
+		}
+		for _, id := range a.labSub.Take() {
+			name := strings.TrimPrefix(id, "input_number.lcards_")
+			if st, ok := s.src.State(id); ok {
+				a.lab[name] = st.State
+			} else {
+				delete(a.lab, name)
+			}
+		}
+	}
+	keys := make([]string, 0, len(a.lab))
+	for k, v := range a.lab {
+		keys = append(keys, k+"="+v)
+	}
+	sort.Strings(keys)
+	a.labKey = strings.Join(keys, ";")
+}
+
 // alertChanged is the variables of theme that mode recolors, with their
 // alert colors; nil for normal, or when they can't be worked out.
 func (s *Server) alertChanged(theme, mode string) map[string]string {
 	if mode == alertGreen || !alertModes[mode] {
 		return nil
 	}
-	lab := s.alertLab()
-	keys := make([]string, 0, len(lab))
-	for k, v := range lab {
-		keys = append(keys, k+"="+v)
-	}
-	sort.Strings(keys)
-	key := strings.Join(keys, ";")
-
 	s.alert.mu.Lock()
 	defer s.alert.mu.Unlock()
 	if s.alert.vars == nil {
 		s.alert.vars = map[string]alertVars{}
 	}
+	s.followLab()
+	lab, key := s.alert.lab, s.alert.labKey
 	if av, ok := s.alert.vars[theme+"|"+mode]; ok && av.lab == key {
 		return av.changed
 	}
@@ -153,18 +175,15 @@ func (s *Server) shownAlert(r *http.Request, siteName string) string {
 	return alertGreen
 }
 
-// openAlert is the mode a site's page being opened shows: what the browser
-// shows, or with LCARdS's auto switch on, the current mode. The browser
-// takes it.
+// openAlert is the mode a site's page being opened shows: the current one,
+// as a page open all along shows it (lcars-spec A5), whatever LCARdS's
+// auto switch says. The browser takes it.
 func (s *Server) openAlert(w http.ResponseWriter, r *http.Request, siteName string) string {
 	ix, ok := s.siteIndex(siteName)
 	if !ok || !ix.site.Follows() {
 		return alertGreen
 	}
-	mode := s.shownAlert(r, siteName)
-	if mode == alertGreen && s.alertAutoSwitchOn() {
-		mode = s.currentAlert(r)
-	}
+	mode := s.currentAlert(r)
 	takeAlert(w, r, mode)
 	return mode
 }
