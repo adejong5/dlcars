@@ -362,9 +362,10 @@ P2:
   docs: [docs/site-file/pages.md#screen-size]
 P3:
   kept: site
-  how: No `red`, `mars` or alert color as a section's, button's or label's color for looks.
+  how: No `red`, `mars` or alert color as a section's, button's or label's color for looks. `dlcars check` warns about `mars`, `red` or a level's variable on a section, a label or a page link.
   settings: [color]
   docs: [docs/site-file/colors.md]
+  warns: true
 P4:
   kept: site
   how: Animations only `while` a condition needs attention.
@@ -465,7 +466,7 @@ U6:
   docs: [docs/site-file/alerts.md#sound]
 X5:
   kept: site
-  how: Names, `states` words, titles and alert texts written the way they're said; the screen draws them in capitals. `dlcars check` warns about a name all in capitals.
+  how: Names, `states` words, titles and alert texts written the way they're said; the screen draws them in capitals. `dlcars check` warns about a name, a title or a `states` word all in capitals.
   settings: [name, states, title]
   docs: [docs/site-file/controls.md#short-names]
   warns: true

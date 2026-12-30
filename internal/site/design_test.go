@@ -134,6 +134,76 @@ pages:
 	)
 }
 
+// The site's title, a page's banner, a preset's name and states words, of
+// an item, a preset, an entity button or a chart's source, warn as names
+// do; codes and short words don't.
+func TestWarnTitlesAndStatesInCapitals(t *testing.T) {
+	got := designWarns(t, "X5", `
+title: ENTERPRISE
+presets:
+  hatch: { name: HATCH STATUS, states: { "on": OPENED, "off": Shut } }
+sidebar:
+  - { entity: binary_sensor.door, states: { "on": OPEN, "off": SEALED } }
+  - { entity: binary_sensor.hatch, states: { "on": Open, "off": Sealed } }
+pages:
+  - path: a
+    title: Bridge
+    banner: MAIN BRIDGE
+    columns:
+      - - type: cells
+          items:
+            - { entity: binary_sensor.hull, name: Hull, states: { "on": BREACH, "off": NOMINAL } }
+            - { entity: binary_sensor.ok, name: Link, states: { "on": OK, "off": LOST } }
+            - { entity: binary_sensor.code, name: Code, states: { "on": NCC-1701, "off": Nominal } }
+        - type: chart
+          chart_type: rangeBar
+          sources:
+            - { entity: binary_sensor.hull, states: { "on": ALERT, "off": Clear } }
+`)
+	wantWarns(t, got,
+		`t.yaml:2: the site title "ENTERPRISE" is written in capitals`,
+		`t.yaml:4: preset "hatch"'s name "HATCH STATUS"`,
+		`t.yaml:4: the states word "OPENED"`,
+		`t.yaml:6: the states word "SEALED"`,
+		`t.yaml:11: the banner "MAIN BRIDGE"`,
+		`t.yaml:15: the states word "NOMINAL"`,
+		`t.yaml:15: the states word "BREACH"`,
+		`t.yaml:21: the states word "ALERT"`,
+	)
+}
+
+// mars, red or a level's variable on a section, a label or a page link
+// warns; on a control or an item, which shows its state, or ice and gold,
+// which are frame colors too, they don't.
+func TestWarnStateColorAsDecoration(t *testing.T) {
+	got := designWarns(t, "P3", `
+controls:
+  alarm: { name: Alarm, entity: switch.alarm, color: mars }
+panels:
+  - - { heading: Security, type: readouts, color: red, items: [{ entity: sensor.a, max: 10 }] }
+sidebar:
+  - { name: Bridge, color: mars, tap_action: { action: navigate, navigation_path: /a } }
+  - { name: 47-0251, color: "var(--level-high)" }
+  - { name: 12-0730, color: gold }
+  - { control: alarm, color: red }
+  - { entity: binary_sensor.door, color: { active: mars } }
+pages:
+  - path: a
+    title: A
+    columns:
+      - - { heading: Systems, type: controls, color: mars, groups: [[alarm]] }
+        - { heading: Lights, type: controls, color: gold, groups: [[alarm]] }
+        - type: bars
+          items: [{ entity: sensor.a, max: 10, color: mars }]
+`)
+	wantWarns(t, got,
+		`t.yaml:5: section "Security" has color red, which tells a level or an alert, on what shows neither`,
+		`t.yaml:7: a page link "Bridge" has color mars`,
+		`t.yaml:8: a label "47-0251" has color var(--level-high)`,
+		`t.yaml:16: section "Systems" has color mars`,
+	)
+}
+
 // More than four quick actions warns.
 func TestWarnManyQuickActions(t *testing.T) {
 	ctls := `

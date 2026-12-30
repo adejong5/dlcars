@@ -30,7 +30,10 @@ The palette (the component demo at `/_/components` shows each one):
 <!-- end generated -->
 
 Color carries meaning in LCARS: give each category one color (security in
-`mars`, network in `ice`) and keep it across pages. See
+`lilac`, network in `sky`) and keep it across pages. Keep `mars` and `red`
+for what shows a state: they tell a high level and an alert, and
+[`dlcars check` warns](README.md#design-warnings) about them on a section,
+a label or a page link. See
 [the design language](../design/lcars.md#color-palette).
 
 Palette names look different under each theme (`THEME`), but the names stay

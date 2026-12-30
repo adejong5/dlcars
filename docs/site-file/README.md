@@ -97,7 +97,8 @@ isn't told it doesn't:
 |---|---|
 | A control that locks or unlocks a lock, arms or disarms an alarm panel (`toggle`, or `lock.unlock`, `lock.open`, `alarm_control_panel.alarm_disarm`), or opens a cover whose id says it is a garage door or a gate (`cover.garage_door`, `cover.front_gate`: `toggle`, `cover.open_cover`, `cover.toggle`), with no `confirmation` | N2 |
 | A control whose own `color` and `text_color`, on or off, have a contrast under 4.5:1; only colors the site file fixes (`#hex`, `rgb()`, `black`, `white`, a palette name), not a theme's variable or a color without its text color | C8 |
-| A control's or item's `name`, a button's `name` or a page's `title` written all in capitals with a word of five letters or more (ALL CLEAR, not HVAC or NCC-1701); `short_name` is exempt | X5 |
+| A control's, item's, preset's or button's `name`, the site's or a page's `title`, a page's `banner`, or a `states` word (of an item, an entity button or a chart's source) written all in capitals with a word of five letters or more (ALL CLEAR, NOMINAL, not HVAC, OK or NCC-1701); `short_name` is exempt | X5 |
+| A section's, label's or page link's `color` that tells a level or an alert: `mars`, `red`, or `var(--level-low)`, `var(--level-mid)` or `var(--level-high)`; not `ice` or `gold`, which are frame colors too, nor the color of a control or an item, which shows its state | P3 |
 | A page link and a control side by side in the `sidebar` or a sidebar panel, with no label or entity button between them | Y4 |
 | A page with more than four `quick_actions` | I3 |
 
@@ -145,7 +146,7 @@ so on).
 ## A minimal site
 
 ```yaml
-title: EXAMPLE
+title: Example
 
 controls:
   hvac: { name: HVAC, entity: climate.house }

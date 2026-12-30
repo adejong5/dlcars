@@ -55,6 +55,8 @@ says what a release may change.
   capitals, a page link beside a control in the sidebar and more than four
   quick actions, each citing the LCARS specification's rule:
   [Design warnings](https://lcars.duotronic.dev/site-file/#design-warnings).
+- They also warn about the site's title, a banner or a `states` word written
+  in capitals, and `mars`, `red` or a level color on a section, label or page link.
 - The documentation states which rules of the LCARS specification Duotronic
   LCARS follows, at a pinned commit, which the server keeps and which a site
   file decides: [Checking against the spec](https://lcars.duotronic.dev/design/spec-check).

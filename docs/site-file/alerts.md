@@ -6,7 +6,7 @@ pages recolor as LCARdS's dashboards do, with LCARdS's own color transform,
 within a second of the change.
 
 ```yaml
-title: BRIDGE
+title: Bridge
 alert: follow      # the default; ignore keeps the theme's colors
 ```
 

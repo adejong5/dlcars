@@ -354,7 +354,7 @@ func TestSitePagesRender(t *testing.T) {
 			t.Fatalf("GET /%s: %d", slug, rr.Code)
 		}
 		body := rr.Body.String()
-		for _, s := range []string{`class="banner">EXAMPLE • `, `sse-connect="_/sse?boot=` + render.BootID() + `&amp;page=` + slug + `&amp;theme="`, `hx-trigger="sse:reload"`, `href="` + slug + `"`, `<a class="home" href="../">LCARS</a>`} {
+		for _, s := range []string{`class="banner">Example • `, `sse-connect="_/sse?boot=` + render.BootID() + `&amp;page=` + slug + `&amp;theme="`, `hx-trigger="sse:reload"`, `href="` + slug + `"`, `<a class="home" href="../">LCARS</a>`} {
 			if !strings.Contains(body, s) {
 				t.Errorf("/%s missing %q", slug, s)
 			}
