@@ -90,7 +90,7 @@ pages:
   - path: sliders
     title: Sliders
     columns:
-      - width: 353
+      - width: 343
         sections:
           - heading: Bridge lights
             type: slider
@@ -110,13 +110,13 @@ pages:
             type: slider
             entity: fan.co2_scrubbers
             preset: shaped-horizontal
-      - width: 353
+      - width: 343
         sections:
           - heading: Ready room
             type: slider
             entity: light.ready_room
             preset: ring
-      - width: 353
+      - width: 343
         sections:
           - heading: Comms
             type: slider

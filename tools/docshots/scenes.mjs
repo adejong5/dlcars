@@ -59,7 +59,7 @@ export const scenes = [
   // the picture's width
   { name: 'charts', site: docs, isolate: true, page: 'charts', viewport: hd, selector: '.dash-cols' },
   { name: 'value-charts', site: docs, isolate: true, page: 'values', viewport: hd, selector: '.dash-cols' },
-  { name: 'chart', site: docs, isolate: true, page: 'chart', screen: '828x1080', viewport: { width: 828, height: 1080 }, selector: '.col' },
+  { name: 'chart', site: docs, isolate: true, page: 'chart', screen: '858x1080', viewport: { width: 858, height: 1080 }, selector: '.col' },
   {
     name: 'sliders', site: docs, isolate: true, page: 'sliders', screen: '1294x1080', viewport: { width: 1294, height: 1080 }, selector: '.dash-cols',
     calls: [
@@ -71,10 +71,10 @@ export const scenes = [
       ['media_player', 'volume_set', 'media_player.comms', { volume_level: 0.45 }],
     ],
   },
-  { name: 'pictures', site: docs, isolate: true, page: 'pictures', screen: '1409x1080', viewport: { width: 1409, height: 1080 }, selector: '.dash-cols' },
-  { name: 'weather', site: docs, isolate: true, page: 'weather', screen: '1195x1080', viewport: { width: 1195, height: 1080 }, selector: '.col', nth: 0, calls: [alertOn], weather: sf },
-  { name: 'weather-compact', site: docs, isolate: true, page: 'weather', screen: '1195x1080', viewport: { width: 1195, height: 1080 }, selector: '.col', nth: 1, calls: [alertOn], weather: sf },
-  { name: 'weather-profile', site: docs, isolate: true, page: 'profile', screen: '997x1080', viewport: { width: 997, height: 1080 }, selector: '.col', calls: [alertOn], weather: sf },
+  { name: 'pictures', site: docs, isolate: true, page: 'pictures', screen: '1459x1080', viewport: { width: 1459, height: 1080 }, selector: '.dash-cols' },
+  { name: 'weather', site: docs, isolate: true, page: 'weather', screen: '1225x1080', viewport: { width: 1225, height: 1080 }, selector: '.col', nth: 0, calls: [alertOn], weather: sf },
+  { name: 'weather-compact', site: docs, isolate: true, page: 'weather', screen: '1225x1080', viewport: { width: 1225, height: 1080 }, selector: '.col', nth: 1, calls: [alertOn], weather: sf },
+  { name: 'weather-profile', site: docs, isolate: true, page: 'profile', screen: '1027x1080', viewport: { width: 1027, height: 1080 }, selector: '.col', calls: [alertOn], weather: sf },
   { name: 'weather-frame', site: docs, isolate: true, page: 'frame', viewport: hd, selector: '.col', calls: [alertOn], weather: sf },
   { name: 'meter-row', site: docs, isolate: true, page: 'meters', screen: '999x1080', viewport: { width: 999, height: 1080 }, selector: '.col' },
   {
