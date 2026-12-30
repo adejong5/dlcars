@@ -48,6 +48,8 @@ says what a release may change.
   screen readers read them as words; a cell's name is now in capitals too.
 - The dlcars skill checks the pages it designs against the LCARS
   specification's rules: [Checking against the spec](https://lcars.duotronic.dev/design/spec-check).
+- The dlcars skill gives a page's widest column to a chart or a set of
+  meters where it can, and keeps readouts and pills in narrow columns.
 - State words and alert texts are sent in their own case and drawn in
   capitals, so screen readers read them as words: On, Off, Unavailable, the
   presets' words and the alert symbol's texts; a site file's `states` words

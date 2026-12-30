@@ -265,7 +265,7 @@ L7:
   docs: [docs/site-file/colors.md]
 L8:
   kept: site
-  how: One wide column for the main section, and cells, meters and readouts in narrow columns around it.
+  how: One wide column for the main display, usually a chart or a set of meters, and readouts, cells and controls in narrow columns around it.
   settings: [columns]
   docs: [docs/site-file/pages.md#column-widths]
 M1:
@@ -478,7 +478,7 @@ X6:
   unsure: A control a keyboard moves to isn't marked; on a touch console, the current control is the one under the finger.
 Y1:
   kept: both
-  how: Every page has its frame and its banner; give one section clearly the most room.
+  how: Every page has its frame and its banner; give one section, usually a chart or a set of meters, clearly the most room.
   test: none
   settings: [columns]
   docs: [docs/site-file/pages.md#column-widths]

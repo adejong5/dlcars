@@ -191,6 +191,13 @@ everything needed; then use sensible defaults and say what you chose.
     `condition` is `icon`, `word` or `both`; `layout` is `scan`,
     `compact`, `profile` or `frame`. The clouds move and storms flash;
     `animate: false` keeps the planet still for the slowest consoles.
+- **One main display, the rest narrow.** The largest thing on a page
+  should usually be a chart or a set of meters, in the widest column
+  (`{ width: 700, sections: [...] }` on a 1920x1080 screen). Readouts and
+  pills (cells, controls) stay relatively narrow, in columns at the
+  default 400px or less around it: don't widen them to fill the page.
+  A page with no chart or meters still gives one section clearly the
+  most room (`references/design/dashboards.md`).
 - **Settings depend on the type.** `references/site-file/items.md` has the
   table (a chart's sources are in `charts.md`): `segment_count` only on
   meters, `segments` (colors) on meters and readouts, `color` on bar items,
