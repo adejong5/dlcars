@@ -47,6 +47,13 @@ const (
 type alertColors struct {
 	mu   sync.Mutex
 	vars map[string]alertVars // theme|mode → its colors
+
+	// The Lab's settings and their key, read at version labVer of the
+	// states, so a page drawn while nothing has changed skips the scan.
+	labOK  bool
+	labVer uint64
+	lab    map[string]string
+	labKey string
 }
 
 type alertVars struct {
@@ -84,19 +91,22 @@ func (s *Server) alertChanged(theme, mode string) map[string]string {
 	if mode == alertGreen || !alertModes[mode] {
 		return nil
 	}
-	lab := s.alertLab()
-	keys := make([]string, 0, len(lab))
-	for k, v := range lab {
-		keys = append(keys, k+"="+v)
-	}
-	sort.Strings(keys)
-	key := strings.Join(keys, ";")
-
 	s.alert.mu.Lock()
 	defer s.alert.mu.Unlock()
 	if s.alert.vars == nil {
 		s.alert.vars = map[string]alertVars{}
 	}
+	if v := s.src.Version(); !s.alert.labOK || s.alert.labVer != v {
+		lab := s.alertLab()
+		keys := make([]string, 0, len(lab))
+		for k, v := range lab {
+			keys = append(keys, k+"="+v)
+		}
+		sort.Strings(keys)
+		s.alert.lab, s.alert.labKey = lab, strings.Join(keys, ";")
+		s.alert.labOK, s.alert.labVer = true, v
+	}
+	lab, key := s.alert.lab, s.alert.labKey
 	if av, ok := s.alert.vars[theme+"|"+mode]; ok && av.lab == key {
 		return av.changed
 	}
