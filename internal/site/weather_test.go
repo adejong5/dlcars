@@ -57,8 +57,8 @@ func TestWeatherSection(t *testing.T) {
 		t.Errorf("aspect %g, want %g", w.Aspect, want)
 	}
 	s, _ = Parse("test.yaml", []byte(weatherPage("          entity: weather.demo_home\n          layout: profile\n          height: 30vh\n")))
-	if w := s.Pages[0].Cols[0][0].Weather; w.Height != "30vh" || w.Aspect != 0 {
-		t.Errorf("a height in vh: %+v", w)
+	if w, want := s.Pages[0].Cols[0][0].Weather, 0.3*float64(DefaultScreen.H)/(ColumnsWidth(DefaultScreen, nil)-ColumnGap(DefaultScreen)-profileGauges*rootFont(DefaultScreen)); w.Height != "30vh" || math.Abs(w.Aspect-want) > 1e-9 {
+		t.Errorf("a height in vh: %+v, want aspect %g", w, want)
 	}
 	s, _ = Parse("test.yaml", []byte(weatherPage("          entity: weather.demo_home\n")))
 	if w := s.Pages[0].Cols[0][0].Weather; slices.Contains(w.Show, "alert") {
