@@ -1200,6 +1200,9 @@
    more pages than fit). */
 .dash-frame .blocks > a.block { flex: 0 1 auto; min-height: 44px; overflow: hidden; }
 .dash-frame .blocks > div.block { flex: 0 100 auto; overflow: hidden; }
+/* The last block fills the column down to the closing block's gap, in one
+   color: no strip of the sidebar's own shows below it. */
+.dash-frame .blocks > .block:last-child { flex-grow: 1; }
 
 /* Content: main takes the leftover height; slight excess clips instead of
    scrolling the kiosk. */

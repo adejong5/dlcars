@@ -64,6 +64,7 @@ says what a release may change.
   file decides: [Checking against the spec](https://lcars.duotronic.dev/design/spec-check).
 
 ### Fixed
+- With seven or more pages, the last page block fills the sidebar down to the closing block: no strip of another color touches it.
 - Page content starts where the frame's inside curve ends, below the bar and out from the sidebar, so the first section no longer crowds the elbow. Rows of columns are up to 50px narrower: `dlcars check` warns about a page whose columns no longer fit.
 - A section heading sits as far from its content as from the section above.
 - A page opened during an alert shows it from the start, as a page open all
