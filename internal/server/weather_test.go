@@ -424,7 +424,7 @@ func TestWeatherProfileHeight(t *testing.T) {
 	srv := weatherServer(t)
 	tall := get(t, srv.Handler(), "/t/tall", nil)
 	// 20rem (440px) in a picture about 1300px wide: 640×320 is enough
-	mustContain(t, tall, `class="wx-limb wx-limb-tall" style="height:20rem"`, `class="wx-limb-pic" style="padding-bottom:50%"`, `viewBox="0 0 640 320"`)
+	mustContain(t, tall, `class="wx-profile wx-profile-tall"`, `class="wx-limb wx-limb-tall" style="height:20rem"`, `class="wx-limb-pic" style="padding-bottom:50%"`, `viewBox="0 0 640 320"`)
 	mustContain(t, get(t, srv.Handler(), "/t/l", nil), `class="wx-limb"`, `viewBox="0 0 640 240"`)
 	w := &site.Weather{Layout: "profile"}
 	short := srv.globeParams(w, view.Weather{}, time.Now())

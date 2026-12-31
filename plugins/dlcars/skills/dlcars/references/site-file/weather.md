@@ -102,8 +102,9 @@ a wide column, 700px or so; in a narrower one the gauges go below it.
 ```
 
 The picture is 3/8 as tall as it is wide. `height` makes it taller, showing
-more of the planet below its edge; the edge, the layers and the place stay
-the size the picture's width gives them. The planet reaches as far down as
+more of the planet below its edge, and the gauges beside it as tall; the
+edge, the layers and the place stay the size the picture's width gives
+them. The planet reaches as far down as
 the picture is wide, and below that the picture is black.
 
 ```yaml

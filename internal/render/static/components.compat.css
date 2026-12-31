@@ -912,7 +912,10 @@
    (wx-limb-tall) shows the top of a taller drawing, which sets its own
    shape. */
 .wx-limb-pic { position: relative; height: 0; padding-bottom: 37.5%; }
-.wx-limb-tall { overflow: hidden; }
+/* Its clip starts above the picture, where the topmost layer's name
+   reaches. */
+.wx-limb-tall { overflow: hidden; -moz-box-sizing: content-box; box-sizing: content-box; padding-top: 0.75rem; margin-top: -0.75rem; }
+.wx-limb-tall .wx-sky-alert { top: 0.75rem; }
 .wx-layer { stroke: var(--wx-grid, var(--bluey)); stroke-width: 1.5; stroke-dasharray: 3 6; opacity: 0.7; }
 .wx-hud .wx-layer-name {
   fill: var(--wx-grid, var(--bluey));
@@ -992,6 +995,10 @@
 .wx-g-value small { font-size: 1rem; margin-left: 0.1rem; }
 .wx-g-hum .wx-g-body { width: 6rem; }
 .wx-g-hum .wx-g-value { left: 2.4rem; color: var(--wx-hum, var(--african-violet)); }
+/* Beside a picture with a height of its own, the gauges are as tall as it. */
+.wx-profile-tall { align-items: stretch; }
+.wx-profile-tall .wx-gauge { display: flex; flex-direction: column; }
+.wx-profile-tall .wx-g-body { flex: 1 1 auto; height: auto; min-height: 10rem; }
 .wx-segs { position: absolute; left: 0; top: 0; bottom: 0; width: 1.9rem; display: flex; flex-direction: column; }
 .wx-segs span { flex: 1 1 0; margin-top: 3px; background: var(--wx-seg-off, #2a2238); }
 .wx-segs span:first-child { margin-top: 0; }

@@ -21,7 +21,7 @@ says what a release may change.
 
 ### What's new
 - A weather section's `profile` layout takes a `height`: a taller picture
-  shows more of the planet below its edge.
+  shows more of the planet below its edge, and its gauges are as tall.
 - [Upgrades and compatibility](https://lcars.duotronic.dev/getting-started/compatibility):
   what keeps working across 1.x releases.
 - A logo, the Daystrom Institute's emblem: the pages' icon in browser tabs and
