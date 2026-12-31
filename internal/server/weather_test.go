@@ -52,6 +52,13 @@ pages:
         - type: weather
           layout: frame
           entity: weather.demo_home
+  - path: tall
+    title: Tall
+    columns:
+      - - type: weather
+          layout: profile
+          entity: weather.demo_home
+          height: 20rem
 `
 
 func weatherServer(t *testing.T) *Server {
@@ -409,4 +416,29 @@ func TestWeatherAlertMissing(t *testing.T) {
 	css := get(t, srv.Handler(), "/_/static/components.compat.css", nil)
 	mustContain(t, css, `.wx-missing { --wx-level: var(--unavailable-color`,
 		`.wx-missing .wx-alert-bar { color: var(--unavailable-text`)
+}
+
+// A profile with a height shows the top of a taller drawing of the planet,
+// that tall; without one, the edge alone.
+func TestWeatherProfileHeight(t *testing.T) {
+	srv := weatherServer(t)
+	tall := get(t, srv.Handler(), "/t/tall", nil)
+	// 20rem (440px) in a picture about 1300px wide: 640×320 is enough
+	mustContain(t, tall, `class="wx-limb wx-limb-tall" style="height:20rem"`, `class="wx-limb-pic" style="padding-bottom:50%"`, `viewBox="0 0 640 320"`)
+	mustContain(t, get(t, srv.Handler(), "/t/l", nil), `class="wx-limb"`, `viewBox="0 0 640 240"`)
+	w := &site.Weather{Layout: "profile"}
+	short := srv.globeParams(w, view.Weather{}, time.Now())
+	w.Height = "20rem"
+	long := srv.globeParams(w, view.Weather{}, time.Now())
+	if short.View.H != limbView.H || long.View.H != limbTall || globeKey(short) == globeKey(long) {
+		t.Errorf("drawings %d and %d tall, keys %s and %s", short.View.H, long.View.H, globeKey(short), globeKey(long))
+	}
+	for _, c := range []struct {
+		aspect float64
+		want   int
+	}{{0, 640}, {0.1, 240}, {0.3, 240}, {0.34, 320}, {0.5, 400}, {0.8, 640}, {2, 640}} {
+		if got := limbHeight(c.aspect); got != c.want {
+			t.Errorf("limbHeight(%g) = %d, want %d", c.aspect, got, c.want)
+		}
+	}
 }
