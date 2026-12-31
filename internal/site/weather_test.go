@@ -38,6 +38,7 @@ func TestWeatherSection(t *testing.T) {
           show: [condition, temperature]
           condition: icon
           layout: profile
+          height: 320
           animate: false
           clouds: conditions
           latitude: 51.48
@@ -47,7 +48,7 @@ func TestWeatherSection(t *testing.T) {
 		t.Fatal(err)
 	}
 	w = s.Pages[0].Cols[0][0].Weather
-	if !slices.Equal(w.Show, []string{"temperature", "condition"}) || w.Condition != "icon" || w.Layout != "profile" || w.Animate || w.Clouds != "conditions" || !w.Where || w.Lat != 51.48 {
+	if !slices.Equal(w.Show, []string{"temperature", "condition"}) || w.Condition != "icon" || w.Layout != "profile" || w.Height != "320px" || w.Animate || w.Clouds != "conditions" || !w.Where || w.Lat != 51.48 {
 		t.Errorf("weather %+v", w)
 	}
 	s, _ = Parse("test.yaml", []byte(weatherPage("          entity: weather.demo_home\n")))
@@ -62,6 +63,8 @@ func TestWeatherProblems(t *testing.T) {
 		{"not weather", "          entity: sensor.outside\n", `test.yaml:6: a weather section's entity is a weather entity, like weather.home (got "sensor.outside")`},
 		{"layout", "          entity: weather.x\n          layout: compcat\n", `test.yaml:7: layout "compcat": use scan, compact, profile, frame (did you mean "compact"?)`},
 		{"part", "          entity: weather.x\n          show: [temprature]\n", `test.yaml:7: show "temprature": use temperature, humidity, high_low, condition, alert (did you mean "temperature"?)`},
+		{"height", "          entity: weather.x\n          layout: profile\n          height: tall\n", "test.yaml:8: height: write a number of pixels, or a length in px, rem, em or vh, like 320 or 16rem"},
+		{"height's layout", "          entity: weather.x\n          height: 320\n", "test.yaml:7: height is the profile layout's picture's: it needs layout: profile"},
 		{"condition", "          entity: weather.x\n          condition: words\n", `test.yaml:7: condition "words": use both, icon, word (did you mean "word"?)`},
 		{"clouds", "          entity: weather.x\n          clouds: lvie\n", `test.yaml:7: clouds "lvie": use live, conditions (did you mean "live"?)`},
 		{"alert part", "          entity: weather.x\n          show: [alert]\n", "test.yaml:7: show lists alert: give the section an alert"},

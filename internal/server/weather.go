@@ -47,6 +47,11 @@ const (
 // marks in the template's SVG (weather-profile) are drawn to it.
 var limbView = globe.View{W: 640, H: 240, R: 520, CY: 580, Tilt: 50}
 
+// limbTall is limbView's height for a profile with a height of its own:
+// the same edge with the planet below it, down to a square, of which the
+// page shows the top, as tall as the section says.
+const limbTall = 640
+
 // globeStep is how far the sun moves the day's edge before the planet is
 // drawn again.
 const globeStep = 10 * time.Minute
@@ -71,6 +76,8 @@ type weatherView struct {
 	MarkPct                                                          string // where the temperature is between the low and high, as a CSS left
 	HumSegs                                                          []bool // a profile's humidity meter's segments, top to bottom: lit
 	FrameL, FrameR                                                   wxSide // a frame's sides: the humidity's meter and the temperature's
+	LimbHeight                                                       string // a profile's picture's height, a CSS length; "": its own shape's
+	LimbH                                                            int    // a profile's drawing's height: limbView's, or limbTall
 	Hud                                                              wxHud  // where the place is on the planet, and what points to it
 	Globe                                                            string // the planet's picture's address
 	GlobeID                                                          string // its element's: a swap keeps the element, not drawing it again, while the picture is the same
@@ -147,6 +154,9 @@ func (s *Server) renderWeather(id string, w *site.Weather) weatherView {
 		}
 	}
 	p := s.globeParams(w, v.Weather, time.Now())
+	if p.View != nil {
+		v.LimbHeight, v.LimbH = w.Height, p.View.H
+	}
 	v.Hud = hudOf(p)
 	key := globeKey(p)
 	v.Globe = "_/globe/" + id + ".jpg?v=" + key
@@ -391,6 +401,9 @@ func (s *Server) globeParams(w *site.Weather, v view.Weather, now time.Time) glo
 		p.Size = globeSmall
 	case "profile":
 		lv := limbView
+		if w.Height != "" {
+			lv.H = limbTall
+		}
 		p.Size, p.View = 0, &lv
 	}
 	if !w.Where {

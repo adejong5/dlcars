@@ -52,6 +52,13 @@ pages:
         - type: weather
           layout: frame
           entity: weather.demo_home
+  - path: tall
+    title: Tall
+    columns:
+      - - type: weather
+          layout: profile
+          entity: weather.demo_home
+          height: 20rem
 `
 
 func weatherServer(t *testing.T) *Server {
@@ -409,4 +416,20 @@ func TestWeatherAlertMissing(t *testing.T) {
 	css := get(t, srv.Handler(), "/_/static/components.compat.css", nil)
 	mustContain(t, css, `.wx-missing { --wx-level: var(--unavailable-color`,
 		`.wx-missing .wx-alert-bar { color: var(--unavailable-text`)
+}
+
+// A profile with a height shows the top of a taller drawing of the planet,
+// that tall; without one, the edge alone.
+func TestWeatherProfileHeight(t *testing.T) {
+	srv := weatherServer(t)
+	tall := get(t, srv.Handler(), "/t/tall", nil)
+	mustContain(t, tall, `class="wx-limb wx-limb-tall" style="height:20rem"`, `viewBox="0 0 640 640"`)
+	mustContain(t, get(t, srv.Handler(), "/t/l", nil), `class="wx-limb"`, `viewBox="0 0 640 240"`)
+	w := &site.Weather{Layout: "profile"}
+	short := srv.globeParams(w, view.Weather{}, time.Now())
+	w.Height = "20rem"
+	long := srv.globeParams(w, view.Weather{}, time.Now())
+	if short.View.H != limbView.H || long.View.H != limbTall || globeKey(short) == globeKey(long) {
+		t.Errorf("drawings %d and %d tall, keys %s and %s", short.View.H, long.View.H, globeKey(short), globeKey(long))
+	}
 }

@@ -47,6 +47,7 @@ It shows, top to bottom:
 | `show` |  | The parts it shows, of `temperature`, `humidity`, `high_low`, `condition`, `alert`; default all of them, `alert` when it has one. They show in that order, whatever order they are written in. |
 | `condition` |  | How the condition shows: `icon` draws it on the planet (clouds, rain, snow, lightning …), `word` writes it under the planet, `both` (the default) does both. |
 | `layout` |  | How it is laid out ([Layouts](#layouts)): `scan` (the default) the planet with its readouts beside it, or below it in a narrow column; `compact` a small planet with the temperature and condition beside it, for a narrow column; `profile` the planet's edge seen from low orbit, with the temperature and humidity as gauges beside it; `frame` the planet between two LCARS brackets, the humidity on the left one's scale and the temperature on the right one's, between today's low and high. |
+| `height` |  | The `profile` layout's picture's height: a number of pixels, or a length in `px`, `rem`, `em` or `vh`; default 3/8 of the picture's width. A taller picture shows more of the planet below its edge, up to as tall as it is wide ([Layouts](#layouts)). |
 | `animate` |  | Whether the clouds move over the planet, and a storm's lightning flashes ([Animation](#animation)); default `true`. `false` keeps the planet still, for the slowest consoles. |
 | `clouds` |  | The planet's clouds ([Clouds](#clouds)): `live` (the default) the whole Earth's, as weather satellites saw them a few hours ago, from a map the server fetches from Cloudy Marble; `conditions` clouds made up to look like the weather at the place, with nothing fetched. |
 | `alert` |  | The entity its alert follows, and how to read it: [below](#the-alert). |
@@ -98,6 +99,19 @@ a wide column, 700px or so; in a narrower one the gauges go below it.
   type: weather
   layout: profile
   entity: weather.home
+```
+
+The picture is 3/8 as tall as it is wide. `height` makes it taller, showing
+more of the planet below its edge; the edge, the layers and the place stay
+the size the picture's width gives them. The planet reaches as far down as
+the picture is wide, and below that the picture is black.
+
+```yaml
+- heading: Atmospheric profile
+  type: weather
+  layout: profile
+  entity: weather.home
+  height: 20rem
 ```
 
 ![A profile weather section: the curve of the Earth over North America under its real clouds, with the atmosphere's layers above it, a reticle on the place and a rain symbol, LOCAL · RAIN under it, a moderate alert in the sky, and gauges for the temperature (64°F between 57 and 73) and humidity (65%)](https://github.com/adejong5/dlcars/blob/main/docs/img/weather-profile.webp)

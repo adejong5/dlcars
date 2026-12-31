@@ -281,6 +281,7 @@ type weatherYAML struct {
 	Alert     *weatherAlertYAML `yaml:"alert"`
 	Latitude  *float64          `yaml:"latitude"`
 	Longitude *float64          `yaml:"longitude"`
+	Height    *lengthYAML       `yaml:"height"`
 	line      int
 	keys      map[string]int
 }
@@ -2297,6 +2298,16 @@ func (b *builder) weather(wy *weatherYAML) *Weather {
 			b.add(line, "layout %q: use %s%s", wy.Layout, strings.Join(WeatherLayouts, ", "), suggest(wy.Layout, toSet(WeatherLayouts)))
 		} else {
 			w.Layout = wy.Layout
+		}
+	}
+	if l := wy.Height; l != nil {
+		switch {
+		case !l.ok:
+			b.add(l.line, "height: write a number of pixels, or a length in px, rem, em or vh, like 320 or 16rem, up to %s", MaxLengths)
+		case w.Layout != "profile":
+			b.add(l.line, "height is the profile layout's picture's: it needs layout: profile")
+		default:
+			w.Height = l.css
 		}
 	}
 	if line, ok := wy.keys["clouds"]; ok {

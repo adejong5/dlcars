@@ -226,6 +226,9 @@ type Weather struct {
 	// (compact), the planet's edge from low orbit with gauges (profile),
 	// or the planet between brackets with meters on them (frame).
 	Layout string
+	// Height is a profile layout's picture's height, a CSS length; "":
+	// the shape of the planet's edge alone, 3/8 of its width.
+	Height string
 	// Animate moves the clouds over the planet, and a storm's lightning.
 	Animate bool
 	// Clouds are the planet's clouds, one of WeatherClouds: the whole
