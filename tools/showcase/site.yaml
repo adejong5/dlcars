@@ -1,280 +1,450 @@
 # yaml-language-server: $schema=../../docs/site-file/site.schema.json
-# The showcase site: the pages behind docs/img/showcase.gif (go run
-# ./tools/showcase). Made-up entities, served with mock data; every section
-# kind and several column layouts. Some frames add panels.yaml's panels.
+# The showcase site: the pages behind docs/img/showcase.gif
+# (cd tools/showcase && npm run build). Made-up entities, served with mock
+# data. showcase.mjs gives each page its theme, panels and screen.
+#
+# What the showcase must show. Keep to this when reworking the pages.
+#
+# Rules
+#   A. Each page arranges its content area differently from every other.
+#   B. The content is a fully connected house's, under Star Trek headings:
+#      Security for motion sensors, Photon Emitters for lights, Deflector
+#      for DNS filtering, Shuttle Schedule for trains and cars.
+#   C. A pill is never wider than 250px. A wider column holds an array of
+#      pills (`columns: 2` or `3`).
+#      Readouts stay in a column of about 400px.
+#   D. The themes shown include Default, Classic, Modern and Picard Blue.
+#   E. Every page fills its screen: no large empty areas.
+#   F. A panel's buttons that are off are a pale or dim color of the theme:
+#      pale yellow in the TNG themes, pale purple in Default.
+#   G. The sliders of an array share a heading bar; each shows its name.
+#   H. A large chart has no heading bar.
+#
+# Pages, in the order the animation shows them
+#   1. operations     Standard layout: a big graph and an array of pills.
+#   2. engineering    Adds the left panel, a polar area chart of twelve
+#                     areas in one color at its top.
+#                     A column of pills three across, another kind of
+#                     graph, and readouts.
+#   3. life-support   Adds the column of buttons between the left panel
+#                     and the sidebar. An array of sliders, and more. A
+#                     red alert appears.
+#   4. starfleet-hq   Standard layout with the button panel. The weather
+#                     in profile over Starfleet HQ, as tall as the page,
+#                     with nothing below it; at its right one 300px column of readouts
+#                     and pills three across, of the forecast and alerts.
+#   5. security       Standard layout: a security camera's picture, a real
+#                     photo of parked cars on driveways, in a bracket;
+#                     a column of pills at its right.
+#   6. emitters       The PADD layout: lighting controls.
+#   7. subspace       Standard layout, with other kinds of chart and
+#                     another theme.
 
 title: Enterprise
-
-presets:
-  busy:     { animations: [{ trigger: on_entity_change, preset: pulse, while: { at_least: 90 } }] }
-  hot_core: { animations: [{ trigger: on_entity_change, preset: blink, while: { at_least: 92 } }] }
 
 controls:
   red_alert:
     name: Red Alert
     entity: input_boolean.red_alert
     tap_action: { action: toggle, confirmation: true }
-  shields:     { name: Shields, entity: switch.shields }
-  climate:     { name: Climate, entity: climate.main_deck }
-  scrubbers:   { name: Scrubbers, entity: fan.co2_scrubbers }
-  airlock:
-    name: Airlock
-    entity: lock.airlock_2
+  shields:    { name: Shields, entity: switch.alarm_system }
+  lockdown:
+    name: Lockdown
+    entity: lock.front_door
     state_classification: { inactive: [locked], else: active }
     tap_action: { action: toggle, confirmation: true }
-  deflector:   { name: Deflector, entity: switch.deflector }
-  tractor:     { name: Tractor, entity: switch.tractor_beam }
-  transporter: { name: Transporter, entity: switch.transporter }
-  replicators: { name: Replicators, entity: switch.replicators }
-  cloak:       { name: Cloak, entity: switch.cloak }
-  bridge:      { name: Bridge, entity: light.bridge }
-  ready_room:  { name: Ready Room, entity: light.ready_room }
-  mess_hall:   { name: Mess Hall, entity: light.mess_hall }
-  sickbay:     { name: Sickbay, entity: light.sickbay }
-  engineering: { name: Engineering, entity: light.engineering }
-  quarters:    { name: Quarters, entity: light.quarters }
-  holodeck:    { name: Holodeck, entity: light.holodeck }
-  arboretum:   { name: Arboretum, entity: light.arboretum }
-  running:     { name: Running, entity: light.running_lights }
-  docking:     { name: Docking, entity: light.docking_lights }
-  beacon:      { name: Beacon, entity: light.beacon }
+  garage:
+    name: Shuttle Bay
+    entity: cover.garage_door
+    tap_action: { action: toggle, confirmation: true }
+  deflector:  { name: Deflector, entity: switch.dns_filtering }
+  guest_net:  { name: Guest Net, entity: switch.guest_network }
+  heating:    { name: Heating, entity: climate.main_floor }
+  scrubbers:  { name: Scrubbers, entity: fan.air_purifier }
+  sprinklers: { name: Irrigation, entity: switch.sprinklers }
+  ev_charger: { name: Charger, entity: switch.ev_charger }
+  kitchen:    { name: Galley, entity: light.kitchen }
+  dining:     { name: Mess Hall, entity: light.mess_hall }
+  living:     { name: Lounge, entity: light.living_room }
+  hallway:    { name: Corridor, entity: light.hallway }
+  study:      { name: Ready Room, entity: light.study }
+  entry:      { name: Airlock, entity: light.entry }
+  stairs:     { name: Turbolift, entity: light.stairs }
+  den:        { name: Holodeck, entity: light.den }
+  loft:       { name: Observation, entity: light.loft }
+  quarters_1: { name: Quarters 1, entity: light.quarters_1 }
+  quarters_2: { name: Quarters 2, entity: light.quarters_2 }
+  bath:       { name: Sonic Shower, entity: light.bathroom }
+  quarters_3: { name: Quarters 3, entity: light.quarters_3 }
+  laundry:    { name: Laundry, entity: light.laundry }
+  porch:      { name: Porch, entity: light.porch }
+  patio:      { name: Patio, entity: light.patio }
+  garage_lt:  { name: Shuttle Bay, entity: light.garage }
+  garden:     { name: Arboretum, entity: light.garden }
+  driveway:   { name: Driveway, entity: light.driveway }
 
 pages:
-  # Each page's widest column starts with its main display, the section
-  # with the most room. The widths fit the frames that add panels: one
-  # leaves the columns about 1250 px, both about 1000.
-  - path: bridge
-    title: Bridge
+  # 1. A big graph at the left, an array of pills three across at the right.
+  - path: operations
+    title: Operations
     quick_actions: [red_alert, shields]
     columns:
-      - width: 900
+      - width: 830
+        sections:
+          - type: chart
+            chart_type: area
+            graph_span: 6h
+            height: 28.7rem
+            sources:
+              - { entity: sensor.house_power, name: House, unit: " W", float_precision: 0 }
+              - { entity: sensor.solar_power, name: Solar, unit: " W", float_precision: 0 }
+      - width: 750
         sections:
           - heading: Security
             type: cells
-            columns: 1
+            columns: 3
             items:
-              - { entity: binary_sensor.hull_breach, name: Hull, states: { on: Breach, off: Nominal },
-                  animations: [{ trigger: on_entity_change, preset: strobe, while: { state: "on" }, essential_motion: true }] }
-              - { entity: binary_sensor.airlock_1, name: Airlock 1, preset: [opened, blink_on] }
-              - { entity: binary_sensor.airlock_2, name: Airlock 2, preset: [opened, blink_on] }
-              - { entity: binary_sensor.shuttle_bay, name: Shuttle Bay, preset: opened }
-              - { entity: binary_sensor.cargo_bay, name: Cargo Bay, preset: opened }
+              - { entity: binary_sensor.front_door, name: Front Door, preset: opened }
+              - { entity: binary_sensor.back_door, name: Back Door, preset: opened }
+              - { entity: binary_sensor.patio_door, name: Patio Door, preset: opened }
+              - { entity: binary_sensor.garage_door, name: Shuttle Bay, preset: opened }
+              - { entity: binary_sensor.side_gate, name: Side Gate, preset: opened }
+              - { entity: binary_sensor.kitchen_window, name: Galley Win, preset: opened }
+              - { entity: binary_sensor.study_window, name: Study Win, preset: opened }
+              - { entity: binary_sensor.loft_window, name: Loft Win, preset: opened }
+              - { entity: binary_sensor.cellar_hatch, name: Cellar, preset: opened }
+          - heading: Internal Sensors
+            type: cells
+            columns: 3
+            items:
+              - { entity: binary_sensor.hallway_motion, name: Corridor, preset: motion }
+              - { entity: binary_sensor.kitchen_motion, name: Galley, preset: motion }
+              - { entity: binary_sensor.lounge_motion, name: Lounge, preset: motion }
+              - { entity: binary_sensor.stairs_motion, name: Turbolift, preset: motion }
+              - { entity: binary_sensor.garage_motion, name: Shuttle Bay, preset: motion }
+              - { entity: binary_sensor.porch_motion, name: Porch, preset: motion }
+              - { entity: binary_sensor.garden_motion, name: Arboretum, preset: motion }
+              - { entity: binary_sensor.driveway_motion, name: Driveway, preset: motion }
+              - { entity: binary_sensor.loft_motion, name: Loft, preset: motion }
           - heading: Crew
             type: cells
+            columns: 3
             items:
-              - { entity: sensor.crew_aboard, name: Aboard, float_precision: 0 }
-              - { entity: sensor.crew_on_duty, name: On Duty, float_precision: 0 }
-              - { entity: sensor.away_teams, name: Away, float_precision: 0 }
-              - { entity: sensor.sickbay_patients, name: Sickbay, float_precision: 0 }
-      - - heading: Motion
-          type: cells
-          items:
-            - { entity: binary_sensor.deck_1_motion, name: Deck 1, preset: motion }
-            - { entity: binary_sensor.deck_2_motion, name: Deck 2, preset: motion }
-            - { entity: binary_sensor.deck_3_motion, name: Deck 3, preset: motion }
-            - { entity: binary_sensor.deck_4_motion, name: Deck 4, preset: motion }
-            - { entity: binary_sensor.deck_5_motion, name: Deck 5, preset: motion }
-            - { entity: binary_sensor.deck_6_motion, name: Deck 6, preset: motion }
-            - { entity: binary_sensor.cargo_1_motion, name: Cargo 1, preset: motion }
-            - { entity: binary_sensor.cargo_2_motion, name: Cargo 2, preset: motion }
-        - heading: Lighting
-          type: controls
-          columns: 3
-          groups:
-            - [bridge, ready_room, mess_hall, sickbay, engineering, quarters, holodeck, arboretum]
-            - [running, docking, beacon]
+              - { entity: sensor.people_home, name: Aboard, float_precision: 0 }
+              - { entity: sensor.guests, name: Guests, float_precision: 0 }
+              - { entity: sensor.lights_on, name: Emitters, float_precision: 0 }
+              - { entity: sensor.doors_open, name: Open, float_precision: 0 }
+              - { entity: sensor.devices_online, name: Online, float_precision: 0 }
+              - { entity: sensor.updates_pending, name: Updates, float_precision: 0 }
+              - { entity: sensor.windows_open, name: Windows, float_precision: 0 }
+              - { entity: sensor.cameras_recording, name: Cameras, float_precision: 0 }
+              - { entity: sensor.batteries_low, name: Low Cells, float_precision: 0 }
 
-  - path: environment
-    title: Environment
-    quick_actions: [climate]
-    columns:
-      - width: 630
-        sections:
-          - heading: Deck Temperatures
-            type: chart
-            graph_span: 12h
-            height: 13rem
-            state_bands:
-              - { entity: climate.main_deck, attribute: hvac_action, states: [heating, cooling] }
-            style:
-              thresholds:
-                - { value: 80, label: Warm }
-            sources:
-              - { entity: sensor.deck_1_temperature, name: Deck 1, unit: "°F", float_precision: 0 }
-              - { entity: sensor.deck_2_temperature, name: Deck 2, unit: "°F", float_precision: 0 }
-          - heading: Decks
-            type: meters
-            items:
-              - { entity: sensor.deck_1_temperature, name: Deck 1, preset: room_temp_f }
-              - { entity: sensor.deck_2_temperature, name: Deck 2, preset: room_temp_f }
-              - { entity: sensor.deck_3_temperature, name: Deck 3, preset: room_temp_f }
-              - { entity: sensor.deck_4_temperature, name: Deck 4, preset: room_temp_f }
-              - { entity: sensor.deck_5_temperature, name: Deck 5, preset: room_temp_f }
-              - { entity: sensor.deck_6_temperature, name: Deck 6, preset: room_temp_f }
-      - width: 400
-        sections:
-          - heading: Life Support
-            type: readouts
-            color: butterscotch
-            items:
-              - { entity: sensor.oxygen_level, name: Oxygen, min: 15, max: 25, unit: "%", float_precision: 0 }
-              - { entity: sensor.co2_level, name: CO2, min: 200, max: 900, unit: " ppm", float_precision: 0 }
-              - { entity: sensor.cabin_pressure, name: Pressure, min: 90, max: 110, unit: " kPa", float_precision: 0 }
-              - { entity: sensor.gravity_plating, name: Gravity, min: 0, max: 100, unit: "%", float_precision: 0 }
-          - heading: Environment
-            type: controls
-            columns: 1
-            color: ice
-            groups: [[climate, scrubbers, airlock]]
-
-  - path: systems
-    title: Systems
-    columns:
-      - width: 760
-        sections:
-          - heading: Maintenance
-            type: cells
-            columns: 1
-            items:
-              - { entity: update.computer_core, name: Computer Core, preset: update }
-              - { entity: update.replicator_patterns, name: Replicator Patterns, preset: update }
-              - { entity: update.navigation_charts, name: Navigation Charts, preset: update }
-              - { entity: sensor.fan_speed, name: Coolant Pump, unit: "%", float_precision: 0 }
-              - { entity: sensor.diagnostic_level, name: Diagnostics, unit: "%", float_precision: 0 }
-          - heading: Telemetry
-            type: cascade
-            items:
-              - { entity: sensor.core_1_usage, unit: "%", float_precision: 0, preset: busy }
-              - { entity: sensor.core_1_temperature, unit: "°", float_precision: 0, preset: hot_core }
-              - { entity: sensor.core_1_load, float_precision: 0 }
-              - { entity: sensor.core_2_usage, unit: "%", float_precision: 0, preset: busy }
-              - { entity: sensor.core_2_temperature, unit: "°", float_precision: 0, preset: hot_core }
-              - { entity: sensor.core_2_load, float_precision: 0 }
-              - { entity: sensor.core_3_usage, unit: "%", float_precision: 0, preset: busy }
-              - { entity: sensor.core_3_temperature, unit: "°", float_precision: 0, preset: hot_core }
-              - { entity: sensor.core_3_load, float_precision: 0 }
-              - { entity: sensor.core_4_usage, unit: "%", float_precision: 0, preset: busy }
-              - { entity: sensor.core_4_temperature, unit: "°", float_precision: 0, preset: hot_core }
-              - { entity: sensor.core_4_load, float_precision: 0 }
-              - { entity: sensor.core_5_usage, unit: "%", float_precision: 0, preset: busy }
-              - { entity: sensor.core_5_temperature, unit: "°", float_precision: 0, preset: hot_core }
-              - { entity: sensor.core_5_load, float_precision: 0 }
-              - { entity: sensor.core_6_usage, unit: "%", float_precision: 0, preset: busy }
-              - { entity: sensor.core_6_temperature, unit: "°", float_precision: 0, preset: hot_core }
-              - { entity: sensor.core_6_load, float_precision: 0 }
-              - { entity: sensor.core_7_usage, unit: "%", float_precision: 0, preset: busy }
-              - { entity: sensor.core_7_temperature, unit: "°", float_precision: 0, preset: hot_core }
-              - { entity: sensor.core_7_load, float_precision: 0 }
-              - { entity: sensor.core_8_usage, unit: "%", float_precision: 0, preset: busy }
-              - { entity: sensor.core_8_temperature, unit: "°", float_precision: 0, preset: hot_core }
-              - { entity: sensor.core_8_load, float_precision: 0 }
-              - { entity: sensor.core_9_usage, unit: "%", float_precision: 0, preset: busy }
-              - { entity: sensor.core_9_temperature, unit: "°", float_precision: 0, preset: hot_core }
-              - { entity: sensor.core_9_load, float_precision: 0 }
-              - { entity: sensor.core_10_usage, unit: "%", float_precision: 0, preset: busy }
-              - { entity: sensor.core_10_temperature, unit: "°", float_precision: 0, preset: hot_core }
-              - { entity: sensor.core_10_load, float_precision: 0 }
-      - width: 480
-        sections:
-          - heading: Subspace
-            type: readouts
-            color: ice
-            items:
-              - { entity: sensor.subspace_signal, name: Signal, preset: percent }
-              - { entity: sensor.subspace_latency, name: Latency, min: 0, max: 400, unit: " ms", float_precision: 0 }
-              - { entity: sensor.relay_load, name: Relays, preset: percent }
-          - heading: Reserves
-            type: bars
-            items:
-              - { entity: sensor.shuttle_1_battery, name: Shuttle 1, preset: battery }
-              - { entity: sensor.shuttle_2_battery, name: Shuttle 2, preset: battery }
-              - { entity: sensor.emergency_cells, name: Emergency, preset: battery }
-              - { entity: sensor.uplink_download, name: Uplink, max: 100, unit: " Gb/s", float_precision: 0, color: african-violet }
-
+  # 2. Readouts over pills three across at the left; the column chart, the
+  # main display, at the right. With the left panel.
   - path: engineering
     title: Engineering
-    quick_actions: [deflector, tractor]
+    quick_actions: [ev_charger]
     columns:
-      - width: 610
-        sections:
-          - heading: Output History
-            type: chart
-            chart_type: area
-            graph_span: 6h
-            height: 13rem
-            sources:
-              - { entity: sensor.warp_output, name: Warp, unit: "%", float_precision: 0 }
-              - { entity: sensor.impulse_output, name: Impulse, unit: "%", float_precision: 0 }
-          - heading: Output
-            type: meters
-            items:
-              - { entity: sensor.warp_output, name: Warp, preset: percent }
-              - { entity: sensor.impulse_output, name: Impulse, preset: percent }
-              - { entity: sensor.eps_output, name: EPS, preset: percent }
-      - width: 420
+      - width: 460
         sections:
           - heading: Warp Core
             type: readouts
-            color: lilac
             items:
-              - { entity: sensor.warp_core_temperature, name: Core, min: 0, max: 200, unit: "°C", float_precision: 0 }
-              - { entity: sensor.plasma_flow, name: Plasma, preset: percent }
-          - heading: Status
+              - { entity: sensor.solar_power, name: Solar, unit: W, float_precision: 0 }
+              - { entity: sensor.battery_charge, name: Battery, preset: percent }
+              - { entity: sensor.grid_import, name: Grid, unit: W, float_precision: 0 }
+              - { entity: sensor.ev_range, name: Shuttle, unit: km, float_precision: 0 }
+          - heading: EPS Conduits
+            type: cells
+            columns: 3
+            items:
+              - { entity: sensor.oven_power, name: Oven, unit: " W", float_precision: 0 }
+              - { entity: sensor.fridge_power, name: Stasis, unit: " W", float_precision: 0 }
+              - { entity: sensor.dishwasher_power, name: Washer, unit: " W", float_precision: 0 }
+              - { entity: sensor.laundry_power, name: Laundry, unit: " W", float_precision: 0 }
+              - { entity: sensor.dryer_power, name: Dryer, unit: " W", float_precision: 0 }
+              - { entity: sensor.heat_pump_power, name: Heat Pump, unit: " W", float_precision: 0 }
+              - { entity: sensor.water_heater_power, name: Boiler, unit: " W", float_precision: 0 }
+              - { entity: sensor.ev_charger_power, name: Charger, unit: " W", float_precision: 0 }
+              - { entity: sensor.server_power, name: Computer, unit: " W", float_precision: 0 }
+              - { entity: sensor.media_power, name: Holodeck, unit: " W", float_precision: 0 }
+              - { entity: sensor.well_pump_power, name: Pump, unit: " W", float_precision: 0 }
+              - { entity: sensor.workshop_power, name: Workshop, unit: " W", float_precision: 0 }
+          - heading: Replicators
+            type: cells
+            columns: 3
+            items:
+              - { entity: binary_sensor.dishwasher_running, name: Washer, states: { on: Running, off: Idle } }
+              - { entity: binary_sensor.laundry_running, name: Laundry, states: { on: Running, off: Idle } }
+              - { entity: binary_sensor.dryer_running, name: Dryer, states: { on: Running, off: Idle } }
+              - { entity: binary_sensor.oven_on, name: Oven, states: { on: Hot, off: Cold } }
+              - { entity: binary_sensor.ev_plugged_in, name: Shuttle, states: { on: Docked, off: Away } }
+              - { entity: binary_sensor.water_leak, name: Coolant, states: { on: Leak, off: Dry }, preset: blink_on }
+      - width: 770
+        sections:
+          - type: chart
+            chart_type: column
+            graph_span: 8h
+            height: 28.7rem
+            sources:
+              - { entity: sensor.house_power, name: Use, unit: " W", float_precision: 0, group_by: { duration: 1h, func: avg } }
+              - { entity: sensor.solar_power, name: Solar, unit: " W", float_precision: 0, group_by: { duration: 1h, func: avg } }
+
+  # 3. The array of sliders, the main display; meters and pills in a narrow
+  # column at its right. With the left panel and the buttons.
+  - path: life-support
+    title: Life Support
+    quick_actions: [heating]
+    columns:
+      - width: 600
+        sections:
+          - heading: Controls
+            type: slider
+            entity: input_number.main_floor_setpoint
+            preset: pills-left-border
+            height: 2.8rem
+            text: { name: { content: Main Deck, show: true }, state: { show: true } }
+          - type: slider
+            entity: input_number.upper_floor_setpoint
+            preset: pills-left-border
+            height: 2.8rem
+            text: { name: { content: Upper Deck, show: true }, state: { show: true } }
+          - type: slider
+            entity: input_number.lower_floor_setpoint
+            preset: pills-left-border
+            height: 2.8rem
+            text: { name: { content: Lower Deck, show: true }, state: { show: true } }
+          - type: slider
+            entity: humidifier.main_floor
+            preset: pills-left-border
+            height: 2.8rem
+            text: { name: { content: Humidity, show: true }, state: { show: true } }
+          - type: slider
+            entity: cover.living_room_blinds
+            preset: pills-left-border
+            height: 2.8rem
+            text: { name: { content: Viewports, show: true }, state: { show: true } }
+          - type: slider
+            entity: cover.study_blinds
+            preset: pills-left-border
+            height: 2.8rem
+            text: { name: { content: Ready Room, show: true }, state: { show: true } }
+          - type: slider
+            entity: input_number.purifier_speed
+            preset: pills-left-border
+            height: 2.8rem
+            text: { name: { content: Scrubbers, show: true }, state: { show: true } }
+          - type: slider
+            entity: media_player.house_speakers
+            preset: pills-left-border
+            height: 2.8rem
+            text: { name: { content: Comms, show: true }, state: { show: true } }
+      - width: 380
+        sections:
+          - heading: Deck Temps
+            type: meters
+            items:
+              - { entity: sensor.kitchen_temperature, name: Galley, preset: room_temp_f }
+              - { entity: sensor.living_room_temperature, name: Lounge, preset: room_temp_f }
+              - { entity: sensor.loft_temperature, name: Loft, preset: room_temp_f }
+              - { entity: sensor.outdoor_temperature, name: Hull, preset: room_temp_f }
+          - heading: Atmosphere
             type: cells
             columns: 2
             items:
-              - { entity: binary_sensor.warp_core_breach, name: Core Breach, states: { on: Warning, off: Stable }, preset: blink_on }
-              - { entity: binary_sensor.plasma_leak, name: Plasma Leak, states: { on: Detected, off: None }, preset: blink_on }
-              - { entity: binary_sensor.antimatter_containment, name: Containment, states: { on: Holding, off: Failing } }
-              - { entity: update.engine_firmware, name: Firmware, preset: update }
-          - heading: Systems
-            type: controls
-            groups:
-              - [deflector, tractor, transporter, replicators]
-              - [cloak]
+              - { entity: sensor.co2_level, name: CO2, unit: " ppm", float_precision: 0 }
+              - { entity: sensor.indoor_humidity, name: Humidity, unit: " %", float_precision: 0 }
+              - { entity: binary_sensor.purifier_running, name: Scrubber, states: { on: Running, off: Idle } }
+              - { entity: binary_sensor.filter_due, name: Filter, states: { on: Replace, off: Clean } }
+              - { entity: binary_sensor.heat_pump_running, name: Heat Pump, states: { on: Running, off: Idle } }
+              - { entity: binary_sensor.window_open, name: Viewport, states: { on: Open, off: Sealed } }
+              - { entity: sensor.radon_level, name: Radon, unit: " Bq", float_precision: 0 }
+              - { entity: sensor.pm25_level, name: Dust, unit: " µg", float_precision: 0 }
+              - { entity: binary_sensor.dehumidifier_running, name: Dryer, states: { on: Running, off: Idle } }
+              - { entity: binary_sensor.vent_open, name: Vent, states: { on: Open, off: Shut } }
+              - { entity: binary_sensor.smoke_detected, name: Smoke, states: { on: Alarm, off: Clear } }
+              - { entity: binary_sensor.co_detected, name: Monoxide, states: { on: Alarm, off: Clear } }
 
-  # A planet in a storm, below: its weather entity's state is set to
-  # lightning-rainy by the frame that shows it (showcase.mjs). The place is
-  # over the eastern Pacific's band of thunderstorms, by day there in the
-  # late afternoon and evening, UTC.
-  - path: planetside
-    title: Planetside
+  # 4. The weather in profile, as tall as the page; at its right one narrow
+  # column of readouts and pills three across. With the buttons.
+  - path: starfleet-hq
+    title: Starfleet HQ
     columns:
-      - width: 1000
+      - width: 1030
         sections:
-          - heading: Orbit
+          - heading: Starfleet HQ
             type: weather
-            entity: weather.planetside
+            entity: weather.starfleet_hq
             layout: profile
-            show: [temperature, humidity, condition, alert]
-            alert: { entity: sensor.planetside_alert }
-            latitude: 2.5
-            longitude: -105.8
-          - heading: Surface Wind
-            type: chart
-            graph_span: 12h
-            height: 9rem
+            height: 26rem
+            show: [temperature, humidity, high_low, condition, alert]
+            alert: { entity: sensor.starfleet_hq_alert }
+            latitude: 37.8
+            longitude: -122.4
+      - width: 300
+        sections:
+          - heading: Sensors
+            type: readouts
+            color: ice
+            items:
+              - { entity: sensor.hq_wind_speed, name: Wind, unit: km/h, float_precision: 0 }
+              - { entity: sensor.hq_pressure, name: Pressure, unit: hPa, float_precision: 0, min: 980, max: 1040 }
+              - { entity: sensor.hq_visibility, name: Sight, unit: km, float_precision: 0 }
+              - { entity: sensor.hq_uv_index, name: UV, float_precision: 0, max: 11 }
+              - { entity: sensor.hq_dew_point, name: Dew, unit: "°F", float_precision: 0 }
+          - heading: Forecast
+            type: cells
+            columns: 3
+            items:
+              - { entity: sensor.hq_high_today, name: Today, unit: "°", float_precision: 0 }
+              - { entity: sensor.hq_high_day_2, name: Thu, unit: "°", float_precision: 0 }
+              - { entity: sensor.hq_high_day_3, name: Fri, unit: "°", float_precision: 0 }
+              - { entity: sensor.hq_high_day_4, name: Sat, unit: "°", float_precision: 0 }
+              - { entity: sensor.hq_high_day_5, name: Sun, unit: "°", float_precision: 0 }
+              - { entity: sensor.hq_high_day_6, name: Mon, unit: "°", float_precision: 0 }
+              - { entity: binary_sensor.hq_wind_advisory, name: Wind, states: { on: "On", off: "Off" } }
+              - { entity: binary_sensor.hq_flood_watch, name: Flood, states: { on: "On", off: "Off" } }
+              - { entity: binary_sensor.hq_fog_advisory, name: Fog, states: { on: "On", off: "Off" } }
+              - { entity: binary_sensor.hq_heat_advisory, name: Heat, states: { on: "On", off: "Off" } }
+              - { entity: binary_sensor.hq_frost_warning, name: Frost, states: { on: "On", off: "Off" } }
+              - { entity: binary_sensor.hq_air_quality_alert, name: Air, states: { on: "On", off: "Off" } }
+              - { entity: binary_sensor.hq_surf_advisory, name: Surf, states: { on: "On", off: "Off" } }
+              - { entity: binary_sensor.hq_storm_watch, name: Storm, states: { on: "On", off: "Off" } }
+              - { entity: binary_sensor.hq_fire_weather, name: Fire, states: { on: "On", off: "Off" } }
+
+  # 5. A camera's picture in a bracket, a column of pills at its right.
+  # The picture is a crop of "Suburban street at dusk in Quebec City" by
+  # Wilfredo Rodríguez, CC0, from Wikimedia Commons, with a camera's marks
+  # drawn over it.
+  - path: security
+    title: Security
+    quick_actions: [lockdown, red_alert]
+    columns:
+      - width: 1340
+        sections:
+          - type: picture
+            image: camera.jpg
+            alt_text: The driveway camera, cars parked on driveways along a street at dusk
+            frame: bracket
+            height: 27rem
+            fit_mode: cover
+      - width: 240
+        sections:
+          - type: cells
+            columns: 1
+            items:
+              - { entity: lock.front_door, name: Front Door, states: { locked: Locked, unlocked: Open } }
+              - { entity: lock.back_door, name: Back Door, states: { locked: Locked, unlocked: Open } }
+              - { entity: binary_sensor.garage_door, name: Shuttle Bay, preset: opened }
+              - { entity: binary_sensor.side_gate, name: Side Gate, preset: opened }
+              - { entity: binary_sensor.porch_motion, name: Porch, preset: motion }
+              - { entity: binary_sensor.driveway_motion, name: Driveway, preset: motion }
+              - { entity: binary_sensor.garden_motion, name: Arboretum, preset: motion }
+              - { entity: binary_sensor.doorbell, name: Hail, states: { on: Ringing, off: Quiet }, preset: blink_on }
+              - { entity: binary_sensor.smoke_alarm, name: Smoke, states: { on: Alarm, off: Clear } }
+              - { entity: binary_sensor.glass_break, name: Hull, states: { on: Breach, off: Sealed } }
+              - { entity: sensor.cameras_recording, name: Cameras, float_precision: 0 }
+              - { entity: sensor.people_home, name: Aboard, float_precision: 0 }
+              - { entity: sensor.guests, name: Guests, float_precision: 0 }
+
+  # 6. For the PADD: the lights, deck by deck, and three to dim.
+  - path: emitters
+    title: Photon Emitters
+    quick_actions: [porch]
+    columns:
+      - width: 700
+        sections:
+          - heading: Main Deck
+            type: controls
+            columns: 3
+            groups:
+              - [kitchen, dining, living, hallway, study, entry]
+              - [stairs, den, laundry]
+          - heading: Upper Deck
+            type: controls
+            columns: 3
+            color: ice
+            groups:
+              - [quarters_1, quarters_2, quarters_3, bath, loft]
+          - heading: Hull
+            type: controls
+            columns: 3
+            color: butterscotch
+            groups:
+              - [porch, patio, garage_lt, garden, driveway]
+          - heading: Lounge
+            type: slider
+            entity: light.living_room
+            preset: pills-left-border
+            text: { state: { show: true } }
+          - heading: Galley
+            type: slider
+            entity: light.kitchen
+            preset: pills-left-border
+            text: { state: { show: true } }
+          - heading: Ready Room
+            type: slider
+            entity: light.study
+            preset: pills-left-border
+            text: { state: { show: true } }
+
+  # 7. A chart across the top; a donut, readouts and pills below it.
+  - path: subspace
+    title: Subspace
+    quick_actions: [deflector, guest_net]
+    columns:
+      - width: 1600
+        sections:
+          - type: chart
+            chart_type: heatmap
+            graph_span: 24h
+            height: 13.7rem
             sources:
-              - { entity: sensor.surface_wind, name: Wind, unit: " km/h", float_precision: 0 }
-              - { entity: sensor.surface_gusts, name: Gusts, unit: " km/h", float_precision: 0 }
-      - - heading: Surface
-          type: readouts
-          color: ice
-          items:
-            - { entity: sensor.surface_wind, name: Wind, min: 0, max: 120, unit: " km/h", float_precision: 0 }
-            - { entity: sensor.surface_pressure, name: Pressure, min: 950, max: 1050, unit: " hPa", float_precision: 0 }
-            - { entity: sensor.rainfall_rate, name: Rain, min: 0, max: 80, unit: " mm/h", float_precision: 0 }
-            - { entity: sensor.lightning_strikes, name: Strikes, min: 0, max: 400, unit: "/min", float_precision: 0 }
-        - heading: Precipitation
-          type: meters
-          items:
-            - { entity: sensor.rain_sector_1, name: North, preset: percent }
-            - { entity: sensor.rain_sector_2, name: East, preset: percent }
-            - { entity: sensor.rain_sector_3, name: South, preset: percent }
-            - { entity: sensor.rain_sector_4, name: West, preset: percent }
-        - heading: Shuttle Bay
-          type: cells
-          columns: 2
-          items:
-            - { entity: binary_sensor.shuttle_bay_doors, name: Bay Doors, states: { on: Open, off: Sealed } }
-            - { entity: binary_sensor.landing_clearance, name: Landing, states: { on: Clear, off: Hold } }
+              - { entity: sensor.wan_download, name: Down, group_by: { duration: 1h, func: avg } }
+              - { entity: sensor.wan_upload, name: Up, group_by: { duration: 1h, func: avg } }
+              - { entity: sensor.dns_queries, name: Hails, group_by: { duration: 1h, func: avg } }
+              - { entity: sensor.dns_blocked, name: Blocked, group_by: { duration: 1h, func: avg } }
+      - width: 390
+        sections:
+          - heading: Deflector
+            type: chart
+            chart_type: donut
+            height: 13rem
+            sources:
+              - { entity: sensor.dns_allowed, name: Allowed }
+              - { entity: sensor.dns_blocked, name: Blocked }
+              - { entity: sensor.dns_cached, name: Cached }
+      - width: 440
+        sections:
+          - heading: Relays
+            type: readouts
+            color: ice
+            items:
+              - { entity: sensor.wan_download, name: Down, unit: Mb/s, float_precision: 0 }
+              - { entity: sensor.wan_upload, name: Up, unit: Mb/s, float_precision: 0 }
+              - { entity: sensor.wan_latency, name: Latency, unit: ms, float_precision: 0 }
+              - { entity: sensor.dns_blocked_percent, name: Blocked, preset: percent }
+              - { entity: sensor.devices_online, name: Online, float_precision: 0 }
+      - width: 740
+        sections:
+          - heading: Shuttle Schedule
+            type: cells
+            columns: 3
+            items:
+              - { entity: sensor.train_downtown_next, name: Downtown, unit: " min", float_precision: 0 }
+              - { entity: sensor.train_uptown_next, name: Uptown, unit: " min", float_precision: 0 }
+              - { entity: sensor.train_crosstown_next, name: Crosstown, unit: " min", float_precision: 0 }
+              - { entity: sensor.ev_range, name: Shuttle 1, unit: " km", float_precision: 0 }
+              - { entity: sensor.car_2_range, name: Shuttle 2, unit: " km", float_precision: 0 }
+              - { entity: binary_sensor.ev_plugged_in, name: Shuttle 1, states: { on: Docked, off: Away } }
+          - heading: Nodes
+            type: cells
+            columns: 3
+            items:
+              - { entity: binary_sensor.router_online, name: Router, states: { on: Online, off: Down } }
+              - { entity: binary_sensor.mesh_upper_online, name: Upper, states: { on: Online, off: Down } }
+              - { entity: binary_sensor.mesh_lower_online, name: Lower, states: { on: Online, off: Down } }
+              - { entity: binary_sensor.nas_online, name: Archive, states: { on: Online, off: Down } }
+              - { entity: binary_sensor.printer_online, name: Printer, states: { on: Online, off: Down } }
+              - { entity: binary_sensor.server_online, name: Computer, states: { on: Online, off: Down } }

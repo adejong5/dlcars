@@ -1,75 +1,68 @@
-# The showcase's panels (go run ./tools/showcase): a frame shows none, the
-# first, or both, each a column left of the sidebar. Each panel starts at
-# "  - " and is copied under the site file's panels.
+# The showcase's panels (cd tools/showcase && npm run build): a frame names
+# the ones its site has, by their place here, each a column left of the
+# sidebar. Each panel starts at "  - " and is copied under the site file's
+# panels.
 
-  # The sensor array, each source's value now, drawn again as they change.
-  - - heading: Sensor Array
+  # 0. The left panel: a polar area chart of twelve areas, in one color, at its top.
+  - - heading: Reserves
       type: chart
       chart_type: polarArea
-      height: 320
-      style:
-        legend: { show: false }
+      height: 300
+      style: { legend: { show: false } }
       sources:
-        - { entity: sensor.sensor_array_01, name: "01", color: butterscotch }
-        - { entity: sensor.sensor_array_02, name: "02", color: gold }
-        - { entity: sensor.sensor_array_03, name: "03", color: butterscotch }
-        - { entity: sensor.sensor_array_04, name: "04", color: gold }
-        - { entity: sensor.sensor_array_05, name: "05", color: butterscotch }
-        - { entity: sensor.sensor_array_06, name: "06", color: gold }
-        - { entity: sensor.sensor_array_07, name: "07", color: butterscotch }
-        - { entity: sensor.sensor_array_08, name: "08", color: gold }
-        - { entity: sensor.sensor_array_09, name: "09", color: butterscotch }
-        - { entity: sensor.sensor_array_10, name: "10", color: gold }
-        - { entity: sensor.sensor_array_11, name: "11", color: butterscotch }
-        - { entity: sensor.sensor_array_12, name: "12", color: gold }
-        - { entity: sensor.sensor_array_13, name: "13", color: butterscotch }
-        - { entity: sensor.sensor_array_14, name: "14", color: gold }
-        - { entity: sensor.sensor_array_15, name: "15", color: butterscotch }
-        - { entity: sensor.sensor_array_16, name: "16", color: gold }
-        - { entity: sensor.sensor_array_17, name: "17", color: butterscotch }
-        - { entity: sensor.sensor_array_18, name: "18", color: gold }
-        - { entity: sensor.sensor_array_19, name: "19", color: butterscotch }
-        - { entity: sensor.sensor_array_20, name: "20", color: gold }
-        - { entity: sensor.sensor_array_21, name: "21", color: butterscotch }
-        - { entity: sensor.sensor_array_22, name: "22", color: gold }
-        - { entity: sensor.sensor_array_23, name: "23", color: butterscotch }
-        - { entity: sensor.sensor_array_24, name: "24", color: gold }
-    - heading: Long Range
+        - { entity: sensor.reactor_output, name: Core, color: gold }
+        - { entity: sensor.eps_load, name: EPS, color: gold }
+        - { entity: sensor.battery_charge, name: Cell, color: gold }
+        - { entity: sensor.ev_battery, name: EV, color: gold }
+        - { entity: sensor.ups_battery, name: UPS, color: gold }
+        - { entity: sensor.solar_output, name: Solar, color: gold }
+        - { entity: sensor.grid_load, name: Grid, color: gold }
+        - { entity: sensor.heat_reserve, name: Heat, color: gold }
+        - { entity: sensor.coolant_level, name: Cool, color: gold }
+        - { entity: sensor.water_tank, name: Water, color: gold }
+        - { entity: sensor.nas_free, name: Data, color: gold }
+        - { entity: sensor.aux_power, name: Aux, color: gold }
+    - heading: Fuel Cells
       type: cells
-      columns: 1
       items:
-        - { entity: sensor.contacts, name: Contacts, float_precision: 0 }
-        - { entity: sensor.scan_range, name: Range, unit: " ly", float_precision: 0 }
-        - { entity: sensor.scan_bearing, name: Bearing, unit: "°", float_precision: 0 }
-    - heading: Sensor Power
+        - { entity: sensor.front_door_lock_battery, name: Airlock, preset: battery }
+        - { entity: sensor.doorbell_battery, name: Hail, preset: battery }
+        - { entity: sensor.thermostat_battery, name: Climate, preset: battery }
+        - { entity: sensor.smoke_alarm_battery, name: Smoke, preset: battery }
+        - { entity: sensor.tablet_battery, name: PADD, preset: battery }
+        - { entity: sensor.remote_battery, name: Remote, preset: battery }
+        - { entity: sensor.motion_1_battery, name: Sensor 1, preset: battery }
+        - { entity: sensor.motion_2_battery, name: Sensor 2, preset: battery }
+    - heading: Stores
       type: bars
       items:
-        - { entity: sensor.lateral_array, name: Lateral, preset: percent, color: ice }
-        - { entity: sensor.forward_array, name: Forward, preset: percent, color: ice }
-        - { entity: sensor.aft_array, name: Aft, preset: percent, color: ice }
-        - { entity: sensor.navigational_deflector, name: Deflector, preset: percent, color: lilac }
-    - heading: Contacts
+        - { entity: sensor.nas_used, name: Archive, preset: percent, color: ice }
+        - { entity: sensor.water_softener_salt, name: Salt, preset: percent, color: ice }
+        - { entity: sensor.printer_toner, name: Toner, preset: percent, color: lilac }
+        - { entity: sensor.filter_life, name: Filter, preset: percent, color: lilac }
+    - heading: Shuttles
       type: cells
       items:
-        - { entity: sensor.contacts_friendly, name: Friendly, float_precision: 0 }
-        - { entity: sensor.contacts_unknown, name: Unknown, float_precision: 0 }
-        - { entity: sensor.contacts_hostile, name: Hostile, float_precision: 0,
-            animations: [{ trigger: on_entity_change, preset: blink, while: { at_least: 3 } }] }
-        - { entity: sensor.contacts_stellar, name: Stellar, float_precision: 0 }
-        - { entity: binary_sensor.probe_1, name: Probe 1, states: { on: Away, off: Stowed } }
-        - { entity: binary_sensor.probe_2, name: Probe 2, states: { on: Away, off: Stowed } }
+        - { entity: sensor.train_downtown_next, name: Downtown, unit: " min", float_precision: 0 }
+        - { entity: sensor.train_uptown_next, name: Uptown, unit: " min", float_precision: 0 }
+        - { entity: sensor.ev_range, name: Shuttle, unit: " km", float_precision: 0 }
+        - { entity: binary_sensor.ev_plugged_in, name: Shuttle, states: { on: Docked, off: Away } }
+        - { entity: sensor.train_crosstown_next, name: Crosstown, unit: " min", float_precision: 0 }
+        - { entity: sensor.car_2_range, name: Shuttle 2, unit: " km", float_precision: 0 }
+        - { entity: sensor.commute_time, name: Transit, unit: " min", float_precision: 0 }
+        - { entity: binary_sensor.garage_door, name: Bay, preset: opened }
 
-  # A second sidebar: page links, then a name between them and the controls.
+  # 1. The buttons: page links, then a name between them and the controls.
   - buttons:
       - { name: 47-1701 }
-      - { name: Diagnostics, tap_action: { action: navigate, navigation_path: /systems } }
-      - { name: Warp Core, tap_action: { action: navigate, navigation_path: /engineering } }
+      - { name: Operations, tap_action: { action: navigate, navigation_path: /operations } }
+      - { name: Security, tap_action: { action: navigate, navigation_path: /security } }
       - { name: 22-0905, color: butterscotch }
       - { control: red_alert }
       - { control: shields }
+      - { control: lockdown }
+      - { control: garage }
       - { control: deflector }
-      - { control: tractor }
-      - { control: transporter }
-      - { control: replicators }
-      - { control: cloak }
+      - { control: sprinklers }
+      - { control: scrubbers }
       - { name: 03-4410 }

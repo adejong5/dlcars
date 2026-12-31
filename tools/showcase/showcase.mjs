@@ -6,7 +6,7 @@
 // anywhere: npm run build.
 import { chromium } from 'playwright';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,31 +15,26 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
 const out = join(root, 'docs', 'img', 'showcase.gif');
 
-// Each frame: a theme, a page, how long it shows (seconds, a still each
-// second), and how many of panels.yaml's panels its site has (every frame of
-// a theme the same; the bridge's columns leave no room for one). A frame with a viewport other than 1920×1080 shows its
+// Each frame: a theme, a page (site.yaml's header says what each must
+// show), how long it shows (seconds, a still each second), and which of
+// panels.yaml's panels its site has, by their place there (every frame of a
+// theme the same). A frame with a viewport other than 1920×1080 shows its
 // page laid out for that screen size, centered on black. A frame with an
 // alert shows the page for `before` seconds, then raises that LCARdS alert
 // (lcards.<alert>) over it, and clears it after. A frame with `on` turns
 // those entities on, and one with `states` sets those entities' states, on a
 // server of its own whose mock data holds still; with `motion`, its stills are
 // that many ms apart and the items' animations (blink, strobe, pulse), and a
-// weather section's clouds and lightning, play through them.
+// weather section's lightning, play through them. A weather section's
+// clouds hold still in every frame, on one picture of them.
 const frames = [
-  { theme: 'classic', page: 'bridge', secs: 3, panels: 0 },
-  { theme: 'classic', page: 'environment', secs: 3, panels: 0 },
-  { theme: 'lower-decks', page: 'systems', secs: 3, panels: 1 },
-  { theme: 'nemesis-blue', page: 'engineering', secs: 3, panels: 2 },
-  { theme: 'nemesis-blue', page: 'planetside', secs: 4, panels: 0, motion: 250, states: { 'weather.planetside': 'lightning-rainy', 'sensor.planetside_alert': 'severe' } },
-  { theme: 'classic', page: 'bridge', secs: 5, panels: 0, alert: 'red_alert', before: 1 },
-  { theme: 'lcards-picard-blue-accent', page: 'bridge', secs: 3, panels: 0 },
-  { theme: 'ha-lcars-kronos', page: 'bridge', secs: 3, panels: 0 },
-  { theme: 'ha-lcars-breen', page: 'environment', secs: 3, panels: 2 },
-  { theme: 'ha-lcars-picard-ii', page: 'systems', secs: 3, panels: 1 },
-  { theme: 'ha-lcars-romulus', page: 'engineering', secs: 3, panels: 1 },
-  { theme: 'ha-lcars-red-alert', page: 'environment', secs: 3, panels: 1 },
-  { theme: 'lower-decks-padd', page: 'bridge', secs: 3, panels: 0, viewport: { width: 1024, height: 1366 } },
-  { theme: 'classic', page: 'bridge', secs: 3.6, panels: 0, motion: 300, on: ['binary_sensor.hull_breach', 'binary_sensor.airlock_1', 'binary_sensor.airlock_2'] },
+  { theme: 'classic', page: 'operations', secs: 4, panels: [] },
+  { theme: 'ha-lcars-default', page: 'engineering', secs: 4, panels: [0] },
+  { theme: 'ha-lcars-classic', page: 'life-support', secs: 6, panels: [0, 1], alert: 'red_alert', before: 2 },
+  { theme: 'ha-lcars-modern', page: 'starfleet-hq', secs: 4, panels: [1], states: { 'weather.starfleet_hq': 'rainy', 'sensor.starfleet_hq_alert': 'moderate' } },
+  { theme: 'lcards-picard-blue-accent', page: 'security', secs: 4, panels: [] },
+  { theme: 'lower-decks-padd', page: 'emitters', secs: 4, panels: [], viewport: { width: 1024, height: 1366 } },
+  { theme: 'nemesis-blue', page: 'subspace', secs: 4, panels: [] },
 ];
 const width = 960; // the GIF's width; frames scale down to it
 
@@ -51,6 +46,7 @@ execFileSync('go', ['build', '-o', bin, './cmd/dlcars'], { cwd: root, stdio: 'in
 // Each serves its own copy of the site file, with its frames' panels, and in
 // which a page that one of its frames shows in another viewport is given
 // that screen size.
+cpSync(join(here, 'images'), join(work, 'images'), { recursive: true }); // the pictures the site names
 const siteYAML = readFileSync(join(here, 'site.yaml'), 'utf8');
 const panels = readFileSync(join(here, 'panels.yaml'), 'utf8').split(/^(?=  - )/m).slice(1);
 // A frame's server: its theme's, or with `on` or `states`, one of its own.
@@ -61,11 +57,11 @@ let port = 18300;
 for (const key of keys) {
   const theme = frames.find((f) => serverOf(f) === key).theme;
   const p = port++;
-  const counts = new Set(frames.filter((f) => serverOf(f) === key).map((f) => f.panels));
-  if (counts.size > 1) throw new Error(`${theme}: its frames show different panels`);
-  const [count] = counts;
+  const sets = new Set(frames.filter((f) => serverOf(f) === key).map((f) => f.panels.join()));
+  if (sets.size > 1) throw new Error(`${theme}: its frames show different panels`);
+  const shown = frames.find((f) => serverOf(f) === key).panels;
   let yaml = siteYAML;
-  if (count > 0) yaml = yaml.replace(/^pages:$/m, `panels:\n${panels.slice(0, count).join('')}\npages:`);
+  if (shown.length > 0) yaml = yaml.replace(/^pages:$/m, `panels:\n${shown.map((n) => panels[n]).join('')}\npages:`);
   for (const f of frames) {
     if (serverOf(f) !== key || !f.viewport) continue;
     const page = new RegExp(`^( {2}- path: ${f.page})$`, 'm');
@@ -131,7 +127,15 @@ try {
           a.effect.target.closest('[class*="anim-"], .wx-anim'); // a weather section's clouds and lightning too
         for (const a of document.getAnimations().filter(item)) {
           await a.ready;
-          a.currentTime = played;
+          const cloud = a.effect.target.classList.contains('wx-cl');
+          if (cloud) {
+            // the clouds hold still on their first picture alone, midway
+            // through its slide, not partway through fading into the second
+            a.effect.updateTiming({ delay: 0 });
+            a.currentTime = a.effect.target.classList.contains('wx-cl1') ? 0 : a.effect.getTiming().duration / 2;
+          } else {
+            a.currentTime = played;
+          }
           a.pause();
         }
         // the alert symbol's own animation runs on from still to still
@@ -151,6 +155,13 @@ try {
       const file = join(work, `frame-${i}-${s}.png`);
       await page.screenshot({ path: file });
       shots.push({ file, secs: step / 1000 });
+    }
+    // SHOWCASE_STILLS names a folder that gets each frame's first and last
+    // still at full size, to look a page over while reworking it.
+    if (process.env.SHOWCASE_STILLS) {
+      const mine = shots.slice(-stills);
+      cpSync(mine[0].file, join(process.env.SHOWCASE_STILLS, `${i + 1}-${f.page}.png`));
+      if (f.alert) cpSync(mine.at(-1).file, join(process.env.SHOWCASE_STILLS, `${i + 1}-${f.page}-alert.png`));
     }
     if (f.alert) await call(base, 'lcards', 'clear_alert');
     await page.close();

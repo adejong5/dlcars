@@ -15,7 +15,7 @@ themes of its own or matching
 [HA-LCARS](https://github.com/th3jesta/ha-lcars) and
 [LCARdS](https://github.com/snootched/LCARdS), with LCARdS's alerts.
 
-![Duotronic LCARS pages, a planet in a storm from orbit with lightning flashing, a red alert over the bridge page, the pages in ten themes, then the bridge page's hull and airlock cells strobing and blinking](img/showcase.gif)
+![Seven Duotronic LCARS pages for a connected house, each in its own theme: charts, arrays of pills, panels, sliders with a red alert over them, the weather over Starfleet HQ from orbit, a security camera's picture, and lighting controls on a portrait tablet](img/showcase.gif)
 
 ## Getting started
 
