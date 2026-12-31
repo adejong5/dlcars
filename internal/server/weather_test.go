@@ -423,7 +423,8 @@ func TestWeatherAlertMissing(t *testing.T) {
 func TestWeatherProfileHeight(t *testing.T) {
 	srv := weatherServer(t)
 	tall := get(t, srv.Handler(), "/t/tall", nil)
-	mustContain(t, tall, `class="wx-limb wx-limb-tall" style="height:20rem"`, `viewBox="0 0 640 640"`)
+	// 20rem (440px) in a picture about 1300px wide: 640×320 is enough
+	mustContain(t, tall, `class="wx-limb wx-limb-tall" style="height:20rem"`, `class="wx-limb-pic" style="padding-bottom:50%"`, `viewBox="0 0 640 320"`)
 	mustContain(t, get(t, srv.Handler(), "/t/l", nil), `class="wx-limb"`, `viewBox="0 0 640 240"`)
 	w := &site.Weather{Layout: "profile"}
 	short := srv.globeParams(w, view.Weather{}, time.Now())
@@ -431,5 +432,13 @@ func TestWeatherProfileHeight(t *testing.T) {
 	long := srv.globeParams(w, view.Weather{}, time.Now())
 	if short.View.H != limbView.H || long.View.H != limbTall || globeKey(short) == globeKey(long) {
 		t.Errorf("drawings %d and %d tall, keys %s and %s", short.View.H, long.View.H, globeKey(short), globeKey(long))
+	}
+	for _, c := range []struct {
+		aspect float64
+		want   int
+	}{{0, 640}, {0.1, 240}, {0.3, 240}, {0.34, 320}, {0.5, 400}, {0.8, 640}, {2, 640}} {
+		if got := limbHeight(c.aspect); got != c.want {
+			t.Errorf("limbHeight(%g) = %d, want %d", c.aspect, got, c.want)
+		}
 	}
 }

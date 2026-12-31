@@ -1,6 +1,7 @@
 package site
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -50,6 +51,14 @@ func TestWeatherSection(t *testing.T) {
 	w = s.Pages[0].Cols[0][0].Weather
 	if !slices.Equal(w.Show, []string{"temperature", "condition"}) || w.Condition != "icon" || w.Layout != "profile" || w.Height != "320px" || w.Animate || w.Clouds != "conditions" || !w.Where || w.Lat != 51.48 {
 		t.Errorf("weather %+v", w)
+	}
+	// 320px in the page's one column, beside its gauges
+	if want := 320 / (ColumnsWidth(DefaultScreen, nil) - ColumnGap(DefaultScreen) - profileGauges*rootFont(DefaultScreen)); math.Abs(w.Aspect-want) > 1e-9 {
+		t.Errorf("aspect %g, want %g", w.Aspect, want)
+	}
+	s, _ = Parse("test.yaml", []byte(weatherPage("          entity: weather.demo_home\n          layout: profile\n          height: 30vh\n")))
+	if w := s.Pages[0].Cols[0][0].Weather; w.Height != "30vh" || w.Aspect != 0 {
+		t.Errorf("a height in vh: %+v", w)
 	}
 	s, _ = Parse("test.yaml", []byte(weatherPage("          entity: weather.demo_home\n")))
 	if w := s.Pages[0].Cols[0][0].Weather; slices.Contains(w.Show, "alert") {

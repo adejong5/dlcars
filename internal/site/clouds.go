@@ -1,5 +1,7 @@
 package site
 
+import "strings"
+
 // WeatherShown is a weather section as a page shows it: its layout,
 // whether its clouds move, and how wide its planet's picture is there, in
 // CSS pixels, as the page's screen and its column lay it out.
@@ -73,4 +75,44 @@ func (p Page) sectionWidths() []float64 {
 		start = end
 	}
 	return out
+}
+
+// profileGauges is the room a profile's gauges take beside its picture, in
+// rem (.wx-gauges), and profileLeast the picture's least width (.wx-limb):
+// in a column narrower than both, the gauges go below the picture.
+const (
+	profileGauges = 14
+	profileLeast  = 14
+)
+
+// shapeProfiles sets the Aspect of every profile weather section with a
+// height: its height over its picture's width on the page that shows it
+// narrowest, so the server draws no more of the planet than the picture
+// shows. It stays unknown where the page can't tell: a height in em or
+// vh, or a page whose screen or column widths are templates.
+func (s *Site) shapeProfiles() {
+	unknown := map[*Weather]bool{}
+	for _, p := range s.Pages {
+		rem := rootFont(p.Screen)
+		widths := p.sectionWidths()
+		for i, col := range p.Sections() {
+			for _, sec := range col {
+				w := sec.Weather
+				if w == nil || w.Height == "" || unknown[w] {
+					continue
+				}
+				h, ok := p.Screen.px(w.Height)
+				known := strings.HasSuffix(w.Height, "px") || strings.HasSuffix(w.Height, "rem")
+				if !ok || !known || len(p.Layout) > 0 {
+					unknown[w], w.Aspect = true, 0
+					continue
+				}
+				pic := widths[i] - profileGauges*rem
+				if pic < profileLeast*rem {
+					pic = widths[i]
+				}
+				w.Aspect = max(w.Aspect, h/pic)
+			}
+		}
+	}
 }

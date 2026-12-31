@@ -504,11 +504,11 @@
      limbView: 640×240, its middle at 320,580, 520 in radius, the place at
      320,182) with the atmosphere's layers over it, the alert in its sky,
      and the temperature and humidity as gauges beside it. With a height
-     of its own (LimbHeight) the drawing is 640 square and the picture
-     shows its top, that tall. */}}
+     of its own (LimbHeight) the drawing is taller (LimbH, LimbPad) and
+     the picture shows its top, that tall. */}}
 {{define "weather-profile"}}<div class="wx-profile">
   <div class="wx-limb{{if .LimbHeight}} wx-limb-tall{{end}}"{{with .LimbHeight}} style="{{css (printf "height:%s" .)}}"{{end}}>
-    <div class="wx-limb-pic">
+    <div class="wx-limb-pic"{{if .LimbHeight}} style="{{css (printf "padding-bottom:%s" .LimbPad)}}"{{end}}>
     <img class="wx-globe" id="{{.GlobeID}}" hx-preserve src="{{.Globe}}" alt="">
     {{template "wx-anim" .}}
     <svg class="wx-hud" viewBox="0 0 640 {{.LimbH}}" aria-hidden="true">
