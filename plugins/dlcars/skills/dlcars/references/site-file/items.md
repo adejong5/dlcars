@@ -21,7 +21,7 @@ doesn't use is an error. A chart has `sources` instead, in LCARdS's words
 | `entity` | ✓ | ✓ | ✓ | ✓ | ✓ | The Home Assistant entity id, like `sensor.outside_temp`, or a [template](templates.md#an-entity-written-as-a-template) that names one. |
 | `preset` | ✓ | ✓ | ✓ | ✓ | ✓ | One [preset](presets.md) name, or a list applied in order. |
 | `name` | ✓ | | ✓ | ✓ | ✓ | The caption, as in Home Assistant and LCARdS. |
-| `short_name` | ✓ | | ✓ | ✓ | ✓ | A short form shown in place of the name where the name doesn't fit; screen readers still get the name, or without one the entity's friendly name ([Short names](controls.md#short-names)). |
+| `short_name` | ✓ | | ✓ | ✓ | ✓ | A short form shown in place of the name whenever it is set, for a name too long for its place; screen readers still get the name, or without one the entity's friendly name ([Short names](controls.md#short-names)). |
 | `unit` | ✓ | ✓ | ✓ | ✓ | ✓ | Appended to the value; write `" ms"` for a space. |
 | `float_precision` | ✓ | ✓ | ✓ | ✓ | ✓ | Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state. |
 | `min` | | | | ✓ | ✓ | The bottom of the scale; default 0. |

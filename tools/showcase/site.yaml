@@ -42,7 +42,7 @@ controls:
 pages:
   # Each page's widest column starts with its main display, the section
   # with the most room. The widths fit the frames that add panels: one
-  # leaves the columns about 1300 px, both about 1050.
+  # leaves the columns about 1250 px, both about 1000.
   - path: bridge
     title: Bridge
     quick_actions: [red_alert, shields]

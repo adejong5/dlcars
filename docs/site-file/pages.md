@@ -152,8 +152,8 @@ page's.
 
 ## Column widths
 
-Columns sit side by side, each at least 400px wide, and share any width
-left over. The page keeps one gap, 10px, between its parts: panels,
+Columns sit side by side, each 400px wide unless it says otherwise, and
+share any width left over. The page keeps one gap, 10px, between its parts: panels,
 columns (across and down) and the sections stacked in them. The content
 starts clear of the frame's inside corner, as far below the bar and out
 from the sidebar as the corner's curve: 60px on a 1920x1080 screen, 34px
@@ -173,6 +173,9 @@ sections:
 
 `width` is a number of pixels, or a length in `px`, `rem`, `em` or `vh`:
 the least the column takes on its row before it wraps below the others.
+400px suits readouts and pills two across; a column of pills or buttons
+one across can be as narrow as 250px, or 150px without a heading, whose
+bar needs the room.
 Widths that add up to more than the row put the next column on a row of its
 own, which can be what you want.
 
@@ -226,7 +229,7 @@ pages:
 | `entity` |  | An entity whose state the button shows, as a control button shows its own; pressing it does nothing ([Entity buttons](pages.md#entity-buttons)). Or a [template](templates.md#an-entity-written-as-a-template) that names one. |
 | `states` |  | An entity button: words for its states, as an item's: `{ on: Motion, off: Clear }`; default the state, its `_` as spaces. |
 | `name` |  | The button's text; for a page link, default the page's title, and for an entity button the entity's friendly name. A button with no control, page link or entity shows only its name. A [template](templates.md) shows its result, live. |
-| `short_name` |  | A page link's, label's or entity button's short form, shown in place of its name where the name doesn't fit; screen readers still get the name ([Short names](controls.md#short-names)). A control button shows its control's. A [template](templates.md) shows its result, live. |
+| `short_name` |  | A page link's, label's or entity button's short form, shown in place of its name whenever it is set, for a name too long for its place; screen readers still get the name ([Short names](controls.md#short-names)). A control button shows its control's. A [template](templates.md) shows its result, live. |
 | `color` |  | A page link or label's [color](colors.md); default the sidebar blocks' colors in turn. A control button: its colors here, as the control's `color`; default the control's. An entity button: its colors, as a control's `color`; off, default the sidebar blocks' colors in turn. |
 | `text_color` |  | A page link or label's text [color](colors.md); default the theme's. A control or entity button: its text colors, as a control's `text_color`; default the control's. |
 | `show_name` |  | A control or entity button: `false` hides its name here; default the control's ([What a button shows](controls.md#what-a-button-shows)), and an entity button's shown. |

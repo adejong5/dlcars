@@ -42,12 +42,14 @@ says what a release may change.
 - A control can ask before it acts, with Home Assistant's `confirmation`
   on its `tap_action`: [Asking first](https://lcars.duotronic.dev/site-file/controls#asking-first).
 - `short_name` on controls, sidebar and panel buttons and items: the console
-  shows it where the name doesn't fit, and screen readers still get the
+  shows it in place of the name, and screen readers still get the
   full name.
 - Names are sent in the case they're written and drawn in capitals, so
   screen readers read them as words; a cell's name is now in capitals too.
 - The dlcars skill checks the pages it designs against the LCARS
   specification's rules: [Checking against the spec](https://lcars.duotronic.dev/design/spec-check).
+- The dlcars skill gives a page's widest column to a chart or a set of
+  meters where it can, and keeps readouts and pills in narrow columns.
 - State words and alert texts are sent in their own case and drawn in
   capitals, so screen readers read them as words: On, Off, Unavailable, the
   presets' words and the alert symbol's texts; a site file's `states` words
