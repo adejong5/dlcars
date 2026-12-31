@@ -122,7 +122,8 @@ Home Assistant's and LCARdS's ([Controls](../site-file/controls.md)).
   the largest, and it should usually be a chart or a set of meters: give
   its column a `width` well above the others'. Readouts and pills (cells
   and controls) are read at a glance, so they stay in narrow columns
-  around it, at the default 400px or less. On a 1920x1080 screen,
+  around it: the default 400px for readouts and pills two across, down to
+  250px for pills or buttons one across. On a 1920x1080 screen,
   `width: 700` fits beside two default columns.
 - **One screen, one job, no scrolling.** Every page fills its console (its
   [`screen`](../site-file/pages.md#screen-size)) without scrolling. If it

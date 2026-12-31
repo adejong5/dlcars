@@ -698,7 +698,7 @@
               "type": "string"
             }
           ],
-          "description": "A page link's, label's or entity button's short form, shown in place of its name where the name doesn't fit; screen readers still get the name (Short names). A control button shows its control's. A template shows its result, live."
+          "description": "A page link's, label's or entity button's short form, shown in place of its name whenever it is set, for a name too long for its place; screen readers still get the name (Short names). A control button shows its control's. A template shows its result, live."
         },
         "show_name": {
           "anyOf": [
@@ -1241,14 +1241,14 @@
         "short_name": {
           "anyOf": [
             {
-              "description": "A short form the button shows in place of the name where the name doesn't fit; screen readers still get the name (Short names).",
+              "description": "A short form the button shows in place of the name whenever it is set, for a name too long for it; screen readers still get the name (Short names).",
               "type": "string"
             },
             {
               "$ref": "#/definitions/template"
             }
           ],
-          "description": "A short form the button shows in place of the name where the name doesn't fit; screen readers still get the name (Short names)."
+          "description": "A short form the button shows in place of the name whenever it is set, for a name too long for it; screen readers still get the name (Short names)."
         },
         "show_name": {
           "anyOf": [
@@ -1755,14 +1755,14 @@
         "short_name": {
           "anyOf": [
             {
-              "description": "A short form shown in place of the name where the name doesn't fit; screen readers still get the name, or without one the entity's friendly name (Short names).",
+              "description": "A short form shown in place of the name whenever it is set, for a name too long for its place; screen readers still get the name, or without one the entity's friendly name (Short names).",
               "type": "string"
             },
             {
               "$ref": "#/definitions/template"
             }
           ],
-          "description": "A short form shown in place of the name where the name doesn't fit; screen readers still get the name, or without one the entity's friendly name (Short names)."
+          "description": "A short form shown in place of the name whenever it is set, for a name too long for its place; screen readers still get the name, or without one the entity's friendly name (Short names)."
         },
         "unit": {
           "anyOf": [
@@ -2009,14 +2009,14 @@
         "short_name": {
           "anyOf": [
             {
-              "description": "A short form shown in place of the name where the name doesn't fit; screen readers still get the name, or without one the entity's friendly name (Short names).",
+              "description": "A short form shown in place of the name whenever it is set, for a name too long for its place; screen readers still get the name, or without one the entity's friendly name (Short names).",
               "type": "string"
             },
             {
               "$ref": "#/definitions/template"
             }
           ],
-          "description": "A short form shown in place of the name where the name doesn't fit; screen readers still get the name, or without one the entity's friendly name (Short names)."
+          "description": "A short form shown in place of the name whenever it is set, for a name too long for its place; screen readers still get the name, or without one the entity's friendly name (Short names)."
         },
         "states": {
           "anyOf": [
@@ -2215,14 +2215,14 @@
         "short_name": {
           "anyOf": [
             {
-              "description": "A short form shown in place of the name where the name doesn't fit; screen readers still get the name, or without one the entity's friendly name (Short names).",
+              "description": "A short form shown in place of the name whenever it is set, for a name too long for its place; screen readers still get the name, or without one the entity's friendly name (Short names).",
               "type": "string"
             },
             {
               "$ref": "#/definitions/template"
             }
           ],
-          "description": "A short form shown in place of the name where the name doesn't fit; screen readers still get the name, or without one the entity's friendly name (Short names)."
+          "description": "A short form shown in place of the name whenever it is set, for a name too long for its place; screen readers still get the name, or without one the entity's friendly name (Short names)."
         },
         "unit": {
           "anyOf": [
@@ -2392,14 +2392,14 @@
         "short_name": {
           "anyOf": [
             {
-              "description": "A short form shown in place of the name where the name doesn't fit; screen readers still get the name, or without one the entity's friendly name (Short names).",
+              "description": "A short form shown in place of the name whenever it is set, for a name too long for its place; screen readers still get the name, or without one the entity's friendly name (Short names).",
               "type": "string"
             },
             {
               "$ref": "#/definitions/template"
             }
           ],
-          "description": "A short form shown in place of the name where the name doesn't fit; screen readers still get the name, or without one the entity's friendly name (Short names)."
+          "description": "A short form shown in place of the name whenever it is set, for a name too long for its place; screen readers still get the name, or without one the entity's friendly name (Short names)."
         },
         "states": {
           "anyOf": [
@@ -2939,14 +2939,14 @@
         "short_name": {
           "anyOf": [
             {
-              "description": "A short form shown in place of the name where the name doesn't fit; screen readers still get the name, or without one the entity's friendly name (Short names).",
+              "description": "A short form shown in place of the name whenever it is set, for a name too long for its place; screen readers still get the name, or without one the entity's friendly name (Short names).",
               "type": "string"
             },
             {
               "$ref": "#/definitions/template"
             }
           ],
-          "description": "A short form shown in place of the name where the name doesn't fit; screen readers still get the name, or without one the entity's friendly name (Short names)."
+          "description": "A short form shown in place of the name whenever it is set, for a name too long for its place; screen readers still get the name, or without one the entity's friendly name (Short names)."
         },
         "states": {
           "anyOf": [

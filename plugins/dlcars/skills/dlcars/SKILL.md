@@ -194,8 +194,9 @@ everything needed; then use sensible defaults and say what you chose.
 - **One main display, the rest narrow.** The largest thing on a page
   should usually be a chart or a set of meters, in the widest column
   (`{ width: 700, sections: [...] }` on a 1920x1080 screen). Readouts and
-  pills (cells, controls) stay relatively narrow, in columns at the
-  default 400px or less around it: don't widen them to fill the page.
+  pills (cells, controls) stay relatively narrow, in columns around it:
+  the default 400px for readouts and pills two across, down to 250px
+  for pills or buttons one across. Don't widen them to fill the page.
   A page with no chart or meters still gives one section clearly the
   most room (`references/design/dashboards.md`).
 - **Settings depend on the type.** `references/site-file/items.md` has the

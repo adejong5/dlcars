@@ -146,7 +146,7 @@ var buttonSettings = []setting{
 	{"states", false, "An entity button: words for its states, as an item's: `{ on: Motion, off: Clear }`; default the state, its `_` as spaces.",
 		map[string]any{"type": "object", "additionalProperties": tStr}},
 	{"name", false, "The button's text; for a page link, default the page's title, and for an entity button the entity's friendly name. A button with no control, page link or entity shows only its name. A [template](templates.md) shows its result, live.", orTemplate(tStr)},
-	{"short_name", false, "A page link's, label's or entity button's short form, shown in place of its name where the name doesn't fit; screen readers still get the name ([Short names](controls.md#short-names)). A control button shows its control's. A [template](templates.md) shows its result, live.", orTemplate(tStr)},
+	{"short_name", false, "A page link's, label's or entity button's short form, shown in place of its name whenever it is set, for a name too long for its place; screen readers still get the name ([Short names](controls.md#short-names)). A control button shows its control's. A [template](templates.md) shows its result, live.", orTemplate(tStr)},
 	{"color", false, "A page link or label's [color](colors.md); default the sidebar blocks' colors in turn. A control button: its colors here, as the control's `color`; default the control's. An entity button: its colors, as a control's `color`; off, default the sidebar blocks' colors in turn.", tCtlColor},
 	{"text_color", false, "A page link or label's text [color](colors.md); default the theme's. A control or entity button: its text colors, as a control's `text_color`; default the control's.", tCtlColor},
 	{"show_name", false, "A control or entity button: `false` hides its name here; default the control's ([What a button shows](controls.md#what-a-button-shows)), and an entity button's shown.", tBool},
@@ -327,7 +327,7 @@ var itemSettings = []setting{
 	{"preset", false, "One [preset](presets.md) name, or a list applied in order.",
 		map[string]any{"oneOf": []any{tStr, tStrList}}},
 	{"name", false, "The caption, as in Home Assistant and LCARdS.", tStr},
-	{"short_name", false, "A short form shown in place of the name where the name doesn't fit; screen readers still get the name, or without one the entity's friendly name ([Short names](controls.md#short-names)).", tStr},
+	{"short_name", false, "A short form shown in place of the name whenever it is set, for a name too long for its place; screen readers still get the name, or without one the entity's friendly name ([Short names](controls.md#short-names)).", tStr},
 	{"unit", false, "Appended to the value; write `\" ms\"` for a space.", tStr},
 	{"float_precision", false, "Decimal places, 0–6, as LCARdS's chart sources take them. On cells, unset shows the raw state.",
 		orTemplate(map[string]any{"type": "integer", "minimum": 0, "maximum": 6})},
@@ -414,7 +414,7 @@ var alertBandSettings = []setting{
 
 var controlSettings = []setting{
 	{"name", true, "The button text, as in Home Assistant and LCARdS.", tStr},
-	{"short_name", false, "A short form the button shows in place of the name where the name doesn't fit; screen readers still get the name ([Short names](#short-names)).", tStr},
+	{"short_name", false, "A short form the button shows in place of the name whenever it is set, for a name too long for it; screen readers still get the name ([Short names](#short-names)).", tStr},
 	{"entity", true, "The entity whose state lights it, and that a toggle acts on; or a [template](templates.md#an-entity-written-as-a-template) that names one.", orTemplate(map[string]any{"type": "string", "pattern": entityRe.String()})},
 	{"tap_action", false, "What a press does, as Home Assistant's and LCARdS's `tap_action`: `toggle` (the default), `perform-action` or `none` ([Pressing](#pressing)). A `perform-action`'s settings may be [templates](#templates-in-an-action). `confirmation` asks before it acts ([Asking first](#asking-first)).",
 		map[string]any{"$ref": "#/definitions/tap_action"}},

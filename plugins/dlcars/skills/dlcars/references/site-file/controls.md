@@ -32,7 +32,7 @@ The settings are Home Assistant's and LCARdS's: a button card's `name`,
 |---|---|---|
 | (the id) | yes | Lower-case letters, digits and `_`. |
 | `name` | yes | The button text, as in Home Assistant and LCARdS. |
-| `short_name` |  | A short form the button shows in place of the name where the name doesn't fit; screen readers still get the name ([Short names](#short-names)). |
+| `short_name` |  | A short form the button shows in place of the name whenever it is set, for a name too long for it; screen readers still get the name ([Short names](#short-names)). |
 | `entity` | yes | The entity whose state lights it, and that a toggle acts on; or a [template](templates.md#an-entity-written-as-a-template) that names one. |
 | `tap_action` |  | What a press does, as Home Assistant's and LCARdS's `tap_action`: `toggle` (the default), `perform-action` or `none` ([Pressing](#pressing)). A `perform-action`'s settings may be [templates](#templates-in-an-action). `confirmation` asks before it acts ([Asking first](#asking-first)). |
 | `state_classification` |  | When it is lit, as LCARdS's: `{ active, inactive, else }` ([Lit or not](#lit-or-not)); or `{ active: … }`, a [template](templates.md) that gives true or false. |
@@ -88,8 +88,9 @@ ends of its pill are rounded ([Pill corners](sections.md#pill-corners)).
 Write every `name` in its normal case, `Main Engineering Lights`: the
 console draws names in capitals, and screen readers read the name as it is
 written. A name that doesn't fit its button, pill or readout can have a
-`short_name`, which the console shows in its place; screen readers, and
-everything else that names the thing, still use `name`.
+`short_name`, which the console shows in its place whenever it is set,
+wide or narrow; screen readers, and everything else that names the thing,
+still use `name`.
 
 ```yaml
 controls:

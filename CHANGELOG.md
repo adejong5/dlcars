@@ -42,7 +42,7 @@ says what a release may change.
 - A control can ask before it acts, with Home Assistant's `confirmation`
   on its `tap_action`: [Asking first](https://lcars.duotronic.dev/site-file/controls#asking-first).
 - `short_name` on controls, sidebar and panel buttons and items: the console
-  shows it where the name doesn't fit, and screen readers still get the
+  shows it in place of the name, and screen readers still get the
   full name.
 - Names are sent in the case they're written and drawn in capitals, so
   screen readers read them as words; a cell's name is now in capitals too.
