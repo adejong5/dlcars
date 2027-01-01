@@ -33,7 +33,8 @@
   });
 
   // A chart or a slider is drawn to fit its box: each request for one says
-  // its size, and a slider's overlay where it was touched.
+  // its size, a chart's the page's rem in px, which sizes its text, and a
+  // slider's overlay where it was touched.
   function has(el, cls) {
     return el && el.classList && el.classList.contains(cls);
   }
@@ -43,6 +44,7 @@
     if (!box) return;
     p.w = box.drawnW = box.clientWidth;
     p.h = box.drawnH = box.clientHeight;
+    if (has(box, 'chart')) p.f = parseFloat(getComputedStyle(document.documentElement).fontSize) || '';
     if (el.hasAttribute('data-x')) {
       p.x = el.getAttribute('data-x');
       p.y = el.getAttribute('data-y');

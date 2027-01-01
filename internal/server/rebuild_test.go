@@ -43,7 +43,7 @@ func TestRebuildChangedPages(t *testing.T) {
 		return n
 	}
 	ix, _ := srv.siteIndex("t")
-	if _, err := srv.drawChart(ctx, "t", "a-chart0", ix.chartByID["a-chart0"], "", 400, 200, time.Minute, "", ""); err != nil {
+	if _, err := srv.drawChart(ctx, "t", "a-chart0", ix.chartByID["a-chart0"], "", 400, 200, 0, time.Minute, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if drawings() != 1 {

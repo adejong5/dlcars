@@ -3,7 +3,9 @@ package server
 import (
 	"context"
 	"errors"
+	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -39,7 +41,7 @@ func TestChartDrawnOnce(t *testing.T) {
 	for range n {
 		go func() {
 			<-start
-			svg, err := srv.drawChart(context.Background(), "ex", "history-chart0", sp, "", 640, 240, time.Minute, "", alertGreen)
+			svg, err := srv.drawChart(context.Background(), "ex", "history-chart0", sp, "", 640, 240, 0, time.Minute, "", alertGreen)
 			if err != nil {
 				t.Error(err)
 			}
@@ -111,5 +113,31 @@ pages:
 	}
 	if !srv.hist.isNamed("sensor.demo_temperature") {
 		t.Error("the history cache doesn't keep the site's entity")
+	}
+}
+
+// A chart's text is sized from the page's rem, and each label's style
+// attribute holds its whole font.
+func TestChartTextSize(t *testing.T) {
+	for _, c := range []struct {
+		rem     float64
+		w, want int
+	}{
+		{0, 640, 12}, {-1, 640, 12}, {22, 640, 17}, {19, 640, 14}, {15, 640, 11}, {4, 640, 9}, {400, 2000, 32},
+		{22, 450, 13}, {22, 340, 12}, {22, 100, 12}, {15, 340, 11}, // a narrow chart
+	} {
+		if got := chartFont(c.rem, c.w); got != c.want {
+			t.Errorf("chartFont(%v, %d) = %d, want %d", c.rem, c.w, got, c.want)
+		}
+	}
+	srv := exampleServer(t)
+	small := serve(t, srv, httptest.NewRequest("GET", "/ex/_/cells/history-chart0?w=640&h=240", nil)).Body.String()
+	large := serve(t, srv, httptest.NewRequest("GET", "/ex/_/cells/history-chart0?w=640&h=240&f=22", nil)).Body.String()
+	mustContain(t, small, "font: normal normal 12px Antonio,")
+	mustContain(t, large, "font: normal normal 17px Antonio,")
+	for _, svg := range []string{small, large} {
+		if strings.Contains(svg, `px "`) || strings.Contains(svg, `font-family:"`) {
+			t.Error("a label's font has a double quote, which ends its style attribute")
+		}
 	}
 }

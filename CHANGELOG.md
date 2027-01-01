@@ -20,6 +20,7 @@ says what a release may change.
   folder that file is in. Set `DATA` and remove `DEVICES`.
 
 ### What's new
+- A chart's text follows the screen's text size, like the rest of the page: larger on a large screen, smaller on a small one.
 - A weather section's `profile` layout takes a `height`: a taller picture
   shows more of the planet below its edge, and its gauges are as tall.
 - [Upgrades and compatibility](https://lcars.duotronic.dev/getting-started/compatibility):
@@ -66,6 +67,7 @@ says what a release may change.
   file decides: [Checking against the spec](https://lcars.duotronic.dev/design/spec-check).
 
 ### Fixed
+- A chart's time axis labels are the size of its other labels; they were as large as the page's text, and ran into each other.
 - With seven or more pages, the last page block fills the sidebar down to the closing block: no strip of another color touches it.
 - Page content starts where the frame's inside curve ends, below the bar and out from the sidebar, so the first section no longer crowds the elbow. Rows of columns are up to 50px narrower: `dlcars check` warns about a page whose columns no longer fit.
 - A section heading sits as far from its content as from the section above.
