@@ -54,6 +54,7 @@
 
   /* component roles */
   --active-color: #88ffff;
+  --side-off-color: #bbddff;
   --highlight-color: #bbddff;
   --level-low: #66ccff;
   --level-mid: var(--gold);

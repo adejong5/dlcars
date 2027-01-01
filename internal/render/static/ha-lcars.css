@@ -48,6 +48,9 @@
 	--active-text: var(--lcars-ui-tertiary-text);
 	--inactive-color: var(--lcars-ui-quaternary);
 	--inactive-text: var(--lcars-ui-quaternary-text);
+	/* Off in a sidebar of buttons: ui-secondary, the sidebar items' color. */
+	--side-off-color: var(--lcars-ui-secondary);
+	--side-off-text: var(--lcars-ui-secondary-text);
 	/* Unavailable, as LCARdS: the theme's card-button-unavailable where it
 	   has one, else LCARdS's gray-dark, with its error color for text. */
 	--unavailable-color: var(--lcars-card-button-unavailable, #2f3749);

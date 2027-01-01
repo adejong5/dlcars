@@ -53,6 +53,7 @@
 
   /* component roles */
   --active-color: #ffaa44;
+  --side-off-color: #ffeecc;
   --highlight-color: #ffeecc;
   --level-low: #ffeecc;
   --level-mid: #ff9911;

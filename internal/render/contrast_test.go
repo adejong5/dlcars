@@ -11,6 +11,7 @@ func TestControlTextContrast(t *testing.T) {
 		for _, p := range [][2]string{
 			{"--active-color", "--active-text"},
 			{"--inactive-color", "--inactive-text"},
+			{"--side-off-color", "--side-off-text"},
 			{"--here-color", "--here-text"},
 		} {
 			fill, text := v[p[0]], v[p[1]]
