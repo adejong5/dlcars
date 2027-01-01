@@ -41,7 +41,8 @@ LCARdS (`height: 200`), or write a length in `px`, `rem`, `em` or `vh`
 (`16rem`, `30vh`). On a timeline the rows share the height.
 
 A chart's text follows the console's text too: its axes and labels are
-three quarters of the page's text size, and its legend a little larger.
+three quarters of the page's text size, and its legend a little larger. A
+narrow chart's text is smaller, so its legend keeps to one row.
 
 ## Chart types
 

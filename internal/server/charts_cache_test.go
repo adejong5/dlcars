@@ -119,9 +119,15 @@ pages:
 // A chart's text is sized from the page's rem, and each label's style
 // attribute holds its whole font.
 func TestChartTextSize(t *testing.T) {
-	for rem, want := range map[float64]int{0: 12, -1: 12, 22: 17, 19: 14, 15: 11, 4: 9, 400: 32} {
-		if got := chartFont(rem); got != want {
-			t.Errorf("chartFont(%v) = %d, want %d", rem, got, want)
+	for _, c := range []struct {
+		rem     float64
+		w, want int
+	}{
+		{0, 640, 12}, {-1, 640, 12}, {22, 640, 17}, {19, 640, 14}, {15, 640, 11}, {4, 640, 9}, {400, 2000, 32},
+		{22, 450, 13}, {22, 340, 12}, {22, 100, 12}, {15, 340, 11}, // a narrow chart
+	} {
+		if got := chartFont(c.rem, c.w); got != c.want {
+			t.Errorf("chartFont(%v, %d) = %d, want %d", c.rem, c.w, got, c.want)
 		}
 	}
 	srv := exampleServer(t)

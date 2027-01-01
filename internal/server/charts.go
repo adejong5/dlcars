@@ -274,19 +274,24 @@ func chartTokens(font int) map[string]any {
 // A chart's text size in px, which its legend, axes and labels are sized
 // from: chartRem of the page's rem, so a chart's text keeps its place among
 // the page's on every screen; chartFontSize when the browser doesn't say.
+// A narrow chart's is no more than its width over chartFontPer, and
+// chartFontSize at least, so a legend of three names stays on its one row.
 const (
 	chartRem      = 0.75
 	chartFontSize = 12
 	chartFontMin  = 9
 	chartFontMax  = 32
+	chartFontPer  = 34
 )
 
-// chartFont is a chart's text size on a page whose rem is that many px.
-func chartFont(rem float64) int {
+// chartFont is the text size of a chart w px wide on a page whose rem is
+// that many px.
+func chartFont(rem float64, w int) int {
 	if !(rem > 0) {
 		return chartFontSize
 	}
-	return max(chartFontMin, min(chartFontMax, int(math.Round(rem*chartRem))))
+	font := max(chartFontMin, min(chartFontMax, int(math.Round(rem*chartRem))))
+	return min(font, max(chartFontSize, w/chartFontPer))
 }
 
 // chartsKept is how many drawings are kept at most, the oldest dropped
@@ -329,7 +334,7 @@ func (s *Server) serveChart(w http.ResponseWriter, r *http.Request, site, id str
 	rem, _ := strconv.ParseFloat(r.FormValue("f"), 64)
 	ix, _ := s.siteIndex(site)
 	every := s.chartEvery(ix, id, sp)
-	svg, err := s.drawChart(r.Context(), site, id, sp, results, width, height, chartFont(rem), every, s.pageTheme(r.Context(), site, chartPage(id)), s.shownAlert(r, site))
+	svg, err := s.drawChart(r.Context(), site, id, sp, results, width, height, chartFont(rem, fitSize(width, chartWidth)), every, s.pageTheme(r.Context(), site, chartPage(id)), s.shownAlert(r, site))
 	var many tooManyReadings
 	switch {
 	case errors.As(err, &many):
