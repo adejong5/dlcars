@@ -1,7 +1,7 @@
 {
   "source": "https://github.com/adejong5/lcars-spec",
-  "commit": "cf899ac9207a8cd7c08d6d08f48d4af08943ef76",
-  "date": "2026-12-29",
+  "commit": "e2774590d6740ac9a5aec1a0a57bc1c1ea50512c",
+  "date": "2027-01-01",
   "rules": [
     {
       "id": "A1",
@@ -164,15 +164,6 @@
       "title": "Levels read as low, medium and high at a glance",
       "page": "spec/color.md",
       "anchor": "c6-levels-read-as-low-medium-and-high-at-a-glance",
-      "strength": "must",
-      "level": "look",
-      "standing": "Adopted"
-    },
-    {
-      "id": "C7",
-      "title": "On a readout, color is never the only sign",
-      "page": "spec/color.md",
-      "anchor": "c7-on-a-readout-color-is-never-the-only-sign",
       "strength": "must",
       "level": "look",
       "standing": "Adopted"
@@ -820,6 +811,15 @@
       "anchor": "x6-the-current-control-and-page-stand-out",
       "strength": "must",
       "level": "console",
+      "standing": "Adopted"
+    },
+    {
+      "id": "X7",
+      "title": "On a readout, color is never the only sign",
+      "page": "spec/accessibility.md",
+      "anchor": "x7-on-a-readout-color-is-never-the-only-sign",
+      "strength": "must",
+      "level": "look",
       "standing": "Adopted"
     },
     {
