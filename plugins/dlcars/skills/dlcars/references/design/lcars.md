@@ -12,7 +12,7 @@ home onto pages. For how to build them, see
 [site file reference](../site-file/README.md).
 
 <!-- generated: spec-statement -->
-> **Duotronic LCARS follows [lcars-spec](https://github.com/adejong5/lcars-spec), Console level, as of 29 December 2026 ([`cf899ac`](https://github.com/adejong5/lcars-spec/tree/cf899ac9207a8cd7c08d6d08f48d4af08943ef76)). Classic look, in each of its themes. Except L4 and T2.**
+> **Duotronic LCARS follows [lcars-spec](https://github.com/adejong5/lcars-spec), Console level, as of 1 January 2027 ([`e277459`](https://github.com/adejong5/lcars-spec/tree/e2774590d6740ac9a5aec1a0a57bc1c1ea50512c)). Classic look, in each of its themes. Except T2.**
 >
 > [What it doesn't meet](spec-check.md#what-it-doesnt-meet) says why; [what the site file decides](spec-check.md#what-the-site-file-decides) is up to each dashboard.
 <!-- end generated -->
@@ -26,13 +26,13 @@ them. Its chapters on the design language:
 
 <!-- generated: spec-pages -->
 
-- [Principles](https://github.com/adejong5/lcars-spec/blob/cf899ac9207a8cd7c08d6d08f48d4af08943ef76/spec/principles.md): what makes a screen LCARS: the black background, the elbows, flat color, condensed capitals.
-- [Color](https://github.com/adejong5/lcars-spec/blob/cf899ac9207a8cd7c08d6d08f48d4af08943ef76/spec/color.md): the roles a theme fills, states, levels, contrast and the five alerts.
-- [Typography](https://github.com/adejong5/lcars-spec/blob/cf899ac9207a8cd7c08d6d08f48d4af08943ef76/spec/typography.md): the typeface, text sizes, numbers and long labels.
-- [Motion](https://github.com/adejong5/lcars-spec/blob/cf899ac9207a8cd7c08d6d08f48d4af08943ef76/spec/motion.md): blink, strobe and pulse, flashing limits, presses and the calmer form.
-- [Layouts](https://github.com/adejong5/lcars-spec/blob/cf899ac9207a8cd7c08d6d08f48d4af08943ef76/spec/layouts/README.md): regions, the sidebar and the layouts a screen starts from.
-- [Components](https://github.com/adejong5/lcars-spec/blob/cf899ac9207a8cd7c08d6d08f48d4af08943ef76/spec/components/README.md): the parts of a screen, and the rules for every control.
-- [Conformance](https://github.com/adejong5/lcars-spec/blob/cf899ac9207a8cd7c08d6d08f48d4af08943ef76/spec/conformance.md): the checklist of musts, and how a design says it follows the spec.
+- [Principles](https://github.com/adejong5/lcars-spec/blob/e2774590d6740ac9a5aec1a0a57bc1c1ea50512c/spec/principles.md): what makes a screen LCARS: the black background, the elbows, flat color, condensed capitals.
+- [Color](https://github.com/adejong5/lcars-spec/blob/e2774590d6740ac9a5aec1a0a57bc1c1ea50512c/spec/color.md): the roles a theme fills, states, levels, contrast and the five alerts.
+- [Typography](https://github.com/adejong5/lcars-spec/blob/e2774590d6740ac9a5aec1a0a57bc1c1ea50512c/spec/typography.md): the typeface, text sizes, numbers and long labels.
+- [Motion](https://github.com/adejong5/lcars-spec/blob/e2774590d6740ac9a5aec1a0a57bc1c1ea50512c/spec/motion.md): blink, strobe and pulse, flashing limits, presses and the calmer form.
+- [Layouts](https://github.com/adejong5/lcars-spec/blob/e2774590d6740ac9a5aec1a0a57bc1c1ea50512c/spec/layouts/README.md): regions, the sidebar and the layouts a screen starts from.
+- [Components](https://github.com/adejong5/lcars-spec/blob/e2774590d6740ac9a5aec1a0a57bc1c1ea50512c/spec/components/README.md): the parts of a screen, and the rules for every control.
+- [Conformance](https://github.com/adejong5/lcars-spec/blob/e2774590d6740ac9a5aec1a0a57bc1c1ea50512c/spec/conformance.md): the checklist of musts, and how a design says it follows the spec.
 
 <!-- end generated -->
 

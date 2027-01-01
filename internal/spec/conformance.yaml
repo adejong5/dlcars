@@ -111,16 +111,10 @@ C5:
   docs: [docs/site-file/controls.md#colors, docs/site-file/presets.md]
 C6:
   kept: both
-  how: Every theme's three level colors are told apart and read in order, from cool to hot or from dark to light, and a meter's segments, a readout's chip and the component library's pill gauge change between them in flat steps. The site file's `segments` replace them, and should be three colors in a clear order too.
+  how: Every theme's three level colors are told apart and read in order, from cool to hot or from dark to light, and a meter's segments, a readout's chip and the component library's pill gauge change between them in flat steps. The site file's `segments` replace them, and should be three colors in a clear order too. A slider's own colors may run through a range.
   test: internal/render:TestLevelColorsReadInOrder
   settings: [segments]
   docs: [docs/site-file/items.md#meter-and-readout-colors, docs/design/themes.md]
-C7:
-  kept: both
-  how: A cell or readout shows the state as a word or the value as a number beside its color; give a two-state entity `states` words rather than a color alone.
-  test: internal/view:TestRenderReadoutStates
-  settings: [states]
-  docs: [docs/site-file/items.md#readouts-of-any-state]
 C8:
   kept: both
   how: Every theme's controls, on and off, reach 4.5:1. On the frame's and sidebars' fills (page, home and site blocks, sidebar links, labels and entity buttons, status pills, a palette color given without its text) the server gives the text the theme's own color where that reaches 4.5:1, else black or white, whichever contrasts more; the fills keep the theme's colors. A site file's own `color` and `text_color` must reach it too, state by state; `dlcars check` warns where it can work them out.
@@ -246,8 +240,9 @@ L3:
   how: Black gaps part every block, segment and pill.
   test: none
 L4:
-  kept: breaks
-  how: Every part is drawn in flat color, and charts' areas are flat too; but a weather section's planet is a shaded satellite picture of the real sky, kept as it is.
+  kept: server
+  how: Every part is drawn in flat color, and charts' areas are flat too. A weather section's planet is a shaded satellite picture of the real sky, and its clouds an animation of them, which the rule allows.
+  test: none
 L5:
   kept: server
   how: An end beside another pill in its row is square, a free end round.
@@ -476,9 +471,15 @@ X6:
   how: The current page's sidebar block is lit, and a control brightens under the finger.
   test: internal/server:TestCustomSidebar
   unsure: A control a keyboard moves to isn't marked; on a touch console, the current control is the one under the finger.
+X7:
+  kept: both
+  how: A cell or readout shows the state as a word or the value as a number beside its color; give a two-state entity `states` words rather than a color alone.
+  test: internal/view:TestRenderReadoutStates
+  settings: [states]
+  docs: [docs/site-file/items.md#readouts-of-any-state]
 Y1:
   kept: both
-  how: Every page has its frame and its banner; give one section, usually a chart or a set of meters, clearly the most room.
+  how: Every page has its frame and its banner; give one section, usually a chart or a set of meters, clearly the most room; an even group of sliders, charts or pictures counts as one.
   test: none
   settings: [columns]
   docs: [docs/site-file/pages.md#column-widths]

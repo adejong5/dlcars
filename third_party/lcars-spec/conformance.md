@@ -31,6 +31,47 @@ Except U5: its slider clicks at each step.*
 
 This is a statement by the maker. Nobody checks it or approves it.
 
+## Match percentage
+
+A design may also say how much of its level it meets, as a percentage:
+
+> checks passed ÷ checks that apply × 100, rounded down
+
+- **All the checks of the level count,** and each counts the same. For Console, that is the checks under
+  Look and Console together.
+- **Contrast and motion count once for each alert.** See [Alerts in the count](#alerts-in-the-count).
+- **A check that does not apply is left out.** Only a check whose condition is not true, such as those
+  on sound in a silent design, does not apply.
+- **A check that nobody looked at, or that could not be judged, has not passed.** The statement names it.
+- **A check passes for several screens** only if every one of them passes it.
+- **A project with several looks, themes or examples** may test each one on its own. Each result keeps its
+  own statement. The results are given together as a list or a range, such as 81 to 97%, and not as an
+  average, which would hide a low one.
+- **Only a design that passes every check is at 100%.** At less than that, the statement still names each
+  *must* that is broken. The percentage does not say how much a failed check matters.
+
+For example, a silent console whose motion is the same in every alert has 49 checks: the 48 rows
+below, with the row on contrast in an alert counted five times, less the three on sound. If two fail, it
+passes 47 of 49, a 95% match. A project can show its percentage with a [badge](../badge/README.md).
+
+### Alerts in the count
+
+A failure in one alert does not fail the whole rule. For each theme tested, these checks have a result for
+each mode, and each result counts as one check:
+
+| Check | Counts for |
+|---|---|
+| Contrast of usable controls ([C8](color.md#c8-usable-controls-have-a-contrast-of-at-least-45-to-1), [C9](color.md#c9-an-alert-recolors-the-whole-theme)) | The normal state, and each of the five alerts: six results |
+| A check under [Motion](#motion-if-anything-moves), if the motion it covers changes in any alert | The normal state, and each of the five alerts: six results |
+| A check under Motion, if that motion is the same in every alert | One result |
+| Any other check | One result, for the normal state and the alerts together |
+
+- **Motion changes in an alert** if something starts, stops, or moves in another way, such as an alert
+  symbol with a sweep of light. A new color alone is not a change of motion.
+- **An alert that the design does not have** fails C10, and its other results are left out.
+- **The statement names the alerts that fail,** such as *Except C9 (black)*. A rule is met in full, and
+  the level with it, only when it passes in every mode.
+
 ## Look
 
 ### Shape
@@ -40,10 +81,10 @@ This is a statement by the maker. Nobody checks it or approves it.
 | ☐ | The background is pure black, and content sits on black | [L1](principles.md#l1-the-background-is-black) |
 | ☐ | The frame has at least one elbow, with a curved outer and inner corner | [L2](principles.md#l2-elbows-make-the-frame) |
 | ☐ | A black gap parts every block, segment and bar | [L3](principles.md#l3-black-gaps-part-the-pieces) |
-| ☐ | Every part is filled with flat color: no gradient, shadow, bevel or glow | [L4](principles.md#l4-color-is-flat) |
+| ☐ | Every part is filled with flat color: no gradient, shadow, bevel or glow, except in a picture of a real thing or an animation that shows information | [L4](principles.md#l4-color-is-flat) |
 | ☐ | The curves are circular, and every cap is a half circle | [G2](geometry.md#g2-the-outer-curve-is-a-third-to-two-thirds-of-the-bar-width), [G6](geometry.md#g6-a-cap-is-half-a-circle) |
 | ☐ | Nothing touches an elbow's inner curve | [S2](spacing.md#s2-content-clears-the-inner-curve) |
-| ☐ | There is a banner, and one part is clearly the largest, unless the screen is a tile wall | [Y1](layouts/README.md#regions) |
+| ☐ | There is a banner, and one part is clearly the largest, unless the screen is a tile wall. An even group of sliders, charts or pictures counts as one part | [Y1](layouts/README.md#regions) |
 
 ### Text
 
@@ -61,8 +102,8 @@ This is a statement by the maker. Nobody checks it or approves it.
 |---|---|---|
 | ☐ | The theme has a color for every role | [C1](color.md#c1-a-theme-fills-these-roles) |
 | ☐ | Alert and level colors are not used as decoration, and alert colors mean the same everywhere | [P3](principles.md#p3-color-is-assigned-by-role) |
-| ☐ | Levels can be told apart at a glance as low, medium and high, and change in flat steps | [C6](color.md#c6-levels-read-as-low-medium-and-high-at-a-glance) |
-| ☐ | Every state and level on a readout is also shown by a word, a number, a shape or a place | [C7](color.md#c7-on-a-readout-color-is-never-the-only-sign) |
+| ☐ | Levels can be told apart at a glance as low, medium and high, and change in flat steps. A slider or gauge may run through a range of colors, from the theme or not | [C6](color.md#c6-levels-read-as-low-medium-and-high-at-a-glance) |
+| ☐ | Every state and level on a readout is also shown by a word, a number, a shape or a place | [X7](accessibility.md#x7-on-a-readout-color-is-never-the-only-sign) |
 
 ### Motion, if anything moves
 
@@ -105,7 +146,7 @@ This is a statement by the maker. Nobody checks it or approves it.
 | | Check | Rule |
 |---|---|---|
 | ☐ | All five alerts and a normal state exist | [C10](color.md#c10-there-are-five-alerts) |
-| ☐ | Controls that can be used keep their contrast in every alert | [C9](color.md#c9-an-alert-recolors-the-whole-theme) |
+| ☐ | Controls that can be used keep their contrast in the alert. This check counts once for each of the five alerts | [C9](color.md#c9-an-alert-recolors-the-whole-theme) |
 | ☐ | The whole screen goes to an alert only for something that concerns everyone | [A1](alerts.md#a1-the-size-of-the-sign-matches-the-size-of-the-trouble) |
 | ☐ | An alert shows its name in words | [A3](alerts.md#a3-an-alert-says-what-it-is-in-words) |
 | ☐ | The alert's symbol is easy to put away, and does not stay over the controls | [A4](alerts.md#a4-an-alert-does-not-hide-the-way-to-act-on-it) |
@@ -124,7 +165,7 @@ This is a statement by the maker. Nobody checks it or approves it.
 
 | | Check | Rule |
 |---|---|---|
-| ☐ | The text of every control that is active and can be used has a contrast of at least 4.5:1 | [C8](color.md#c8-usable-controls-have-a-contrast-of-at-least-45-to-1) |
+| ☐ | In the normal state, the text of every control that is active and can be used has a contrast of at least 4.5:1 | [C8](color.md#c8-usable-controls-have-a-contrast-of-at-least-45-to-1) |
 | ☐ | Text shown in capitals is stored in its normal case | [X5](accessibility.md#x5-text-is-stored-in-normal-case-and-drawn-in-capitals) |
 | ☐ | The current control and the current page look different from the others | [X6](accessibility.md#x6-the-current-control-and-page-stand-out) |
 
@@ -143,4 +184,4 @@ the difference:
 
 ## Standing
 
-The levels, and the way to state them, are this specification's own. They are **adopted**.
+The levels, the match percentage and the way to state them are this specification's own. They are **adopted**.

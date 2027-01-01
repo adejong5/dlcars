@@ -20,6 +20,7 @@ says what a release may change.
   folder that file is in. Set `DATA` and remove `DEVICES`.
 
 ### What's new
+- The LCARS specification followed is its 1 January 2027 state. It allows shading in a picture of a real thing, so the weather's planet is no longer an exception; the only one left is the last fallback font (T2).
 - A weather section's `profile` layout takes a `height`: a taller picture
   shows more of the planet below its edge, and its gauges are as tall.
 - Controls that are off in a panel's or the sidebar's buttons take a pale
