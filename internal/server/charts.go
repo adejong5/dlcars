@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html/template"
 	"io"
+	"math"
 	"net/http"
 	"os"
 	"slices"
@@ -256,15 +257,36 @@ const (
 )
 
 // chartTokens are the LCARdS theme tokens a chart's defaults read
-// (chartStyleDefaults): Duotronic LCARS's chart roles and font, at LCARdS's sizes.
-var chartTokens = map[string]any{
-	"components.chart.colors": []string{"var(--chart-1-color)", "var(--chart-2-color)", "var(--chart-3-color)",
-		"var(--chart-4-color)", "var(--chart-5-color)", "var(--chart-6-color)"},
-	"components.chart.gridColor":   "var(--chart-grid-color)",
-	"components.chart.axisColor":   "var(--chart-axis-color)",
-	"components.chart.strokeWidth": 2,
-	"components.chart.fontFamily":  render.ChartFont, // drawn into the page, which defines it
-	"components.chart.fontSize":    12,
+// (chartStyleDefaults): Duotronic LCARS's chart roles and font, and the
+// text size font gives (chartFont).
+func chartTokens(font int) map[string]any {
+	return map[string]any{
+		"components.chart.colors": []string{"var(--chart-1-color)", "var(--chart-2-color)", "var(--chart-3-color)",
+			"var(--chart-4-color)", "var(--chart-5-color)", "var(--chart-6-color)"},
+		"components.chart.gridColor":   "var(--chart-grid-color)",
+		"components.chart.axisColor":   "var(--chart-axis-color)",
+		"components.chart.strokeWidth": 2,
+		"components.chart.fontFamily":  render.ChartFont, // drawn into the page, which defines it
+		"components.chart.fontSize":    font,
+	}
+}
+
+// A chart's text size in px, which its legend, axes and labels are sized
+// from: chartRem of the page's rem, so a chart's text keeps its place among
+// the page's on every screen; chartFontSize when the browser doesn't say.
+const (
+	chartRem      = 0.75
+	chartFontSize = 12
+	chartFontMin  = 9
+	chartFontMax  = 32
+)
+
+// chartFont is a chart's text size on a page whose rem is that many px.
+func chartFont(rem float64) int {
+	if !(rem > 0) {
+		return chartFontSize
+	}
+	return max(chartFontMin, min(chartFontMax, int(math.Round(rem*chartRem))))
 }
 
 // chartsKept is how many drawings are kept at most, the oldest dropped
@@ -298,15 +320,16 @@ func (s *Server) chartSource(id string) chartSource {
 }
 
 // serveChart answers a chart's request with its drawing at the size the
-// browser gives (w and h), or a note when it can't be drawn. site is the
+// browser gives (w and h), its text sized for the page's rem (f), or a note when it can't be drawn. site is the
 // chart's site ("" for the component demo's); results are its templates'
 // (resultsPrint), "" for a chart without.
 func (s *Server) serveChart(w http.ResponseWriter, r *http.Request, site, id string, sp *chart.Spec, results string) {
 	width, _ := strconv.Atoi(r.FormValue("w"))
 	height, _ := strconv.Atoi(r.FormValue("h"))
+	rem, _ := strconv.ParseFloat(r.FormValue("f"), 64)
 	ix, _ := s.siteIndex(site)
 	every := s.chartEvery(ix, id, sp)
-	svg, err := s.drawChart(r.Context(), site, id, sp, results, width, height, every, s.pageTheme(r.Context(), site, chartPage(id)), s.shownAlert(r, site))
+	svg, err := s.drawChart(r.Context(), site, id, sp, results, width, height, chartFont(rem), every, s.pageTheme(r.Context(), site, chartPage(id)), s.shownAlert(r, site))
 	var many tooManyReadings
 	switch {
 	case errors.As(err, &many):
@@ -324,33 +347,40 @@ func (s *Server) serveChart(w http.ResponseWriter, r *http.Request, site, id str
 	io.WriteString(w, string(svg))
 }
 
-// drawChart draws a chart section w by h pixels in theme's colors, or
+// drawChart draws a chart section w by h pixels, its text sized from font
+// px, in theme's colors, or
 // returns the drawing made a moment ago for the same size, states and
 // template results: within half of every, how often it is drawn again, and
 // never less than histFresh, so a short refresh with no new states reuses
 // the drawing. Requests that come while the same drawing is being made
 // share it.
-func (s *Server) drawChart(ctx context.Context, site, id string, sp *chart.Spec, results string, w, h int, every time.Duration, theme, alert string) (template.HTML, error) {
+func (s *Server) drawChart(ctx context.Context, site, id string, sp *chart.Spec, results string, w, h, font int, every time.Duration, theme, alert string) (template.HTML, error) {
 	w, h = fitSize(w, chartWidth), fitSize(h, chartHeight)
-	key := fmt.Sprintf("%s|%s|%d|%d|%s|%s", site, id, w, h, alert, theme)
+	if font <= 0 {
+		font = chartFontSize
+	}
+	key := fmt.Sprintf("%s|%s|%d|%d|%d|%s|%s", site, id, w, h, font, alert, theme)
 	cs := s.chartSource(id)
 	fresh := max(every/2, histFresh)
 	if chart.IsValue(sp.Type) {
 		fresh = valueEvery * time.Second
 	}
 	return s.chartDrawings.get(ctx, key, cs.stamp(sp)+results, func() (template.HTML, time.Duration, error) {
-		svg, err := s.renderChart(ctx, cs, sp, id, w, h, theme, alert)
+		svg, err := s.renderChart(ctx, cs, sp, id, w, h, font, theme, alert)
 		return svg, fresh, err
 	})
 }
 
 // renderChart draws a chart on an engine.
-func (s *Server) renderChart(ctx context.Context, cs chartSource, sp *chart.Spec, id string, w, h int, theme, alert string) (template.HTML, error) {
-	req := s.chartRequest(ctx, cs, sp, w, h)
+func (s *Server) renderChart(ctx context.Context, cs chartSource, sp *chart.Spec, id string, w, h, font int, theme, alert string) (template.HTML, error) {
+	req := s.chartRequest(ctx, cs, sp, w, h, font)
 	if err := checkReadings(sp, req); err != nil {
 		return "", err
 	}
 	req.Vars = s.alertVarsFor(theme, alert)
+	// The stack as an attribute can hold it: the stylesheets' has double
+	// quotes, which would end the style attribute a label's font is in.
+	req.Vars["--font-stack"] = render.FontFamily
 	out, err := s.charts.Render(ctx, req, id, chartPage(id))
 	if err != nil {
 		return "", err
@@ -458,7 +488,7 @@ func (cs chartSource) stamp(sp *chart.Spec) string {
 // latest values (a pie, a gauge, a radar …) shows each entity's current
 // state, unless the series asks for statistics or group_by, which come from
 // the recorder.
-func (s *Server) chartRequest(ctx context.Context, cs chartSource, sp *chart.Spec, w, h int) echarts.Request {
+func (s *Server) chartRequest(ctx context.Context, cs chartSource, sp *chart.Spec, w, h, font int) echarts.Request {
 	now := time.Now()
 	start := now.Add(-sp.Span)
 	loc := time.Local
@@ -467,7 +497,7 @@ func (s *Server) chartRequest(ctx context.Context, cs chartSource, sp *chart.Spe
 	}
 	req := echarts.Request{
 		Config: sp.LCARdS(), States: map[string]echarts.State{}, Now: now.UnixMilli(), Width: w, Height: h,
-		TimeZone: zoneName(loc), Language: "en", Tokens: chartTokens,
+		TimeZone: zoneName(loc), Language: "en", Tokens: chartTokens(font),
 		Rows: make([]any, len(sp.Series)), BandRows: make([]any, len(sp.Bands)),
 	}
 	state := func(id string) {

@@ -42,6 +42,9 @@ with the console's text. `height` changes it: a number is pixels, as in
 LCARdS (`height: 200`), or write a length in `px`, `rem`, `em` or `vh`
 (`16rem`, `30vh`). On a timeline the rows share the height.
 
+A chart's text follows the console's text too: its axes and labels are
+three quarters of the page's text size, and its legend a little larger.
+
 ## Chart types
 
 `chart_type` sets how the sources are drawn; a source's `type` draws that
